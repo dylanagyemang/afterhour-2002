@@ -2,6 +2,7 @@
 // Both ends sit behind a gate, so trains loop round the world the same way the road does.
 import * as THREE from 'three';
 import { GB, mat, rgb, v3 } from './core.js';
+import { SPAN, Trails, blurred } from './trails.js';
 import { GATE, boxes } from './horizon.js';
 
 const BEAM = 14, FLOOR = 15.4, CARS = 4, GAP = 15.8, SPEED = 24, PUSH = 2.2, DWELL = 9, END = GATE + 8;
@@ -76,6 +77,12 @@ export function carriage(t, train, car, o) {
   const [ax, az] = point(s - 5), [bx, bz] = point(s + 5);
   o.x = (ax + bx) / 2; o.z = (az + bz) / 2; o.y = FLOOR; o.a = Math.atan2(bx - ax, bz - az);
   return o;
+}
+// Light trails: where a train has been over the last few seconds, from its nose to its tail.
+export const railLanes = (half, up, band, color) => [[-half * .6, up, .16], [half * .6, up, .16], [-half, band, .3, color], [half, band, .3, color]];
+export function railTrail(trails, id, along, t, length, ahead, behind, path) {
+  const s = along(t), back = along(t - SPAN);
+  trails.put(id, path, s + ahead, ((s - back) % length + length) % length + ahead + behind);
 }
 export function nearestTrain(t, x, z) {
   const o = {}; let best = 0, near = 1e9;
@@ -159,13 +166,17 @@ export function buildTrain(scene, world, glow) {
 
   /* carriages */
   const shells = new THREE.InstancedMesh(shell().geo(), mat({ defs: ['GLOSS'] }), TRAINS * CARS); shells.frustumCulled = false; scene.add(shells);
-  const o = {}, d = new THREE.Object3D();
+  const o = {}, d = new THREE.Object3D(), trails = new Trails(scene, Array.from({ length: TRAINS }, () => railLanes(2.3, .9, 2, '#6fd8ff')), 64);
+  const path = (s, o) => { s = (s % LENGTH + LENGTH) % LENGTH; const [ax, az] = point(s - 3), [bx, bz] = point(s + 3); o.x = (ax + bx) / 2; o.z = (az + bz) / 2; o.y = FLOOR; o.a = Math.atan2(bx - ax, bz - az); };
   // The carriage you are riding is drawn by partycar.js, so its closed shell is left out.
   return (t, riding = -1) => {
     for (let i = 0; i < TRAINS; i++) for (let k = 0; k < CARS; k++) {
-      carriage(t, i, k, o); d.position.set(o.x, o.y, o.z); d.rotation.set(0, o.a, 0); d.scale.setScalar(i === riding && k === PARTY ? 0 : 1);
+      carriage(t, i, k, o); d.position.set(o.x, o.y, o.z); d.rotation.set(0, o.a, 0); d.scale.setScalar(blurred() || (i === riding && k === PARTY) ? 0 : 1);
       d.updateMatrix(); shells.setMatrixAt(i * CARS + k, d.matrix);
     }
     shells.instanceMatrix.needsUpdate = true;
+    if (!trails.begin()) return;
+    for (let i = 0; i < TRAINS; i++) i === riding ? trails.hide(i) : railTrail(trails, i, along, t + i * LAP / TRAINS, LENGTH, PARTY * GAP + 7, (CARS - 1 - PARTY) * GAP + 7, path);
+    trails.done();
   };
 }

@@ -1,6 +1,7 @@
 // The far shore: a skyline across the water, two bridges and ferries. Everything is one unit box, instanced,
 // so it costs two draw calls and no assets. It has its own haze because street fog would hide it at night.
 import * as THREE from 'three';
+import { SPAN, Trails, blurred } from './trails.js';
 import { COMMON, G, LM_SIZE, rgb, rng, v3 } from './core.js';
 
 // Each bridge ends in a gate that leads to the other bridge, so the city loops round.
@@ -123,6 +124,7 @@ export function buildHorizon(scene, world, glow) {
   scene.add(fleet);
   const boat = new THREE.Matrix4(), part = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = v3(0, 1, 0), at = v3(), one = v3(1, 1, 1);
   const shape = list => list.map(([x, y, z, w, h, d]) => new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y, z)), local = shape(parts), carLocal = shape(carParts);
+  const trails = new Trails(scene, cars.map(() => [[-.6, .8, .13], [.6, .8, .13]]), 24);
   return t => {
     boats.forEach(({ r, a, v }, i) => {
       const q = a + t * v / r;
@@ -135,8 +137,15 @@ export function buildHorizon(scene, world, glow) {
       const run = (s + t * 15) % 451, x = side * (lane > 0 ? 400 + run : 851 - run), east = side * lane;
       at.set(x, 12.06, (side > 0 ? 42 : -126) + east * 3.6); // keep right
       boat.compose(at, turn.setFromAxisAngle(up, east * Math.PI / 2), one);
+      if (blurred()) boat.makeScale(0, 0, 0);
       carLocal.forEach((m, k) => fleet.setMatrixAt(first + i * carParts.length + k, part.multiplyMatrices(boat, m)));
     });
     fleet.instanceMatrix.needsUpdate = true;
+    if (!trails.begin()) return;
+    cars.forEach(({ side, lane, s }, i) => {
+      const run = (s + t * 15) % 451, east = side * lane;
+      trails.put(i, (q, o) => { if (q < 0) return false; o.x = side * (lane > 0 ? 400 + q : 851 - q); o.y = 12.06; o.z = (side > 0 ? 42 : -126) + east * 3.6; o.a = east * Math.PI / 2; }, run, 15 * SPAN);
+    });
+    trails.done();
   };
 }

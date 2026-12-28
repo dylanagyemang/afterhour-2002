@@ -3,6 +3,7 @@ import { G, GB, WARREN, Beams, COMMON, chunked, LM_SIZE, circPts, clamp, col, gl
 import { SHOPS, adUV, ads, cv, facade, screen, shopUV, shops, tex } from './textures.js';
 import { crowd } from './people.js';
 import { buildOldLine } from './oldline.js';
+import { SPAN, Trails, blurred, streak } from './trails.js';
 import { buildHorizon } from './horizon.js';
 import { buildTrain } from './train.js';
 
@@ -179,7 +180,11 @@ export function buildCity(scene) {
     return { q, s: i * 99, v: 9, c: pick(PAINT), y: 0 }; });
   add(15, 2, i => { const g = i % 3, q = route([-42, -126, -210][g] - 3.2, [-126, -42, -210][g] - 3.2, [126, 210, 42][g] + 3.2, [42, 126, 210][g] + 3.2, 8); return { q, s: R() * q.len, v: -8, c: '#ffffff', y: 0 }; });
   add(60, 3, i => { const e = 30 + i * 7 % 330, q = route(-e - 40, -e, e, e + 30, 26); return { q, s: R() * q.len, v: (i % 2 ? 1 : -1) * (18 + R() * 16), c: pick(PAINT), y: 46 + (i * 13 % 60) + (e > 95 && e < 335 ? 62 : 0) }; }); // well above the walled city
+  // More flying traffic follows the streets between the towers. Its own random numbers leave the rest of the city as it was.
+  { const r = rng(2049); add(56, 3, i => { const a = r() * 5 | 0, b = a + 1 + (r() * (5 - a) | 0), c = r() * 5 | 0, e = c + 1 + (r() * (5 - c) | 0), way = i % 2 ? 1 : -1, k = way * (3 + r() * 3.5), q = route(RL[a] + k, RL[c] + k, RL[b] - k, RL[e] - k, 11); return { q, s: r() * q.len, v: way * (16 + r() * 18), c: PAINT[r() * PAINT.length | 0], y: 25 + (i * 17 % 15) * 6.5 + r() * 3 }; }); }
   const fleets = [0, 1, 2, 3].map(k => { const l = cars.filter(c => c.k === k), g = carGeo(k), cm = mat({ defs: ['TINT', 'GLOSS'] }), me = inst(g.clone(), cm, l.map(c => [0, 0, 0, 0, 1, c.c])); if (parked[k]) scene.add(...scatter(g, cm, parked[k])); scene.add(me); return { me, l }; });
+  // Every street car leaves three trails spread along its route, as if the shutter had been open for a while.
+  const shots = cars.flatMap(c => c.y ? [[c, 0, 0]] : [[c, 0, 0], [c, .34, .5], [c, .67, -.45]]), trails = new Trails(scene, shots.map(([c, , lane]) => { const w = [.62, .7, .95, .75][c.k], y = c.y ? 0 : .65, half = c.y ? .16 : .1; return [[lane - w, y, half], [lane + w, y, half]]; })), carPath = c => (s, o) => { c.q.at(s, o); o.y = c.y; }; cars.forEach(c => c.path = carPath(c));
   const heads = new Beams(cars.length); scene.add(heads.mesh);
 
   /* ---- walkers ---- */
@@ -209,7 +214,7 @@ export function buildCity(scene) {
   const sg = new THREE.PlaneGeometry(6000, 6000, 1, 1).rotateX(-Math.PI / 2); sg.setAttribute('aCol', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3)); sg.setAttribute('aGlow', new THREE.Float32BufferAttribute(new Float32Array(4), 1)); const sea = new THREE.Mesh(sg, mat({ defs: ['SEA'] })); sea.position.y = -1.3; sea.layers.set(1); scene.add(ground, marks, sea);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: { ...G }, vertexShader: `varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}`,
     fragmentShader: COMMON + `varying vec3 d;void main(){vec3 n=normalize(d);vec3 c=skyCol(n);float a=atan(n.x,n.z)*50.;
-     if(n.y>0.){vec2 q=n.xz/(n.y+.12);float t=uTime*.006;float f=vnoise(q*1.3+t)*.5+vnoise(q*2.9-t)*.28+vnoise(q*6.1+t*2.)*.15+vnoise(q*13.)*.07;float m=smoothstep(.62-uCloud*.32,.9-uCloud*.2,f)*smoothstep(.0,.16,n.y);c=mix(c,mix(uSkyHor*1.12,uSkyMid*1.5,smoothstep(.4,.85,f))+uSunCol*.12,m*.75);
+     if(n.y>0.){vec2 q=n.xz/(n.y+.12);float t=uWorld*.006;float f=vnoise(q*1.3+t)*.5+vnoise(q*2.9-t)*.28+vnoise(q*6.1+t*2.)*.15+vnoise(q*13.)*.07;float m=smoothstep(.62-uCloud*.32,.9-uCloud*.2,f)*smoothstep(.0,.16,n.y);c=mix(c,mix(uSkyHor*1.12,uSkyMid*1.5,smoothstep(.4,.85,f))+uSunCol*.12,m*.75);
       vec2 s=vec2(atan(n.x,n.z)*70.,n.y*90.);vec2 i=floor(s);float h=hash(i);c+=uStars*step(.965,h)*smoothstep(.2,.02,length(fract(s)-.5))*smoothstep(.12,.5,n.y)*(1.-m)*(.6+.4*sin(uTime*2.+h*900.));
       vec3 pd=normalize(vec3(.62,.34,-.7));float pr=acos(clamp(dot(n,pd),-1.,1.));if(pr<.115){float sh=smoothstep(-.09,.09,dot(n-pd,normalize(vec3(-.6,.6,.2)))*1.);vec3 pc=mix(c,uSkyHor*1.25+.12,.25+.6*sh);pc*=.93+.14*vnoise(n.xy*46.+vec2(0.,n.y*90.));c=mix(pc,c,smoothstep(.111,.115,pr));}
       vec3 pu=cross(pd,normalize(vec3(.25,1.,.1)));vec3 pn=normalize(cross(pd,pu)+pd*.2);float dn=dot(n,pn);vec3 on=n/max(dot(n,pd),.01)-pd;float er=length(vec2(dot(on,pu),dot(on,cross(pu,pd))*5.));float rg=smoothstep(.15,.155,er)*smoothstep(.235,.23,er)*(.55+.45*step(.3,fract(er*52.)));if(dot(n,pd)>0.&&(pr>.115||dot(on,cross(pu,pd))<0.))c=mix(c,uSkyHor*1.3+.15,rg*.55);}
@@ -229,11 +234,13 @@ export function buildCity(scene) {
     position: cabinPosition
   };
   const city = { wheelRide, world: w, addLight: L, glow, buildLight, map: { shops: S }, ground, cars, plots, tower, M, A, GP };
-  const d = new THREE.Object3D(), o = {}, fv = v3(), hc = col('#fff2d0'), dn = v3();
+  const d = new THREE.Object3D(), o = {}, fv = v3(), hc = col('#fff2d0'), JET = col('#ff7a30'), dn = v3();
   city.finishGlow = () => scene.add(glows(glow));
+  // t and dt are city time, which can run slow or fast. Small wobbles keep to the ordinary clock.
   city.update = (t, dt, pl, cam, riding = -1, old = -1) => {
-    rings.forEach((r, i) => { r.rotation.x = Math.PI / 2 + Math.sin(t * (.21 + i * .06) + i * 2) * .5; r.rotation.y = Math.sin(t * .17 + i) * .5; });
-    blobs.forEach((b, i) => { b.position.y = b.userData.y + Math.sin(t * .9 + i * 1.7) * .5; const q = 1 + Math.sin(t * 1.7 + i) * .06; b.scale.set(q, 2 - q, q); });
+    const calmT = G.uTime.value, gone = blurred(), dim = 1 - streak.k;
+    rings.forEach((r, i) => { r.rotation.x = Math.PI / 2 + Math.sin(calmT * (.21 + i * .06) + i * 2) * .5; r.rotation.y = Math.sin(calmT * .17 + i) * .5; });
+    blobs.forEach((b, i) => { b.position.y = b.userData.y + Math.sin(calmT * .9 + i * 1.7) * .5; const q = 1 + Math.sin(calmT * 1.7 + i) * .06; b.scale.set(q, 2 - q, q); });
     const op = orbPts.geometry.attributes.position; orbs.forEach(i => { const a = t * (.35 + i * .05) + i * .9, r = 9 + (i * 5 % 13); op.setXYZ(i, gx + Math.sin(a) * r, 10 + 7 * Math.sin(t * .4 + i) + i * 2, gz + Math.cos(a) * r); }); op.needsUpdate = true;
     wheel.rotation.z = t * wheelSpeed; for (let i = 0; i < N; i++) { cabinPosition(t, i, d.position); d.rotation.set(0, 0, 0); d.scale.setScalar(1); d.updateMatrix(); cabs.setMatrixAt(i, d.matrix); } cabs.instanceMatrix.needsUpdate = true;
     updateHorizon(t);
@@ -241,12 +248,15 @@ export function buildCity(scene) {
     updateTrain(t, riding);
     updateOld(t, old);
     { const a = t * .022; blimp.position.set(Math.sin(a) * 190, 172 + Math.sin(t * .2) * 4, Math.cos(a) * 190); blimp.rotation.y = a + Math.PI / 2; }
-    let n = 0; const lit = G.uLamp.value; for (const f of fleets) { f.l.forEach((c, i) => { let v = c.v; if (!c.y && pl.y < 2) { const dx = pl.x - c.x, dz = pl.z - c.z; if (dx * dx + dz * dz < 90) { const f2 = Math.sin(c.a) * dx + Math.cos(c.a) * dz, sd = Math.abs(Math.cos(c.a) * dx - Math.sin(c.a) * dz); if (f2 > 0 && sd < 1.8) v = 0; } } c.cv = lerp(c.cv ?? v, v, Math.min(1, dt * 4)); c.s += c.cv * dt; c.q.at(c.s, o); const ha = c.v < 0 ? o.a + Math.PI : o.a; c.x = o.x; c.z = o.z; c.a = ha; d.position.set(o.x, c.y + (c.y ? Math.sin(t + i) * .8 : 0), o.z); d.rotation.set(0, ha, 0); d.updateMatrix(); f.me.setMatrixAt(i, d.matrix); fv.set(Math.sin(ha), c.y ? 0 : -.05, Math.cos(ha)); if (c.y) { dn.copy(fv).multiplyScalar(-1); heads.set(n++, d.position.clone().addScaledVector(fv, -2.2), dn, 16, .5, .1, col('#ff7a30'), .5); } else heads.set(n++, d.position.clone().addScaledVector(fv, 2.1).setY(.62), fv, 13, .25, 1.7, hc, .16 * lit); }); f.me.instanceMatrix.needsUpdate = true; } heads.done();
+    let n = 0; const lit = G.uLamp.value; for (const f of fleets) { f.l.forEach((c, i) => { let v = c.v; if (!c.y && pl.y < 2 && !gone) { const dx = pl.x - c.x, dz = pl.z - c.z; if (dx * dx + dz * dz < 90) { const f2 = Math.sin(c.a) * dx + Math.cos(c.a) * dz, sd = Math.abs(Math.cos(c.a) * dx - Math.sin(c.a) * dz); if (f2 > 0 && sd < 1.8) v = 0; } } c.cv = lerp(c.cv ?? v, v, Math.min(1, dt * 4)); c.s += c.cv * dt; c.q.at(c.s, o); const ha = c.v < 0 ? o.a + Math.PI : o.a; c.x = o.x; c.z = o.z; c.a = ha; d.position.set(o.x, c.y + (c.y ? Math.sin(calmT + i) * .8 : 0), o.z); d.rotation.set(0, ha, 0); d.scale.setScalar(gone ? 0 : 1); d.updateMatrix(); f.me.setMatrixAt(i, d.matrix); fv.set(Math.sin(ha), c.y ? 0 : -.05, Math.cos(ha)); if (c.y) { dn.copy(fv).multiplyScalar(-1); heads.set(n++, d.position.clone().addScaledVector(fv, -2.2), dn, 16, .5, .1, JET, .5 * dim); } else heads.set(n++, d.position.clone().addScaledVector(fv, 2.1).setY(.62), fv, 13, .25, 1.7, hc, .16 * lit * dim); }); f.me.instanceMatrix.needsUpdate = true; } heads.done(); d.scale.setScalar(1);
+    if (trails.begin()) { shots.forEach(([c, ahead], i) => trails.put(i, c.path, c.s + ahead * c.q.len, Math.min(c.q.len * .9, Math.abs(c.v) * SPAN), Math.sign(c.v))); trails.done(); }
+    walk.visible = !gone; // people blur away in a long exposure
     if (G.uDetail.value) {
       const distance = c => (c.x-cam.x)**2 + (c.z-cam.z)**2;
       const nearby = cars.filter(c => !c.y).sort((a,b) => distance(a)-distance(b));
       traffic.forEach((entry,i) => {
         const car = nearby[i];
+        if (gone) return entry.set(9999, 9999, 0, 1);
         entry.set(car.x, car.z, Math.sin(car.a), Math.cos(car.a));
       });
     }

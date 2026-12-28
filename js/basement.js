@@ -3,8 +3,9 @@ import { World, P } from './city.js';
 import { Beams, COMMON, G, col, glows, v3, rng } from './core.js';
 import { crowd } from './people.js';
 import { HINGE, runnerBody, runnerCanopy, runnerPad } from './runner.js';
-import { OLD, oldCarriage, oldShell, oldSkin, placeOld } from './oldline.js';
-import { METRO, PARTY, SPACING, metro, shell } from './train.js';
+import { SPAN, Trails, blurred, streak } from './trails.js';
+import { OLD, oldTrails, oldCarriage, oldShell, oldSkin, placeOld } from './oldline.js';
+import { METRO, PARTY, SPACING, metro, railLanes, shell } from './train.js';
 
 export const B1 = -24;
 const Y = B1;
@@ -408,11 +409,12 @@ export function buildBasement() {
   const mist=fogBank(lit);
   scene.add(mist);
   // 32 stage lasers, 24 that run out into the tunnels and 8 turning beacon beams near the camera.
+  const tube=new Trails(scene,[railLanes(2.3,.9,2,'#ffd890')],48),streaks=oldTrails(root,true),past={};
   const lasers=new Beams(67);
   scene.add(lasers.mesh);
   const origin=v3(),dir=v3(),red=col('#ff2a12'),headlight=col('#fff0cc'),lamp=col('#ffb866'),hues=[pink,'#18caff','#7dff3a','#7a41ff','#ff5a1c'].map(col),tone=lit.rave.value;
   const line={},rear={};
-  function update(t,b,calm,eye,riding=false,ridingOld=-1){
+  function update(t,b,calm,eye,riding=false,ridingOld=-1,city=t){ // city: the clock the trains run on
     // It hovers, and the canopy lifts when someone walks up.
     const dt=Math.min(.05,Math.max(0,t-then));then=t;
     if(eye){
@@ -421,7 +423,7 @@ export function buildBasement() {
       craft.position.y=.1+.05*Math.sin(t*1.5);craft.rotation.z=.012*Math.sin(t*1.1);
       glow.value=calm?.85:.72+.28*Math.sin(t*2.6);
     }
-    beat.value=b;clock.value=t;lit.soft.value=calm?1:0;
+    beat.value=b;clock.value=t;lit.soft.value=calm||streak.k>.05?1:0; // passing trains would strobe at speed
     const bar=Math.floor(b/4),f=b%1;
     tone.copy(hues[bar%hues.length]).lerp(hues[(bar+1)%hues.length],Math.max(0,b/4%1*4-3));
     // White strobe on the beat for the last bar of every eight, never more than three flashes a second.
@@ -451,28 +453,33 @@ export function buildBasement() {
       origin.set(x,Y+7.7,z);dir.set(Math.sin(a),-.16,Math.cos(a)).normalize();
       lasers.set(56+i,origin,dir,15,.12,2.3,red,on?.3:0);
     }
-    metro(t,line);
+    metro(city,line);
     lit.metro.value.set(line.x-(METRO.cars-1-PARTY)*SPACING-7.5,line.x+PARTY*SPACING+7.5,line.on?1:0);
     for(let i=0;i<METRO.cars;i++){
       const x=line.x-(i-PARTY)*SPACING;
       obj.position.set(x,METRO.y,METRO.z);obj.rotation.set(0,Math.PI/2,0);
-      obj.scale.setScalar(!line.on||Math.abs(x)>309||(riding&&i===PARTY)?0:1);obj.updateMatrix();cars.setMatrixAt(i,obj.matrix);
+      obj.scale.setScalar(!line.on||Math.abs(x)>309||(riding&&i===PARTY)||blurred()?0:1);obj.updateMatrix();cars.setMatrixAt(i,obj.matrix);
     }
     cars.instanceMatrix.needsUpdate=true;
     for(const k of [0,1]){
       origin.set(lit.metro.value.y,Y+METRO.y+1.9,METRO.z+(k?.8:-.8));dir.set(1,-.07,0).normalize();
-      lasers.set(64+k,origin,dir,34,.3,3,headlight,line.on&&Math.abs(origin.x)<297?.26:0);
+      lasers.set(64+k,origin,dir,34,.3,3,headlight,line.on&&Math.abs(origin.x)<297?.26*(1-streak.k):0);
     }
-    placeOld(oldCars,t,true,ridingOld);
+    placeOld(oldCars,city,true,ridingOld);streaks(city,ridingOld);
+    if(tube.begin()){
+      const nose=line.x+PARTY*SPACING+7,len=Math.max(METRO.cars*SPACING,line.x-metro(city-SPAN,past).x+METRO.cars*SPACING);
+      if(!line.on||riding) tube.hide(0); else tube.put(0,(s,o)=>{o.x=s;o.y=Y+METRO.y;o.z=METRO.z;o.a=Math.PI/2;return Math.abs(s)<298;},nose,len);
+      tube.done();
+    }
     let on=0;
     for(let i=0;i<OLD.trains;i++){
-      const tail=oldCarriage(t,i,OLD.perTrain-1,rear),x=tail.under?tail.x:-345,nose=oldCarriage(t,i,0,rear);
+      const tail=oldCarriage(city,i,OLD.perTrain-1,rear),x=tail.under?tail.x:-345,nose=oldCarriage(city,i,0,rear);
       if(!nose.under||(!on&&nose.x<-309)) continue;
       lit.old.value.set(x-OLD.half,nose.x+OLD.half,1);on=1;
     }
     if(!on) lit.old.value.z=0;
     origin.set(lit.old.value.y,Y+1.3,OLD.lane-1.35);dir.set(1,-.03,0).normalize();
-    lasers.set(66,origin,dir,26,.25,2.4,lamp,on&&Math.abs(origin.x)<297?.22:0);
+    lasers.set(66,origin,dir,26,.25,2.4,lamp,on&&Math.abs(origin.x)<297?.22*(1-streak.k):0);
     lasers.done();
     if(eye) mist.material.uniforms.eye.value.set(eye.x,eye.y-Y,eye.z);
   }

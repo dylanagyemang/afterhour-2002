@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { GB, mat, rgb, rng, v3 } from './core.js';
 import { boxes } from './horizon.js';
 import { FONTS, cv, tex } from './textures.js';
-import { timetable, track } from './train.js';
+import { railLanes, railTrail, timetable, track } from './train.js';
+import { Trails, blurred } from './trails.js';
 
 const X = 384.5, Z = 300.5, LANE = 127.6, HIDE = 345; // the shore viaduct, the B1 track and how far out of sight B1 trains start
 const BOX = 28, UP = 196, DOWN = 296; // length of the two portals and where each closed end is
@@ -90,6 +91,22 @@ export function oldShove(t, p, under) {
   return hit;
 }
 
+// Trails for one level. A streak ends where the train goes through a portal.
+export function oldTrails(scene, under) {
+  const trails = new Trails(scene, Array.from({ length: TRAINS }, () => railLanes(1.9, .7, 1.8, '#ffa040')), 64);
+  const path = (s, o) => {
+    s = wrap(s, LENGTH); if (s > SURFACE !== under) return false;
+    if (under) { o.x = s - SURFACE - HIDE; o.y = GROUND; o.z = LANE; o.a = Math.PI / 2; return Math.abs(o.x) < 299; }
+    if (s < BOX || s > SURFACE - BOX) return false;
+    const [ax, az] = point(s - 3), [bx, bz] = point(s + 3); o.x = (ax + bx) / 2; o.z = (az + bz) / 2; o.y = floorAt(s); o.a = Math.atan2(bx - ax, bz - az);
+  };
+  return (t, riding = -1) => {
+    if (!trails.begin()) return;
+    for (let i = 0; i < TRAINS; i++) i === riding ? trails.hide(i) : railTrail(trails, i, along, t + shift + i * lap / TRAINS, LENGTH, GAP + L / 2, GAP + L / 2, path);
+    trails.done();
+  };
+}
+
 /* ---------- carriages ---------- */
 // Both sides and the ends on one sheet. The bottom left corner stays white for the plain coloured parts.
 export function oldSkin() {
@@ -138,7 +155,7 @@ export function placeOld(mesh, t, under, riding = -1) {
   for (let i = 0; i < TRAINS; i++) for (let k = 0; k < CARS; k++) {
     oldCarriage(t, i, k, pose);
     // A carriage vanishes once it is wholly inside a portal, or behind the wall of B1.
-    const seen = pose.under === under && (under ? Math.abs(pose.x) < 309 : pose.edge > L / 2) && !(i === riding && k === MIDDLE);
+    const seen = pose.under === under && (under ? Math.abs(pose.x) < 309 : pose.edge > L / 2) && !(i === riding && k === MIDDLE) && !blurred();
     spot.position.set(pose.x, pose.y, pose.z); spot.rotation.set(pose.lean, pose.a, 0, 'YXZ'); spot.scale.setScalar(seen ? 1 : 0); spot.updateMatrix(); mesh.setMatrixAt(i * CARS + k, spot.matrix);
   }
   mesh.instanceMatrix.needsUpdate = true;
@@ -202,5 +219,6 @@ export function buildOldLine(scene, world, glow, light) {
   scene.add(boxes(list));
 
   const cars = new THREE.InstancedMesh(oldShell().geo(), mat({ defs: ['MAP'], map: oldSkin() }), OLD.cars); cars.frustumCulled = false; scene.add(cars);
-  return (t, riding) => placeOld(cars, t, false, riding);
+  const streaks = oldTrails(scene, false);
+  return (t, riding) => { placeOld(cars, t, false, riding); streaks(t, riding); };
 }

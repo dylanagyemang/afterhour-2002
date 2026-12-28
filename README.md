@@ -24,6 +24,16 @@ Open **Menu (H)**, paste a Spotify, YouTube, or YouTube Music playlist link, and
 
 Control playlist playback and volume in the external tab. To switch back, pause the playlist there and press **R** in the city or select **Restore game music** in the menu. Closing the playlist tab alone leaves game music muted.
 
+## Sit down and change time
+
+Press **Z** to sit: on the pavement, on a roof edge with your legs hanging over, on a train, or in the air while flying. While you sit, **X** or the buttons on screen choose how fast time runs:
+
+- **Slow:** cars, trains, people and rain move at a fifth of their speed.
+- **Normal**
+- **Fast:** the city runs nine times faster and looks like a long-exposure photo. Cars, flying traffic and trains turn into streaks of light along their routes, white coming towards you and red going away. People blur out of sight and the clouds race.
+
+The music keeps its own speed. Moving, jumping, flying or dancing stands you up and returns time to normal. On touchscreens use the **Sit** button. On a controller, press the right stick to sit and the left stick to change time. **Softer light shows** dims the streaks.
+
 ## Party train
 
 Three monorail trains cross the city. The line runs beside both bridges and through its own loop gates, so a ride never ends. Board at one of four yellow-green **TRAIN** rings on the pavement with **E**, or choose **Menu → Ride the party train** from anywhere. The map marks the stations.
@@ -112,6 +122,7 @@ Day races open with *Short Circuit* and Midnight Rain races open with *Jungle Ja
 
 - WASD / mouse: walk and look
 - F: fly, Space: rise, C: descend, Shift: boost
+- Z: sit down or stand up. X while sitting: slow, normal or fast time
 - V or the touch View button toggles first-person and third-person views, including during jetpack races. You can also select **Menu → Sound and picture → First-person view**. The browser remembers your choice.
 - T: cycle blue hour, midnight rain, sunrise, and clear noon; direct Day/Night buttons select noon or midnight
 - P: drift camera (hands-off). Choose the city in its current sky, by day or by night, the underground or the sewer in **Menu → Drift camera**, or press V while drifting to change place. Your own sky returns when you stop

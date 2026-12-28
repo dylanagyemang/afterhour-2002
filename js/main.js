@@ -7,6 +7,7 @@ import { buildClutter } from './clutter.js';
 import { BRIDGES, GATE } from './horizon.js';
 import { OLD, OLD_STOPS, callOld, oldCarriage, oldNear, oldPad, oldPlan, oldShove, oldSpeed, oldStopNear } from './oldline.js';
 import { buildOldCar } from './oldcar.js';
+import { streak } from './trails.js';
 import { METRO, PARTY, STOPS, callMetro, metro, metroHere, carriage, nearestTrain, padNear, stopNear, trackPlan } from './train.js';
 import { buildPartyCar } from './partycar.js';
 import { createRace } from './race.js';
@@ -118,7 +119,7 @@ const pose = new Float32Array(12), poseT = new Float32Array(12), hero = new THRE
 const trail = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(trailN * 12), 3)); const a = new Float32Array(trailN * 4), ix = []; for (let i = 0; i < trailN; i++) for (let s = 0; s < 2; s++) { a[(i * 2 + s * trailN * 2)] = a[i * 2 + 1 + s * trailN * 2] = 1 - i / trailN; if (i < trailN - 1) { const b = i * 2 + s * trailN * 2; ix.push(b, b + 1, b + 3, b, b + 3, b + 2); } } g.setAttribute('a', new THREE.BufferAttribute(a, 1)); g.setIndex(ix); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { k: { value: 0 } }, vertexShader: 'attribute float a;varying float v;void main(){v=a;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float k;varying float v;void main(){gl_FragColor=vec4(mix(vec3(.05,.5,.9),vec3(.75,1.,1.),v)*v*v*k,1.);}' })); m.frustumCulled = false; m.renderOrder = 6; return { m, pts: [[], []] }; })();
 
 /* ---------- state ---------- */
-const snd = new Sound(); let city, clubs, W, t = 0, mode = 'title', first = store.get("firstPerson", false), station = 'auto', club = null, danceOn = false, soundOK = false;
+const snd = new Sound(); let city, clubs, W, t = 0, now2002 = 0, mode = 'title', first = store.get("firstPerson", false), station = 'auto', club = null, danceOn = false, soundOK = false;
 const pl = { p: v3(-34, .15, 40), v: v3(), yaw: -.62, pitch: .06, face: 2.5, fly: false, ground: true, walk: 0, lean: 0, roll: 0, jumpT: 0, tilt: 0 }; const keys = {}, stick = { x: 0, y: 0 }, camP = v3(0, 4, 70); let cd = 4.6, bump = 0;
 const PLACES = [{ n: 'Halo Plaza', d: 'Chrome, screens and the tower', c: '#7fe8ff', p: [-34, .15, 40], y: -.62 }, { n: 'Glass Garden', d: 'Blue pillars to hop across', c: '#3f8cff', p: [-P, .15, -50], y: 0 }, { n: 'The pier and the wheel', d: 'South shore', c: '#ffffff', p: [-168, .15, 306], y: Math.PI }, { n: 'Blue Hour Park', d: 'Trees, benches and a quiet night view', c: '#698fff', p: [-252, .15, -219], y: 0 }, { n: 'The Warren', d: 'Walled city: alleys, stairs and roofs. No cars', c: '#ff5f7a', p: [-294 - 26, .15, 132], y: Math.PI }, { n: 'Top of the Halo', d: '158 metres up', c: '#ffd21a', p: [0, 158.3, 11], y: Math.PI }];
 
@@ -128,7 +129,7 @@ const turn = (dx, dy) => { pl.yaw -= dx * .0023 * sens; pl.pitch = clamp(pl.pitc
 canvas.addEventListener('pointerdown', e => { if (isIdle(mode)) return setMode('play'); if (mode !== 'play') return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.focus(); if (e.pointerType === 'mouse' && !locked()) { try { canvas.requestPointerLock()?.catch?.(() => { }); } catch { } } try { canvas.setPointerCapture(e.pointerId); } catch { } });
 canvas.addEventListener('pointermove', e => { if (mode !== 'play') return; if (locked()) turn(clamp(e.movementX, -160, 160), clamp(e.movementY, -160, 160)); else if (drag?.id === e.pointerId) { const k = e.pointerType === 'mouse' ? 1.6 : 2.6; turn((e.clientX - drag.x) * k, (e.clientY - drag.y) * k); drag.x = e.clientX; drag.y = e.clientY; } });
 for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => drag = null); canvas.addEventListener('wheel', e => { cd = clamp(cd + e.deltaY * .004, 2.4, 14); }, { passive: true });
-const act = { KeyU: startChannel, KeyJ: toggleRace, Space() { if (pl.fly || (ride && !pl.ground)) return; if (pl.ground) { pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else setFly(true); }, KeyF() { ride ? getOff() : setFly(!pl.fly); }, KeyV() { mode === 'drift' ? nextDrift() : setFirstPerson(!first); }, KeyE() { use(); }, KeyR() { tune(1); }, KeyQ() { tune(-1); }, BracketLeft() { skip(-1); }, BracketRight() { skip(1); }, Comma() { skip(-1); }, Period() { skip(1); }, KeyO() { setDisplay(!display); }, KeyL() { setEndless(!endless); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { nextSky(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyI() { setMode(mode === 'wheel' ? 'play' : 'wheel'); }, KeyP() { mode === 'drift' ? setMode('play') : startDrift(); } };
+const act = { KeyU: startChannel, KeyJ: toggleRace, Space() { if (sitting) return stand(); if (pl.fly || (ride && !pl.ground)) return; if (pl.ground) { pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else setFly(true); }, KeyF() { ride ? getOff() : setFly(!pl.fly); }, KeyV() { mode === 'drift' ? nextDrift() : setFirstPerson(!first); }, KeyZ() { sitting ? stand() : sit(); }, KeyX() { if (sitting) setTiming({ slow: 'normal', normal: 'fast', fast: 'slow' }[timing]); else hint(say3('Sit down first, then choose how fast time runs.', 'Sit down with Z first, then X changes how fast time runs.', 'Sit down first by pressing the right stick.'), 3); }, KeyE() { use(); }, KeyR() { tune(1); }, KeyQ() { tune(-1); }, BracketLeft() { skip(-1); }, BracketRight() { skip(1); }, Comma() { skip(-1); }, Period() { skip(1); }, KeyO() { setDisplay(!display); }, KeyL() { setEndless(!endless); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { nextSky(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyI() { setMode(mode === 'wheel' ? 'play' : 'wheel'); }, KeyP() { mode === 'drift' ? setMode('play') : startDrift(); } };
 addEventListener('keydown', e => { if (mode === 'title' || e.ctrlKey || e.metaKey || e.altKey) return; const open = document.querySelector('.sheet:not([hidden])'); if (open) { if (e.target === $('playlistLink') && e.code !== 'Escape') return; if (e.code === 'Escape' || (e.code === 'KeyM' && open.id === 'mapS') || (e.code === 'KeyH' && open.id === 'menuS')) { closeSheets(); } return; } if (mode === 'channel') {
     if (!e.repeat && ['KeyU','Escape'].includes(e.code)) setMode('play');
     else if (!e.repeat && e.code === 'Enter') channel.reset();
@@ -143,7 +144,34 @@ addEventListener('keydown', e => { if (mode === 'title' || e.ctrlKey || e.metaKe
   if (digit) { if (!e.repeat) pickStation(+digit[1]); return; }
   if (isIdle(mode) && !(mode === 'drift' && e.code === 'KeyV') && !['KeyI','KeyP','KeyT','KeyR','KeyQ','KeyN','KeyG','BracketLeft','BracketRight','Comma','Period'].includes(e.code)) { setMode('play'); return; } if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; if (/^(Space|Arrow)/.test(e.code)) e.preventDefault(); if (!e.repeat) act[e.code]?.(); keys[e.code] = true; });
 addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-function setFly(f) { if (!f && race.active) race.stop(); pl.fly = f; if (f) { pl.v.y = Math.max(pl.v.y, 3.5); pl.ground = false; tip('fly', say3('Flying. Look where you want to go and push the stick.', 'Flying. W goes where you look, Space rises, C sinks, Shift boosts, E dances.', `Flying. Push forward to go where you look. ${pad.face(0)} rises, left trigger sinks, right trigger boosts, ${pad.face(2)} dances.`)); } $('t-fly').classList.toggle('on', f); }
+/* Sitting down. While seated, time can run slow, normal or fast. Moving, jumping, dancing or travelling stands you up. */
+const PACE = { slow: .2, normal: 1, fast: 9 }, TIMING = { slow: 'Slow time', normal: 'Normal time', fast: 'Fast time' };
+let sitting = false, timing = 'normal', pace = 1, dangle = false;
+const streaking = () => streak.k > .1;
+function setTiming(id) {
+  timing = id;
+  for (const b of document.querySelectorAll('[data-time]')) b.setAttribute('aria-pressed', String(b.dataset.time === id));
+  hint(TIMING[id], 1.8);
+}
+function sit() {
+  if (mode !== 'play' || race.active || fadeFn || (!pl.ground && !pl.fly)) return;
+  closeSheets();
+  sitting = true; danceOn = false; pl.v.set(0, 0, 0);
+  // Legs hang down where the floor drops away in front: a roof edge, a platform, a bench.
+  const x = pl.p.x + Math.sin(pl.face) * .75, z = pl.p.z + Math.cos(pl.face) * .75;
+  dangle = pl.fly || W.floor(x, z, pl.p.y) < pl.p.y - .35;
+  setTiming('normal'); $('timePanel').hidden = false; $('sitButton').textContent = 'Stand up'; $('t-sit').textContent = 'Stand';
+  hint(say3('Choose how fast time runs above. Move to stand up.', 'X changes time: slow, normal or fast. Move to stand up.', 'Press the left stick to change time: slow, normal or fast. Move to stand up.'), 6);
+}
+function stand() {
+  if (!sitting) return;
+  sitting = false; timing = 'normal'; $('timePanel').hidden = true; $('sitButton').textContent = 'Sit down / Z'; $('t-sit').textContent = 'Sit';
+}
+$('sitButton').onclick = $('t-sit').onclick = () => sitting ? stand() : (closeSheets(), sit());
+$('standUp').onclick = stand;
+for (const b of document.querySelectorAll('[data-time]')) b.onclick = () => { setTiming(b.dataset.time); canvas.focus(); };
+function setFly(f) {
+  stand(); if (!f && race.active) race.stop(); pl.fly = f; if (f) { pl.v.y = Math.max(pl.v.y, 3.5); pl.ground = false; tip('fly', say3('Flying. Look where you want to go and push the stick.', 'Flying. W goes where you look, Space rises, C sinks, Shift boosts, E dances.', `Flying. Push forward to go where you look. ${pad.face(0)} rises, left trigger sinks, right trigger boosts, ${pad.face(2)} dances.`)); } $('t-fly').classList.toggle('on', f); }
 let basement, below = false;
 const inTunnels = () => mode === 'play' ? below : drifting('underground');
 function openBasement() {
@@ -152,6 +180,7 @@ function openBasement() {
   basement.club = {id:'sump', name:'SUMP / B1', env:basement.env, djSpot:v3(0,basement.y,-12)};
 }
 function changeLevel(down) {
+  stand();
   leaveTrain();
   if (down === below) return;
   if (down) openBasement();
@@ -177,18 +206,18 @@ const wagon = {}, turnBy = new THREE.Quaternion(), UP = v3(0, 1, 0);
 const tube = {}; // the B1 metro this frame
 // Pose of the carriage being ridden, on the city line or in the tunnel.
 function placeWagon() {
-  if (ride.old) { oldCarriage(t, ride.train, OLD.middle, wagon); if (wagon.under) wagon.y += B1; return; }
-  if (!ride.metro) return carriage(t, ride.train, PARTY, wagon);
-  wagon.x = metro(t, tube).x; wagon.y = B1 + METRO.y; wagon.z = METRO.z; wagon.a = Math.PI / 2;
+  if (ride.old) { oldCarriage(now2002, ride.train, OLD.middle, wagon); if (wagon.under) wagon.y += B1; return; }
+  if (!ride.metro) return carriage(now2002, ride.train, PARTY, wagon);
+  wagon.x = metro(now2002, tube).x; wagon.y = B1 + METRO.y; wagon.z = METRO.z; wagon.a = Math.PI / 2;
 }
 const atOld = () => { const p = pl.p; return ride ? null : oldPad(tmp.set(p.x, below ? p.y - B1 : p.y, p.z), below); };
 const atRunner = () => below && !ride && basement.atRunner(pl.p);
 let launch = false, endless = store.get('channelEndless', false);
 const atMetro = () => below && !ride && pl.p.y < B1 + 2.5 && Math.hypot(pl.p.x - METRO.px, pl.p.z - METRO.pz) < 3.2;
 function useMetro() {
-  if (metroHere(t)) return board(0, 0, true);
-  callMetro(t);
-  hint(`Next metro in ${Math.ceil(metro(t).wait)} seconds.`, 3);
+  if (metroHere(now2002)) return board(0, 0, true);
+  callMetro(now2002);
+  hint(`Next metro in ${Math.ceil(metro(now2002).wait)} seconds.`, 3);
 }
 function board(x = pl.p.x, z = pl.p.z, under = false) {
   if (race.active || fadeFn) return;
@@ -196,13 +225,14 @@ function board(x = pl.p.x, z = pl.p.z, under = false) {
   flash(() => {
     changeLevel(under);
     partyCar ||= buildPartyCar(scene);
-    ride = { train: under ? -1 : nearestTrain(t, x, z), metro: under, car: partyCar };
+    ride = { train: under ? -1 : nearestTrain(now2002, x, z), metro: under, car: partyCar };
     settle(-3.6);
     seen.delete('train'); tip('train', `Change the station and the carriage changes with it. ${say3('Fly', 'F', pad.face(3))} gets you off.`, 7);
   });
 }
 // Stand the player in the carriage that ride points to.
 function settle(z) {
+  stand();
   const { car } = ride;
   car.attach(below ? basement.scene : scene);
   placeWagon();
@@ -221,7 +251,7 @@ function boardOld(stop = oldStopNear(pl.p.x, pl.p.z, below, 1e9)) {
     changeLevel(below); // leaves any other train
     openBasement();
     oldCar ||= buildOldCar(scene);
-    ride = { train: callOld(t, stop), metro: false, old: true, car: oldCar };
+    ride = { train: callOld(now2002, stop), metro: false, old: true, car: oldCar };
     settle(-2.4);
     tip('old', `Rust Line. Next stop: ${nextOld(stop)}. ${say3('Fly', 'F', pad.face(3))} gets you off.`, 7);
   });
@@ -265,7 +295,7 @@ const trainLook = () => !ride?.old && partyCar.look(station === 'auto' ? station
 function climbOut() {
   if (!ride?.metro) return;
   const from = ride.a;
-  below = false; ride.metro = false; ride.train = nearestTrain(t, 252, 42);
+  below = false; ride.metro = false; ride.train = nearestTrain(now2002, 252, 42);
   scene.add(hero, trail.m); partyCar.attach(scene);
   $('basementButton').textContent = 'Explore underground';
   placeWagon();
@@ -284,6 +314,7 @@ function outOfCarriage() {
   cam.quaternion.premultiply(turnBy); hero.rotation.y += ride.a; pl.yaw += ride.a; pl.face += ride.a;
 }
 function use() {
+  stand();
   if (race.active || fadeFn) return;
   if (ride) { if (atDoor()) getOff(); else danceOn = !danceOn; return; }
   if (!below && padNear(pl.p)) return board();
@@ -581,14 +612,14 @@ let metroStopped = true;
 const rust = {};
 function oldSound() { // the Rust Line clatters above and below. Returns how loud it is here
   if (ride && mode === 'play') return 0;
-  const ear = mode === 'play' ? pl.p : cam.position; oldNear(t, inTunnels(), ear.x, inTunnels() ? ear.y - B1 : ear.y, ear.z, rust);
+  const ear = mode === 'play' ? pl.p : cam.position; oldNear(now2002, inTunnels(), ear.x, inTunnels() ? ear.y - B1 : ear.y, ear.z, rust);
   return rust.train < 0 ? 0 : .5 / (1 + (Math.max(0, rust.d - 5) / 20) ** 2);
 }
 function metroSound() {
-  const near = oldSound(), loudOld = () => { const v = oldSpeed(t, rust.train); snd.rail(near, v / 20, v > 1 && v < 12, clamp((rust.dx * Math.cos(pl.yaw) - rust.dz * Math.sin(pl.yaw)) / 30, -.8, .8)); };
-  if (ride?.old && mode === 'play') return snd.rail(.2, oldSpeed(t, ride.train) / 20);
+  const near = oldSound(), loudOld = () => { const v = oldSpeed(now2002, rust.train); snd.rail(near, v / 20, v > 1 && v < 12, clamp((rust.dx * Math.cos(pl.yaw) - rust.dz * Math.sin(pl.yaw)) / 30, -.8, .8)); };
+  if (ride?.old && mode === 'play') return snd.rail(.2, oldSpeed(now2002, ride.train) / 20);
   if (!inTunnels()) return near > .01 ? loudOld() : snd.rail(0);
-  metro(t, tube);
+  metro(now2002, tube);
   if (ride && mode === 'play') snd.rail(.1, tube.speed / 18);
   else {
     const ear = mode === 'play' ? pl.p : cam.position, dx = tube.x - 8 - ear.x, off = Math.hypot(Math.max(0, Math.abs(dx) - 31), ear.z - METRO.z);
@@ -650,7 +681,7 @@ const pad = createPad({
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, e => { if (e.isTrusted) pad.release(); }, true);
 const openSheet = () => document.querySelector('.sheet:not([hidden])');
 const say3 = (tap, key, button) => touch && !pad.using ? tap : pad.using ? button : key;
-const padPlay = { 0: 'Space', 1: 'KeyV', 2: 'KeyE', 3: 'KeyF', 5: 'KeyR', 8: 'KeyM', 9: 'KeyH', 12: 'KeyT', 13: 'KeyP', 14: 'BracketLeft', 15: 'BracketRight' };
+const padPlay = { 0: 'Space', 1: 'KeyV', 2: 'KeyE', 3: 'KeyF', 5: 'KeyR', 8: 'KeyM', 9: 'KeyH', 10: 'KeyX', 11: 'KeyZ', 12: 'KeyT', 13: 'KeyP', 14: 'BracketLeft', 15: 'BracketRight' };
 const padIdle = { 3: 'KeyV', 5: 'KeyR', 12: 'KeyT', 14: 'BracketLeft', 15: 'BracketRight' };
 // Runs every frame in every mode, so a controller also works on the title screen and in menus.
 function padInput(now) {
@@ -703,7 +734,7 @@ const tight = p => !below && !ride && p.y < 42 && inWarren(p);
 function move(dt) {
   const open = !!document.querySelector('.sheet:not([hidden])'), g = open || !pad.connected ? null : { x: pad.x, y: pad.y, up: pad.down(0), dn: pad.down(4) || pad.down(6), run: pad.down(7) }, K = c => !open && keys[c];
   if (g) turn(pad.lookX * 1020 * dt, pad.lookY * 780 * dt);
-  let ix = (K('KeyD') || K('ArrowRight') ? 1 : 0) - (K('KeyA') || K('ArrowLeft') ? 1 : 0) + stick.x + (g?.x || 0), iz = (K('KeyS') || K('ArrowDown') ? 1 : 0) - (K('KeyW') || K('ArrowUp') ? 1 : 0) + stick.y + (g?.y || 0); const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; } const run = K('ShiftLeft') || K('ShiftRight') || g?.run, moving = l > .1; if (moving && !pl.fly) danceOn = false;
+  let ix = (K('KeyD') || K('ArrowRight') ? 1 : 0) - (K('KeyA') || K('ArrowLeft') ? 1 : 0) + stick.x + (g?.x || 0), iz = (K('KeyS') || K('ArrowDown') ? 1 : 0) - (K('KeyW') || K('ArrowUp') ? 1 : 0) + stick.y + (g?.y || 0); const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; } const run = K('ShiftLeft') || K('ShiftRight') || g?.run, moving = l > .1; if (moving && !pl.fly) danceOn = false; if (sitting && (moving || K('Space') || K('KeyC') || g?.up || g?.dn)) stand();
   const sy = Math.sin(pl.yaw), cy = Math.cos(pl.yaw); rgt.set(cy, 0, -sy); const p = pl.p, v = pl.v;
   if (pl.fly) { const cp = Math.cos(pl.pitch); fwd.set(-sy * cp, Math.sin(pl.pitch), -cy * cp); const s = tight(p) ? (run ? 23 : 10) : run ? 62 : club ? 7 : 21; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s * .7); if (K('Space') || g?.up) want.y += s * .55; if (K('KeyC') || K('ControlLeft') || g?.dn) want.y -= s * .55; v.lerp(want, 1 - Math.exp(-dt * (moving ? 2.3 : 1.5))); }
   else { fwd.set(-sy, 0, -cy); const s = run ? 11 : 4.6, vy = v.y; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s); v.lerp(want, 1 - Math.exp(-dt * (pl.ground ? 12 : 3))); v.y = vy - 15 * dt; if (v.y < -34) v.y = -34; }
@@ -712,7 +743,8 @@ function move(dt) {
   if (!below && !pl.fly && p.y < -.6) { setFly(true); p.y = -1.1; } if (!below) edge(p); else if (!ride) tunnelLoop(p); if (p.y > 330) { p.y = 330; v.y = Math.min(0, v.y); }
   // pose
   const hs = Math.hypot(v.x, v.z), sp = v.length(); let dF = pl.face; if (hs > .6) dF = Math.atan2(v.x, v.z); else if (danceOn && club?.djSpot) dF = Math.atan2(club.djSpot.x - p.x, club.djSpot.z - p.z); let da = ((dF - pl.face + Math.PI) % 6.28318 + 6.28318) % 6.28318 - Math.PI; pl.face += da * Math.min(1, dt * 9); pl.walk += hs * dt * (hs > 7 ? 1.75 : 2.9); const q = poseT; let spin = 0; q.fill(0); q[1] = .12; q[4] = -.12; const wv = pl.walk;
-  if (pl.fly && danceOn) spin = dancePose(q, true);
+  if (sitting) { q[0] = q[3] = dangle ? -.35 : .55; q[1] = .28; q[4] = -.28; q[2] = q[5] = dangle ? -.35 : -.05; const swing = dangle ? Math.sin(t * 1.4) * .12 : 0; q[6] = q[8] = dangle ? -1.5 : -2; q[7] = (dangle ? 1.45 : 1.3) + swing; q[9] = (dangle ? 1.45 : 1.45) - swing; q[10] = pl.fly ? -.3 : -.74; q[11] = dangle ? .02 : -.14; }
+  else if (pl.fly && danceOn) spin = dancePose(q, true);
   else if (pl.fly) { const k = clamp(sp / 24, 0, 1), fl = Math.sin(t * 1.6) * .1; q[0] = lerp(-.25 + fl, .32, k); q[1] = lerp(.7, .26, k) + fl; q[2] = -.2; q[3] = lerp(-.25 - fl, sp > 40 ? -2.95 : .32, k); q[4] = lerp(-.7, -.26, k) - fl; q[5] = -.2; q[6] = lerp(-.35 + fl, .06, k); q[7] = lerp(.7, .12, k); q[8] = lerp(-.05 - fl, .1, k); q[9] = lerp(.35, .3, k); }
   else if (!pl.ground) { q[0] = -.8; q[1] = .7; q[3] = -.8; q[4] = -.7; q[2] = q[5] = -.5; q[6] = -.6; q[7] = 1; q[8] = .15; q[9] = .5; }
   else if (hs > .5) { const a = hs > 7 ? .95 : .58, s = Math.sin(wv), c = Math.cos(wv); /* positive hip angles swing back; each knee bends as its leg comes forward */ q[6] = -s * a; q[8] = s * a; q[7] = Math.max(0, c) * a * 1.5 + .05; q[9] = Math.max(0, -c) * a * 1.5 + .05; q[0] = s * a * .9; q[3] = -s * a * .9; q[2] = q[5] = hs > 7 ? -1.5 : -.35; q[10] = Math.abs(c) * .05 - .03; q[11] = hs > 7 ? .22 : .05; }
@@ -754,7 +786,7 @@ function tunnelLoop(p) {
 }
 function camera(dt) {
   const p = pl.p, sp = pl.v.length(), cp = Math.cos(pl.pitch), hx = -Math.sin(pl.yaw) * cp, hy = Math.sin(pl.pitch), hz = -Math.cos(pl.yaw) * cp; const fov = 62 + (pl.fly ? clamp(sp / 62, 0, 1) * (calm ? 6 : 22) : 0) + (cam.aspect < .8 ? 10 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix(); }
-  tgt.set(p.x, p.y + (pl.fly ? 1.25 : 1.6), p.z); heroVis = !first; if (first) { cam.position.copy(tgt); if (danceOn) cam.position.y += pose[10]; } else { const D = Math.min(cd, (club && !club.roof) || tight(p) ? 4.2 : 99) + (pl.fly ? clamp(sp / 62, 0, 1) * 3.5 : 0); off.set(-hx, -hy + .1, -hz).normalize(); const sx = Math.cos(pl.yaw) * .5, sz = -Math.sin(pl.yaw) * .5; let d = .5; for (; d < D; d += .18) { const x = tgt.x + off.x * d + sx * d / D, y = tgt.y + off.y * d, z = tgt.z + off.z * d + sz * d / D; if (W.solid(x, y, z) || y < W.base(x, z) + .22) break; } d = Math.max(.6, d - .25); camera.d = camSnap || d < camera.d ? d : lerp(camera.d, d, Math.min(1, dt * 4)); d = camera.d; tmp.set(tgt.x + off.x * d + sx * d / D, tgt.y + off.y * d, tgt.z + off.z * d + sz * d / D); if (camSnap) camP.copy(tmp); else camP.lerp(tmp, 1 - Math.exp(-dt * 26)); cam.position.copy(camP); if (d < 1.1) heroVis = false; } camSnap = false;
+  camera.h = lerp(camera.h ?? 1.6, sitting ? (pl.fly ? 1.25 : .95) : pl.fly ? 1.25 : 1.6, sitting || camera.low ? Math.min(1, dt * 5) : 1); camera.low = sitting || (camera.low && Math.abs(camera.h - (pl.fly ? 1.25 : 1.6)) > .02); tgt.set(p.x, p.y + camera.h, p.z); heroVis = !first; if (first) { cam.position.copy(tgt); if (danceOn) cam.position.y += pose[10]; } else { const D = Math.min(cd, (club && !club.roof) || tight(p) ? 4.2 : 99) + (pl.fly ? clamp(sp / 62, 0, 1) * 3.5 : 0); off.set(-hx, -hy + .1, -hz).normalize(); const sx = Math.cos(pl.yaw) * .5, sz = -Math.sin(pl.yaw) * .5; let d = .5; for (; d < D; d += .18) { const x = tgt.x + off.x * d + sx * d / D, y = tgt.y + off.y * d, z = tgt.z + off.z * d + sz * d / D; if (W.solid(x, y, z) || y < W.base(x, z) + .22) break; } d = Math.max(.6, d - .25); camera.d = camSnap || d < camera.d ? d : lerp(camera.d, d, Math.min(1, dt * 4)); d = camera.d; tmp.set(tgt.x + off.x * d + sx * d / D, tgt.y + off.y * d, tgt.z + off.z * d + sz * d / D); if (camSnap) camP.copy(tmp); else camP.lerp(tmp, 1 - Math.exp(-dt * 26)); cam.position.copy(camP); if (d < 1.1) heroVis = false; } camSnap = false;
   tmp.set(cam.position.x + hx, cam.position.y + hy, cam.position.z + hz); cam.up.set(0, 1, 0); cam.lookAt(tmp); if (!calm) cam.rotateZ(-pl.roll * .16);
 }
 camera.d = 4; let driftT = .055; const path = [[-42, 34, 140, 0, 60, 0], [-42, 10, 62, -4, 20, -10], [-14, 7, 42, 4, 24, -10], [38, 8, 34, 10, 30, -60], [42, 9, -30, 0, 20, -150], [38, 24, -108, 0, 16, -168], [-20, 27, -126, -10, 16, -168], [-42, 22, -112, -70, 10, -84], [-42, 9, -50, -84, 12, -84], [-42, 8, 26, -66, 8, 84], [-42, 30, 100, -90, 40, 84], [-42, 112, 190, -168, 60, 344], [-110, 130, 262, -100, 50, 200], [0, 150, 275, 0, 70, 0], [-30, 100, 210, 0, 70, 0]];
@@ -853,7 +885,7 @@ for (const button of document.querySelectorAll('[data-steer]')) {
 }
 let cabin = 0;
 function wheelView() {
-  city.wheelRide.position(t, cabin, cam.position);
+  city.wheelRide.position(now2002, cabin, cam.position);
   cam.position.z -= 2.05; // Just outside the city-facing glass.
   cam.position.y += .35;
   if (cam.fov !== 65) { cam.fov = 65; cam.updateProjectionMatrix(); }
@@ -863,7 +895,7 @@ function wheelView() {
 }
 function isIdle(m) { return m === 'drift' || m === 'wheel'; }
 function setMode(m) {
-  if (m !== 'play') race.stop();
+  if (m !== 'play') { race.stop(); stand(); }
   const was = mode;
   if (was === 'drift' && m !== 'drift') restoreSky();
   $('channelHud').hidden = m !== 'channel';
@@ -880,7 +912,7 @@ function setMode(m) {
     if (!isIdle(was)) pl.keep = pl.yaw;
     pl.v.set(0, 0, 0);
     if (m === 'wheel') {
-      cabin = city.wheelRide.board(t);
+      cabin = city.wheelRide.board(now2002);
       wheelStart = snd.c?.currentTime || 0;
       shift.wheel = 0;
     }
@@ -908,11 +940,16 @@ function step(dt) {
     }
     return;
   }
-  t += dt; G.uTime.value = t; applySky(Math.min(1, dt * 1.4)); rain.material.uniforms.a.value = rainV; if (mode === 'play') {
+  // Slow time slows everything you see. Fast time only speeds up the city, never the lights that flicker or turn.
+  if (sitting && (mode !== 'play' || race.active)) stand();
+  pace += (PACE[sitting ? timing : 'normal'] - pace) * (1 - Math.exp(-dt * 2.6));
+  streak.k += (clamp((pace - 1.6) / (PACE.fast * .75), 0, 1) - streak.k) * (1 - Math.exp(-dt * 6)); if (streak.k < .004) streak.k = 0; streak.soft = calm ? 1 : 0;
+  now2002 += dt * pace; G.uWorld.value = now2002;
+  t += dt * Math.min(1, pace); G.uTime.value = t; applySky(Math.min(1, dt * 1.4)); rain.material.uniforms.a.value = rainV; if (mode === 'play') {
     const held = race.active && !!document.querySelector('.sheet:not([hidden])'); // menu or map pauses the race
     if (ride) intoCarriage();
     if (!race.waiting && !held) move(dt);
-    if (!ride) { const y = below ? B1 : 0; pl.p.y -= y; if (oldShove(t, pl.p, below)) W.push(pl.p, .36, 1.75); pl.p.y += y; }
+    if (!ride) { const y = below ? B1 : 0; pl.p.y -= y; if (!streaking() && oldShove(now2002, pl.p, below)) W.push(pl.p, .36, 1.75); pl.p.y += y; }
     if (race.active && !held) race.update(dt);
     camera(dt); if (ride) { outOfCarriage(); ride.club.name = ride.car.name(trainLook()); }
     club = ride ? ride.club : below ? (basement.inside(pl.p) ? basement.club : null) : CLUBS.find(c => c.inside(pl.p)) || (den?.inside(pl.p) ? den : null);
@@ -920,14 +957,14 @@ function step(dt) {
     const hatch = nearbyHatch(pl.p,below);
     const stop = !ride && !below && padNear(pl.p), door = atDoor(), tubeStop = atMetro(), old = atOld(), press = pad.using ? pad.face(2) : 'E';
     $('hatchAction').hidden = !(ride ? door : hatch || stop || old || tubeStop || atRunner()) || race.active;
-    if (door) $('hatchAction').textContent = press + ' / Get off'; else if (old) $('hatchAction').textContent = press + ' / Ride the Rust Line'; else if (tubeStop) $('hatchAction').textContent = press + (metroHere(t) ? ' / Ride the metro' : ` / Metro in ${Math.ceil(metro(t).wait)} s`); else if (stop) $('hatchAction').textContent = press + ' / Ride the train';
+    if (door) $('hatchAction').textContent = press + ' / Get off'; else if (old) $('hatchAction').textContent = press + ' / Ride the Rust Line'; else if (tubeStop) $('hatchAction').textContent = press + (metroHere(now2002) ? ' / Ride the metro' : ` / Metro in ${Math.ceil(metro(now2002).wait)} s`); else if (stop) $('hatchAction').textContent = press + ' / Ride the train';
     else if (atRunner()) { $('hatchAction').textContent = press + (endless ? ' / Endless sewer run' : ' / Sewer run'); tip('runner', say3('Tap the button to get in and start the sewer run. Endless is in the menu.', 'Press E to get in and start the sewer run. L switches endless on or off.', `Press ${pad.face(2)} to get in and start the sewer run. Endless is in the menu.`)); }
     else if (hatch) $('hatchAction').textContent = (pad.using ? pad.face(2) : 'E') + (below ? ' / Street' : ' / Underground');
     const l = CLUBS.find(c => c.lift).lift; if (l.some(q => pl.p.distanceTo(q) < 3.2)) tip('lift' + (t / 12 | 0), say3('Tap Dance to ride the lift', 'Press E to ride the lift', `Press ${pad.face(2)} to ride the lift`), 2.5); if (club && !ride) tip('in' + club.id, `${club.name}. ${say3('Tap Dance', 'Press E', 'Press ' + pad.face(2))} to dance.`, 4); } else { if (mode === 'wheel') wheelView(); else if (inTunnels()) driftTunnels(dt); else drift(dt); club = null; }
   const riding = ride && mode === 'play';
   if (inTunnels()) {
-    basement.update(t,snd.beat(activeTrack('sump')),calm,cam.position,riding&&ride.metro,riding&&ride.old?ride.train:-1);
-    if (!riding && !calm && metro(t, tube).on) { // the tunnel shakes as it passes
+    basement.update(t,snd.beat(activeTrack('sump')),calm,cam.position,riding&&ride.metro,riding&&ride.old?ride.train:-1,now2002);
+    if (!riding && !calm && !streaking() && metro(now2002, tube).on) { // the tunnel shakes as it passes
       const shake = .035 * tube.speed / 18 * Math.exp(-(Math.max(0, Math.abs(tube.x - 8 - cam.position.x) - 31) ** 2 + (cam.position.z - METRO.z) ** 2) / 500);
       cam.position.y += Math.sin(t * 47) * shake; cam.position.x += Math.sin(t * 39) * shake * .6;
     }
@@ -937,7 +974,7 @@ function step(dt) {
   if (fadeFn) { fadeT -= 0; uFin.fade.value = Math.max(0, uFin.fade.value - dt * 6); if (uFin.fade.value <= 0) { fadeFn(); fadeFn = null; } } else uFin.fade.value = Math.min(1, uFin.fade.value + dt * 1.8);
   const bt = snd.beat(activeTrack('city')); G.uBeat.value = bt % 4096;
   if (!inTunnels()) {
-    city.update(t, dt, mode === 'play' ? pl.p : cam.position, cam.position, riding && ride && !ride.old ? ride.train : -1, riding && ride?.old ? ride.train : -1);
+    city.update(now2002, dt * pace, mode === 'play' ? pl.p : cam.position, cam.position, riding && ride && !ride.old ? ride.train : -1, riding && ride?.old ? ride.train : -1);
     warren.update(dt, cam.position);
     clutter.update(cam.position);
     den?.update(t, snd.beat(activeTrack('den')), snd.section(activeTrack('den')), calm, cam.position);
@@ -962,6 +999,6 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
   say('Raising towers'); await wait(); await wait(); applySky(1); city = buildCity(scene); W = city.world; warren = buildWarren(scene, city); den = warren.den && buildDen(scene, city, warren.den); listPlaces(); clutter = buildClutter(scene, city, [...shafts, ...STOPS.map(s => [s.px, s.pz]), ...OLD_STOPS.filter(s => !s.under).map(s => [s.px, s.pz])], warren.wallMat); streetHatches(scene); for (const s of STOPS) hatchRing(scene, s.px, .15, s.pz, true, 'TRAIN / ' + s.name.replace(' station', '').toUpperCase(), '#c9f02e'); for (const s of OLD_STOPS) if (!s.under) hatchRing(scene, s.px, .15, s.pz, true, 'RUST LINE / ' + s.name.replace('The ', '').toUpperCase(), '#ff9a3a'); $('hatchAction').onclick = use; say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose); heroMesh = new THREE.Mesh(bodyGeo(true), matOut); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
   baseMap(); const enter = snds => { if (snds) startSound(); $('title').classList.add('gone'); setTimeout(() => $('title').hidden = true, 800); uFin.fade.value = 0; setMode('play'); canvas.focus(); hint(say3('Stick to move, drag to look, Fly to take off.', 'W A S D to move, mouse to look, F to fly. Switch Day / Night any time. Follow the music to MOTION.', `Left stick to move, right stick to look, ${pad.face(3)} to fly. ${pad.face(4)} opens the menu and controls.`), 8); };
   step(.016); say('Switching on the lights'); await wait(); render(); say(''); $('enter').textContent = 'Enter the city'; $('enter').disabled = false; $('silent').hidden = false; $('enter').onclick = () => enter(true); $('silent').onclick = () => enter(false);
-  window.__city = { get warren() { return warren; }, get den() { return den; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get t() { return t; }, set t(v) { t = v; }, boardOld, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
+  window.__city = { get warren() { return warren; }, get den() { return den; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
   requestAnimationFrame(loop);
 })().catch(e => { console.error(e); $('load').textContent = 'Something failed while building the city: ' + e.message; });
