@@ -1,5 +1,6 @@
 // The Rust Line: the old elevated railway. It climbs out of the ground on the east shore, follows the edge of the
-// island past both bridges to the Warren, dives beside the walled city and crosses under everything through B1.
+// island past both bridges, runs straight through the sixth floor of the Warren, curls back along the shore into the ground
+// and crosses under everything through B1.
 import * as THREE from 'three';
 import { GB, mat, rgb, rng, v3 } from './core.js';
 import { boxes } from './horizon.js';
@@ -8,12 +9,13 @@ import { railLanes, railTrail, timetable, track } from './train.js';
 import { Trails, blurred } from './trails.js';
 
 const X = 384.5, Z = 300.5, LANE = 127.6, HIDE = 345; // the shore viaduct, the B1 track and how far out of sight B1 trains start
-const BOX = 28, UP = 196, DOWN = 296; // length of the two portals and where each closed end is
+const BOX = 28, UP = 196, DOWN = 140; // length of the two portals and where each closed end is
+export const INSIDE = { x: -296, z0: 140, z1: 280, stop: 176 }; // the way through the Warren, north to south
 const CARS = 3, GAP = 14.2, SPEED = 20, PUSH = 2, DWELL = 9, TRAINS = 3, MIDDLE = 1;
-const W = 3.8, L = 13.4, H = 3.3;
-const HIGH = 7.6, LOW = 4.6, GROUND = .75; // floor heights: along the shore, under the bridges and at the portals
+const W = 3.8, L = 13.4, ROOF = 2.98;
+const HIGH = 7.6, LOW = 4.6, GROUND = .75, TOP = 18.65, MID = 14.15; // floor heights: along the shore, under the bridges, at the portals, inside the Warren and where it leaves
 
-const line = track([[X, UP], [X, -Z, 20], [-X, -Z, 20], [-X, DOWN]]), SURFACE = line.length - 1, LENGTH = SURFACE + 2 * HIDE;
+const line = track([[X, UP], [X, -Z, 20], [-X, -Z, 20], [-X, 126, 20], [INSIDE.x, 126, 14], [INSIDE.x, Z, 20], [-X, Z, 20], [-X, DOWN]]), SURFACE = line.length - 1, LENGTH = SURFACE + 2 * HIDE;
 const at = (x, z) => line.reduce((best, q, i) => Math.hypot(q[0] - x, q[1] - z) < Math.hypot(line[best][0] - x, line[best][1] - z) ? i : best, 0);
 export const oldPlan = line.filter((_, i) => i % 4 === 0 || i === SURFACE);
 
@@ -21,12 +23,12 @@ export const oldPlan = line.filter((_, i) => i % 4 === 0 || i === SURFACE);
 export const OLD_STOPS = [
   { name: 'East Shore', x: X, z: -100, px: X, pz: -97 },
   { name: 'North Quay', x: 0, z: -Z, px: 5, pz: -Z },
-  { name: 'The Warren', x: -X, z: 194, px: -379.4, pz: 197 },
+  { name: 'The Warren', x: INSIDE.x, z: INSIDE.stop, px: -290.6, pz: 178, py: TOP - .1 },
   { name: 'B1', x: 0, z: LANE, px: 0, pz: 122.6, under: true }
 ];
 for (const p of OLD_STOPS) p.s = p.under ? SURFACE + HIDE : at(p.x, p.z);
 
-const heights = [[0, GROUND], [BOX + 2, GROUND], [UP - 100, LOW], [UP - 15, LOW], [UP + 35, HIGH], [at(-X, -190), HIGH], [at(-X, -140), LOW], [at(-X, 217), LOW], [at(-X, DOWN - BOX - 2), GROUND], [SURFACE, GROUND]];
+const heights = [[0, GROUND], [BOX + 2, GROUND], [UP - 100, LOW], [UP - 15, LOW], [UP + 35, HIGH], [at(-X, -190), HIGH], [at(-X, -140), LOW], [at(-X, -100), LOW], [at(-X, 100), TOP], [at(INSIDE.x, 229), TOP], [at(INSIDE.x, 279), MID], [at(-X, 279), MID], [at(-X, DOWN + BOX + 2), GROUND], [SURFACE, GROUND]];
 function floorAt(s) {
   for (let i = 1; i < heights.length; i++) if (s <= heights[i][0]) {
     const [a, y] = heights[i - 1], [b, w] = heights[i];
@@ -75,14 +77,14 @@ export function callOld(t, stop) {
   shift += wait;
   return train;
 }
-export const oldPad = (p, under) => OLD_STOPS.find(q => !!q.under === under && Math.abs(p.y) < 3 && Math.hypot(q.px - p.x, q.pz - p.z) < 3.2);
+export const oldPad = (p, under) => OLD_STOPS.find(q => !!q.under === under && Math.abs(p.y - (q.py || 0)) < 3 && Math.hypot(q.px - p.x, q.pz - p.z) < 3.2);
 export const oldStopNear = (x, z, under, r) => OLD_STOPS.filter(q => !!q.under === under).map(q => [Math.hypot(q.x - x, q.z - z), q]).filter(q => q[0] < r).sort((a, b) => a[0] - b[0])[0]?.[1];
 // A train pushes anyone on the track aside. In B1 that is always away from the wall. p.y counts like the carriage's.
 export function oldShove(t, p, under) {
   let hit = false;
   for (let i = 0; i < TRAINS; i++) for (let k = 0; k < CARS; k++) {
     oldCarriage(t, i, k, last);
-    if (last.under !== under || p.y > last.y + H || p.y + 1.75 < last.y - .4) continue;
+    if (last.under !== under || p.y > last.y + ROOF - .3 || p.y + 1.75 < last.y - .4) continue;
     const dx = p.x - last.x, dz = p.z - last.z, s = Math.sin(last.a), c = Math.cos(last.a), ahead = dx * s + dz * c, side = dx * c - dz * s, half = W / 2 + .4;
     if (Math.abs(ahead) > L / 2 + .4 || Math.abs(side) > half) continue;
     const to = (under ? 1 : Math.sign(side) || 1) * half - side;
@@ -145,7 +147,7 @@ export function oldShell() {
     for (const q of [1, -1]) g.box(q * .95, -.62, s * 4.4, .3, .55, 2.5, soot, 0, o);
   }
   g.quad(v3(-W / 2, y1, E), v3(W / 2, y1, E), v3(W / 2, y1, -E), v3(-W / 2, y1, -E), v3(0, 1, 0), [[.03, 0], [.03, 0], [.03, 0], [.03, 0]], tin);
-  g.box(0, y1, 0, W - .7, .28, L - .5, tin, 0, o); for (const z of [-4, 0, 4]) g.box(0, y1 + .28, z, 1.5, .3, 1.8, soot, 0, o);
+  g.box(0, y1, 0, W - .7, .28, L - .5, tin, 0, o); for (const z of [-4, 0, 4]) g.box(0, y1 + .28, z, 1.5, .06, 1.8, soot, 0, o);
   g.box(0, -.35, 0, W - .5, .3, L - .3, soot, 0, o);
   return g;
 }
@@ -160,14 +162,15 @@ export function placeOld(mesh, t, under, riding = -1) {
   }
   mesh.instanceMatrix.needsUpdate = true;
 }
-export const OLD = { cars: TRAINS * CARS, lane: LANE, half: L / 2, middle: MIDDLE, trains: TRAINS, perTrain: CARS };
+export const OLD = { roof: ROOF, wide: W / 2, cars: TRAINS * CARS, lane: LANE, half: L / 2, middle: MIDDLE, trains: TRAINS, perTrain: CARS };
 
 /* ---------- the viaduct ---------- */
 export function buildOldLine(scene, world, glow, light) {
   const list = [], PLAIN = 1, LIGHT = 2, RUST = 4, r = rng(1961), iron = rgb('#5a4336'), dark = rgb('#33291f'), wood = rgb('#4a3d30'), rail = rgb('#8a7768'), conc = rgb('#76736a'), black = [.004, .004, .004], amber = rgb('#ff9a3a'), red = rgb('#ff3a20');
   const add = (p, s, c, kind = RUST, turn = [0, 0, 0]) => list.push({ p, s, c, kind, r: turn });
-  const nearPad = (x, z) => OLD_STOPS.some(q => !q.under && Math.hypot(q.px - x, q.pz - z) < 4.5);
-  const clear = (x, z) => ![42, -126].some(b => Math.abs(z - b) < 7.5) && !nearPad(x, z); // no legs in the bridge ramps or on the rings
+  const nearPad = (x, z) => OLD_STOPS.some(q => !q.under && !q.py && Math.hypot(q.px - x, q.pz - z) < 4.5);
+  const clear = (x, z) => ![42, -126].some(b => Math.abs(z - b) < 7.5) && !nearPad(x, z) && !within(x, z); // no legs in the bridge ramps, on the rings or in the Warren
+  const within = (x, z) => Math.abs(x - INSIDE.x) < 9 && z > INSIDE.z0 - 3 && z < INSIDE.z1 + 3;
 
   for (let s = 0; s < SURFACE; s += 3) {
     const e = Math.min(SURFACE, s + 3), [ax, az] = point(s), [bx, bz] = point(e), len = Math.hypot(bx - ax, bz - az), x = (ax + bx) / 2, z = (az + bz) / 2, a = Math.atan2(bx - ax, bz - az), y0 = floorAt(s), y1 = floorAt(e), y = (y0 + y1) / 2 - .4;
@@ -188,34 +191,46 @@ export function buildOldLine(scene, world, glow, light) {
       const up = Math.max(1, h - 2.9), tilt = Math.atan2(up, 3.4); // braces stay above head height
       for (const k of [-1, 1]) add([x, h - .5 - up / 2, z], [Math.hypot(up, 3.4), .14, .1], dark, RUST, [0, a, k * tilt]);
     }
-    if (s % 48 === 24 && y > 2.4) { const lit = r() < .62; add([x, y - 1.3, z], [.3, .14, 1.1], lit ? amber : dark, lit ? LIGHT : RUST, [0, a, 0]); if (lit) { light(x, z, 9, '#ff8a3a', .5); glow.push([x, y - 1.5, z, '#ff9a4a', 1.5]); } }
+    if (s % 48 === 24 && y > 2.4 && !within(x, z)) { const lit = r() < .62; add([x, y - 1.3, z], [.3, .14, 1.1], lit ? amber : dark, lit ? LIGHT : RUST, [0, a, 0]); if (lit) { light(x, z, 9, '#ff8a3a', .5); glow.push([x, y - 1.5, z, '#ff9a4a', 1.5]); } }
   }
 
   /* portals: concrete boxes with the dark inside */
-  for (const [x, front, end, rising] of [[X, UP - BOX, UP, true], [-X, DOWN - BOX, DOWN, false]]) {
-    const z = (front + end) / 2;
+  for (const [x, front, end, rising] of [[X, UP - BOX, UP, true], [-X, DOWN + BOX, DOWN, false]]) {
+    const z = (front + end) / 2, g = Math.sign(end - front);
     for (const s of [-1, 1]) { add([x + s * 2.65, 2.6, z], [.4, 5.4, BOX], conc); add([x + s * 2.42, 2.6, z], [.06, 5.2, BOX - .4], black, PLAIN); }
     add([x, 5.25, z], [5.9, .5, BOX + .4], conc); add([x, 4.96, z], [4.9, .06, BOX - .4], black, PLAIN);
-    add([x, 2.6, end - .2], [5.7, 5.4, .4], conc); add([x, 2.5, front + 7], [4.8, 5, .1], black, PLAIN); add([x, .12, z], [4.8, .1, BOX - .4], black, PLAIN);
-    add([x, 5.9, front + .3], [6.3, 1, .7], conc);
-    for (const s of [-1, 1]) { add([x + s * 2.1, 5.9, front - .1], [.4, .4, .1], s > 0 === rising ? amber : red, LIGHT); for (let i = 0; i < 4; i++) add([x + s * 2.88, 1.2, front + 4 + i * 6.6], [.16, 2.6, .7], dark); }
-    world.box(x, z, 5.7, BOX, -1, 5.5); world.box(x, front + .3, 6.3, .7, 5.4, 6.4);
-    glow.push([x, 5.9, front - .3, '#ff5a2a', 3, 1]); light(x, front - 3, 10, '#ff6a30', .6);
+    add([x, 2.6, end - g * .2], [5.7, 5.4, .4], conc); add([x, 2.5, front + g * 7], [4.8, 5, .1], black, PLAIN); add([x, .12, z], [4.8, .1, BOX - .4], black, PLAIN);
+    add([x, 5.9, front + g * .3], [6.3, 1, .7], conc);
+    for (const s of [-1, 1]) { add([x + s * 2.1, 5.9, front - g * .1], [.4, .4, .1], s > 0 === rising ? amber : red, LIGHT); for (let i = 0; i < 4; i++) add([x + s * 2.88, 1.2, front + g * (4 + i * 6.6)], [.16, 2.6, .7], dark); }
+    world.box(x, z, 5.7, BOX, -1, 5.5); world.box(x, front + g * .3, 6.3, .7, 5.4, 6.4);
+    glow.push([x, 5.9, front - g * .3, '#ff5a2a', 3, 1]); light(x, front - g * 3, 10, '#ff6a30', .6);
   }
 
   /* stations: a plank platform on the sea side with half a roof */
   const w = 30, d = 2.7;
-  for (const { x, z, s } of OLD_STOPS.filter(q => !q.under)) {
+  for (const { x, z, s } of OLD_STOPS.filter(q => !q.under && !q.py)) {
     const ew = Math.abs(z) > 299, sx = ew ? 0 : Math.sign(x), sz = ew ? Math.sign(z) : 0, y = floorAt(s) - .1;
     const put = (go, out, up, l, h, t, c, kind = RUST) => add(ew ? [x + go, y + up, z + sz * out] : [x + sx * out, y + up, z + go], ew ? [l, h, t] : [t, h, l], c, kind);
     put(0, 3.55, -.15, w, .3, d, wood); put(0, 2.28, .02, w, .05, .14, amber, LIGHT); put(0, 4.85, .9, w, 1.5, .08, iron);
     for (let i = -2; i <= 2; i++) { const foot = y + 5; put(i * 7, 4.6, 2.9 - (foot + 2.9) / 2 + .1, .3, foot + 2.9, .3, dark); }
     put(-4, 3.7, 3, 21, .14, 2.7, iron); put(-4, 3.7, 2.8, 19, .08, .16, rgb('#b8c890'), LIGHT);
     put(9, 4.3, .35, 2.4, .12, .6, wood); put(9, 4.3, 0, 2, .35, .1, dark);
+    ew ? world.seat(x + 9, y + .47, z + sz * 4.3, sz > 0 ? Math.PI : 0, .9) : world.seat(x + sx * 4.3, y + .47, z + 9, -sx * Math.PI / 2, .9);
     ew ? world.box(x, z + sz * 3.55, w, d, y - .3, y) : world.box(x + sx * 3.55, z, d, w, y - .3, y);
     ew ? world.box(x, z + sz * 4.85, w, .1, y, y + 1.7) : world.box(x + sx * 4.85, z, .1, w, y, y + 1.7);
+    ew ? world.box(x - 4, z + sz * 3, 21, 2.7, y + 3.63, y + 3.77) : world.box(x + sx * 3, z - 4, 2.7, 21, y + 3.63, y + 3.77); // the roof over it
     light(x, z, 16, '#ff9a4a', .8); glow.push([x + sx * 3.6, y + 2.6, z + sz * 3.6, '#ffb060', 5]);
   }
+  /* the station inside the Warren: a wide platform between the flats, level with the walkways */
+  { const { x, stop } = INSIDE, y = TOP - .1, x0 = x + 2.2, x1 = -288, mid = (x0 + x1) / 2, wide = x1 - x0, tile = rgb('#8f9a86'), pale = rgb('#c9d0ae');
+    add([mid, y - .2, stop], [wide, .4, 32], conc); add([x0 + .15, y + .02, stop], [.3, .05, 32], amber, LIGHT); world.box(mid, stop, wide, 32, y - .4, y);
+    for (let i = -3; i <= 3; i++) { const z = stop + i * 5; if (i !== -1) { add([x1 - .9, y + 2.75, z], [.4, 5.5, .4], tile); world.box(x1 - .9, z, .4, .4, y, y + 5.5); } add([mid, y + 4.2, z], [1.8, .08, .16], pale, LIGHT); }
+    for (const z of [stop - 11.5, stop + 7.5]) { add([x1 - 1, y + .42, z], [.55, .1, 2.4], wood); for (const k of [-1, 1]) add([x1 - 1, y + .18, z + k], [.4, .38, .1], dark); world.seat(x1 - 1, y + .47, z, -Math.PI / 2, .9); }
+    // concrete collars where the line breaks through a wall, with signal lamps
+    for (const [z, g, low] of [[INSIDE.z0, -1, 18.15], [196, 1, 18.15], [224, -1, 18.15], [INSIDE.z1, 1, 12.15]]) { const h = 24.15 - low;
+      for (const s of [-1, 1]) { add([x + s * 4.1, low + h / 2, z + g * .15], [.9, h + .6, .7], conc); add([x + s * 3.55, low + h - 1, z + g * .52], [.34, .34, .1], s > 0 ? amber : red, LIGHT); glow.push([x + s * 3.55, low + h - 1, z + g * .7, s > 0 ? '#ffb060' : '#ff3a20', 1.6]); }
+      add([x, 24.3, z + g * .15], [9.1, .8, .8], conc); }
+    light(x + 3, stop, 14, '#ffc080', .5); }
   scene.add(boxes(list));
 
   const cars = new THREE.InstancedMesh(oldShell().geo(), mat({ defs: ['MAP'], map: oldSkin() }), OLD.cars); cars.frustumCulled = false; scene.add(cars);

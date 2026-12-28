@@ -11,6 +11,8 @@ import { streak } from './trails.js';
 import { METRO, PARTY, STOPS, callMetro, metro, metroHere, carriage, nearestTrain, padNear, stopNear, trackPlan } from './train.js';
 import { buildPartyCar } from './partycar.js';
 import { createRace } from './race.js';
+import { RUNS, createRuns } from './runs.js';
+import { congaPose, createConga } from './jets.js';
 import { createPad } from './gamepad.js';
 import * as THREE from 'three';
 import { G, clamp, col, lerp, v3, glows } from './core.js';
@@ -121,15 +123,15 @@ const trail = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('pos
 /* ---------- state ---------- */
 const snd = new Sound(); let city, clubs, W, t = 0, now2002 = 0, mode = 'title', first = store.get("firstPerson", false), station = 'auto', club = null, danceOn = false, soundOK = false;
 const pl = { p: v3(-34, .15, 40), v: v3(), yaw: -.62, pitch: .06, face: 2.5, fly: false, ground: true, walk: 0, lean: 0, roll: 0, jumpT: 0, tilt: 0 }; const keys = {}, stick = { x: 0, y: 0 }, camP = v3(0, 4, 70); let cd = 4.6, bump = 0;
-const PLACES = [{ n: 'Halo Plaza', d: 'Chrome, screens and the tower', c: '#7fe8ff', p: [-34, .15, 40], y: -.62 }, { n: 'Glass Garden', d: 'Blue pillars to hop across', c: '#3f8cff', p: [-P, .15, -50], y: 0 }, { n: 'The pier and the wheel', d: 'South shore', c: '#ffffff', p: [-168, .15, 306], y: Math.PI }, { n: 'Blue Hour Park', d: 'Trees, benches and a quiet night view', c: '#698fff', p: [-252, .15, -219], y: 0 }, { n: 'The Warren', d: 'Walled city: alleys, stairs and roofs. No cars', c: '#ff5f7a', p: [-294 - 26, .15, 132], y: Math.PI }, { n: 'Top of the Halo', d: '158 metres up', c: '#ffd21a', p: [0, 158.3, 11], y: Math.PI }];
+const PLACES = [{ n: 'Halo Plaza', d: 'Chrome, screens and the tower', c: '#7fe8ff', p: [-34, .15, 40], y: -.62 }, { n: 'Glass Garden', d: 'Blue pillars to hop across', c: '#3f8cff', p: [-P, .15, -50], y: 0 }, { n: 'The pier and the wheel', d: 'South shore', c: '#ffffff', p: [-168, .15, 306], y: Math.PI }, { n: 'Blue Hour Park', d: 'Trees, benches and a quiet night view', c: '#698fff', p: [-252, .15, -219], y: 0 }, { n: 'The Warren', d: 'Walled city: alleys, lifts and a railway through the flats', c: '#ff5f7a', p: [-294 - 26, .15, 132], y: Math.PI }, { n: 'Lower Warren', d: 'Food stalls and flats, eight floors down', c: '#ffb04a', p: [-252, -23.8, 171], y: 0, down: true }, { n: 'Roof of the Warren', d: '186 metres up. Take the lift back down', c: '#ff9a5a', p: [-283.5, 186.3, 182], y: -.6 }, { n: 'Top of the Halo', d: '158 metres up', c: '#ffd21a', p: [0, 158.3, 11], y: Math.PI }];
 
 /* ---------- input ---------- */
 const locked = () => document.pointerLockElement === canvas; let drag = null, sens = store.get('sens', 1), inv = store.get('inv', false);
-const turn = (dx, dy) => { pl.yaw -= dx * .0023 * sens; pl.pitch = clamp(pl.pitch - dy * .0021 * sens * (inv ? -1 : 1), -1.45, 1.4); };
+const turn = (dx, dy) => { if (dx || dy) runs.turned(); pl.yaw -= dx * .0023 * sens; pl.pitch = clamp(pl.pitch - dy * .0021 * sens * (inv ? -1 : 1), -1.45, 1.4); };
 canvas.addEventListener('pointerdown', e => { if (isIdle(mode)) return setMode('play'); if (mode !== 'play') return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.focus(); if (e.pointerType === 'mouse' && !locked()) { try { canvas.requestPointerLock()?.catch?.(() => { }); } catch { } } try { canvas.setPointerCapture(e.pointerId); } catch { } });
 canvas.addEventListener('pointermove', e => { if (mode !== 'play') return; if (locked()) turn(clamp(e.movementX, -160, 160), clamp(e.movementY, -160, 160)); else if (drag?.id === e.pointerId) { const k = e.pointerType === 'mouse' ? 1.6 : 2.6; turn((e.clientX - drag.x) * k, (e.clientY - drag.y) * k); drag.x = e.clientX; drag.y = e.clientY; } });
 for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => drag = null); canvas.addEventListener('wheel', e => { cd = clamp(cd + e.deltaY * .004, 2.4, 14); }, { passive: true });
-const act = { KeyU: startChannel, KeyJ: toggleRace, Space() { if (sitting) return stand(); if (pl.fly || (ride && !pl.ground)) return; if (pl.ground) { pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else setFly(true); }, KeyF() { ride ? getOff() : setFly(!pl.fly); }, KeyV() { mode === 'drift' ? nextDrift() : setFirstPerson(!first); }, KeyZ() { sitting ? stand() : sit(); }, KeyX() { if (sitting) setTiming({ slow: 'normal', normal: 'fast', fast: 'slow' }[timing]); else hint(say3('Sit down first, then choose how fast time runs.', 'Sit down with Z first, then X changes how fast time runs.', 'Sit down first by pressing the right stick.'), 3); }, KeyE() { use(); }, KeyR() { tune(1); }, KeyQ() { tune(-1); }, BracketLeft() { skip(-1); }, BracketRight() { skip(1); }, Comma() { skip(-1); }, Period() { skip(1); }, KeyO() { setDisplay(!display); }, KeyL() { setEndless(!endless); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { nextSky(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyI() { setMode(mode === 'wheel' ? 'play' : 'wheel'); }, KeyP() { mode === 'drift' ? setMode('play') : startDrift(); } };
+const act = { KeyK: () => toggleConga(), KeyU: startChannel, KeyJ: toggleRace, Space() { if (sitting) return stand(); if (pl.fly || (ride && !pl.ground)) return; if (pl.ground) { pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else setFly(true); }, KeyF() { ride ? getOff() : setFly(!pl.fly); }, KeyV() { mode === 'drift' ? nextDrift() : setFirstPerson(!first); }, KeyZ() { sitting ? stand() : sit(); }, KeyX() { if (!race.active) setTiming((sitting ? { slow: 'normal', normal: 'fast', fast: 'slow' } : { normal: 'slow', slow: 'fast', fast: 'normal' })[timing]); }, KeyE() { use(); }, KeyR() { tune(1); }, KeyQ() { tune(-1); }, BracketLeft() { skip(-1); }, BracketRight() { skip(1); }, Comma() { skip(-1); }, Period() { skip(1); }, KeyO() { setDisplay(!display); }, KeyL() { setEndless(!endless); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { nextSky(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyI() { setMode(mode === 'wheel' ? 'play' : 'wheel'); }, KeyP() { mode === 'drift' ? setMode('play') : startDrift(); } };
 addEventListener('keydown', e => { if (mode === 'title' || e.ctrlKey || e.metaKey || e.altKey) return; const open = document.querySelector('.sheet:not([hidden])'); if (open) { if (e.target === $('playlistLink') && e.code !== 'Escape') return; if (e.code === 'Escape' || (e.code === 'KeyM' && open.id === 'mapS') || (e.code === 'KeyH' && open.id === 'menuS')) { closeSheets(); } return; } if (mode === 'channel') {
     if (!e.repeat && ['KeyU','Escape'].includes(e.code)) setMode('play');
     else if (!e.repeat && e.code === 'Enter') channel.reset();
@@ -145,27 +147,41 @@ addEventListener('keydown', e => { if (mode === 'title' || e.ctrlKey || e.metaKe
   if (isIdle(mode) && !(mode === 'drift' && e.code === 'KeyV') && !['KeyI','KeyP','KeyT','KeyR','KeyQ','KeyN','KeyG','BracketLeft','BracketRight','Comma','Period'].includes(e.code)) { setMode('play'); return; } if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; if (/^(Space|Arrow)/.test(e.code)) e.preventDefault(); if (!e.repeat) act[e.code]?.(); keys[e.code] = true; });
 addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 /* Sitting down. While seated, time can run slow, normal or fast. Moving, jumping, dancing or travelling stands you up. */
-const PACE = { slow: .2, normal: 1, fast: 9 }, TIMING = { slow: 'Slow time', normal: 'Normal time', fast: 'Fast time' };
-let sitting = false, timing = 'normal', pace = 1, dangle = false;
+/* On your feet the same three speeds are bullet time and sloth time: only the city changes, you move and fly as always. */
+const PACE = { slow: .2, normal: 1, fast: 9 }, TIMING = { slow: 'Slow time', normal: 'Normal time', fast: 'Fast time' }, ROAMING = { slow: 'Bullet time. The city all but stops around you.', normal: 'Normal time', fast: 'Sloth time. The city races past you.' };
+let roam = 'normal'; // the speed chosen on foot. It comes back when you stand up
+let sitting = false, timing = 'normal', pace = 1, dangle = false, perch = null, resting = null, spotAge = 0;
 const streaking = () => streak.k > .1;
-function setTiming(id) {
+function setTiming(id, quiet) {
   timing = id;
   for (const b of document.querySelectorAll('[data-time]')) b.setAttribute('aria-pressed', String(b.dataset.time === id));
-  hint(TIMING[id], 1.8);
+  if (!sitting) roam = id;
+  for (const [k, sat, up] of [['slow', 'Slow', 'Bullet time'], ['fast', 'Fast', 'Sloth time']]) document.querySelector(`[data-time=${k}]`).textContent = sitting ? sat : up;
+  $('standUp').hidden = !sitting; $('timePanel').hidden = !sitting && id === 'normal';
+  if (!quiet) hint((sitting ? TIMING : ROAMING)[id], 2.2);
 }
-function sit() {
+// A bench, chair or ledge close enough to use. Looked up a few times a second.
+const seatHere = () => pl.fly || !pl.ground || sitting || race.active ? null : ride ? W.seatNear(ride.local) : W.seatNear(pl.p) || (club ? null : W.ledgeNear(pl.p));
+function sit(at = seatHere()) {
   if (mode !== 'play' || race.active || fadeFn || (!pl.ground && !pl.fly)) return;
   closeSheets();
   sitting = true; danceOn = false; pl.v.set(0, 0, 0);
   // Legs hang down where the floor drops away in front: a roof edge, a platform, a bench.
   const x = pl.p.x + Math.sin(pl.face) * .75, z = pl.p.z + Math.cos(pl.face) * .75;
-  dangle = pl.fly || W.floor(x, z, pl.p.y) < pl.p.y - .35;
-  setTiming('normal'); $('timePanel').hidden = false; $('sitButton').textContent = 'Stand up'; $('t-sit').textContent = 'Stand';
-  hint(say3('Choose how fast time runs above. Move to stand up.', 'X changes time: slow, normal or fast. Move to stand up.', 'Press the left stick to change time: slow, normal or fast. Move to stand up.'), 6);
+  dangle = !!at || pl.fly || W.floor(x, z, pl.p.y) < pl.p.y - .35;
+  if (at) { // held in place on the seat until you stand up again where you came from
+    perch = { at: v3(at.x, at.y - .075, at.z), from: (ride ? ride.local : pl.p).clone(), feet: !at.ledge };
+    pl.face = at.a + (ride ? ride.a : 0); (ride ? ride.local : pl.p).copy(perch.at);
+    if (at.ledge || at.shell) { pl.yaw = at.a + Math.PI; pl.pitch = at.ledge ? -.16 : 0; snapCam(); } // look out over the drop, or out of an egg chair
+  }
+  setTiming(roam, true); $('timePanel').hidden = false; $('sitButton').textContent = 'Stand up'; $('t-sit').textContent = 'Stand';
+  tip('sit', say3('Choose how fast time runs above. Move to stand up.', 'X changes time: slow, normal or fast. Move to stand up.', 'Press the left stick to change time: slow, normal or fast. Move to stand up.'), 6);
 }
 function stand() {
   if (!sitting) return;
-  sitting = false; timing = 'normal'; $('timePanel').hidden = true; $('sitButton').textContent = 'Sit down / Z'; $('t-sit').textContent = 'Sit';
+  sitting = false; resting = null; spotAge = 0; setTiming(roam, true);
+  if (perch) { pl.p.copy(perch.from); ride?.local.copy(perch.from); perch = null; }
+  $('sitButton').textContent = 'Sit down / Z'; $('t-sit').textContent = 'Sit';
 }
 $('sitButton').onclick = $('t-sit').onclick = () => sitting ? stand() : (closeSheets(), sit());
 $('standUp').onclick = stand;
@@ -176,7 +192,8 @@ let basement, below = false;
 const inTunnels = () => mode === 'play' ? below : drifting('underground');
 function openBasement() {
   if (basement) return;
-  basement = buildBasement();
+  basement = buildBasement(warren.lower); basement.world.extra = deckFloor;
+  rd.setRenderTarget(rt); rd.compileAsync(basement.scene, cam).catch(() => {}); rd.setRenderTarget(null); // get its shaders ready before you reach the bottom of the stairs
   basement.club = {id:'sump', name:'SUMP / B1', env:basement.env, djSpot:v3(0,basement.y,-12)};
 }
 function changeLevel(down) {
@@ -191,6 +208,52 @@ function changeLevel(down) {
   club = null;
   $('basementButton').textContent = down ? 'Return to street' : 'Explore underground';
 }
+// Halfway down a stair or lift shaft in the Warren the city and B1 swap places. Nothing outside the shaft is in view there.
+function cross(down) {
+  openBasement();
+  below = down; W = down ? basement.world : city.world; club = null;
+  (down ? basement.scene : scene).add(hero, trail.m);
+  $('basementButton').textContent = down ? 'Return to street' : 'Explore underground';
+  if (down) { cueSewer(); tip('lower', 'The lower Warren. The market and the tunnels of B1 are at the very bottom.', 6); }
+}
+function shafts2(p) {
+  if (ride || fadeFn || !warren.lower.shaftAt(p)) return;
+  if (!below && p.y < -3.9) cross(true); else if (below && p.y > -3.6) cross(false);
+}
+/* Lifts: walk in and press E to pick a floor. */
+let lift = null, liftFor = null;
+const liftHere = () => ride ? null : warren.lifts.find(l => l.holds(pl.p)) || null, liftCall = () => { if (ride) return null; for (const l of warren.lifts) { const i = l.landing(pl.p); if (i >= 0) return [l, i]; } return null; };
+function showLift() {
+  const box = $('liftPanel'); box.hidden = !lift; if (!lift) { liftFor = null; return; }
+  if (liftFor !== lift) { liftFor = lift; box.innerHTML = lift.stops.map((s, i) => `<button data-stop="${i}">${s.name}</button>`).reverse().join(''); for (const b of box.children) b.onclick = () => { lift?.send(+b.dataset.stop); canvas.focus(); }; }
+  const goal = lift.want >= 0 ? lift.want : lift.moving ? lift.to : lift.at; for (const b of box.children) b.setAttribute('aria-pressed', String(+b.dataset.stop === goal));
+}
+/* Train roofs. They carry anyone who stands or sits on them. */
+const decks = []; let deck = null;
+function readDecks() {
+  let n = 0; const next = () => decks[n] || (decks[n] = {});
+  for (let i = 0; i < 3; i++) for (let k = 0; k < 4; k++, n++) { const d = next(); carriage(now2002, i, k, d); d.id = 'c' + i + k; d.top = d.y + 4; d.hw = 2.3; d.hl = 7.5; d.under = false; d.edge = 99; }
+  for (let i = 0; i < OLD.trains; i++) for (let k = 0; k < OLD.perTrain; k++, n++) { const d = next(); oldCarriage(now2002, i, k, d); d.id = 'r' + i + k; d.top = d.y + OLD.roof + (d.under ? B1 : 0); d.hw = OLD.wide; d.hl = OLD.half; }
+}
+const onDeck = (d, x, z, pad = 0) => { const dx = x - d.x, dz = z - d.z, s = Math.sin(d.a), c = Math.cos(d.a); return Math.abs(dx * s + dz * c) < d.hl + pad && Math.abs(dx * c - dz * s) < d.hw + pad; };
+function deckFloor(x, z, y) { let f = -1e9; for (const d of decks) if (d.under === below && d.top <= y + .5 && d.top > f && Math.abs(d.x - x) < 9 && onDeck(d, x, z)) f = d.top; return f; }
+// Moves the player with the roof under them, then finds out which roof that is now.
+function rideDeck() {
+  const was = deck && { ...deck }; readDecks();
+  if (!was || ride) { deck = null; return; }
+  const d = decks.find(q => q.id === was.id), turnBy = d.a - was.a, s = Math.sin(turnBy), c = Math.cos(turnBy);
+  for (const p of perch ? [pl.p, perch.at, perch.from, camP] : [pl.p, camP]) { const x = p.x - was.x, z = p.z - was.z; p.x = d.x + x * c + z * s; p.z = d.z - x * s + z * c; p.y += d.top - was.top; }
+  pl.yaw += turnBy; pl.face += turnBy;
+  if (Math.hypot(d.x - was.x, d.z - was.z) > 60) { snapCam(); uFin.fade.value = Math.min(uFin.fade.value, .1); }
+  if (d.under !== below) cross(d.under);
+  if (d.id[0] === 'r') uFin.fade.value = Math.min(uFin.fade.value, clamp((d.edge - 1) / 9, 0, 1));
+}
+function findDeck() {
+  const p = pl.p, held = deck; deck = null; if (ride || (pl.fly && !perch)) return;
+  for (const d of decks) if (d.under === below && Math.abs(d.x - p.x) < 9 && onDeck(d, p.x, p.z, .15) && p.y > d.top - .5 && p.y < d.top + (held?.id === d.id ? 4 : .4)) { deck = { ...d }; tip('deck', 'Riding on the roof. Sit down with Z, or on the edge.', 5); return; }
+}
+// Bridges and portals only just clear a train, so nothing overhead knocks you off its roof.
+const inBore = () => !!deck;
 function useHatch(hatch) {
   const [x,z,u,v] = hatch;
   if (below) go([x,.15,z],Math.atan2(x,z));
@@ -275,9 +338,10 @@ function getOff() {
   if (!ride || fadeFn) return;
   if (ride.old) {
     const { x, z } = pl.p, stop = oldStopNear(x, z, below, 24);
-    if (stop) return below ? go([stop.px, B1, stop.pz], 0, 'B1', true) : go([stop.px, .2, stop.pz], pl.yaw);
+    if (stop) return below ? go([stop.px, B1, stop.pz], 0, 'B1', true) : go([stop.px, stop.py || .2, stop.pz], pl.yaw);
+    if (!below && inWarren(pl.p)) return go([x + 2.9, city.world.floor(x + 2.9, z, pl.p.y + .5) + .05, z], pl.yaw); // beside the track, on whatever floor that is
     if (below) return go([clamp(x, -290, 290), B1, 123.2], pl.yaw, 'B1', true);
-    const u = Math.abs(x) > 370 ? x - Math.sign(x) * 8 : x, v = z < -290 ? z + 8 : z; // down on the landward side
+    const u = Math.abs(x) > 370 ? x - Math.sign(x) * 8 : x, v = Math.abs(z) > 290 ? z - Math.sign(z) * 8 : Math.abs(z - 126) < 8 && x < -290 ? 121 : z; // down on the landward side
     return go([u, city.world.floor(u, v, 5) + .05, v], pl.yaw);
   }
   if (ride.metro) return Math.abs(pl.p.x - METRO.stop) < 20 ? go([METRO.px, B1, METRO.pz], 0, 'B1', true) : go([clamp(pl.p.x, -290, 290), B1, METRO.z], pl.yaw, 'B1', true);
@@ -314,17 +378,21 @@ function outOfCarriage() {
   cam.quaternion.premultiply(turnBy); hero.rotation.y += ride.a; pl.yaw += ride.a; pl.face += ride.a;
 }
 function use() {
+  if (perch) return stand();
   stand();
   if (race.active || fadeFn) return;
-  if (ride) { if (atDoor()) getOff(); else danceOn = !danceOn; return; }
+  if (lift) { const s = lift.press(); return hint(s.name, 1.6); }
+  if (ride) { if (atDoor()) getOff(); else if (resting) sit(resting); else danceOn = !danceOn; return; }
+  if (!below && runs.near(pl.p)) return startRun(runs.near(pl.p));
   if (!below && padNear(pl.p)) return board();
   const old = atOld(); if (old) return boardOld(old);
+  const call = liftCall(); if (call && call[0].at !== call[1]) { call[0].send(call[1]); return hint('The lift is on its way.', 1.8); }
   if (atMetro()) return useMetro();
   if (atRunner()) return flash(() => { launch = true; }); // fade out, then step() starts the run
   const hatch = nearbyHatch(pl.p,below);
   if (hatch) return useHatch(hatch);
-  if (below) { danceOn = !danceOn; return; }
-  const c = CLUBS.find(c => c.lift); for (const i of [0, 1]) if (pl.p.distanceTo(c.lift[i]) < 3.2) { const to = c.lift[1 - i]; flash(() => { pl.p.copy(to); if (i) pl.p.z += 2.5; else pl.p.z -= 6; pl.v.set(0, 0, 0); pl.fly = false; pl.yaw = i ? Math.PI : 0; snapCam(); }); return; } danceOn = !danceOn; }
+  if (below) { resting ? sit(resting) : danceOn = !danceOn; return; }
+  const c = CLUBS.find(c => c.lift); for (const i of [0, 1]) if (pl.p.distanceTo(c.lift[i]) < 3.2) { const to = c.lift[1 - i]; flash(() => { pl.p.copy(to); if (i) pl.p.z += 2.5; else pl.p.z -= 6; pl.v.set(0, 0, 0); pl.fly = false; pl.yaw = i ? Math.PI : 0; snapCam(); }); return; } if (resting) return sit(resting); danceOn = !danceOn; }
 let fadeT = 1, fadeFn = null; const flash = f => { fadeT = 0; fadeFn = f; };
 function go(p, yaw, name, down=false) { race.stop(); closeSheets(); flash(() => { changeLevel(down); $('t-fly').classList.remove('on'); pl.p.set(...p); pl.v.set(0, 0, 0); pl.fly = false; danceOn = false; pl.yaw = yaw; pl.pitch = -.02; pl.face = yaw + Math.PI; snapCam(); }); }
 const snapCam = () => { trail.pts[0].length = trail.pts[1].length = 0; camP.copy(pl.p); camSnap = true; }; let camSnap = true;
@@ -358,7 +426,26 @@ function setFirstPerson(enabled) {
 }
 syncView();
 viewOption.onchange = () => setFirstPerson(viewOption.checked);
-const race = createRace(scene, pl, store, hint);
+const trial = createRace(scene, pl, store, hint), runs = createRuns(scene, pl, store, hint), conga = createConga(8);
+// The ring trial and the two casual races share one set of rules for the rest of the game.
+const race = {
+  get active() { return trial.active || runs.active; }, get waiting() { return trial.waiting || runs.waiting; },
+  stop() { trial.stop(); runs.stop(); }, launch() { trial.launch(); },
+  update(dt) { if (trial.active) trial.update(dt); else { const now = runs.update(dt, first); if (now === 'back') snapCam(); } }
+};
+function startRun(r) {
+  closeSheets();
+  if (fadeFn || mode !== 'play') return;
+  flash(() => { race.stop(); endConga(); changeLevel(false); setFly(true); danceOn = false; raceStart = snd.c?.currentTime || 0; shift.race = 0; runs.launch(r); snapCam(); });
+}
+/* A conga line, started on a dance floor. It follows wherever you walk or fly until you call it off. */
+function toggleConga() {
+  if (conga.active) return endConga(true);
+  if (!club || ride || race.active || sitting) { if (!sitting) hint('Find a dance floor first, then start a conga line.', 2.5); return; }
+  danceOn = true; conga.start(pl.p, pl.face, p => !W.solid(p.x, p.y + .8, p.z) && Math.abs(W.floor(p.x, p.z, p.y) - p.y) < .6);
+  hint(say3('Lead the way. The line follows you on foot or in the air.', 'Lead the way, on foot or in the air. K ends the line.', 'Lead the way, on foot or in the air. Up on the D-pad ends the line.'), 5);
+}
+function endConga(say) { if (!conga.active) return; conga.stop(); danceOn = false; if (say) hint('The line breaks up.', 1.8); }
 function toggleRace() {
   closeSheets();
   if (race.active) { race.stop(); hint('Race ended', 2); return; }
@@ -371,7 +458,7 @@ function toggleRace() {
   race.launch();
   snapCam();
 }
-$('raceStart').onclick = toggleRace;
+$('raceStart').onclick = toggleRace; for (const r of RUNS) $('run-' + r.id).onclick = () => runs.run === r ? (race.stop(), closeSheets()) : startRun(r); $('congaButton').onclick = $('congaMenu').onclick = () => { closeSheets(); toggleConga(); canvas.focus(); };
 let playlist = '';
 function playlistTarget(raw) {
   let url;
@@ -535,7 +622,7 @@ if (touch) $('touch').hidden = false;
 const venues = () => den && denFound ? [...CLUBS, den] : CLUBS;
 function listPlaces() { $('places').innerHTML = [...venues().map((c, i) => `<button data-c="${i}"><i style="background:${c.trim}"></i><span><b>${c.name}</b><small>${c === den ? 'Dark techno and jungle, in the Warren' : TRACKS[c.id].genre}${c.roof ? ', on a roof' : ''}</small></span><small>${c === den ? 'Found' : TRACKS[c.id].bpm + ' BPM'}</small></button>`), ...PLACES.map((p, i) => `<button data-p="${i}"><i style="background:${p.c};box-shadow:0 0 0 1px #0b2230"></i><span><b>${p.n}</b><small>${p.d}</small></span></button>`)].join(''); }
 listPlaces();
-$('places').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.c) { const c = venues()[b.dataset.c]; go([c.spawn.x, c.spawn.y, c.spawn.z], c.rot * Math.PI / 2, c.name); } else { const p = PLACES[b.dataset.p]; go(p.p, p.y); } };
+$('places').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.c) { const c = venues()[b.dataset.c]; go([c.spawn.x, c.spawn.y, c.spawn.z], c.rot * Math.PI / 2, c.name); } else { const p = PLACES[b.dataset.p]; go(p.p, p.y, p.n, p.down); } };
 let mapImg; function baseMap() { const Z = 900, c = document.createElement('canvas'); c.width = c.height = Z; const x = c.getContext('2d'), k = Z / 820, T = v => (v + 410) * k; x.fillStyle = '#0a6f9c'; x.fillRect(0, 0, Z, Z); x.strokeStyle = 'rgba(255,255,255,.14)'; for (let i = 0; i < 18; i++) { x.beginPath(); x.arc(Z / 2, Z / 2, 410 + i * 14, 0, 7); x.stroke(); } x.fillStyle = '#29404d'; x.fillRect(T(-EDGE_X), T(-304), 2 * EDGE_X * k, 608 * k); x.fillStyle = '#c9a97e'; x.fillRect(T(PIER.x0), T(304), 56 * k, 68 * k); for (let i = -4; i <= 4; i++) for (let j = -3; j <= 3; j++) { x.fillStyle = (i === 2 && j === 2) || (i === -3 && j === -3) ? '#86b95c' : i === 0 && j === 0 ? '#f4fbfd' : i === -1 && j === -1 ? '#5aa8f0' : '#b9ced7'; x.beginPath(); x.roundRect(T(i * P - 32), T(j * P - 32), 64 * k, 64 * k, 8); x.fill(); } x.fillStyle = '#4a3a3c'; x.fillRect(T(-368), T(136), 148 * k, 148 * k); x.fillStyle = '#c98a7c'; for (const [a, b, w, d] of warren.layout) x.fillRect(T(a), T(b), w * k, d * k); x.strokeStyle = '#fff'; x.lineWidth = 6; x.beginPath(); for (const [a, b] of trackPlan) if (Math.abs(a) < 420) x.lineTo(T(a), T(b)); x.stroke(); x.strokeStyle = '#d98a3a'; x.setLineDash([14, 7]); x.beginPath(); for (const [a, b] of oldPlan) x.lineTo(T(a), T(b)); x.stroke(); x.setLineDash([]); for (const s of OLD_STOPS) if (!s.under) { x.fillStyle = '#ff9a3a'; x.fillRect(T(s.x) - 9, T(s.z) - 9, 18, 18); } for (const s of STOPS) { x.fillStyle = '#c9f02e'; x.fillRect(T(s.x) - 9, T(s.z) - 9, 18, 18); } x.fillStyle = '#17303e'; x.beginPath(); x.arc(T(0), T(0), 14, 0, 7); x.fill(); x.lineWidth = 5; x.strokeStyle = '#17303e'; x.beginPath(); x.arc(T(-168), T(344), 22, 0, 7); x.stroke();
   for (const [sx,sz] of shafts) {
     x.beginPath(); x.arc(T(sx),T(sz),8,0,Math.PI*2);
@@ -579,7 +666,7 @@ function ui(dt) { if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.add('
   }
   eqx.clearRect(0, 0, 360, 20); for (let i = 0; i < 40; i++) { const v = snd.bins[1 + (i ** 1.32 / 2.6 | 0)] / 255, h = Math.round(v * 6) * 3; eqx.fillStyle = i < 30 ? '#6fe4ff' : '#ff8a3a'; for (let y = 0; y < h; y += 3) eqx.fillRect(4 + i * 8.9, 18 - y - 2, 7, 2); }
   const k = 900 / 820; if (!mapImg) baseMap(); mx.fillStyle = '#0a6f9c'; mx.fillRect(0, 0, 272, 272); mx.save(); mx.translate(136, 136); mx.rotate(pl.yaw); mx.scale(1.15, 1.15); mx.translate(-(pl.p.x + 410) * k, -(pl.p.z + 410) * k); mx.drawImage(below ? basement.layout : mapImg, 0, 0); if (!below) for (const c of venues()) { mx.fillStyle = c.trim; mx.strokeStyle = '#0b2230'; mx.lineWidth = 3; mx.beginPath(); mx.arc((c.x + 410) * k, (c.z + 410) * k, 13, 0, 7); mx.fill(); mx.stroke(); } mx.restore(); mx.save(); mx.translate(136, 136); mx.fillStyle = '#ff6410'; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.moveTo(0, -16); mx.lineTo(11, 12); mx.lineTo(0, 6); mx.lineTo(-11, 12); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
-  const x = pl.p.x, z = pl.p.z, ax = Math.round(x / P), az = Math.round(z / P); let nm = club ? club.name : below ? 'B1 / Storm drains' : onBridge(pl.p) ? (x > 0 ? 'East bridge' : 'West bridge') : Math.abs(x) > EDGE_X || Math.abs(z) > 304 ? (z > 290 && x > PIER.x0 && x < PIER.x1 ? 'The pier' : 'Open water') : ax === 0 && az === 0 ? 'Halo Plaza' : ax === -1 && az === -1 ? 'Glass Garden' : ax === 2 && az === 2 ? 'Mirrorball Park' : inWarren(pl.p, 3) ? 'The Warren' : ax === -3 && az === -3 ? 'Blue Hour Park' : z > 180 ? 'Southbank' : z < -180 ? 'North Quay' : x > 180 ? 'East Dock' : x < -180 ? 'West Yards' : 'Midtown'; const sub = ride ? TRACKS[activeTrack(heard())].genre : club ? (below || club === den ? TRACKS[activeTrack(club.id)].genre : TRACKS[club.id].genre) : below ? 'Cyan exits / Pink rave' : pl.p.y > 6 ? `${Math.round(pl.p.y)} m up` : SKY[skyI].n; $('place').firstChild.textContent = nm; $('place').lastChild.textContent = sub; }
+  const x = pl.p.x, z = pl.p.z, ax = Math.round(x / P), az = Math.round(z / P); let nm = club ? club.name : below && warren.lower.inside(pl.p) ? 'Lower Warren' : below ? 'B1 / Storm drains' : onBridge(pl.p) ? (x > 0 ? 'East bridge' : 'West bridge') : Math.abs(x) > EDGE_X || Math.abs(z) > 304 ? (z > 290 && x > PIER.x0 && x < PIER.x1 ? 'The pier' : 'Open water') : ax === 0 && az === 0 ? 'Halo Plaza' : ax === -1 && az === -1 ? 'Glass Garden' : ax === 2 && az === 2 ? 'Mirrorball Park' : inWarren(pl.p, 3) ? 'The Warren' : ax === -3 && az === -3 ? 'Blue Hour Park' : z > 180 ? 'Southbank' : z < -180 ? 'North Quay' : x > 180 ? 'East Dock' : x < -180 ? 'West Yards' : 'Midtown'; const sub = ride ? TRACKS[activeTrack(heard())].genre : club ? (below || club === den ? TRACKS[activeTrack(club.id)].genre : TRACKS[club.id].genre) : below ? (warren.lower.inside(pl.p) ? (pl.p.y < -22 ? 'Market / Way out to B1' : `${Math.max(1, Math.round(-pl.p.y / 3))} floors down`) : 'Cyan exits / Pink rave') : pl.p.y > 6 ? `${Math.round(pl.p.y)} m up` : SKY[skyI].n; $('place').firstChild.textContent = nm; $('place').lastChild.textContent = sub; }
 
 /* ---------- sound placement ---------- */
 let loud = null; const mix = {}, rel = v3();
@@ -639,6 +726,11 @@ function hear() { if (!snd.c) return;
   metroSound();
   if (inTunnels() && !(ride && mode === 'play')) {
     const ear = mode === 'play' ? pl.p : cam.position;
+    if (warren.lower.inside(ear)) { // the street's radio fades out on the way down and the tunnels take over
+      const k = clamp((-ear.y - 3) / 15, 0, 1); loud = 'tunnel';
+      snd.update(playlist ? {} : radioMix({ tunnel: [.62 * Math.sin(k * Math.PI / 2), 1400 + 5000 * k, 0], city: [.5 * Math.cos(k * Math.PI / 2), 1500, 0] }, schedule));
+      snd.windG.gain.setTargetAtTime(.015, snd.c.currentTime, .25); return;
+    }
     // Sewer music out in the tunnels. SUMP bleeds in, muffled at first, over the last 28 metres.
     const proximity = club ? 1 : clamp(1-(Math.max(Math.abs(ear.x),Math.abs(ear.z))-17)/28,0,1), a = proximity*Math.PI/2;
     loud = proximity > .5 ? 'sump' : 'tunnel';
@@ -703,7 +795,7 @@ function padInput(now) {
   } else if (isIdle(mode)) {
     if (hit(0) || hit(1) || hit(9)) setMode('play');
     else for (const i of pad.pressed) if (padIdle[i] && (i !== 3 || mode === 'drift')) act[padIdle[i]]();
-  } else for (const i of pad.pressed) if (padPlay[i]) { act[padPlay[i]](); if (openSheet() || mode !== 'play') break; }
+  } else for (const i of pad.pressed) if (padPlay[i]) { act[i === 12 && (club || conga.active) ? 'KeyK' : padPlay[i]](); if (openSheet() || mode !== 'play') break; }
 }
 function padMenu(box, now, click) {
   const items = [...box.querySelectorAll('button,summary,select,input:not([type=text]):not([type=file])')].filter(e => !e.disabled && e.getClientRects().length);
@@ -719,6 +811,7 @@ function padMenu(box, now, click) {
   } else if (click) el?.click();
 }
 // Fills in a dance pose on the beat. In the air the legs kick free and every fourth phrase ends in a spin.
+const congaBeat = () => { const id = activeTrack(heard()); return (snd.beat(id) * (TRACKS[id].bpm >= 150 ? .5 : 1)) % 4096; };
 function dancePose(q, air) {
   const id = heard(), b = snd.beat(activeTrack(id)) * (TRACKS[activeTrack(id)].bpm >= 150 ? .5 : 1), s1 = Math.sin(Math.PI * b), pu = Math.abs(Math.cos(Math.PI * b)) ** 3, up = Math.floor(b / 8) % 3; if (up === 2) { q[0] = -2.6 + s1 * .3; q[3] = -2.6 - s1 * .3; q[1] = .3; q[4] = -.3; q[2] = q[5] = -.4 - pu * .4; } else { q[0] = -.55 + s1 * .7; q[3] = -.55 - s1 * .7; q[1] = .3; q[4] = -.3; q[2] = q[5] = -1.5; } q[6] = -.12 - pu * .16 + s1 * (up ? .4 : .16); q[8] = -.12 - pu * .16 - s1 * (up ? .4 : .16); q[7] = .2 + pu * .4 + Math.max(0, s1) * .5 * up; q[9] = .2 + pu * .4 + Math.max(0, -s1) * .5 * up; q[10] = -pu * .07; q[11] = .06;
   if (!air) return 0;
@@ -730,20 +823,23 @@ function dancePose(q, air) {
   return calm || turn < 0 ? 0 : THREE.MathUtils.smootherstep(turn, 0, 1) * Math.PI * 2;
 }
 // Between the walls of the Warren there is no room for full speed.
-const tight = p => !below && !ride && p.y < 42 && inWarren(p);
+// Above the first floors it only counts while a wall is near.
+const tight = p => !ride && (below ? warren.lower.inside(p) : p.y < 180 && inWarren(p) && (p.y < 14 || [[5, 0], [-5, 0], [0, 5], [0, -5]].some(([a, b]) => W.solid(p.x + a, p.y + 1, p.z + b))));
 function move(dt) {
   const open = !!document.querySelector('.sheet:not([hidden])'), g = open || !pad.connected ? null : { x: pad.x, y: pad.y, up: pad.down(0), dn: pad.down(4) || pad.down(6), run: pad.down(7) }, K = c => !open && keys[c];
   if (g) turn(pad.lookX * 1020 * dt, pad.lookY * 780 * dt);
-  let ix = (K('KeyD') || K('ArrowRight') ? 1 : 0) - (K('KeyA') || K('ArrowLeft') ? 1 : 0) + stick.x + (g?.x || 0), iz = (K('KeyS') || K('ArrowDown') ? 1 : 0) - (K('KeyW') || K('ArrowUp') ? 1 : 0) + stick.y + (g?.y || 0); const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; } const run = K('ShiftLeft') || K('ShiftRight') || g?.run, moving = l > .1; if (moving && !pl.fly) danceOn = false; if (sitting && (moving || K('Space') || K('KeyC') || g?.up || g?.dn)) stand();
+  let ix = (K('KeyD') || K('ArrowRight') ? 1 : 0) - (K('KeyA') || K('ArrowLeft') ? 1 : 0) + stick.x + (g?.x || 0), iz = (K('KeyS') || K('ArrowDown') ? 1 : 0) - (K('KeyW') || K('ArrowUp') ? 1 : 0) + stick.y + (g?.y || 0); const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; } const run = K('ShiftLeft') || K('ShiftRight') || g?.run, moving = l > .1; if (moving && !pl.fly && !conga.active) danceOn = false; if (conga.active && !danceOn && !sitting) danceOn = true; if (sitting && (moving || K('Space') || K('KeyC') || g?.up || g?.dn)) stand();
   const sy = Math.sin(pl.yaw), cy = Math.cos(pl.yaw); rgt.set(cy, 0, -sy); const p = pl.p, v = pl.v;
-  if (pl.fly) { const cp = Math.cos(pl.pitch); fwd.set(-sy * cp, Math.sin(pl.pitch), -cy * cp); const s = tight(p) ? (run ? 23 : 10) : run ? 62 : club ? 7 : 21; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s * .7); if (K('Space') || g?.up) want.y += s * .55; if (K('KeyC') || K('ControlLeft') || g?.dn) want.y -= s * .55; v.lerp(want, 1 - Math.exp(-dt * (moving ? 2.3 : 1.5))); }
+  if (pl.fly) { const cp = Math.cos(pl.pitch); fwd.set(-sy * cp, Math.sin(pl.pitch), -cy * cp); const s = runs.active ? runs.speed(run) : tight(p) ? (run ? 23 : 10) : run ? 62 : club ? 7 : 21; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s * .7); if (K('Space') || g?.up) want.y += s * .55; if (K('KeyC') || K('ControlLeft') || g?.dn) want.y -= s * .55; v.lerp(want, 1 - Math.exp(-dt * (moving ? 2.3 : 1.5))); runs.guide(dt, iz < -.3); }
   else { fwd.set(-sy, 0, -cy); const s = run ? 11 : 4.6, vy = v.y; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s); v.lerp(want, 1 - Math.exp(-dt * (pl.ground ? 12 : 3))); v.y = vy - 15 * dt; if (v.y < -34) v.y = -34; }
   const n = Math.ceil(v.length() * dt / .3) || 1, h = dt / n; const w0 = W.base(p.x, p.z);
-  for (let i = 0; i < n; i++) { const fl0 = W.floor(p.x, p.z, p.y); p.addScaledVector(v, h); W.push(p, .36, 1.75); const fl = W.floor(p.x, p.z, p.y + .05), ce = W.ceil(p.x, p.z, p.y + .9); if (p.y + 1.85 > ce) { p.y = Math.min(p.y, Math.max(fl, ce - 1.85)); if (v.y > 0) v.y = 0; } if (p.y <= fl) { p.y = fl; if (v.y < -9) bump = Math.min(.5, -v.y * .02); v.y = Math.max(0, v.y); if (!pl.fly) pl.ground = true; else if (K('KeyC') && !race.active && (below || fl > -1)) { setFly(false); pl.ground = true; } } else if (!pl.fly) { if (pl.ground && v.y <= 0 && p.y - fl < .5) p.y = Math.max(fl, p.y - 5 * h); else pl.ground = p.y - fl < .02; } }
-  if (!below && !pl.fly && p.y < -.6) { setFly(true); p.y = -1.1; } if (!below) edge(p); else if (!ride) tunnelLoop(p); if (p.y > 330) { p.y = 330; v.y = Math.min(0, v.y); }
+  for (let i = 0; i < n; i++) { const fl0 = W.floor(p.x, p.z, p.y); p.addScaledVector(v, h); const bore = inBore(); if (!bore) W.push(p, .36, 1.75); const fl = W.floor(p.x, p.z, p.y + .05), ce = bore ? 1e9 : W.ceil(p.x, p.z, p.y + .9); if (p.y + 1.85 > ce) { p.y = Math.min(p.y, Math.max(fl, ce - 1.85)); if (v.y > 0) v.y = 0; } if (p.y <= fl) { p.y = fl; if (v.y < -9) bump = Math.min(.5, -v.y * .02); v.y = Math.max(0, v.y); if (!pl.fly) pl.ground = true; else if (K('KeyC') && !race.active && (below || fl > -1)) { setFly(false); pl.ground = true; } } else if (!pl.fly) { if (pl.ground && v.y <= 0 && p.y - fl < .5) p.y = Math.max(fl, p.y - 5 * h); else pl.ground = p.y - fl < .02; } }
+  if (!below && !pl.fly && p.y < -.6 && !warren.lower.shaftAt(p)) { setFly(true); p.y = -1.1; } if (!below) edge(p); else if (!ride) tunnelLoop(p); if (p.y > 330) { p.y = 330; v.y = Math.min(0, v.y); }
+  if (perch) { p.copy(perch.at); v.set(0, 0, 0); pl.ground = true; }
   // pose
   const hs = Math.hypot(v.x, v.z), sp = v.length(); let dF = pl.face; if (hs > .6) dF = Math.atan2(v.x, v.z); else if (danceOn && club?.djSpot) dF = Math.atan2(club.djSpot.x - p.x, club.djSpot.z - p.z); let da = ((dF - pl.face + Math.PI) % 6.28318 + 6.28318) % 6.28318 - Math.PI; pl.face += da * Math.min(1, dt * 9); pl.walk += hs * dt * (hs > 7 ? 1.75 : 2.9); const q = poseT; let spin = 0; q.fill(0); q[1] = .12; q[4] = -.12; const wv = pl.walk;
-  if (sitting) { q[0] = q[3] = dangle ? -.35 : .55; q[1] = .28; q[4] = -.28; q[2] = q[5] = dangle ? -.35 : -.05; const swing = dangle ? Math.sin(t * 1.4) * .12 : 0; q[6] = q[8] = dangle ? -1.5 : -2; q[7] = (dangle ? 1.45 : 1.3) + swing; q[9] = (dangle ? 1.45 : 1.45) - swing; q[10] = pl.fly ? -.3 : -.74; q[11] = dangle ? .02 : -.14; }
+  if (sitting) { q[0] = q[3] = dangle ? -.35 : .55; q[1] = .28; q[4] = -.28; q[2] = q[5] = dangle ? -.35 : -.05; const swing = dangle && !perch?.feet ? Math.sin(t * 1.4) * .12 : 0; q[6] = q[8] = dangle ? -1.5 : -2; q[7] = (dangle ? 1.45 : 1.3) + swing; q[9] = (dangle ? 1.45 : 1.45) - swing; q[10] = pl.fly ? -.3 : -.74; q[11] = dangle ? .02 : -.14; }
+  else if (conga.active) congaPose(q, congaBeat(), pl.fly, true);
   else if (pl.fly && danceOn) spin = dancePose(q, true);
   else if (pl.fly) { const k = clamp(sp / 24, 0, 1), fl = Math.sin(t * 1.6) * .1; q[0] = lerp(-.25 + fl, .32, k); q[1] = lerp(.7, .26, k) + fl; q[2] = -.2; q[3] = lerp(-.25 - fl, sp > 40 ? -2.95 : .32, k); q[4] = lerp(-.7, -.26, k) - fl; q[5] = -.2; q[6] = lerp(-.35 + fl, .06, k); q[7] = lerp(.7, .12, k); q[8] = lerp(-.05 - fl, .1, k); q[9] = lerp(.35, .3, k); }
   else if (!pl.ground) { q[0] = -.8; q[1] = .7; q[3] = -.8; q[4] = -.7; q[2] = q[5] = -.5; q[6] = -.6; q[7] = 1; q[8] = .15; q[9] = .5; }
@@ -786,7 +882,7 @@ function tunnelLoop(p) {
 }
 function camera(dt) {
   const p = pl.p, sp = pl.v.length(), cp = Math.cos(pl.pitch), hx = -Math.sin(pl.yaw) * cp, hy = Math.sin(pl.pitch), hz = -Math.cos(pl.yaw) * cp; const fov = 62 + (pl.fly ? clamp(sp / 62, 0, 1) * (calm ? 6 : 22) : 0) + (cam.aspect < .8 ? 10 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix(); }
-  camera.h = lerp(camera.h ?? 1.6, sitting ? (pl.fly ? 1.25 : .95) : pl.fly ? 1.25 : 1.6, sitting || camera.low ? Math.min(1, dt * 5) : 1); camera.low = sitting || (camera.low && Math.abs(camera.h - (pl.fly ? 1.25 : 1.6)) > .02); tgt.set(p.x, p.y + camera.h, p.z); heroVis = !first; if (first) { cam.position.copy(tgt); if (danceOn) cam.position.y += pose[10]; } else { const D = Math.min(cd, (club && !club.roof) || tight(p) ? 4.2 : 99) + (pl.fly ? clamp(sp / 62, 0, 1) * 3.5 : 0); off.set(-hx, -hy + .1, -hz).normalize(); const sx = Math.cos(pl.yaw) * .5, sz = -Math.sin(pl.yaw) * .5; let d = .5; for (; d < D; d += .18) { const x = tgt.x + off.x * d + sx * d / D, y = tgt.y + off.y * d, z = tgt.z + off.z * d + sz * d / D; if (W.solid(x, y, z) || y < W.base(x, z) + .22) break; } d = Math.max(.6, d - .25); camera.d = camSnap || d < camera.d ? d : lerp(camera.d, d, Math.min(1, dt * 4)); d = camera.d; tmp.set(tgt.x + off.x * d + sx * d / D, tgt.y + off.y * d, tgt.z + off.z * d + sz * d / D); if (camSnap) camP.copy(tmp); else camP.lerp(tmp, 1 - Math.exp(-dt * 26)); cam.position.copy(camP); if (d < 1.1) heroVis = false; } camSnap = false;
+  camera.h = lerp(camera.h ?? 1.6, sitting ? (pl.fly ? 1.25 : .95) : pl.fly ? 1.25 : 1.6, sitting || camera.low ? Math.min(1, dt * 5) : 1); camera.low = sitting || (camera.low && Math.abs(camera.h - (pl.fly ? 1.25 : 1.6)) > .02); tgt.set(p.x, p.y + camera.h, p.z); heroVis = !first; if (first) { cam.position.copy(tgt); if (danceOn) cam.position.y += pose[10]; } else { const D = Math.min(cd, (club && !club.roof) || tight(p) ? 4.2 : 99) + (pl.fly ? clamp(sp / 62, 0, 1) * 3.5 : 0); off.set(-hx, -hy + .1, -hz).normalize(); const sx = Math.cos(pl.yaw) * .5, sz = -Math.sin(pl.yaw) * .5; let d = .5; for (; d < D; d += .18) { const x = tgt.x + off.x * d + sx * d / D, y = tgt.y + off.y * d, z = tgt.z + off.z * d + sz * d / D; if (W.solid(x, y, z) || y < W.base(x, z, y) + .22) break; } d = Math.max(.6, d - .25); camera.d = camSnap || d < camera.d ? d : lerp(camera.d, d, Math.min(1, dt * 4)); d = camera.d; tmp.set(tgt.x + off.x * d + sx * d / D, tgt.y + off.y * d, tgt.z + off.z * d + sz * d / D); if (camSnap) camP.copy(tmp); else camP.lerp(tmp, 1 - Math.exp(-dt * 26)); cam.position.copy(camP); if (d < 1.1) heroVis = false; } camSnap = false;
   tmp.set(cam.position.x + hx, cam.position.y + hy, cam.position.z + hz); cam.up.set(0, 1, 0); cam.lookAt(tmp); if (!calm) cam.rotateZ(-pl.roll * .16);
 }
 camera.d = 4; let driftT = .055; const path = [[-42, 34, 140, 0, 60, 0], [-42, 10, 62, -4, 20, -10], [-14, 7, 42, 4, 24, -10], [38, 8, 34, 10, 30, -60], [42, 9, -30, 0, 20, -150], [38, 24, -108, 0, 16, -168], [-20, 27, -126, -10, 16, -168], [-42, 22, -112, -70, 10, -84], [-42, 9, -50, -84, 12, -84], [-42, 8, 26, -66, 8, 84], [-42, 30, 100, -90, 40, 84], [-42, 112, 190, -168, 60, 344], [-110, 130, 262, -100, 50, 200], [0, 150, 275, 0, 70, 0], [-30, 100, 210, 0, 70, 0]];
@@ -841,6 +937,18 @@ function driftTunnels(dt) {
   cam.lookAt(tmp);
   heroVis = false;
 }
+/* Slow and fast time reach into the clubs too, in beats added to the music's own clock. Slow time holds back dancers and lights
+   together. Fast time hurries dancers and moving beams, but never the pulses and strobes, which would flash too quickly.
+   With softer light shows only the dancers change. */
+const warp = { lights: 0, move: 0, last: 0 };
+function warpBeats() {
+  const now = snd.beat(activeTrack(heard())), d = now - warp.last; warp.last = now;
+  const k = Math.min(pace, 4) - 1;
+  if (Math.abs(k) < .04) for (const id of ['lights', 'move']) warp[id] += (Math.round(warp[id]) - warp[id]) * .06; // fall back in step
+  else if (d > 0 && d < 1) warp[k < 0 && !calm ? 'lights' : 'move'] += d * k;
+  G.uCrowd.value = warp.move;
+}
+const clubBeat = id => ((snd.beat(activeTrack(id)) + warp.lights) % 4096 + 4096) % 4096, clubMove = id => clubBeat(id) + (calm ? 0 : warp.move);
 function drift(dt) { driftT = (driftT + dt / 150) % 1; cPos.getPoint(driftT, cam.position); cLook.getPoint(driftT, tmp); if (Math.abs(cam.fov - 58) > .01) { cam.fov = 58; cam.updateProjectionMatrix(); } cam.up.set(0, 1, 0); cam.lookAt(tmp); heroVis = false; for (let i = 0; i < 20 && city.world.solid(cam.position.x, cam.position.y, cam.position.z); i++) cam.position.y += 2; pl.yaw = Math.atan2(cam.position.x - tmp.x, cam.position.z - tmp.z); }
 const channelTrack = $('channelTrack');
 channelTrack.value = store.get('channelTrack','liquid');
@@ -942,45 +1050,63 @@ function step(dt) {
   }
   // Slow time slows everything you see. Fast time only speeds up the city, never the lights that flicker or turn.
   if (sitting && (mode !== 'play' || race.active)) stand();
-  pace += (PACE[sitting ? timing : 'normal'] - pace) * (1 - Math.exp(-dt * 2.6));
+  pace += (PACE[race.active ? 'normal' : timing] - pace) * (1 - Math.exp(-dt * 2.6));
   streak.k += (clamp((pace - 1.6) / (PACE.fast * .75), 0, 1) - streak.k) * (1 - Math.exp(-dt * 6)); if (streak.k < .004) streak.k = 0; streak.soft = calm ? 1 : 0;
   now2002 += dt * pace; G.uWorld.value = now2002;
   t += dt * Math.min(1, pace); G.uTime.value = t; applySky(Math.min(1, dt * 1.4)); rain.material.uniforms.a.value = rainV; if (mode === 'play') {
     const held = race.active && !!document.querySelector('.sheet:not([hidden])'); // menu or map pauses the race
+    rideDeck(); lift = liftHere(); for (const l of warren.lifts) if (l.update(dt, pl.p) && l === lift) { snd.chime(); hint(l.stop.name, 2); }
     if (ride) intoCarriage();
     if (!race.waiting && !held) move(dt);
-    if (!ride) { const y = below ? B1 : 0; pl.p.y -= y; if (!streaking() && oldShove(now2002, pl.p, below)) W.push(pl.p, .36, 1.75); pl.p.y += y; }
+    findDeck(); shafts2(pl.p); if (!basement && !ride && inWarren(pl.p) && warren.lower.shaftAt(pl.p)) openBasement();
+    if (!ride) { const y = below ? B1 : 0; pl.p.y -= y; if (!streaking() && !deck && oldShove(now2002, pl.p, below)) W.push(pl.p, .36, 1.75); pl.p.y += y; }
     if (race.active && !held) race.update(dt);
     camera(dt); if (ride) { outOfCarriage(); ride.club.name = ride.car.name(trainLook()); }
     club = ride ? ride.club : below ? (basement.inside(pl.p) ? basement.club : null) : CLUBS.find(c => c.inside(pl.p)) || (den?.inside(pl.p) ? den : null);
     if (club && club === den && !denFound) { denFound = true; store.set('den', true); seen.add('inden'); listPlaces(); hint('You found NINE DRAGONS. It is on your map now.', 6); }
     const hatch = nearbyHatch(pl.p,below);
     const stop = !ride && !below && padNear(pl.p), door = atDoor(), tubeStop = atMetro(), old = atOld(), press = pad.using ? pad.face(2) : 'E';
-    $('hatchAction').hidden = !(ride ? door : hatch || stop || old || tubeStop || atRunner()) || race.active;
-    if (door) $('hatchAction').textContent = press + ' / Get off'; else if (old) $('hatchAction').textContent = press + ' / Ride the Rust Line'; else if (tubeStop) $('hatchAction').textContent = press + (metroHere(now2002) ? ' / Ride the metro' : ` / Metro in ${Math.ceil(metro(now2002).wait)} s`); else if (stop) $('hatchAction').textContent = press + ' / Ride the train';
+    if ((spotAge -= dt) <= 0) { spotAge = .12; resting = seatHere(); }
+    showLift(); const call = !lift && liftCall(), calling = call && call[0].at !== call[1];
+    const seat = resting && !sitting && !lift && !(club?.lift && club.lift.some(q => pl.p.distanceTo(q) < 3.2));
+    const contest = !ride && !below && runs.near(pl.p);
+    $('congaButton').hidden = !(conga.active || (danceOn && club && !ride)) || race.active; $('congaButton').textContent = (pad.using ? '\u2191' : 'K') + (conga.active ? ' / End the line' : ' / Conga line');
+    $('hatchAction').hidden = !(ride ? door || seat : contest || lift || calling || seat || hatch || stop || old || tubeStop || atRunner()) || race.active;
+    if (lift) { const i = lift.want; $('hatchAction').textContent = lift.moving ? 'Going to: ' + lift.stops[lift.to].name : press + (i >= 0 ? ' / ' + lift.stops[i].name : ' / Pick a floor'); tip('car', say3('Tap a floor to go there.', 'Press E until the floor you want lights up, or click it.', `Press ${pad.face(2)} until the floor you want lights up.`), 6); }
+    else if (contest) $('hatchAction').textContent = press + ' / Race the ' + contest.name;
+    else if (door) $('hatchAction').textContent = press + ' / Get off'; else if (old) $('hatchAction').textContent = press + ' / Ride the Rust Line'; else if (tubeStop) $('hatchAction').textContent = press + (metroHere(now2002) ? ' / Ride the metro' : ` / Metro in ${Math.ceil(metro(now2002).wait)} s`); else if (stop) $('hatchAction').textContent = press + ' / Ride the train';
     else if (atRunner()) { $('hatchAction').textContent = press + (endless ? ' / Endless sewer run' : ' / Sewer run'); tip('runner', say3('Tap the button to get in and start the sewer run. Endless is in the menu.', 'Press E to get in and start the sewer run. L switches endless on or off.', `Press ${pad.face(2)} to get in and start the sewer run. Endless is in the menu.`)); }
+    else if (calling) $('hatchAction').textContent = call[0].moving ? 'The lift is coming' : press + ' / Call the lift';
     else if (hatch) $('hatchAction').textContent = (pad.using ? pad.face(2) : 'E') + (below ? ' / Street' : ' / Underground');
+    else if (seat) $('hatchAction').textContent = press + ' / Sit';
     const l = CLUBS.find(c => c.lift).lift; if (l.some(q => pl.p.distanceTo(q) < 3.2)) tip('lift' + (t / 12 | 0), say3('Tap Dance to ride the lift', 'Press E to ride the lift', `Press ${pad.face(2)} to ride the lift`), 2.5); if (club && !ride) tip('in' + club.id, `${club.name}. ${say3('Tap Dance', 'Press E', 'Press ' + pad.face(2))} to dance.`, 4); } else { if (mode === 'wheel') wheelView(); else if (inTunnels()) driftTunnels(dt); else drift(dt); club = null; }
+  warpBeats();
   const riding = ride && mode === 'play';
+  if (mode !== 'play') { for (const l of warren.lifts) l.update(dt); lift = null; deck = null; $('liftPanel').hidden = true; }
+  warren.lower.update(dt * pace, cam.position, inTunnels() ? basement.scene : scene, inTunnels());
   if (inTunnels()) {
-    basement.update(t,snd.beat(activeTrack('sump')),calm,cam.position,riding&&ride.metro,riding&&ride.old?ride.train:-1,now2002);
+    basement.update(t,clubBeat('sump'),calm,cam.position,riding&&ride.metro,riding&&ride.old?ride.train:-1,now2002,clubMove('sump'));
     if (!riding && !calm && !streaking() && metro(now2002, tube).on) { // the tunnel shakes as it passes
       const shake = .035 * tube.speed / 18 * Math.exp(-(Math.max(0, Math.abs(tube.x - 8 - cam.position.x) - 31) ** 2 + (cam.position.z - METRO.z) ** 2) / 500);
       cam.position.y += Math.sin(t * 47) * shake; cam.position.x += Math.sin(t * 39) * shake * .6;
     }
   }
-  rain.visible = rainV > .02 && !(club && !club.roof) && !(inWarren(cam.position) && city.world.ceil(cam.position.x, cam.position.z, cam.position.y) < 1e8); const lighting = below && mode === 'play' && !ride ? basement.club : club;
+  rain.visible = rainV > .02 && !(club && !club.roof) && !(inWarren(cam.position) && city.world.ceil(cam.position.x, cam.position.z, cam.position.y) < 1e8); const lighting = below && mode === 'play' && !ride ? (warren.lower.inside(pl.p) || pl.p.y > -3 ? null : basement.club) : club;
+  const crew = mode === 'play' ? hero.parent : inTunnels() ? basement.scene : scene;
+  if (conga.active && (mode !== 'play' || ride)) endConga();
+  conga.update(dt, pl.p, pl.face, pl.fly, conga.active ? congaBeat() : 0, crew, lighting?.env || null);
+  runs.others(dt, t, cam.position, scene, !inTunnels());
   heroMesh.material = lighting ? (lighting.heroM ||= heroMat(lighting.env, pose)) : matOut;
   if (fadeFn) { fadeT -= 0; uFin.fade.value = Math.max(0, uFin.fade.value - dt * 6); if (uFin.fade.value <= 0) { fadeFn(); fadeFn = null; } } else uFin.fade.value = Math.min(1, uFin.fade.value + dt * 1.8);
   const bt = snd.beat(activeTrack('city')); G.uBeat.value = bt % 4096;
   if (!inTunnels()) {
     city.update(now2002, dt * pace, mode === 'play' ? pl.p : cam.position, cam.position, riding && ride && !ride.old ? ride.train : -1, riding && ride?.old ? ride.train : -1);
-    warren.update(dt, cam.position);
+    warren.update(dt * pace, cam.position);
     clutter.update(cam.position);
-    den?.update(t, snd.beat(activeTrack('den')), snd.section(activeTrack('den')), calm, cam.position);
-    clubs.update(t, cam.position, {beat:id=>snd.beat(activeTrack(id)),section:id=>snd.section(activeTrack(id))}, calm);
+    den?.update(t, clubBeat('den'), snd.section(activeTrack('den')), calm, cam.position, clubMove('den'));
+    clubs.update(t, cam.position, {beat:clubBeat,move:clubMove,section:id=>snd.section(activeTrack(id))}, calm);
   }
-  if (riding && ride) { const now = activeTrack(heard()); ride.old ? oldCar.show(wagon, snd.beat(now), snd.section(now), calm, t) : partyCar.show(trainLook(), wagon, snd.beat(now), snd.section(now), calm); } else { partyCar?.hide(); oldCar?.hide(); }
+  if (riding && ride) { const now = activeTrack(heard()); ride.old ? oldCar.show(wagon, snd.beat(now) + warp.lights, snd.section(now), calm, t) : partyCar.show(trainLook(), wagon, snd.beat(now) + warp.lights, snd.section(now), calm, calm ? 0 : warp.move); } else { partyCar?.hide(); oldCar?.hide(); }
   hear(); if (mode === 'play') ui(dt);
 }
 function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) { last = now; return; } const dt = Math.min(.05, (now - last) / 1000 || .016), raw = now - last; last = now; padInput(now); step(dt); render(); if (raw >= 400 || PICS[pic].mode) return;
@@ -996,9 +1122,9 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
 /* ---------- boot ---------- */
 (async () => {
   window.__up = 1; const say = s => { $('load').textContent = s; }; size(); say('Loading lettering'); try { await Promise.race([Promise.all(['Michroma', 'Audiowide', 'Dela Gothic One', '700 20px Saira'].map(f => document.fonts.load(/px/.test(f) ? f : `20px "${f}"`, 'AZaz09')).concat(document.fonts.load('20px "Dela Gothic One"', 'レコードカラオケラーメンゲームクラブ音楽ホテル未来'))), new Promise(r => setTimeout(r, 3500))]); } catch { }
-  say('Raising towers'); await wait(); await wait(); applySky(1); city = buildCity(scene); W = city.world; warren = buildWarren(scene, city); den = warren.den && buildDen(scene, city, warren.den); listPlaces(); clutter = buildClutter(scene, city, [...shafts, ...STOPS.map(s => [s.px, s.pz]), ...OLD_STOPS.filter(s => !s.under).map(s => [s.px, s.pz])], warren.wallMat); streetHatches(scene); for (const s of STOPS) hatchRing(scene, s.px, .15, s.pz, true, 'TRAIN / ' + s.name.replace(' station', '').toUpperCase(), '#c9f02e'); for (const s of OLD_STOPS) if (!s.under) hatchRing(scene, s.px, .15, s.pz, true, 'RUST LINE / ' + s.name.replace('The ', '').toUpperCase(), '#ff9a3a'); $('hatchAction').onclick = use; say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose); heroMesh = new THREE.Mesh(bodyGeo(true), matOut); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
+  say('Raising towers'); await wait(); await wait(); applySky(1); city = buildCity(scene); W = city.world; warren = buildWarren(scene, city); city.world.extra = deckFloor; den = warren.den && buildDen(scene, city, warren.den); listPlaces(); clutter = buildClutter(scene, city, [...shafts, ...STOPS.map(s => [s.px, s.pz]), ...OLD_STOPS.filter(s => !s.under && !s.py).map(s => [s.px, s.pz])], warren.wallMat); streetHatches(scene); for (const r of RUNS) hatchRing(scene, r.pad.x, r.pad.y, r.pad.z, true, 'RACE / ' + r.name.toUpperCase(), r.near); for (const s of STOPS) hatchRing(scene, s.px, .15, s.pz, true, 'TRAIN / ' + s.name.replace(' station', '').toUpperCase(), '#c9f02e'); for (const s of OLD_STOPS) if (!s.under) hatchRing(scene, s.px, s.py || .15, s.pz, true, 'RUST LINE / ' + s.name.replace('The ', '').toUpperCase(), '#ff9a3a'); $('hatchAction').onclick = use; say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose); heroMesh = new THREE.Mesh(bodyGeo(true), matOut); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
   baseMap(); const enter = snds => { if (snds) startSound(); $('title').classList.add('gone'); setTimeout(() => $('title').hidden = true, 800); uFin.fade.value = 0; setMode('play'); canvas.focus(); hint(say3('Stick to move, drag to look, Fly to take off.', 'W A S D to move, mouse to look, F to fly. Switch Day / Night any time. Follow the music to MOTION.', `Left stick to move, right stick to look, ${pad.face(3)} to fly. ${pad.face(4)} opens the menu and controls.`), 8); };
   step(.016); say('Switching on the lights'); await wait(); render(); say(''); $('enter').textContent = 'Enter the city'; $('enter').disabled = false; $('silent').hidden = false; $('enter').onclick = () => enter(true); $('silent').onclick = () => enter(false);
-  window.__city = { get warren() { return warren; }, get den() { return den; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
+  window.__city = { get warren() { return warren; }, get den() { return den; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get lift() { return lift; }, get deck() { return deck; }, get timing() { return timing; }, cross, runs, RUNS, startRun, conga, toggleConga, warp, liftCall, readDecks, decks, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
   requestAnimationFrame(loop);
 })().catch(e => { console.error(e); $('load').textContent = 'Something failed while building the city: ' + e.message; });

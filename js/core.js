@@ -10,13 +10,14 @@ export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const WARREN = { x: -294, z: 210, r: 70 }; // the walled city on the south-west corner: centre and half width
 export const LM_SIZE = 800; // metres covered by the street light map
+export const UNDER = { x: -366, z: 126, size: 160, deck: 6, top: .15 }; // light map of the streets under the Warren: one tile for each of four decks
 
 const U = v => ({ value: v });
 export const G = {
   uDetail: U(0), uTime: U(0), uWorld: U(0), uSkyTop: U(col('#04122e')), uSkyMid: U(col('#0d4a78')), uSkyHor: U(col('#5fb4c4')),
   uSunDir: U(v3(-.5, .12, -.85).normalize()), uSunCol: U(col('#ff9a4a')), uAmbSky: U(col('#456')), uAmbGnd: U(col('#234')),
   uKey: U(col('#000')), uNight: U(0), uLamp: U(1), uWin: U(.4), uFog: U(.0023), uStars: U(1), uCloud: U(.5), uWet: U(1),
-  uLM: U(null), uRefl: U(null), uReflMat: U(new THREE.Matrix4()), uBeat: U(0), uPulse: U(0),
+  uLM: U(null), uUnder: U(null), uHoles: U(Array.from({ length: 6 }, () => new THREE.Vector4(1e6, 1e6, 1e6, 1e6))), uRefl: U(null), uReflMat: U(new THREE.Matrix4()), uBeat: U(0), uCrowd: U(0), uPulse: U(0),
 };
 
 export const COMMON = /* glsl */`
@@ -46,7 +47,7 @@ attribute float aPart,aVar;
 #ifdef AVATAR
 uniform float uP[12];
 #else
-attribute vec4 iA; attribute vec3 iTop,iBot,iSkin; uniform float uCB;
+attribute vec4 iA; attribute vec3 iTop,iBot,iSkin; uniform float uCB,uCrowd;
 #endif
 vec3 rx(vec3 p,float a,float py){float c=cos(a),s=sin(a);p.y-=py;return vec3(p.x,p.y*c-p.z*s+py,p.y*s+p.z*c);}
 vec3 rz(vec3 p,float a,float px,float py){float c=cos(a),s=sin(a);p.xy-=vec2(px,py);return vec3(p.x*c-p.y*s+px,p.x*s+p.y*c+py,p.z);}
@@ -58,7 +59,7 @@ void main(){
  #ifdef AVATAR
   aL=uP[0];sL=uP[1];eL=uP[2];aR=uP[3];sR=uP[4];eR=uP[5];tL=uP[6];kL=uP[7];tR=uP[8];kR=uP[9];bob=uP[10];lean=uP[11];
  #else
-  float st=iA.y,sd=iA.w,b=uCB+sd*.12,s1=sin(3.14159*b),pu=pow(abs(cos(3.14159*b)),3.);
+  float st=iA.y,sd=iA.w,b=uCB+uCrowd+sd*.12,s1=sin(3.14159*b),pu=pow(abs(cos(3.14159*b)),3.);
   if(st<-.5){aL=aR=.05;eL=eR=-.25;lean=.03+.02*sin(uTime*1.3+sd*6.);}
   else if(st<.5){float w=iA.x;tL=-sin(w)*.55;tR=-tL;kL=max(0.,cos(w))*.75;kR=max(0.,-cos(w))*.75;aL=-tL*.8;aR=-tR*.8;eL=eR=-.35;bob=abs(cos(w))*.04-.02;lean=.04;}
   else if(st<1.5){bob=-pu*.07;kL=kR=.15+pu*.35;tL=-.1-pu*.17+s1*.12;tR=-.1-pu*.17-s1*.12;aL=-.5+s1*.5;aR=-.5-s1*.5;eL=eR=-1.5;sL=.25;sR=-.25;sway=s1*.1;nod=pu*.25;}
@@ -95,6 +96,17 @@ void main(){
 const FRAG = /* glsl */`
 varying vec3 vW,vN,vC; varying vec2 vUv; varying float vG; varying vec4 vR;
 uniform sampler2D uLM; uniform sampler2D uRefl;
+#ifndef INTERIOR
+uniform sampler2D uUnder; uniform vec4 uHoles[6];
+vec3 deckLight(vec2 uv,float d){d=clamp(d,0.,3.);return texture2D(uUnder,(uv+vec2(mod(d,2.),floor(d*.5)))*.5).rgb;}
+vec3 underLight(vec3 p,vec3 n){ // four decks below the Warren, blended where they meet
+  vec3 q=p+n*.7;float t=(${UNDER.top.toFixed(2)}-q.y)/${UNDER.deck.toFixed(1)},d=floor(t),f=t-d;
+  vec2 uv=clamp((q.xz-vec2(${UNDER.x.toFixed(1)},${UNDER.z.toFixed(1)}))/${UNDER.size.toFixed(1)},.002,.998);
+  float k=f>.5?smoothstep(.7,1.,f)*.5:.5-.5*smoothstep(0.,.3,f);
+  vec3 l=mix(deckLight(uv,d),deckLight(uv,d+(f>.5?1.:-1.)),k);
+  return vec3(.075,.085,.078)+(1.-exp(-l*2.5))*1.15*(.8+.2*n.y);
+}
+#endif
 #if defined(MAP)||defined(FACADE)||defined(FLATS)
 uniform sampler2D map;
 #endif
@@ -116,6 +128,13 @@ void main(){
  if(dist<2.4&&hash(floor(gl_FragCoord.xy))>smoothstep(1.1,2.4,dist))discard;
  #endif
  vec3 base=vC; float glow=vG; float alpha=1.;
+ #ifndef INTERIOR
+ vec2 uq=abs(vW.xz-vec2(-288.,206.));
+ float under=step(max(uq.x-78.,uq.y-76.),0.)*smoothstep(-.1,-1.6,vW.y); // below the streets of the Warren
+ #if defined(GROUND)||defined(SEA)
+ for(int i=0;i<6;i++){vec4 h=uHoles[i];if(vW.x>h.x&&vW.z>h.y&&vW.x<h.z&&vW.z<h.w)discard;} // stairs and lifts go down here
+ #endif
+ #endif
  vec3 L;
  #ifdef INTERIOR
   L=uCA*(.65+.35*N.y);
@@ -134,11 +153,12 @@ void main(){
   // Little daylight reaches the bottom of the walled city, and its lamps burn all day.
   vec2 kq=abs(vW.xz+N.xz*1.5-vec2(${WARREN.x.toFixed(1)},${WARREN.z.toFixed(1)}));
   float kd=max(kq.x,kq.y),kin=1.-smoothstep(69.,71.5,kd);
-  float deep=kin*(1.-smoothstep(12.,46.,vW.y))*(.6+.4*smoothstep(9.,17.,kd));
+  float deep=kin*(1.-smoothstep(16.,150.,vW.y))*(.6+.4*smoothstep(9.,17.,kd));
   L=(mix(uAmbGnd,uAmbSky,N.y*.5+.5)+uKey*max(dot(N,uSunDir),0.))*(1.-.78*deep);
   vec3 lm=texture2D(uLM,vW.xz/${LM_SIZE.toFixed(1)}+.5).rgb;
   lm=mix(lm,vec3(lm.r*.24+lm.g*.08,lm.g*.7+lm.r*.32,max(lm.b,lm.r*.85)),uNight*(1.-kin)); // the city turns blue at night, the walled city keeps its own lamps
   L+=(1.-exp(-lm*1.5))*mix(uLamp,max(uLamp,.95),kin)*exp(-max(vW.y-.2,0.)*mix(.13,.055,kin))*1.05;
+  if(under>0.)L=mix(L,underLight(vW,N),under);
  #endif
  #ifdef FACADE
   vec2 cell=floor(vUv),f=fract(vUv);vec4 t=texture2D(map,vUv*.25);float m=t.a;
@@ -188,7 +208,7 @@ void main(){
   vec2 wp=vec2(vW.x+vW.z,vW.y);
   base*=(.72+.4*vnoise(wp*.7)+.16*vnoise(wp*5.))*mix(1.,.8+.4*vnoise(wp*38.),1.-smoothstep(3.,16.,dist));
   vec3 c=base*t.rgb*L;
-  c=mix(c,t.rgb*L*.32+t.rgb*room*vG*flick*1.45*mix(clamp(uLamp+.25,0.,1.),1.,kin),t.a);
+  c=mix(c,t.rgb*L*.32+t.rgb*room*vG*flick*1.45*mix(clamp(uLamp+.25,0.,1.),1.,max(kin,under)),t.a);
  #elif defined(CHROME)
   vec3 c=chromeCol(reflect(-V,N))*base+L*base*.12+glow*base;
   #ifdef INTERIOR
@@ -316,9 +336,10 @@ void main(){
     haze+=vec3(.015,.067,.17)*layer*uNight;
     fg=clamp(fg*(1.+layer*.24*uNight),0.,1.);
   }
-  c=mix(c,haze,fg);
   vec2 ke=abs(cameraPosition.xz-vec2(${WARREN.x.toFixed(1)},${WARREN.z.toFixed(1)}));
-  float inside=(1.-smoothstep(66.,72.,max(ke.x,ke.y)))*(1.-smoothstep(28.,44.,cameraPosition.y))*kin;
+  float inside=(1.-smoothstep(66.,72.,max(ke.x,ke.y)))*(1.-smoothstep(70.,150.,cameraPosition.y))*kin;
+  inside=max(inside,under); fg*=1.-under;
+  c=mix(c,haze,fg);
   c=mix(c,vec3(.045,.062,.05)+uSkyHor*.05,inside*(1.-exp(-dist*.017))); // cooking smoke and damp
  #endif
  gl_FragColor=vec4(c,alpha);

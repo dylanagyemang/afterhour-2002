@@ -154,6 +154,7 @@ export function buildTrain(scene, world, glow) {
     put(0, 4.7, 19.4, 24, .3, 2.6, dark); put(0, 4.7, 19.2, 23, .08, .3, cyan, LIGHT); put(0, 5.6, 16.4, 30, 1.6, .08, dark);
     for (const k of [-9, 0, 9]) put(k, 5.4, 17.3, .2, 4.2, .2, white);
     ew ? world.box(x, z + side * 4.1, 30, 3.2, 14.5, 15.25) : world.box(x + side * 4.1, z, 3.2, 30, 14.5, 15.25);
+    ew ? world.box(x, z + side * 4.7, 24, 2.6, 19.25, 19.55) : world.box(x + side * 4.7, z, 2.6, 24, 19.25, 19.55); // the canopy holds your weight
     glow.push([px, 3.4, pz, '#c9f02e', 7]);
   }
   /* loop gates, matching the ones on the road bridges */

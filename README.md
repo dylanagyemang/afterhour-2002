@@ -26,13 +26,30 @@ Control playlist playback and volume in the external tab. To switch back, pause 
 
 ## Sit down and change time
 
-Press **Z** to sit: on the pavement, on a roof edge with your legs hanging over, on a train, or in the air while flying. While you sit, **X** or the buttons on screen choose how fast time runs:
+Press **Z** to sit: on the pavement, on a roof edge with your legs hanging over, on a train, or in the air while flying. Near a bench, chair, bar stool or booth, **E / Sit** appears: press **E** to take the seat and **E** again to get up. The same works at the edge of any roof, walkway or platform with a drop below, where you sit with your legs over the side and look out. There are seats on the pavements and at bus stops, in the parks, in the clubs, in the Warren's alleys, on the Rust Line and in B1.
+
+While you sit, **X** or the buttons on screen choose how fast time runs:
 
 - **Slow:** cars, trains, people and rain move at a fifth of their speed.
 - **Normal**
 - **Fast:** the city runs nine times faster and looks like a long-exposure photo. Cars, flying traffic and trains turn into streaks of light along their routes, white coming towards you and red going away. People blur out of sight and the clouds race.
 
-The music keeps its own speed. Moving, jumping, flying or dancing stands you up and returns time to normal. On touchscreens use the **Sit** button. On a controller, press the right stick to sit and the left stick to change time. **Softer light shows** dims the streaks.
+The music keeps its own speed. Moving, jumping, flying or dancing stands you up and returns time to the speed you chose on foot. On touchscreens use the **Sit** button. On a controller, press the right stick to sit and the left stick to change time. **Softer light shows** dims the streaks.
+
+In a club, slow time holds back the dancers, lasers and lights together. Fast time speeds up the dancers and moving beams, up to four times, but never the flashes. With **Softer light shows** on, only the people change speed.
+
+### Bullet time and sloth time
+
+Press **X** on your feet or in the air to change the city's speed while you move as normal:
+
+- **Bullet time:** everyone else all but stops, so you can walk between raindrops and fly around cars that hang in the air.
+- **Sloth time:** the city races past you in streaks of light.
+
+Press **X** again for the next one, or use the buttons on screen to go back to normal. Races always run in normal time.
+
+### Train roofs and shelters
+
+Land on the roof of either train and it carries you along. Press **Z** to sit down up there, even through the tunnels of the Rust Line. The canopies over the train stops hold you too.
 
 ## Party train
 
@@ -57,20 +74,25 @@ On **Auto** the carriage follows the genre of the song that is playing. **E** da
 
 ### The Rust Line
 
-A second, much older line follows the edge of the island on a rusty viaduct. It comes out of the ground on the east shore, ducks under both bridges and runs round to the Warren, then dives into a portal beside the walled city and crosses under the whole city through B1 before climbing out in the east again. A lap takes a little over three minutes, and you can ride all of it without changing.
+A second, much older line follows the edge of the island on a rusty viaduct. It comes out of the ground on the east shore, ducks under both bridges and climbs to the Warren. There it goes in through a hole in the sixth floor, stops inside between the flats, and comes out at the far end. Then it dives into a portal on the west shore and crosses under the whole city through B1 before climbing out in the east again. A lap takes about three and a half minutes, and you can ride all of it without changing.
 
-Board at an orange **RUST LINE** ring with **E**: **East Shore**, **North Quay** and **The Warren** on the street, and **B1** in the tunnel south of SUMP. A train is always waiting when you press. **Menu → Ride the Rust Line** boards at the nearest stop. The map shows the line as an orange dashed trail above ground and an orange line below.
+Board at an orange **RUST LINE** ring with **E**: **East Shore** and **North Quay** on the street, **The Warren** on the sixth floor (take a lift), and **B1** in the tunnel south of SUMP. A train is always waiting when you press. **Menu → Ride the Rust Line** boards at the nearest stop. The map shows the line as an orange dashed trail above ground and an orange line below.
 
 There is no club on board, just graffiti, boarded windows, failing lamps and a few passengers. Your station plays through a boombox. **F** gets you off anywhere, and so does **E** at the back doors. In B1 the train runs at floor level and pushes you aside if you stand on the track. **Softer light shows** keeps the lamps steady.
 
 ## The Warren
 
-A walled city fills the south-west corner: 53 fused blocks of flats, 10 to 14 storeys high, around an old hall in a courtyard. No cars get in. Alleys are 4 metres wide and mostly roofed over, so the lamps burn all day.
+A walled city fills the south-west corner: 53 fused blocks of flats around an old hall in a courtyard, 24 to 62 storeys high. The tallest match the tallest skyscraper in the city. No cars get in. Alleys are 4 metres wide and mostly roofed over, so the lamps burn all day.
 
-- **On foot:** three stairwells climb from the main alleys to the roofs. Halfway up, 18 metres above the ground, walkways follow the main alleys and ring the courtyard. Planks join some of the roofs.
+- **On foot:** three stairwells climb from the main alleys to roofs on the 24th floor and run down eight floors below the street. Walkways follow the main alleys on floors 6, 18, 30 and 42.
+- **Lifts:** three lifts run from the lower streets to the walkways and the roof. Walk in and pick a floor on screen, or press **E** until the one you want lights up. Press **E** at a landing to call a lift.
 - **Flying:** slip through the alleys, up the shafts between storeys and along passages cut straight through the buildings. Flight slows down between the walls and returns to full speed above the roofs.
 
 Walk in from any side, or press **M** and choose **The Warren**.
+
+### The lower Warren
+
+The walled city goes on below the street: four levels of narrow streets under the main alleys, with flats, shops, lanterns and people who live there. The bottom level opens into a market hall with food stalls, tables and stools, and its doorways lead straight into the B1 tunnels. Walk down a stairwell or take a lift. There is no loading screen on the way. **M → Lower Warren** takes you there.
 
 ### The club with no sign
 
@@ -118,17 +140,32 @@ Fly through each cyan ring in order. Orange shows the following gate. The arrow 
 
 Day races open with *Short Circuit* and Midnight Rain races open with *Jungle Jargon*, both by elevchyt. Your previous station returns when the race ends.
 
+## Casual races
+
+Three others with jetpacks wait by a glowing pad, ready for two laps. Press **E** on the pad, or choose a race in the menu:
+
+- **City loop:** 1.5 km between the towers, starting in Halo Plaza.
+- **Warren loop:** 630 metres through the alleys, over the roofs and back, starting at the Warren's north side.
+
+A see-through path of light shows the way. Hold forward and it does most of the steering. **Shift** boosts. Press **V** for first person and the path closes round you like the sewer run. The others ease off if you fall behind, and your best time stays in this browser.
+
+## Conga line
+
+Dance in any club, then press **K** or the **Conga line** button. Eight dancers with jetpacks line up behind you and follow wherever you walk or fly, out of the door too. Press **K** again to end it. On a controller, use up on the D-pad.
+
 ## Controls
 
 - WASD / mouse: walk and look
 - F: fly, Space: rise, C: descend, Shift: boost
-- Z: sit down or stand up. X while sitting: slow, normal or fast time
+- Z: sit down or stand up
+- X: change how fast time runs, sitting (slow, normal, fast) or moving (bullet time, sloth time)
+- K: start or end a conga line in a club
 - V or the touch View button toggles first-person and third-person views, including during jetpack races. You can also select **Menu → Sound and picture → First-person view**. The browser remembers your choice.
 - T: cycle blue hour, midnight rain, sunrise, and clear noon; direct Day/Night buttons select noon or midnight
 - P: drift camera (hands-off). Choose the city in its current sky, by day or by night, the underground or the sewer in **Menu → Drift camera**, or press V while drifting to change place. Your own sky returns when you stop
 - I: ride the Ferris wheel in a hands-free skyline view, also available from **Menu → Ferris wheel view**. Press I again or tap the scene to return to your previous location.
 - M: map, quick-travel to venues and landmarks
-- E: dance or operate roof lift. Dancing works in the air too, and you can keep flying while you do it
+- E: dance, take a seat, use a lift or train, or start a race on its pad. Dancing works in the air too, and you can keep flying while you do it
 - 1 to 9: pick a radio station by its number in the list (0 is Auto), Q and R: previous and next station
 - [ and ] or , and .: previous and next song in the genre, N: mute, H: menu, G: picture quality
 - O: hide or show the display. Prompts and race times still appear, and song changes are named briefly. Also in **Menu → Sound and picture → Show the display**
@@ -140,7 +177,7 @@ Connect an Xbox, PlayStation or similar controller by USB or Bluetooth and press
 - Left stick: move, right stick: look
 - A / Cross: jump or rise, Y / Triangle: fly, RT / R2: boost, LT / L2: sink
 - X / Square: dance, lift or hatch, B / Circle: change view, or go back in menus
-- RB / R1: station, D-pad left and right: previous and next song, D-pad up: sky, D-pad down: drift camera
+- RB / R1: station, D-pad left and right: previous and next song, D-pad up: sky (conga line in a club), D-pad down: drift camera
 - Menu / Options: menu, View / Create: map. In menus, the stick or D-pad moves, A / Cross selects
 - Sewer run: steer in all four directions with the left stick or D-pad, A or RT boosts, LT brakes, Y / Triangle retries, X / Square switches endless on or off, B / Circle leaves
 

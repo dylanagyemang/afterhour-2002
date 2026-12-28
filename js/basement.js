@@ -5,6 +5,7 @@ import { crowd } from './people.js';
 import { HINGE, runnerBody, runnerCanopy, runnerPad } from './runner.js';
 import { SPAN, Trails, blurred, streak } from './trails.js';
 import { OLD, oldTrails, oldCarriage, oldShell, oldSkin, placeOld } from './oldline.js';
+import { DOORS, HALL } from './lower.js';
 import { METRO, PARTY, SPACING, metro, railLanes, shell } from './train.js';
 
 export const B1 = -24;
@@ -51,6 +52,11 @@ vec3 lightAt(vec3 p,vec3 n){ // p.y is height above the floor
     c+=vec3(1.,.74,.42)*step(0.,ahead)*exp(-ahead*.045)*(1.-smoothstep(3.,8.,abs(p.z-127.6)))*.6;
   }
   c+=vec3(.62,.95,.12)*exp(-abs(298.-abs(p.x))*.13)*(1.-smoothstep(3.,12.,abs(p.z-42.)))*.75; // loop gates
+  if(p.x<-190.&&p.z>110.){ // warm light spills out of the lower Warren's doorways
+    float spill=0.;
+    ${DOORS.map(d => `spill+=exp(-length(p.xz-vec2(${d.x.toFixed(1)},${d.z.toFixed(1)}))*.17);`).join('')}
+    c+=vec3(1.,.62,.3)*min(spill,1.2)*(.8+.2*sin(p.y))*1.1;
+  }
   float r=max(abs(p.x),abs(p.z));
   c+=(rave*(.55+.45*exp(-fract(beat)*4.))+vec3(1.4,1.5,1.7)*flash)*(1.-smoothstep(24.,58.,r))*(.55+.45*max(dot(n,normalize(vec3(-p.x,6.-p.y,-p.z)+.01)),0.));
   return c;
@@ -136,20 +142,25 @@ function graffiti(root) {
       const face=Math.floor(r()*4),along=(Math.floor(r()*5)-2)*12,out=37.14;
       o.rotation.y=face*Math.PI/2;
       o.position.set(bx*P+Math.sin(o.rotation.y)*out+Math.cos(o.rotation.y)*along,2.3+r()*.5,bz*P+Math.cos(o.rotation.y)*out-Math.sin(o.rotation.y)*along);
+      o.scale.setScalar(bx===-3&&bz===2?0:1); // that block has doorways now
       o.updateMatrix();mesh.setMatrixAt(i,o.matrix);
     }
     mesh.renderOrder=1;root.add(mesh);
   });
 }
 
-export function buildBasement() {
+export function buildBasement(lower) {
   const scene=new THREE.Scene(), world=new World(), root=new THREE.Group();
   scene.add(root); root.position.y=Y;
   scene.background=new THREE.Color('#0a1110');
   scene.fog=new THREE.FogExp2('#101a19',.026);
   const lit={time:{value:0},beat:{value:0},flash:{value:0},soft:{value:0},rave:{value:col('#ff2479')},metro:{value:v3()},old:{value:v3()}};
-  world.base=()=>Y;
-  world.box(0,0,780,610,Y+9,Y+11);
+  // The lower Warren takes the south-west block and carries on beyond the outer walls there.
+  const wing=(x,z)=>(x>HALL.x0&&x<HALL.x1&&z>HALL.z0&&z<HALL.z1)||(x<-300&&x>-366&&z>138&&z<282)||(z>216&&z<282&&x>-366&&x<-222);
+  world.base=(x,z)=>wing(x,z)?lower.floor:Y;
+  // Roof over everything else.
+  const ROOF=[[-390,390,-305,HALL.z0],[HALL.x1,390,HALL.z0,305],[-301,HALL.x1,HALL.z1,217],[-301,HALL.x0,HALL.z0,HALL.z1]];
+  for(const [a,b,c,d] of ROOF) world.box((a+b)/2,(c+d)/2,b-a,d-c,Y+9,Y+11);
   const layout=document.createElement('canvas');
   layout.width=layout.height=900;
   const map=layout.getContext('2d');
@@ -221,12 +232,26 @@ export function buildBasement() {
     }
   }
   for(let i=-4;i<=4;i++) for(let j=-3;j<=3;j++){
-    if(i||j) wall(i*P,j*P,74,74);
+    if((i||j)&&!(i<-2&&j>1)) wall(i*P,j*P,74,74);
   }
   for(const s of [-1,1]){
-    wall(s*300,0,2,430);wall(0,s*216,598,2);
-    for(const d of [-1,1]) wall(27*s,27*d,20,20);
+    if(s>0){wall(300,0,2,430);continue;}
+    wall(0,-216,598,2);
   }
+  for(const s of [-1,1]) for(const d of [-1,1]) wall(27*s,27*d,20,20);
+  // Walls with doorways, 6 metres high.
+  function gated(fixed,from,to,thick,ew){
+    const gaps=DOORS.filter(d=>!!d.ew===ew&&(ew?d.x:d.z)===fixed).map(d=>[ew?d.z:d.x,d.w/2]).sort((a,b)=>a[0]-b[0]),at=fixed+(thick===1?(fixed===HALL.x0||fixed===HALL.z0?.5:-.5):0);let a=from;
+    const part=(p,q)=>{if(q-p>.1) ew?wall(at,(p+q)/2,thick,q-p):wall((p+q)/2,at,q-p,thick);};
+    for(const [m,w] of gaps){
+      part(a,m-w);a=m+w;const box=ew?[at,m,thick,2*w]:[m,at,2*w,thick];
+      block(box[0],6.15,box[1],box[2],2.9,box[3],'#132d42');world.box(...box,Y+6.15,Y+9);
+      for(const e of [-1,1]) ew?block(at,0,m+e*(w-.12),thick+.5,6.2,.24,'#d98a3a'):block(m+e*(w-.12),0,at,.24,6.2,thick+.5,'#d98a3a');
+    }
+    part(a,to);
+  }
+  gated(-300,-215,215,2,true);gated(216,-299,299,2,false);
+  gated(HALL.x0,HALL.z0,HALL.z1,1,true);gated(HALL.x1,HALL.z0,HALL.z1,1,true);gated(HALL.z1,HALL.x0+1,HALL.x1-1,1,false);gated(HALL.z0,HALL.x0+1,HALL.x1-1,1,false);
   // The brightest routes connect the four approaches to the dance floor.
   for(let x=-294;x<=294;x+=P) for(let z=-210;z<=210;z+=P){
     block(x,8.7,z,4,.1,4,'#29687e');
@@ -250,7 +275,7 @@ export function buildBasement() {
     block(s*5,8.4,d*28,.2,.1,28,pink);
     block(d*28,8.4,s*5,28,.1,.2,pink);
   }
-  block(0,9,0,610,.2,440,'#050915');
+  for(const [a,b,c,d] of ROOF){const x0=Math.max(a,-305),x1=Math.min(b,305),z0=Math.max(c,-220),z1=Math.min(d,220);block((x0+x1)/2,9,(z0+z1)/2,x1-x0,.2,z1-z0,'#050915');}
   block(0,0,-12,12,1,3,'#17152e');
   world.box(0,-12,12,3,Y,Y+1);
   block(0,.7,-10.47,12,.13,.1,pink);
@@ -289,7 +314,7 @@ export function buildBasement() {
     for(let x=0;x<44;x+=11) block(s*(306+x),4.86,OLD.lane,1.2,.1,.2,'#d98a3a');
   }
   block(0,.01,125.1,30,.03,.16,'#d98a3a');
-  for(const s of [-1,1]) block(s*6,0,121.6,2.4,.45,.6,'#4b3826');
+  for(const s of [-1,1]) {block(s*6,0,121.6,2.4,.45,.6,'#4b3826');world.seat(s*6,Y+.45,121.6,0,.9);}
   label(root,'RUST LINE',0,6.2,125,5,'#ff9a3a');
   const LAMPS={'#49cdda':1,'#ff8144':2,'#bb237d':3,'#ffd23a':4,'#d98a3a':4,'#c9f02e':5,[pink]:3}; // tubes, wall markers, rave lights, loop gates
   const cube=new THREE.BoxGeometry();
@@ -306,6 +331,7 @@ export function buildBasement() {
         void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader:LIGHT+`varying vec2 p;
         void main(){
+          if(p.x>-289.&&p.x<-215.&&p.y>131.&&p.y<205.)discard; // the lower Warren has its own floor
           vec3 at=vec3(p.x,0.,p.y),eye=cameraPosition-vec3(0.,${Y.toFixed(1)},0.),view=normalize(eye-at);
           vec2 road=abs(mod(p,84.)-42.);
           float channel=min(road.x,road.y),d=length(eye-at),far=smoothstep(8.,40.,d);
@@ -340,6 +366,7 @@ export function buildBasement() {
   }
   hatch(root,METRO.px,0,METRO.pz,false,'METRO / B1','#c9f02e');
   hatch(root,0,0,122.6,false,'RUST LINE / B1','#ff9a3a');
+  lower.fit(world,map);
   map.fillStyle='#ff9a3a';map.fillRect(-299,OLD.lane-1.5,598,3);map.fillRect(-7,117,14,14);
   map.fillStyle='#c9f02e';map.fillRect(-299,METRO.z-1.5,598,3);map.fillRect(METRO.px-7,METRO.pz-7,14,14);
   for(const s of [-1,1]) map.fillRect(s*296-4,METRO.z-9,8,18);
@@ -414,7 +441,7 @@ export function buildBasement() {
   scene.add(lasers.mesh);
   const origin=v3(),dir=v3(),red=col('#ff2a12'),headlight=col('#fff0cc'),lamp=col('#ffb866'),hues=[pink,'#18caff','#7dff3a','#7a41ff','#ff5a1c'].map(col),tone=lit.rave.value;
   const line={},rear={};
-  function update(t,b,calm,eye,riding=false,ridingOld=-1,city=t){ // city: the clock the trains run on
+  function update(t,b,calm,eye,riding=false,ridingOld=-1,city=t,mv=b){ // city: the clock the trains run on
     // It hovers, and the canopy lifts when someone walks up.
     const dt=Math.min(.05,Math.max(0,t-then));then=t;
     if(eye){
@@ -430,20 +457,20 @@ export function buildBasement() {
     lit.flash.value=calm||bar%8!==7?0:Math.exp(-f*9)*.9;
     const gate=calm?.38:bar%8===7?(f<.5?1:.12):.62+.38*Math.exp(-f*4);
     for(let i=0;i<4;i++){
-      const a=b*.32+i*Math.PI/2;
+      const a=mv*.32+i*Math.PI/2;
       env.uPL.value[i].set(8*Math.cos(a),Y+5,8*Math.sin(a));
     }
     for(let i=0;i<32;i++){
       const side=i<16?-1:1, lane=(i%16-7.5)/8;
-      const fan=bar%4<2?1:.45+.55*Math.sin(b*.785);
+      const fan=bar%4<2?1:.45+.55*Math.sin(mv*.785);
       origin.set(side*7.5,Y+5.1,-11);
-      dir.set(-side*.36+lane*.57*fan+.18*Math.sin(b*.29),-.1+.13*Math.sin(b*.33+lane*(bar%8<4?2:5)+side),1).normalize();
+      dir.set(-side*.36+lane*.57*fan+.18*Math.sin(mv*.29),-.1+.13*Math.sin(mv*.33+lane*(bar%8<4?2:5)+side),1).normalize();
       lasers.set(i,origin,dir,42,.045,.095,(i+bar)%2?tone:hues[(bar+(side<0?1:3))%hues.length],gate);
     }
     for(let i=0;i<24;i++){
-      const sx=i&1?1:-1,sz=i&2?1:-1,k=(i>>3)-1,sweep=.035*Math.sin(b*.39+i)+k*.045;
+      const sx=i&1?1:-1,sz=i&2?1:-1,k=(i>>3)-1,sweep=.035*Math.sin(mv*.39+i)+k*.045;
       origin.set(sx*42,Y+7.4,sz*42);
-      if(i&4) dir.set(sx,-.045+.03*Math.sin(b*.26+k*2),sweep); else dir.set(sweep,-.045+.03*Math.sin(b*.26+k*2),sz);
+      if(i&4) dir.set(sx,-.045+.03*Math.sin(mv*.26+k*2),sweep); else dir.set(sweep,-.045+.03*Math.sin(mv*.26+k*2),sz);
       lasers.set(32+i,origin,dir.normalize(),110,.035,.07,hues[(bar+(i&7))%hues.length],calm?.3:.25+.6*Math.max(0,Math.cos(Math.PI*(b*.5+(i&3)/2))));
     }
     // Red beacons at the four junctions around the camera.
@@ -481,7 +508,7 @@ export function buildBasement() {
     origin.set(lit.old.value.y,Y+1.3,OLD.lane-1.35);dir.set(1,-.03,0).normalize();
     lasers.set(66,origin,dir,26,.25,2.4,lamp,on&&Math.abs(origin.x)<297?.22*(1-streak.k):0);
     lasers.done();
-    if(eye) mist.material.uniforms.eye.value.set(eye.x,eye.y-Y,eye.z);
+    if(eye){mist.material.uniforms.eye.value.set(eye.x,eye.y-Y,eye.z);mist.visible=!lower.inside(eye);}
   }
   return {scene,world,layout,env,update,runner:RUN,atRunner,y:Y,inside:p=>Math.max(Math.abs(p.x),Math.abs(p.z))<17};
 }

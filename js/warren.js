@@ -5,8 +5,14 @@ import { GB, WARREN, mat, rgb, rng, v3 } from './core.js';
 import { crowd } from './people.js';
 import { scatter } from './city.js';
 import { FONTS, cv, fit, rr, tex } from './textures.js';
+import { INSIDE } from './oldline.js';
+import { buildLower } from './lower.js';
+import { Lift } from './lifts.js';
 
-const N = 35, C = 4, F = 3, TOP = 15, G0 = .15, WALK = 6, STAIR = 12; // cells, cell size, storey, tallest, pavement, walkway level, stair height
+const N = 35, C = 4, F = 3, TOP = 62, G0 = .15, WALKS = [6, 18, 30, 42], STAIR = 24; // cells, cell size, storey, tallest, pavement, walkway levels, stair height
+const TIERS = [26, 36, 45, 54, TOP]; // storeys. The tallest come level with the highest tower in the city
+const RAIL = [16, 17], railCell = (i, k) => (i === RAIL[0] || i === RAIL[1]) || (i === 18 && k > 4 && k < 13); // columns the Rust Line runs through, wider at its station
+const railFloor = k => k < 22 ? 6 : 4, RAILTOP = 8; // storeys it needs
 const X0 = WARREN.x - N * C / 2, Z0 = WARREN.z - N * C / 2;
 const cx = i => X0 + (i + .5) * C, cz = k => Z0 + (k + .5) * C, level = j => G0 + j * F;
 const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]]; // south, east, north, west; heading is index * 90 degrees
@@ -20,7 +26,7 @@ function plan(r) {
     const w = x1 - x0 + 1, d = z1 - z0 + 1;
     if (w <= 6 && d <= 6 && (Math.max(w, d) < 6 || r() < .5) || Math.max(w, d) < 7) {
       const id = lots.length;
-      lots.push({ x0, z0, x1, z1, h: 10 + (r() * 5 | 0), tint: r() * TINTS.length | 0, look: r() * 8 | 0 });
+      lots.push({ x0, z0, x1, z1, h: TIERS[r() * 5 | 0], tint: r() * TINTS.length | 0, look: r() * 8 | 0 });
       for (let i = x0; i <= x1; i++) for (let k = z0; k <= z1; k++) own[i][k] = id;
       return;
     }
@@ -89,24 +95,27 @@ export const panelUV = n => { const a = (n % 4) / 4, b = 1 - ((n >> 2) + 1) / 4,
 
 // 16 hanging signs and 8 shop boards. Dentists, noodles and fishballs, as the alleys would have it.
 const TALL = ['牙科', '魚蛋', '麻雀館', '冰室', '藥房', '五金', '理髮', '電器', '燒臘', '粥麵', '當舖', '茶樓', '診所', '裁縫', '唱片', '夜總會'];
-const WIDE = ['牙醫 DENTIST', '九龍冰室 CAFE', '魚蛋大王 FISHBALLS', '電視維修 TV REPAIR', '五金水電 HARDWARE', '涼茶 HERBAL TEA', '理髮 BARBER 24H', '粥粉麵飯 NOODLES'];
+const WIDE = [ /* the last eight hang below the street */ '牙醫 DENTIST', '九龍冰室 CAFE', '魚蛋大王 FISHBALLS', '電視維修 TV REPAIR', '五金水電 HARDWARE', '涼茶 HERBAL TEA', '理髮 BARBER 24H', '粥粉麵飯 NOODLES', '電梯 LIFT', '下城 LOWER WARREN', '出口 STREET', '地下 B1 / SUMP', '點心 DIM SUM', '車仔麵 CART NOODLES', '奶茶 MILK TEA', '串燒 SKEWERS'];
 const NEON = ['#ff4a5c', '#48ffd0', '#ffd24a', '#ff5fc0', '#5fc8ff', '#a8ff5a', '#ff8a3a', '#f4f1dc'];
 function signs() {
-  const [c, x] = cv(2048, 768); x.textAlign = 'center'; x.textBaseline = 'middle';
+  const [c, x] = cv(2048, 1024); x.textAlign = 'center'; x.textBaseline = 'middle';
   const cjk = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
   TALL.forEach((s, i) => { x.save(); x.translate(i * 128, 0); x.fillStyle = ['#2a0a0e', '#08201c', '#241a06', '#0a1626'][i % 4]; x.fillRect(0, 0, 128, 512); x.strokeStyle = x.fillStyle = x.shadowColor = NEON[i % 8]; x.lineWidth = 6; x.shadowBlur = 16; x.strokeRect(11, 11, 106, 490); const st = Math.min(150, 460 / s.length); x.font = `900 ${Math.min(94, st * .84)}px ${cjk}`; [...s].forEach((h, j) => x.fillText(h, 64, 256 + (j - (s.length - 1) / 2) * st)); x.restore(); });
   WIDE.forEach((s, i) => { x.save(); x.translate((i % 4) * 512, 512 + (i >> 2) * 128); const g = ['#b3261e', '#0f5c4a', '#d9a520', '#1c3f7a'][i % 4]; x.fillStyle = g; x.fillRect(0, 0, 512, 128); x.fillStyle = x.shadowColor = i % 4 === 2 ? '#3a0f08' : '#fff3d0'; x.shadowBlur = i % 4 === 2 ? 0 : 10; fit(x, s, 470, 60, cjk, '900'); x.fillText(s, 256, 66); x.restore(); });
   return tex(c);
 }
-const tallUV = i => { const a = i / 16, e = .001; return [[a + e, 1 / 3 + e], [a + 1 / 16 - e, 1 / 3 + e], [a + 1 / 16 - e, 1 - e], [a + e, 1 - e]]; };
-const wideUV = i => { const a = (i % 4) / 4, b = 1 / 3 - ((i >> 2) + 1) / 6, e = .001; return [[a + e, b + e], [a + .25 - e, b + e], [a + .25 - e, b + 1 / 6 - e], [a + e, b + 1 / 6 - e]]; };
+const tallUV = i => { const a = i / 16, e = .001; return [[a + e, 1 / 2 + e], [a + 1 / 16 - e, 1 / 2 + e], [a + 1 / 16 - e, 1 - e], [a + e, 1 - e]]; };
+const wideUV = i => { const a = (i % 4) / 4, b = 1 / 2 - ((i >> 2) + 1) / 8, e = .001; return [[a + e, b + e], [a + .25 - e, b + e], [a + .25 - e, b + 1 / 8 - e], [a + e, b + 1 / 8 - e]]; };
 
 /* ---------- build ---------- */
 export function buildWarren(scene, city) {
   const r = rng(1993), pick = a => a[r() * a.length | 0], { lots, own, main } = plan(r), world = city.world, light = city.addLight;
-  // solid[i][k] is a bit per storey.
-  const solid = Array.from({ length: N }, (_, i) => Array.from({ length: N }, (_, k) => own[i][k] < 0 ? 0 : (1 << lots[own[i][k]].h) - 1));
-  const has = (i, j, k) => i >= 0 && k >= 0 && i < N && k < N && j >= 0 && !!(solid[i][k] >> j & 1);
+  /* lifts: one-cell shafts whose doors open on a main alley. i, k, the way the doors face */
+  const LIFTS = [{ i: 20, k: 10, dx: 1, dz: 0 }, { i: 10, k: 14, dx: 0, dz: -1 }, { i: 22, k: 22, dx: 0, dz: -1 }];
+  for (const l of LIFTS) { l.lot = lots[own[l.i][l.k]]; l.lot.h = l.i === 10 ? TIERS[3] : TOP; }
+  // solid[i][k][j] is 1 where storey j is built.
+  const solid = Array.from({ length: N }, (_, i) => Array.from({ length: N }, (_, k) => new Uint8Array(TOP).fill(1, 0, own[i][k] < 0 ? 0 : lots[own[i][k]].h)));
+  const has = (i, j, k) => i >= 0 && k >= 0 && i < N && k < N && j >= 0 && j < TOP && !!solid[i][k][j];
   const alley = (i, k) => i >= 0 && k >= 0 && i < N && k < N && own[i][k] < 0 && !court(i, k);
 
   /* stairs: a two-cell shaft cut into a lot beside a main alley, from the ground to the roof */
@@ -116,13 +125,15 @@ export function buildWarren(scene, city) {
     for (let i = from; i <= to; i++) { const a = own[i]?.[row + s], b = own[i]?.[row + 2 * s]; if (a >= 0 && a === b && own[i - 1]?.[row + s] === a && own[i + 1]?.[row + s] === a) ok.push(i); }
     const i = ok[r() * ok.length | 0], lot = lots[own[i][row + s]];
     lot.h = STAIR;
-    for (let a = lot.x0; a <= lot.x1; a++) for (let k = lot.z0; k <= lot.z1; k++) solid[a][k] = (1 << STAIR) - 1;
-    solid[i][row + s] = solid[i][row + 2 * s] = 0;
+    for (let a = lot.x0; a <= lot.x1; a++) for (let k = lot.z0; k <= lot.z1; k++) solid[a][k].fill(0).fill(1, 0, STAIR);
+    solid[i][row + s].fill(0); solid[i][row + 2 * s].fill(0);
     stairs.push({ i, k: row, s, lot }); front.add(i + ',' + row);
   };
   stair(13, -1, 3, 11); stair(21, 1, 23, 31); stair(13, 1, 1, 10);
 
-  /* upper floors that close over the alleys. Storeys 0-1 and 6-7 stay open, so there is always a way through */
+  for (const l of LIFTS) { solid[l.i][l.k].fill(0); front.add(l.i + l.dx + ',' + (l.k + l.dz)); }
+
+  /* upper floors that close over the alleys. Storeys 0-1 and the walkways stay open, so there is always a way through */
   const roofed = [];
   for (let i = 0; i < N; i++) for (let k = 0; k < N; k++) {
     if (!alley(i, k) || front.has(i + ',' + k)) continue;
@@ -133,23 +144,27 @@ export function buildWarren(scene, city) {
     let bits = 0;
     if (h < (wide ? .3 : .42)) bits |= (h < .2 ? 0b1100 : 0b111100);
     if (h > .62 && h < (wide ? .8 : .95)) bits |= h < .75 ? 0b11 << 8 : 0b1 << 8;
-    bits &= (1 << Math.min(A.h, B.h)) - 1;
-    solid[i][k] |= bits;
-    if (bits) roofed.push([i, k]);
+    // Higher up the bridges between towers thin out, so some light still falls down the gaps.
+    const low = Math.min(A.h, B.h); let any = false;
+    for (let j = 0; j < low; j++) {
+      const band = Math.floor(j / 12), g = Math.abs(Math.sin(q * 7.3 + band * 41.7 + (ew ? i : k) * 19.1) * 9631.7) % 1, part = j % 12;
+      if (j < 12 ? bits >> j & 1 : g < (wide ? .16 : .3) && part > 7 && part < 9 + g * 12) if (!(railCell(i, k) && j >= railFloor(k) && j < RAILTOP)) { solid[i][k][j] = 1; any = true; }
+    }
+    if (any) roofed.push([i, k]);
   }
   /* passages driven straight through some lots, one storey high */
   for (const lot of lots) {
-    if (stairs.some(s => s.lot === lot) || r() > .55) continue;
+    if (stairs.some(s => s.lot === lot) || r() > .55) continue; // lots with a lift lose theirs again below
     const w = lot.x1 - lot.x0, d = lot.z1 - lot.z0, j = pick([3, 4, 6, 6, 9]), alongX = r() < .5;
-    if (alongX) { const k = lot.z0 + 1 + (r() * Math.max(1, d - 1) | 0); for (let i = lot.x0; i <= lot.x1; i++) solid[i][k] &= ~(1 << j); lot.pass = { j, k }; }
-    else { const i = lot.x0 + 1 + (r() * Math.max(1, w - 1) | 0); for (let k = lot.z0; k <= lot.z1; k++) solid[i][k] &= ~(1 << j); lot.pass = { j, i }; }
+    if (alongX) { const k = lot.z0 + 1 + (r() * Math.max(1, d - 1) | 0); for (let i = lot.x0; i <= lot.x1; i++) solid[i][k][j] = 0; lot.pass = { j, k }; }
+    else { const i = lot.x0 + 1 + (r() * Math.max(1, w - 1) | 0); for (let k = lot.z0; k <= lot.z1; k++) solid[i][k][j] = 0; lot.pass = { j, i }; }
   }
   /* open-fronted shops: one ground cell hollowed out */
   const shops = [];
   for (const lot of lots) for (let n = 0; n < 2; n++) {
     const a = r() * 4 | 0, [dx, dz] = DIRS[a], i = dx ? (dx > 0 ? lot.x1 : lot.x0) : lot.x0 + 1 + (r() * Math.max(1, lot.x1 - lot.x0 - 1) | 0), k = dz ? (dz > 0 ? lot.z1 : lot.z0) : lot.z0 + 1 + (r() * Math.max(1, lot.z1 - lot.z0 - 1) | 0);
     if (!has(i, 0, k) || has(i + dx, 0, k + dz) || !has(i - dx, 0, k - dz) || !has(i + dz, 0, k + dx) || !has(i - dz, 0, k - dx) || r() < .25) continue;
-    solid[i][k] &= ~1; shops.push({ i, k, a, dx, dz });
+    solid[i][k][0] = 0; shops.push({ i, k, a, dx, dz });
   }
 
   /* a club hidden in the bottom two storeys of one large lot. The shell stays solid to look at; js/den.js fits out the room */
@@ -157,9 +172,22 @@ export function buildWarren(scene, city) {
     const lot = lots.find(l => l.x1 - l.x0 === 5 && l.z1 - l.z0 === 5 && !l.pass && !stairs.some(s => s.lot === l)), k = lot?.z1 + 1;
     const i = lot && [3, 2, 4, 1].map(n => lot.x0 + n).find(i => alley(i, k) && !has(i, 0, k));
     if (i == null) return null;
-    for (let n = shops.length; n--;) if (own[shops[n].i][shops[n].k] === lots.indexOf(lot)) { solid[shops[n].i][shops[n].k] |= 1; shops.splice(n, 1); }
+    for (let n = shops.length; n--;) if (own[shops[n].i][shops[n].k] === lots.indexOf(lot)) { solid[shops[n].i][shops[n].k][0] = 1; shops.splice(n, 1); }
     return { lot, i, k: lot.z1, x: X0 + (lot.x0 + 3) * C, z: Z0 + (lot.z0 + 3) * C, half: 12, y: G0, top: level(2), door: v3(cx(i), G0, Z0 + k * C), gap: 1.8, high: 2.4 };
   })();
+
+  /* more ways through higher up, for anyone flying */
+  { const q = rng(77);
+    for (const lot of lots) for (let j = 13 + (q() * 6 | 0); j < lot.h - 3; j += 8 + (q() * 9 | 0)) {
+      const w = lot.x1 - lot.x0, d = lot.z1 - lot.z0, alongX = q() < .5, o = 1 + (q() * Math.max(1, (alongX ? d : w) - 1) | 0), tall = q() < .4 ? 2 : 1;
+      if (stairs.some(s => s.lot === lot)) continue;
+      for (let n = 0; n <= (alongX ? w : d); n++) for (let e = 0; e < tall; e++) solid[alongX ? lot.x0 + n : lot.x0 + o][alongX ? lot.z0 + o : lot.z0 + n][j + e] = 0;
+    }
+  }
+  /* the shaft walls must stay whole */
+  for (const l of LIFTS) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const i = l.i + a, k = l.k + b; if ((a || b) && lots[own[i]?.[k]] === l.lot) for (let j = 0; j < l.lot.h; j++) if (!shops.some(s => s.i === i && s.k === k && !j)) solid[i][k][j] = 1; }
+  /* the way through for the Rust Line, storeys 6 and 7, dropping as it leaves */
+  for (let k = 0; k < N; k++) for (let i = 16; i <= 18; i++) if (railCell(i, k)) solid[i][k].fill(0, railFloor(k), RAILTOP);
 
   /* ---- colliders ---- */
   const storey = (lot, j) => { let s = ''; for (let k = lot.z0; k <= lot.z1; k++) for (let i = lot.x0; i <= lot.x1; i++) s += +has(i, j, k); return s; };
@@ -188,7 +216,7 @@ export function buildWarren(scene, city) {
     const q = r(); K.at(x + dx * .28, G0, z + dz * .28, a * Math.PI / 2);
     if (q < .4) { let y = 0; for (let n = 0; n < 1 + (r() * 4 | 0); n++) { K.box((r() - .5) * .1, y, 0, .55, .3, .42, rgb(pick(['#8c5a34', '#3f6f8c', '#a83f34', '#6a7a4a', '#b99a5a']))); y += .31; } }
     else if (q < .6) for (const s of [-.18, .18]) K.cyl(s, 0, .75, 0, .14, .14, 7, rgb(pick(['#9a9a92', '#b5402c', '#4f6f6a'])));
-    else if (q < .8) { K.box(0, .4, .1, .36, .05, .36, rgb(pick(['#c9382c', '#2f7fae', '#d9a52a']))); for (const s of [-1, 1]) for (const e of [-1, 1]) K.box(s * .14, 0, .1 + e * .14, .04, .4, .04, dark); }
+    else if (q < .8) { K.box(0, .4, .1, .36, .05, .36, rgb(pick(['#c9382c', '#2f7fae', '#d9a52a']))); for (const s of [-1, 1]) for (const e of [-1, 1]) K.box(s * .14, 0, .1 + e * .14, .04, .4, .04, dark); world.seat(x + dx * .28 + Math.sin(a * Math.PI / 2) * .1, G0 + .45, z + dz * .28 + Math.cos(a * Math.PI / 2) * .1, a * Math.PI / 2); }
     else K.box(0, 0, 0, .7 + r() * .5, .9 + r() * .5, .4, rgb(pick(['#5c6a66', '#6f5a48', '#4a5a6a'])));
     K.home();
   };
@@ -208,7 +236,8 @@ export function buildWarren(scene, city) {
         const [A, B] = [panelUV(11)[0], panelUV(11)[2]], w = den.gap / 4, h = den.high / F;
         for (const [s0, s1, y0, y1] of [[-1, -w, 0, 1], [w, 1, 0, 1], [-w, w, h, 1]]) { const u = s => A[0] + (B[0] - A[0]) * (s + 1) / 2, t = q => A[1] + (B[1] - A[1]) * q; W.quad(p(s0, y + y0 * F), p(s1, y + y0 * F), p(s1, y + y1 * F), p(s0, y + y1 * F), v3(dx, 0, dz), [[u(s0), t(y0)], [u(s1), t(y0)], [u(s1), t(y1)], [u(s0), t(y1)]], c, 0); }
       } else W.quad(p(-1, y), p(1, y), p(1, y + F), p(-1, y + F), v3(dx, 0, dz), panelUV(n), c, lit);
-      if (passage || doorway) return;
+      if (passage || doorway || (i > 14 && i < 20 && j >= railFloor(k) && j < RAILTOP)) return;
+      if (j > 14 && r() < .62) return; // fewer fittings where nobody looks closely
       const at = (s, yy, o) => [px + tx * s + dx * o, yy, pz + tz * s + dz * o, a * Math.PI / 2];
       if (j > 0 && n < 8) { if (r() < .44) cages.push([...at((r() - .5) * 1.1, y + .35, 0), 1, pick(['#8a8f86', '#6f7c78', '#93806a', '#5e6a66'])]); else if (r() < .72) acs.push([...at((r() - .5) * 2.6, y + .3 + r() * .3, 0), 1, pick(['#d8d6c8', '#b9b8aa', '#c9c2ac'])]); }
       if (j > 1 && r() < .17) dry.push([...at((r() - .5) * 2, y + 2.3, 0), .8 + r() * .3, pick(['#d9d4c4', '#c9574a', '#5f8fa8', '#d9b84a', '#7a9a72', '#c98aa0'])]);
@@ -216,7 +245,7 @@ export function buildWarren(scene, city) {
       if (j === 0 && n < 13 && r() < .5) junk(px + tx * (r() - .5) * 2.6, pz + tz * (r() - .5) * 2.6, dx, dz, a);
       if (j === 0 && r() < .42) pipes.push([px + tx * 1.7 + dx * .16, 0, pz + tz * 1.7 + dz * .16, a * Math.PI / 2, 1, pick(['#7e6a58', '#6f7c78', '#8a8f86'])]);
     });
-    if (!has(i, j - 1, k) && j > 0) { K.quad(v3(x - 2, y, z - 2), v3(x + 2, y, z - 2), v3(x + 2, y, z + 2), v3(x - 2, y, z + 2), v3(0, -1, 0), undefined, dark); if (r() < .4) tubes.push([x, y - .08, z, r() < .5 ? 0 : Math.PI / 2]); }
+    if (!has(i, j - 1, k) && j > 0) { K.quad(v3(x - 2, y, z - 2), v3(x + 2, y, z - 2), v3(x + 2, y, z + 2), v3(x - 2, y, z + 2), v3(0, -1, 0), undefined, dark); if (r() < (j < 15 ? .4 : .15)) tubes.push([x, y - .08, z, r() < .5 ? 0 : Math.PI / 2]); }
     if (!has(i, j + 1, k)) K.flat(x, y + F, z, 4, 4, (f => grime.map(v => v * f))(.72 + r() * .3));
   }
   for (const s of shops) { // counter, board and light
@@ -229,26 +258,31 @@ export function buildWarren(scene, city) {
     light(x + s.dx * 3, z + s.dz * 3, 6, pick(['#ffc070', '#d8ffe0', '#ffd8a0']), .75);
   }
 
-  /* ---- stairs ---- */
-  for (const { i, k, s } of stairs) {
-    const x = X0 + i * C, edge = Z0 + (s > 0 ? k + 1 : k) * C, put = (u0, u1, v0, v1, y, h, c, hit = true) => { // v runs into the building
-      const a = x + (u0 + u1) / 2, b = edge + s * (v0 + v1) / 2; K.box(a, y - h, b, u1 - u0, h, v1 - v0, c, 0, { skip: 'B' }); if (hit) world.box(a, b, u1 - u0, v1 - v0, y - h, y); };
-    for (let f = 0; f < STAIR; f++) {
+  /* ---- stairs, all the way from the lowest street to the roof ---- */
+  const hits = []; // colliders from the street down. They stand in both worlds
+  const hit = (x, z, w, d, y0, y1, buried) => hits.push({ x, z, hx: w / 2, hz: d / 2, y0, y1, buried });
+  const flights = (g, lamps, x, edge, s, f0, f1, box) => { // two lanes, u across and v into the building
+    const put = (u0, u1, v0, v1, y, h, c, solid = true) => { const a = x + (u0 + u1) / 2, b = edge + s * (v0 + v1) / 2; g.box(a, y - h, b, u1 - u0, h, v1 - v0, c, 0, { skip: 'B' }); if (solid) box(a, b, u1 - u0, v1 - v0, y - h, y); };
+    for (let f = f0; f < f1; f++) {
       const y = level(f), even = f % 2 === 0, u = even ? [.06, 1.9] : [2.1, 3.94];
       for (let n = 0; n < 14; n++) { const v = even ? 2 + n * 2 / 7 : 6 - (n + 1) * 2 / 7; put(u[0], u[1], v, v + 2 / 7, y + F / 14 * (n + 1), .3, grime.map(q => q * (n % 2 ? 1 : .86))); }
-      put(0, 4, even ? 6 : 0, even ? 8 : 2, y + F, .2, grime);
+      if (f !== -1) put(0, 4, even ? 6 : 0, even ? 8 : 2, y + F, .2, grime);
       for (let n = 0; n < 5; n++) put(1.98, 2.02, 2.4 + n * .8, 2.44 + n * .8, y + 1.2 + (even ? .8 + n * .6 : 3.2 - n * .6), 1, steel, false);
-      tubes.push([x + 2, y + F - .3, edge + s * (even ? 7.6 : .5), 0]);
+      lamps.push([x + 2, y + F - .3 - (f === -1 ? .3 : 0), edge + s * (even ? 7.6 : .5), 0]);
     }
+  };
+  for (const { i, k, s } of stairs) {
+    const x = X0 + i * C, edge = Z0 + (s > 0 ? k + 1 : k) * C;
+    flights(K, tubes, x, edge, s, 0, STAIR, (...a) => world.box(...a));
     S.at(x + 2, G0 + 2.45, edge - s * .06, s > 0 ? Math.PI : 0).quad(v3(-1.3, 0, 0), v3(1.3, 0, 0), v3(1.3, .5, 0), v3(-1.3, .5, 0), v3(0, 0, 1), wideUV(5), [1, 1, 1], .95).home();
     light(x + 2, edge + s * 3, 7, '#c8ffd8', .8);
   }
 
   /* ---- walkways along the main alleys, a ring round the courtyard, planks between roofs ---- */
   const slab = (x, z, w, d, y) => { K.box(x, y - .14, z, w, .14, d, rgb('#5c6260'), 0, { skip: 'B' }); world.box(x, z, w, d, y - .14, y); };
-  for (const key of main) {
-    const [i, k] = key.split(',').map(Number), y = level(WALK), x = cx(i), z = cz(k), ew = main.has(i - 1 + ',' + k) || main.has(i + 1 + ',' + k), ns = main.has(i + ',' + (k - 1)) || main.has(i + ',' + (k + 1));
-    const full = front.has(key) || (ew && ns);
+  for (const storey of WALKS) for (const key of main) {
+    const [i, k] = key.split(',').map(Number), y = level(storey), x = cx(i), z = cz(k), ew = main.has(i - 1 + ',' + k) || main.has(i + 1 + ',' + k), ns = main.has(i + ',' + (k - 1)) || main.has(i + ',' + (k + 1));
+    const crossing = storey === 6 && i > 15 && i < 19, full = front.has(key) || crossing || (ew && ns); // people walk over the rails at the crossings
     slab(x, z, full || !ns ? 4 : 2, full || !ew ? 4 : 2, y);
     if (full) continue;
     for (const s of [-1, 1]) for (const h of [.55, 1.05]) K.box(x + (ns ? s : 0), y + h, z + (ns ? 0 : s), ns ? .05 : 4, .05, ns ? 4 : .05, rust);
@@ -267,10 +301,10 @@ export function buildWarren(scene, city) {
     const ew = own[i - 1]?.[k] >= 0 && own[i + 1]?.[k] >= 0, ns = own[i]?.[k - 1] >= 0 && own[i]?.[k + 1] >= 0, x = cx(i), z = cz(k);
     if ((i * 7 + k * 3) % 3 === 0) { const c = pick(bulbs); light(x, z, 7.5, c, .8); const y = level(2) - .5; K.box(x, y, z, .16, .2, .16, rgb(c), 1.3); if (r() < .6) city.glow.push([x, y, z, c, 1.5]); wire(v3(x - (ew ? 2 : 0), level(2), z - (ew ? 0 : 2)), v3(x + (ew ? 2 : 0), level(2), z + (ew ? 0 : 2)), .35); }
     if (ew === ns) continue;
-    for (let n = 0; n < 5; n++) { const y = 4 + r() * 34, o = (r() - .5) * 3.4, e = (r() - .5) * 3; if (has(i, (y / F) | 0, k)) continue; wire(ew ? v3(x - 2, y, z + o) : v3(x + o, y, z - 2), ew ? v3(x + 2, y + r(), z + o + e) : v3(x + o + e, y + r(), z + 2), .3 + r() * .5); }
+    for (let n = 0; n < 8; n++) { const y = 4 + r() ** 1.7 * 130, o = (r() - .5) * 3.4, e = (r() - .5) * 3; if (has(i, (y / F) | 0, k) || (railCell(i, k) && y > 10 && y < 26)) continue; wire(ew ? v3(x - 2, y, z + o) : v3(x + o, y, z - 2), ew ? v3(x + 2, y + r(), z + o + e) : v3(x + o + e, y + r(), z + 2), .3 + r() * .5); }
     for (let e = 0; e < 2; e++) if (r() < .34) { // a sign that sticks out from one wall, above head height
       const n = r() * 16 | 0, y = level(1) + .3 + (r() < .3 ? 18 : 0), s = r() < .5 ? 1 : -1, h = 2.6, w = .78, o = ew ? [x + s * 1.5, z + (r() - .5) * 2] : [x + (r() - .5) * 2, z + s * 1.5];
-      if (!has(i, (y / F) | 0, k)) for (const f of [0, 1]) { S.at(o[0], y, o[1], (ew ? 0 : Math.PI / 2) + f * Math.PI).quad(v3(-w / 2, 0, .06), v3(w / 2, 0, .06), v3(w / 2, h, .06), v3(-w / 2, h, .06), v3(0, 0, 1), tallUV(n), [1, 1, 1], 1).home(); if (y < 6) light(o[0], o[1], 5.5, NEON[n % 8], .55); }
+      if (!has(i, (y / F) | 0, k) && !(railCell(i, k) && y > 10)) for (const f of [0, 1]) { S.at(o[0], y, o[1], (ew ? 0 : Math.PI / 2) + f * Math.PI).quad(v3(-w / 2, 0, .06), v3(w / 2, 0, .06), v3(w / 2, h, .06), v3(-w / 2, h, .06), v3(0, 0, 1), tallUV(n), [1, 1, 1], 1).home(); if (y < 6) light(o[0], o[1], 5.5, NEON[n % 8], .55); }
     }
   }
   /* red marks on the walls, from the old hall to the hidden door */
@@ -286,8 +320,8 @@ export function buildWarren(scene, city) {
     }
   }
   /* big signs on the outer walls, facing the streets */
-  for (let n = 0; n < 84; n++) { const a = n % 4, [dx, dz] = DIRS[a], t = 1 + (r() * (N - 2) | 0), i = dx ? (dx > 0 ? N - 1 : 0) : t, k = dz ? (dz > 0 ? N - 1 : 0) : t, j = 1 + (r() * 5 | 0); if (!has(i, j, k) || !has(i, j + 1, k)) continue;
-    const q = r() * 16 | 0, x = cx(i) + dx * 3, z = cz(k) + dz * 3; for (const f of [0, 1]) S.at(x, level(j), z, a * Math.PI / 2 + Math.PI / 2 + f * Math.PI).quad(v3(-.8, 0, .07), v3(.8, 0, .07), v3(.8, 5.2, .07), v3(-.8, 5.2, .07), v3(0, 0, 1), tallUV(q), [1, 1, 1], 1).home(); light(x + dx * 2, z + dz * 2, 8, NEON[q % 8], .5); }
+  for (let n = 0; n < 130; n++) { const a = n % 4, [dx, dz] = DIRS[a], t = 1 + (r() * (N - 2) | 0), i = dx ? (dx > 0 ? N - 1 : 0) : t, k = dz ? (dz > 0 ? N - 1 : 0) : t, j = 1 + (r() ** 2 * 30 | 0); if (!has(i, j, k) || !has(i, j + 1, k) || (i > 14 && i < 20 && j > 1 && j < 9)) continue;
+    const q = r() * 16 | 0, x = cx(i) + dx * 3, z = cz(k) + dz * 3; for (const f of [0, 1]) S.at(x, level(j), z, a * Math.PI / 2 + Math.PI / 2 + f * Math.PI).quad(v3(-.8, 0, .07), v3(.8, 0, .07), v3(.8, 5.2, .07), v3(-.8, 5.2, .07), v3(0, 0, 1), tallUV(q), [1, 1, 1], 1).home(); if (j < 6) light(x + dx * 2, z + dz * 2, 8, NEON[q % 8], .5); }
 
   /* ---- courtyard: an old hall that the towers grew round ---- */
   { const x = WARREN.x, z = WARREN.z, red = rgb('#8e2a20'), tile = rgb('#3f5a4c');
@@ -304,8 +338,8 @@ export function buildWarren(scene, city) {
 
   /* ---- roofs: aerials, tanks and huts ---- */
   for (const lot of lots) {
-    const y = level(lot.h), w = (lot.x1 - lot.x0 + 1) * C, d = (lot.z1 - lot.z0 + 1) * C, mx = X0 + (lot.x0 + lot.x1 + 1) * C / 2, mz = Z0 + (lot.z0 + lot.z1 + 1) * C / 2, st = stairs.find(s => s.lot === lot);
-    const clear = (x, z) => !st || Math.hypot(x - cx(st.i), z - cz(st.k + 1.5 * st.s)) > 6.5;
+    const y = level(lot.h), w = (lot.x1 - lot.x0 + 1) * C, d = (lot.z1 - lot.z0 + 1) * C, mx = X0 + (lot.x0 + lot.x1 + 1) * C / 2, mz = Z0 + (lot.z0 + lot.z1 + 1) * C / 2, st = stairs.find(s => s.lot === lot), lift = LIFTS.find(l => l.lot === lot);
+    const clear = (x, z) => lift ? Math.hypot(x - cx(lift.i), z - cz(lift.k)) > 6 : !st || Math.hypot(x - cx(st.i), z - cz(st.k + 1.5 * st.s)) > 6.5;
     for (let n = 0; n < w * d / 34; n++) {
       const x = mx + (r() - .5) * (w - 2.4), z = mz + (r() - .5) * (d - 2.4), q = r(); if (!clear(x, z)) continue;
       if (q < .62) { const h = 2 + r() * 2.6, a = r() * 6; D.cyl(x, y, y + h, z, .035, .025, 4, steel); D.at(x, y + h, z, a).box(0, 0, 0, 1.9, .035, .035, steel); for (let e = -3; e <= 3; e++) D.box(e * .28, 0, 0, .03, .03, 1.1 - Math.abs(e) * .08, steel); D.home(); }
@@ -328,13 +362,17 @@ export function buildWarren(scene, city) {
   const pipe = new GB(); for (const [x, q] of [[0, .09], [.24, .055]]) { pipe.cyl(x, G0, level(10), 0, q, q, 6, w1, 0, { uvx: 1 }); for (let y = 2; y < 30; y += 3) pipe.cyl(x, y, y + .12, 0, q + .035, q + .035, 6, w1, 0, { uvx: 1 }); }
   const wash = new GB(); wash.box(0, 0, .75, .03, .03, 1.5, steel); [[.25, .62, 0], [.62, .5, 1], [1.0, .7, 0], [1.32, .42, 1]].forEach(([z, h, t]) => wash.quad(v3(.02, -h, z - .15), v3(.02, -h, z + .15), v3(.02, 0, z + .15), v3(.02, 0, z - .15), v3(1, .2, 0), t ? undefined : [[1, 0], [1, 0], [1, 0], [1, 0]], t ? [.75, .74, .68] : w1));
   const tube = new GB(); tube.box(0, 0, 0, 1.2, .06, .1, [.82, 1, .88], 1.15);
-  const near = [], far = [], fit3 = (geo, m, list, set = near) => { for (const q of scatter(geo.geo(), m, list, 36)) { q.computeBoundingSphere(); q.layers.set(1); set.push(q); scene.add(q); } };
+  const bands = list => Object.values(list.reduce((o, q) => ((o[q[1] / 27 | 0] ||= []).push(q), o), {}));
+  const near = [], far = [], fit3 = (geo, m, list, set = near) => { for (const band of bands(list)) for (const q of scatter(geo.geo(), m, band, 36)) { q.computeBoundingSphere(); q.layers.set(1); set.push(q); scene.add(q); } };
   const plain = mat({ defs: ['TINT'] }), cloth = mat({ defs: ['TINT'], side: THREE.DoubleSide });
   fit3(cage, plain, cages); fit3(ac, plain, acs); fit3(pipe, plain, pipes, far); fit3(wash, cloth, dry); fit3(tube, mat({}), tubes);
 
   /* ---- meshes ---- */
-  const wallMat = mat({ defs: ['FLATS'], map: panels() });
-  const walls = W.mesh(wallMat), signMesh = S.mesh(mat({ defs: ['MAP'], map: signs(), side: THREE.DoubleSide })), fabric = K.mesh(mat({ defs: ['GRIT'], side: THREE.DoubleSide })), aerials = D.mesh(mat({}));
+  const wallMat = mat({ defs: ['FLATS'], map: panels() }), signMat = mat({ defs: ['MAP'], map: signs(), side: THREE.DoubleSide }), solidMat = mat({ defs: ['GRIT'], side: THREE.DoubleSide });
+  const lower = buildLower(scene, city, { panelUV, stairs, lifts: LIFTS, main, X0, Z0, G0, C, F, N, hits, hit, flights, wire, wideUV, tallUV, NEON, wallMat, signMat, solidMat, fittings: { cage, ac, wash, tube, plain, cloth }, bands });
+  const lifts = LIFTS.map(l => new Lift(l, { x: cx(l.i), z: cz(l.k), y0: G0, F, top: l.lot.h, walks: WALKS, streets: lower.stops(l), K, S, W, U: lower.G, US: lower.S, UW: lower.W, wideUV, panelUV, add: c => hits.push(c), light, lamp: lower.lamp, material: solidMat }));
+  lower.finish(lifts);
+  const walls = W.mesh(wallMat), signMesh = S.mesh(signMat), fabric = K.mesh(solidMat), aerials = D.mesh(mat({}));
   fabric.layers.enable(0); aerials.layers.set(1); scene.add(walls, signMesh, fabric, aerials); far.push(aerials);
 
   /* ---- people: stallholders, loiterers and a few who pace the alleys ---- */
@@ -348,10 +386,11 @@ export function buildWarren(scene, city) {
     ia.setY(i, 4); o.updateMatrix(); folk.setMatrixAt(i, o.matrix);
   }
   scene.add(folk);
+  lower.stub(walls, fabric, signMesh);
 
   function update(dt, cam) {
     const d = Math.max(Math.abs(cam.x - WARREN.x), Math.abs(cam.z - WARREN.z)) - N * C / 2;
-    for (const m of near) { const s = m.boundingSphere.center; m.visible = (s.x - cam.x) ** 2 + (s.z - cam.z) ** 2 < (d < 0 ? 62 : 85) ** 2; }
+    for (const m of near) { const s = m.boundingSphere.center; m.visible = (s.x - cam.x) ** 2 + (s.y - cam.y) ** 2 * .8 + (s.z - cam.z) ** 2 < (d < 0 ? 62 : 85) ** 2; }
     for (const m of far) m.visible = d < 170;
     folk.visible = d < 60 && cam.y < 60;
     if (!folk.visible) return;
@@ -364,5 +403,5 @@ export function buildWarren(scene, city) {
   }
   // Ground plan for the map: x, z, width, depth.
   const layout = lots.map(l => [X0 + l.x0 * C, Z0 + l.z0 * C, (l.x1 - l.x0 + 1) * C, (l.z1 - l.z0 + 1) * C]);
-  return { wallMat, den: den && { ...den, trail }, update, layout, lots, has, own, stairs, main, size: { N, C, F, TOP, X0, Z0 } };
+  return { wallMat, den: den && { ...den, trail }, update, layout, lots, has, own, stairs, main, lower, lifts, size: { N, C, F, TOP, X0, Z0 } };
 }

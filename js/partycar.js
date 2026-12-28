@@ -29,6 +29,7 @@ export function buildPartyCar(scene) {
     uCA: { value: col('#222') }, uCF: { value: col('#111') }, uPL: { value: [0, 1, 2, 3].map(() => v3()) }, uAim: { value: [0, 1, 2, 3].map(() => v3()) },
     uPC: { value: [0, 1, 2, 3].map(() => col('#fff')) }, uBall: { value: v3() }, uBallAmt: { value: 0 }, uCP: { value: 0 }, uWet: { value: 1 }, uBeat: beat
   };
+  for (const s of [-1, 1]) for (let z = -3.8; z < 4; z += 2.4) world.seat(s * 1.75, .42, z, -s * Math.PI / 2, .7, { when: () => built.chill?.group.visible });
   const built = {}, beams = new Beams(16), dark = rgb('#12181c'), steel = rgb('#8c9aa2'); beams.mesh.visible = false; scene.add(beams.mesh);
   const inside = m => { m.traverse(q => q.layers.set(1)); return m; }; // left out of the street reflections
 
@@ -78,7 +79,7 @@ export function buildPartyCar(scene) {
     attach(to) { to.add(root, beams.mesh); },
     hide() { root.visible = beams.mesh.visible = false; },
     // Call with the carriage's position and heading for this frame.
-    show(id, at, b, sec, calm) {
+    show(id, at, b, sec, calm, extra = 0) {
       const c = built[id] ||= fit(id); root.visible = beams.mesh.visible = true;
       for (const k in built) built[k].group.visible = k === id;
       root.position.set(at.x, at.y, at.z); root.rotation.y = at.a; root.updateMatrixWorld(true);
@@ -94,7 +95,7 @@ export function buildPartyCar(scene) {
       c.view.uniforms.uAmt.value = .5 + .14 * pulse; if (c.tiles) c.tiles.uniforms.uAmt.value = .4 + .15 * drums;
       // Rays fan down the carriage from above the booth.
       for (let i = 0; i < 16; i++) {
-        const side = i % 2 ? 1 : -1, lane = ((i >> 1) + .5) / Math.max(1, c.rays / 2) * 2 - 1, m = b * (calm ? .15 : .39);
+        const side = i % 2 ? 1 : -1, lane = ((i >> 1) + .5) / Math.max(1, c.rays / 2) * 2 - 1, m = (b + extra) * (calm ? .15 : .39);
         org.set(side * 1.7, 3.25, 5.2).applyMatrix4(root.matrixWorld);
         dir.set(-side * .14 + lane * .13 + .07 * Math.sin(m), -.13 + .1 * Math.sin(m * .7 + lane * 2 + side), -1).normalize().transformDirection(root.matrixWorld);
         const gate = calm ? .35 : hard ? ((i + Math.floor(b)) % 3 ? .15 : 1) : .45 + .55 * pulse;

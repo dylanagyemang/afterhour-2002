@@ -133,7 +133,7 @@ export function buildDen(scene, city, site) {
   const red = col(RED), green = col(GREEN), amber = col(AMBER), white = col('#e8ffe8'), tc = new THREE.Color(), org = v3(), dir = v3(), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = v3(0, 1, 0), sc = v3();
   // Every ray stops at the wall it meets.
   const reach = (o, d) => Math.min(...[[o.x - site.x, d.x, I], [o.z - site.z, d.z, I], [o.y - site.y - H / 2, d.y, H / 2]].map(([p, v, h]) => Math.abs(v) < 1e-4 ? 99 : (Math.sign(v) * h - p) / v)) - .02;
-  function update(t, b, sec, calm, eye) {
+  function update(t, b, sec, calm, eye, mv = b) {
     const near = Math.max(Math.abs(eye.x - site.x), Math.abs(eye.z - site.z)); outside.visible = near < 130;
     inner.visible = beams.mesh.visible = near < 36 && eye.y < 12; if (!inner.visible) return;
     beat.value = b % 4096; haze.material.uniforms.time.value = t;
@@ -142,9 +142,9 @@ export function buildDen(scene, city, site) {
     const lean = .5 + .5 * Math.sin(b * Math.PI / 8), hitOne = calm ? 0 : Math.exp(-(b % 4) * 5) * drums * (phrase === 1 ? 1 : .35);
     env.uCP.value = kick; env.uCA.value.setRGB(.115 + .03 * kick, .12 + .02 * kick, .112).multiplyScalar(1 + (1 - drums) * .4); env.uCF.value.setRGB(.05 + .07 * lean, .03 + .05 * (1 - lean), .028);
     PC[0].copy(red).multiplyScalar((.6 + 1.1 * lean) * (.7 + .5 * kick)); PC[1].copy(green).multiplyScalar((.4 + .75 * (1 - lean)) * (.7 + .5 * kick)); PC[2].copy(amber).multiplyScalar(.34 + .2 * swell).lerp(white, .8 * hitOne).multiplyScalar(1 + hitOne * 1.6); PC[3].copy(amber).multiplyScalar(.42);
-    env.uAim.value[2].set(Math.sin(b * .2) * .5, -1, Math.cos(b * .147) * .5).normalize();
+    env.uAim.value[2].set(Math.sin(mv * .2) * .5, -1, Math.cos(mv * .147) * .5).normalize();
     // Lasers: a green fan over the desk, red pairs crossing from the front pillars, two slow lamps in the smoke.
-    const slow = b * (calm ? .1 : .24), pw = (calm ? .34 : .55 + .35 * kick) * (.35 + .65 * drums);
+    const slow = mv * (calm ? .1 : .24), pw = (calm ? .34 : .55 + .35 * kick) * (.35 + .65 * drums);
     for (let i = 0; i < 14; i++) { const lane = (i - 6.5) / 6.5; org.copy(at(0, 3.55, -8)); dir.set(lane * (.75 + .3 * Math.sin(slow * .6)) + .2 * Math.sin(slow), -.12 + .1 * Math.sin(slow + (phrase === 2 ? lane * 4 : 0)), 1).normalize(); beams.set(i, org, dir, reach(org, dir), .03, .055, green, phrase === 1 ? pw * .35 : pw); }
     for (let i = 0; i < 12; i++) { const s = i % 2 ? 1 : -1, n = i >> 1; org.copy(at(s * 4.4, 3.1, -4.8)); dir.set(-s * (.25 + n * .16 + .2 * Math.sin(slow * .8)), -.1 + .09 * Math.sin(slow * 1.3 + n), 1).normalize(); beams.set(14 + i, org, dir, reach(org, dir), .03, .055, red, phrase === 0 ? pw * .3 : pw); }
     for (let i = 0; i < 4; i++) { const s = i % 2 ? 1 : -1; org.copy(at(s * 6, 4.3, i > 1 ? 4 : -3)); dir.set(Math.sin(slow + i * 2) * .5, -1, Math.cos(slow * .8 + i) * .5).normalize(); tc.copy(s < 0 ? PC[0] : PC[1]); beams.set(26 + i, org, dir, Math.min(6.5, reach(org, dir)), .07, .8, tc, .26); }

@@ -27,7 +27,7 @@ function lining() { // one wall, 13 m by 2.65 m, plus a floor strip below it
 export function buildOldCar(scene) {
   const root = new THREE.Group(), world = new World(), beat = { value: 0 }, two = THREE.DoubleSide; root.visible = false; root.rotation.order = 'YXZ'; scene.add(root);
   world.base = () => 0;
-  for (const s of [-1, 1]) { world.box(s * (W + .5), 0, 1, 2 * L + 2, -1, H + 1); world.box(0, s * (L + .5), 2 * W + 2, 1, -1, H + 1); world.box(s * 1.5, 1.1, .6, 7.4, 0, .5); }
+  for (const s of [-1, 1]) { world.box(s * (W + .5), 0, 1, 2 * L + 2, -1, H + 1); world.box(0, s * (L + .5), 2 * W + 2, 1, -1, H + 1); world.box(s * 1.5, 1.1, .6, 7.4, 0, .5); world.seat(s * 1.45, .5, 1.1, -s * Math.PI / 2, 3.4); }
   world.box(0, 0, 2 * W + 2, 2 * L + 2, H, H + 1); world.box(1.2, 6, 1, .7, 0, .8);
   const env = {
     uCA: { value: col('#1d2018') }, uCF: { value: col('#0c0b08') }, uPL: { value: [0, 1, 2, 3].map(() => v3()) }, uAim: { value: [0, 1, 2, 3].map(() => v3()) },
