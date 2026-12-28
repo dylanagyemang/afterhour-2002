@@ -1,4 +1,4 @@
-// Day and night rotations stay within each venue genre, apart from guests in WERK 9 and SUMP.
+// Day and night rotations stay within each venue genre, apart from guests in WERK 9 and the two underground rooms, SUMP and NINE DRAGONS (den).
 export const sets = {
   city:   [['never','falling','ether','city','neon','sunset','celestia','jargon'], ['tides','nightcity','midnight','sunset']],
   wheel:  [['ether','celestia','neon'], ['ether','celestia','neon']],
@@ -9,6 +9,7 @@ export const sets = {
   house:  [['pool','emptyroom','house','deepmidnight'], ['pool','deepmidnight','house','emptyroom']],
   chill:  [['chill','stride','synth421'], ['chill','synth421','stride']],
   sump:   [['tides','orbit','quiet','gravity','fragments','ai','activez','circuit','dnb'], ['quiet','gravity','tides','orbit','fragments','ai','midnight','jargon','nightdnb']],
+  den:    [['gravity','circuit','quiet','midnight','orbit','activez'], ['quiet','nightdnb','gravity','midnight','tides','circuit']],
   race:   [['circuit','dnb','activez'], ['jargon','circuit','nightdnb']]
 };
 
@@ -32,7 +33,7 @@ export function rotation(id, night, elapsed, live) {
   const list = sets[id][Number(night)];
   const index = Math.floor(elapsed / slot) % list.length;
   const current = list[index], next = list[(index+1)%list.length];
-  const fallback = live[id] ? id : list.find(key => live[key]) || (id === 'wheel' ? 'chill' : id === 'race' || id === 'sump' ? 'dnb' : id);
+  const fallback = live[id] ? id : list.find(key => live[key]) || (id === 'wheel' ? 'chill' : id === 'race' || id === 'sump' || id === 'den' ? 'dnb' : id);
   const blend = Math.max(0, (elapsed % slot - slot + fade) / fade);
   return { current:live[current] ? current : fallback, next:live[next] ? next : fallback, blend };
 }

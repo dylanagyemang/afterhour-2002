@@ -152,13 +152,22 @@ export function buildWarren(scene, city) {
     solid[i][k] &= ~1; shops.push({ i, k, a, dx, dz });
   }
 
+  /* a club hidden in the bottom two storeys of one large lot. The shell stays solid to look at; js/den.js fits out the room */
+  const den = (() => {
+    const lot = lots.find(l => l.x1 - l.x0 === 5 && l.z1 - l.z0 === 5 && !l.pass && !stairs.some(s => s.lot === l)), k = lot?.z1 + 1;
+    const i = lot && [3, 2, 4, 1].map(n => lot.x0 + n).find(i => alley(i, k) && !has(i, 0, k));
+    if (i == null) return null;
+    for (let n = shops.length; n--;) if (own[shops[n].i][shops[n].k] === lots.indexOf(lot)) { solid[shops[n].i][shops[n].k] |= 1; shops.splice(n, 1); }
+    return { lot, i, k: lot.z1, x: X0 + (lot.x0 + 3) * C, z: Z0 + (lot.z0 + 3) * C, half: 12, y: G0, top: level(2), door: v3(cx(i), G0, Z0 + k * C), gap: 1.8, high: 2.4 };
+  })();
+
   /* ---- colliders ---- */
   const storey = (lot, j) => { let s = ''; for (let k = lot.z0; k <= lot.z1; k++) for (let i = lot.x0; i <= lot.x1; i++) s += +has(i, j, k); return s; };
   const block = (i0, i1, k0, k1, j0, j1) => { // sides buried in the same wall must never push anyone along it
     const buried = (di, dk) => { for (let i = i0; i <= i1; i++) for (let k = k0; k <= k1; k++) if ((di > 0 ? i === i1 : di < 0 ? i === i0 : true) && (dk > 0 ? k === k1 : dk < 0 ? k === k0 : true) && !has(i + di, j0, k + dk)) return false; return true; };
     world.box(X0 + (i0 + i1 + 1) * C / 2, Z0 + (k0 + k1 + 1) * C / 2, (i1 - i0 + 1) * C, (k1 - k0 + 1) * C, level(j0), level(j1), { e: buried(1, 0), w: buried(-1, 0), s: buried(0, 1), n: buried(0, -1) });
   };
-  for (const lot of lots) for (let j = 0; j < lot.h;) {
+  for (const lot of lots) for (let j = lot === den?.lot ? 2 : 0; j < lot.h;) {
     const s = storey(lot, j); let e = j + 1; while (e < lot.h && storey(lot, e) === s) e++;
     const w = lot.x1 - lot.x0 + 1, d = lot.z1 - lot.z0 + 1, free = [...s].map(Number);
     for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) {
@@ -194,8 +203,12 @@ export function buildWarren(scene, city) {
       const n = shop ? 14 + (r() * 2 | 0) : passage ? 8 + (r() * 4 | 0) : j === 0 ? pick([12, 13, 13, 8, 9, 10, 11, 11, 14, 15, 11]) : q < .2 ? pick([8, 8, 9, 10, 11, 11, 11]) : q < .72 ? (r() < .5 ? lot.look : (lot.look + 3) % 8) : r() * 8 | 0;
       const lit = shop ? .8 + r() * .2 : n > 13 ? .75 + r() * .2 : n < 8 && r() < .46 ? .35 + r() * .6 : 0, c = (f => tint.map(v => v * f))(.78 + r() * .34);
       const p = (s, yy) => v3(px + tx * s * 2, yy, pz + tz * s * 2);
-      W.quad(p(-1, y), p(1, y), p(1, y + F), p(-1, y + F), v3(dx, 0, dz), panelUV(n), c, lit);
-      if (passage) return;
+      const doorway = den && j === 0 && a === 0 && i === den.i && k === den.k;
+      if (doorway) { // bare wall round the hole
+        const [A, B] = [panelUV(11)[0], panelUV(11)[2]], w = den.gap / 4, h = den.high / F;
+        for (const [s0, s1, y0, y1] of [[-1, -w, 0, 1], [w, 1, 0, 1], [-w, w, h, 1]]) { const u = s => A[0] + (B[0] - A[0]) * (s + 1) / 2, t = q => A[1] + (B[1] - A[1]) * q; W.quad(p(s0, y + y0 * F), p(s1, y + y0 * F), p(s1, y + y1 * F), p(s0, y + y1 * F), v3(dx, 0, dz), [[u(s0), t(y0)], [u(s1), t(y0)], [u(s1), t(y1)], [u(s0), t(y1)]], c, 0); }
+      } else W.quad(p(-1, y), p(1, y), p(1, y + F), p(-1, y + F), v3(dx, 0, dz), panelUV(n), c, lit);
+      if (passage || doorway) return;
       const at = (s, yy, o) => [px + tx * s + dx * o, yy, pz + tz * s + dz * o, a * Math.PI / 2];
       if (j > 0 && n < 8) { if (r() < .44) cages.push([...at((r() - .5) * 1.1, y + .35, 0), 1, pick(['#8a8f86', '#6f7c78', '#93806a', '#5e6a66'])]); else if (r() < .72) acs.push([...at((r() - .5) * 2.6, y + .3 + r() * .3, 0), 1, pick(['#d8d6c8', '#b9b8aa', '#c9c2ac'])]); }
       if (j > 1 && r() < .17) dry.push([...at((r() - .5) * 2, y + 2.3, 0), .8 + r() * .3, pick(['#d9d4c4', '#c9574a', '#5f8fa8', '#d9b84a', '#7a9a72', '#c98aa0'])]);
@@ -260,6 +273,18 @@ export function buildWarren(scene, city) {
       if (!has(i, (y / F) | 0, k)) for (const f of [0, 1]) { S.at(o[0], y, o[1], (ew ? 0 : Math.PI / 2) + f * Math.PI).quad(v3(-w / 2, 0, .06), v3(w / 2, 0, .06), v3(w / 2, h, .06), v3(-w / 2, h, .06), v3(0, 0, 1), tallUV(n), [1, 1, 1], 1).home(); if (y < 6) light(o[0], o[1], 5.5, NEON[n % 8], .55); }
     }
   }
+  /* red marks on the walls, from the old hall to the hidden door */
+  const trail = [];
+  if (den) {
+    const open = (i, k) => i >= 0 && k >= 0 && i < N && k < N && own[i][k] < 0 && !has(i, 0, k), from = new Map([[den.i + ',' + (den.k + 1), null]]), queue = [[den.i, den.k + 1]];
+    let end = null;
+    while (queue.length && !end) { const [i, k] = queue.shift(); if (court(i, k)) { end = [i, k]; break; } for (const [dx, dz] of DIRS) { const q = [i + dx, k + dz], id = q.join(); if (open(...q) && !from.has(id)) { from.set(id, [i, k]); queue.push(q); } } }
+    for (let c = end, n = 0; c; c = from.get(c.join()), n++) {
+      const next = from.get(c.join()); if (!next || court(...c) || n % 2) continue;
+      const wall = DIRS.findIndex(([dx, dz]) => has(c[0] + dx, 0, c[1] + dz) && !shops.some(s => s.i === c[0] + dx && s.k === c[1] + dz)); if (wall < 0) continue;
+      const [dx, dz] = DIRS[wall]; trail.push([cx(c[0]) + dx * 1.95, G0 + 1.75, cz(c[1]) + dz * 1.95, (wall + 2) * Math.PI / 2, (next[0] - c[0]) * -dz + (next[1] - c[1]) * dx]);
+    }
+  }
   /* big signs on the outer walls, facing the streets */
   for (let n = 0; n < 84; n++) { const a = n % 4, [dx, dz] = DIRS[a], t = 1 + (r() * (N - 2) | 0), i = dx ? (dx > 0 ? N - 1 : 0) : t, k = dz ? (dz > 0 ? N - 1 : 0) : t, j = 1 + (r() * 5 | 0); if (!has(i, j, k) || !has(i, j + 1, k)) continue;
     const q = r() * 16 | 0, x = cx(i) + dx * 3, z = cz(k) + dz * 3; for (const f of [0, 1]) S.at(x, level(j), z, a * Math.PI / 2 + Math.PI / 2 + f * Math.PI).quad(v3(-.8, 0, .07), v3(.8, 0, .07), v3(.8, 5.2, .07), v3(-.8, 5.2, .07), v3(0, 0, 1), tallUV(q), [1, 1, 1], 1).home(); light(x + dx * 2, z + dz * 2, 8, NEON[q % 8], .5); }
@@ -309,7 +334,7 @@ export function buildWarren(scene, city) {
 
   /* ---- meshes ---- */
   const wallMat = mat({ defs: ['FLATS'], map: panels() });
-  const walls = W.mesh(wallMat), signMesh = S.mesh(mat({ defs: ['MAP'], map: signs(), side: THREE.DoubleSide })), fabric = K.mesh(mat({ side: THREE.DoubleSide })), aerials = D.mesh(mat({}));
+  const walls = W.mesh(wallMat), signMesh = S.mesh(mat({ defs: ['MAP'], map: signs(), side: THREE.DoubleSide })), fabric = K.mesh(mat({ defs: ['GRIT'], side: THREE.DoubleSide })), aerials = D.mesh(mat({}));
   fabric.layers.enable(0); aerials.layers.set(1); scene.add(walls, signMesh, fabric, aerials); far.push(aerials);
 
   /* ---- people: stallholders, loiterers and a few who pace the alleys ---- */
@@ -339,5 +364,5 @@ export function buildWarren(scene, city) {
   }
   // Ground plan for the map: x, z, width, depth.
   const layout = lots.map(l => [X0 + l.x0 * C, Z0 + l.z0 * C, (l.x1 - l.x0 + 1) * C, (l.z1 - l.z0 + 1) * C]);
-  return { update, layout, lots, has, own, stairs, main, size: { N, C, F, TOP, X0, Z0 } };
+  return { den: den && { ...den, trail }, update, layout, lots, has, own, stairs, main, size: { N, C, F, TOP, X0, Z0 } };
 }

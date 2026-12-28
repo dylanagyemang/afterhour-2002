@@ -54,6 +54,12 @@ A walled city fills the south-west corner: 53 fused blocks of flats, 10 to 14 st
 
 Walk in from any side, or press **M** and choose **The Warren**.
 
+### The club with no sign
+
+There is a seventh club somewhere in the Warren. It isn't on the map, and nothing outside says what it is. The bass comes through the walls and gets clearer as you get closer. Red 九 marks on the alley walls, starting at the old hall, have arrows that point the way.
+
+Inside: a low ceiling, bare bulbs, dancers in cages, red and green light, and a mix of dark techno and jungle. Skipping a song keeps to whichever side is playing. Once you have walked in, the club stays on your map and in the travel menu.
+
 ## B1 underground and SUMP
 
 Look for cyan hatches around Halo Plaza and at four outer intersections. Press **M** and select a cyan dot to travel to a street hatch. Step inside the ring and press **E** or tap **Underground** to descend. **Menu → Explore underground** takes you straight to the south entrance.
@@ -127,7 +133,7 @@ Press **G** or select **Picture** to cycle through five presets. The browser sav
 | Retro | 480p | Pixelated console graphics |
 | Interlaced | 448p | Scanlines and a vintage TV effect |
 
-High and Ultra add moving headlight pools, vehicle contact shadows, rain ripples, and layered haze. They use HDR rendering when supported. Actual resolution depends on the display and window size. The first three presets lower resolution when frames slow down and raise it again when performance recovers.
+High and Ultra add moving headlight pools, vehicle contact shadows, rain ripples, and layered haze. They also add road cracks, repairs and manholes, worn paving, recessed windows, weathered walls, leafier trees, street furniture, window air conditioners and fire escapes. They use HDR rendering when supported. Actual resolution depends on the display and window size. The first three presets lower resolution when frames slow down and raise it again when performance recovers.
 
 ## Run locally
 

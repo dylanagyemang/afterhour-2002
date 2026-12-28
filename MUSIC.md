@@ -6,10 +6,10 @@
 
 | Track | File | Stations |
 | --- | --- | --- |
-| Activez les plaisir | [OGG](audio/activez-les-plaisir.ogg) | SUB:LEVEL, Skyline, SUMP |
+| Activez les plaisir | [OGG](audio/activez-les-plaisir.ogg) | SUB:LEVEL, Skyline, SUMP, NINE DRAGONS |
 | Jungle Jargon | [OGG](audio/jungle-jargon.ogg) | City, SUB:LEVEL, Skyline, SUMP |
-| Midnight Trial | [OGG](audio/midnight-trial.ogg) | City, SUB:LEVEL, SUMP |
-| Short Circuit | [OGG](audio/short-circuit.ogg) | Skyline, SUMP |
+| Midnight Trial | [OGG](audio/midnight-trial.ogg) | City, SUB:LEVEL, SUMP, NINE DRAGONS |
+| Short Circuit | [OGG](audio/short-circuit.ogg) | Skyline, SUMP, NINE DRAGONS |
 | Sunset Relay | [OGG](audio/sunset-relay.ogg) | City |
 
 ## Installed French house
@@ -39,7 +39,7 @@ Both tracks are [CC0](https://creativecommons.org/publicdomain/zero/1.0/) and pl
 
 ## Underground melodic techno
 
-Gwamm Music supplied via local MP3 files. All five Gwamm Music tracks play in the SUMP rotation and are selectable for Channel 02. Estimated tempos are 123 BPM for Fading Orbit, Shape of Gravity and Fragments of Light and 125 BPM for the other two tracks. The files are unchanged. See [Gwamm Music terms](#gwamm-music-terms).
+Gwamm Music supplied via local MP3 files. All five Gwamm Music tracks play in the SUMP rotation and are selectable for Channel 02. All but Fragments of Light also play in NINE DRAGONS. Estimated tempos are 123 BPM for Fading Orbit, Shape of Gravity and Fragments of Light and 125 BPM for the other two tracks. The files are unchanged. See [Gwamm Music terms](#gwamm-music-terms).
 
 - [Tides of Existence](audio/tides-of-existence.mp3) also opens nighttime city radio.
 - [Fading Orbit](audio/fading-orbit.mp3), [Shape of Gravity](audio/shape-of-gravity.mp3) and [Fragments of Light](audio/fragments-of-light.mp3) play in both basement lineups.

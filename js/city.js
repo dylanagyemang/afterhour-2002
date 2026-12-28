@@ -93,11 +93,12 @@ export function buildCity(scene) {
   const roof = (x, z, wd, d, y) => { M.walls(rectPts(x, z, wd, d), y, y + .9, { co: conc }); M.walls(rectPts(x, z, wd - .6, d - .6), y, y + .9, { co: conc }); for (let i = 0; i < 2 + R() * 4; i++) { const a = x + (R() - .5) * (wd - 5), b = z + (R() - .5) * (d - 5), t = R(); if (t < .5) { M.box(a, y, b, 1.6 + R() * 2, 1.2 + R(), 1.6 + R(), steel); } else if (t < .7) { M.cyl(a, y + 1, y + 3.4, b, 1.2, 1.2, 10, conc); for (const s of [1, -1]) M.box(a + s * .8, y, b, .15, 1, .15, dark); } else if (t < .88) { M.cyl(a, y, y + 1.4, b, .07, .07, 5, steel); M.mtx(new THREE.Matrix4().makeRotationX(-.9).setPosition(a, y + 1.7, b)).lathe([[0, 0], [.6, .1], [1.05, .4]], 10, white).lathe([[1.05, .4], [.6, .08], [0, -.02]], 10, steel).home(); } else { const h = 5 + R() * 9; M.cyl(a, y, y + h, b, .12, .03, 5, steel); glow.push([a, y + h, b, '#ff3020', 3, 1 + R()]); } } };
 
   /* ---- one building ---- */
+  const plots = []; // kept for js/clutter.js
   function tower(x, z, wd, d, h, faces, style) {
     const off = [(R() * 50 | 0) * 64, (R() * 50 | 0) * 64], f = gF[style], pod = 5.2; const tint = pick([['#ffffff', '#cfe8f2', '#a8c8d8'], ['#ffffff', '#e8dcc8', '#c8d2d8'], ['#ffffff', '#f2f8fa'], ['#ffffff', '#e8c8b0', '#c8b0a8'], ['#ffffff', '#c8dce4', '#ffd8a8']][style]), c = rgb(tint), cap = [.4, .43, .45];
-    M.walls(rectPts(x, z, wd, d), 0, pod, { co: dark, cap }); w.box(x, z, wd, d, 0, pod);
+    M.walls(rectPts(x, z, wd, d), 0, pod, { co: dark, cap }); w.box(x, z, wd, d, 0, pod); const plot = { x, z, wd, d, h, faces, style, pod, form: 0 }; plots.push(plot);
     if (faces & 1) sideShop(x, z + d / 2, wd, 0, .15, 4.6); if (faces & 2) sideShop(x + wd / 2, z, d, Math.PI / 2, .15, 4.6); if (faces & 4) sideShop(x, z - d / 2, wd, Math.PI, .15, 4.6); if (faces & 8) sideShop(x - wd / 2, z, d, -Math.PI / 2, .15, 4.6);
-    const form = h > 115 ? (wd > 22 ? 1 : 0) : h < 22 ? 0 : style === 3 ? R() * 2 | 0 : R() * 7 | 0, o = { co: c, off, cap }, m = Math.min(wd, d), bx = (a, b, y0, y1) => w.box(x, z, a, b, y0, y1);
+    const form = h > 115 ? (wd > 22 ? 1 : 0) : h < 22 ? 0 : style === 3 ? R() * 2 | 0 : R() * 7 | 0, o = { co: c, off, cap }, m = Math.min(wd, d), bx = (a, b, y0, y1) => w.box(x, z, a, b, y0, y1); plot.form = form;
     if (form === 0) { f.walls(rectPts(x, z, wd, d), pod, h, o); bx(wd, d, pod, h); roof(x, z, wd, d, h); }
     else if (form === 1) { const a = pod + (h - pod) * .5, b = pod + (h - pod) * .8; f.walls(rectPts(x, z, wd, d), pod, a, o); f.walls(rectPts(x, z, wd * .76, d * .76), a, b, o); f.walls(rectPts(x, z, wd * .5, d * .5), b, h, o); bx(wd, d, pod, a); bx(wd * .76, d * .76, a, b); bx(wd * .5, d * .5, b, h); roof(x, z, wd * .5, d * .5, h); M.box(x, a, z, wd * .77, .5, d * .77, [.6, .95, 1], .8); L(x, z, 0, '#000'); }
     else if (form === 2) { const r = m * .47; f.walls(circPts(x, z, r, 28), pod, h, { ...o, smooth: true }); w.cyl(x, z, r, pod, h); C.at(x, h, z).lathe([[r, 0], [r * .95, r * .22], [r * .7, r * .5], [r * .3, r * .68], [0, r * .72]], 24, [1, 1, 1]).home(); w.cyl(x, z, r * .7, h, h + r * .5); M.cyl(x, h - .6, h, z, r + .35, r + .35, 28, [.5, .92, 1], 1); M.cyl(x, h + r * .7, h + r * .7 + 12, z, .25, .05, 6, steel); glow.push([x, h + r * .7 + 12, z, '#ff3020', 4, 1.5]); }
@@ -200,7 +201,7 @@ export function buildCity(scene) {
   const blimp = new THREE.Group(), bg = new GB(); bg.mtx(new THREE.Matrix4().makeRotationX(Math.PI / 2)); const bp = []; for (let i = 0; i <= 16; i++) { const t = i / 16; bp.push([Math.sin(Math.PI * t ** .85) * 7.5 + .01, (t - .5) * 44]); } bg.lathe(bp, 22, bp.map((_, i) => i % 8 < 2 ? rgb('#ff6410') : white)); bg.home(); bg.box(0, -9.3, 2, 3, 2.2, 9, steel, 0, { skip: 'B' }); bg.box(0, -8.6, 2, 3.05, .8, 7, [1, .9, .7], 1); for (const [a, b] of [[0, 6], [0, -6], [6, 0], [-6, 0]]) bg.box(a * .8, b * .8 - 3, -18, a ? 6 : .4, a ? .4 : 6, 6, rgb('#0b63c8'), 0, { skip: 'B' }); blimp.add(bg.mesh(mat({ defs: ['GLOSS'], side: THREE.DoubleSide }))); const bs = screen(2, '#0b3f8c', '#7fe3ff', '#c9f02e', 3); for (const s of [1, -1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(20, 7), bs); m.position.set(s * 7.4, 0, 2); m.rotation.y = s * Math.PI / 2; blimp.add(m); } scene.add(blimp);
 
   /* ---- meshes ---- */
-  gF.forEach((g, i) => scene.add(...chunked(g.geo(), mat({ defs: ['FACADE'], map: facade(i) })))); const ms = [[M, { side: THREE.DoubleSide }], [GP, { defs: ['GLOSS'], side: THREE.DoubleSide }], [C, { defs: ['CHROME'] }], [S, { defs: ['MAP'], map: shopT }], [A, { defs: ['MAP'], map: adT }]].flatMap(([g, o]) => chunked(g.geo(), mat(o))); scene.add(...ms);
+  gF.forEach((g, i) => scene.add(...chunked(g.geo(), mat({ defs: ['FACADE'], map: facade(i) })))); const ms = [[M, { defs: ['GRIT'], side: THREE.DoubleSide }], [GP, { defs: ['GLOSS'], side: THREE.DoubleSide }], [C, { defs: ['CHROME'] }], [S, { defs: ['MAP'], map: shopT }], [A, { defs: ['MAP'], map: adT }]].flatMap(([g, o]) => chunked(g.geo(), mat(o))); scene.add(...ms);
   const traffic = Array.from({length: 6}, () => new THREE.Vector4(9999, 9999, 0, 1));
   const streetMaterial = () => mat({ defs: ['GROUND'], uniforms: { uTraffic: { value: traffic } } });
   const ground = GR.mesh(streetMaterial()), marks = MK.mesh(streetMaterial()); marks.material.polygonOffset = true; marks.material.polygonOffsetFactor = -2; marks.material.polygonOffsetUnits = -4; ground.layers.set(1); marks.layers.set(1);
@@ -226,7 +227,7 @@ export function buildCity(scene) {
     board: time => Math.round((Math.PI / 4 - time * wheelSpeed) / cabinSpacing),
     position: cabinPosition
   };
-  const city = { wheelRide, world: w, addLight: L, glow, buildLight, map: { shops: S }, ground, cars, tower, M, A, GP };
+  const city = { wheelRide, world: w, addLight: L, glow, buildLight, map: { shops: S }, ground, cars, plots, tower, M, A, GP };
   const d = new THREE.Object3D(), o = {}, fv = v3(), hc = col('#fff2d0'), dn = v3();
   city.finishGlow = () => scene.add(glows(glow));
   city.update = (t, dt, pl, cam, riding = -1) => {

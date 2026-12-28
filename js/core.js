@@ -166,6 +166,19 @@ void main(){
   float fr=.22+.6*pow(1.-max(dot(N,V),0.),3.);
   vec3 gl=skyCol(reflect(-V,N))*fr*mix(1.,.56,uNight)+t.rgb*L*.35;
   vec3 c=mix(base*t.rgb*L,gl+room*on,m);
+  if(uDetail>0.){
+    // Up close the glass sits back in the wall: a shadow under each head, a bright sill, slab lines and rain streaks.
+    float nd=1.-smoothstep(.05,.24,fw),up=texture2D(map,(vUv+vec2(0.,.05))*.25).a;
+    if(nd>0.){
+      float wall=1.-t.a;
+      vec2 wp=vec2(abs(N.x)>abs(N.z)?vW.z:vW.x,vW.y);
+      float streak=smoothstep(.5,.9,vnoise(vec2(wp.x*2.7,wp.y*.16)));
+      float dirt=(.8+.34*vnoise(wp*.45))*(1.-.24*streak)*(1.-.34*(1.-smoothstep(.0,.05,f.y)))*(.95+.1*hash(floor(wp*26.)));
+      c*=mix(1.,dirt,nd*wall);
+      c*=1.-.55*nd*t.a*(1.-up);
+      c+=L*base*.13*nd*wall*up;
+    }
+  }
  #elif defined(FLATS)
   // Crowded flats: glass takes the colour of its own room. vG is brightness and picks the lamp.
   vec4 t=texture2D(map,vUv);
@@ -187,6 +200,30 @@ void main(){
   else if(kind<1.5){vec2 q=abs(fract(g/1.4)-.5);base*=mix(1.-.35*smoothstep(.46,.485,max(q.x,q.y)),.93,aa)*(.82+.3*n)*(.9+.2*hash(floor(g/1.4)));}
   else if(kind<2.5){float r=length(g);float ring=smoothstep(.44,.47,abs(fract(r/4.)-.5));base*=(.85+.25*n)*mix(1.-.45*ring,.9,aa*.5);}
   else {base*=.6+.7*n;pud*=.1;}
+  #ifndef INTERIOR
+  if(uDetail>0.&&dist<70.){
+    float nr=1.-smoothstep(18.,70.,dist);
+    if(kind<.5){ // road: repairs, cracks and manholes
+      vec2 pc=floor(g/vec2(11.,8.)),pf=(fract(g/vec2(11.,8.))-.5)*vec2(11.,8.);float ph=hash(pc+4.);
+      vec2 pe=vec2(1.1+2.4*ph,.8+1.6*fract(ph*17.))-abs(pf-vec2(fract(ph*31.)-.5,fract(ph*53.)-.5)*3.);float pin=min(pe.x,pe.y);
+      if(ph>.62)base*=1.-nr*(.17*smoothstep(0.,.04,pin)+.3*(1.-smoothstep(.02,.09,abs(pin))));
+      float ridge=abs(vnoise(g*.36+vec2(vnoise(g*1.3),vnoise(g*1.3+40.))*.55)-.5);
+      base*=1.-nr*.5*(1.-smoothstep(.003,.012+dist*.0004,ridge))*smoothstep(.42,.6,vnoise(g*.07+9.));
+      vec2 rq=abs(mod(g,84.)-42.);
+      vec2 mh=rq.x<rq.y?vec2(rq.x-3.1,mod(g.y,28.)-9.):vec2(rq.y-3.1,mod(g.x,28.)-9.);float mr=length(mh);
+      if(mr<.62&&min(rq.x,rq.y)<8.){float lid=1.-smoothstep(.43,.45,mr);
+        base=mix(base*mix(1.,.6,1.-smoothstep(.5,.62,mr)),vec3(.2,.21,.21)*(.7+.6*step(.5,fract(mh.x*9.))*step(.5,fract(mh.y*9.)))*(1.-.6*smoothstep(.36,.38,mr)*lid),lid*nr);}
+    }else if(kind<1.5){ // paving: odd slabs, gum and chipped corners
+      vec2 id=floor(g/1.4),q=fract(g/1.4);float sh=hash(id+8.);
+      base*=1.-nr*(.2*step(.93,sh)+.42*step(.86,fract(sh*9.))*(1.-smoothstep(.1,.13,length(q-step(.5,fract(sh*57.)))+.05*vnoise(g*9.))));
+      vec2 gc=floor(g*1.7);float gh=hash(gc+1.);
+      base*=1.-nr*.3*step(.72,gh)*(1.-smoothstep(.05,.075,length(fract(g*1.7)-.25-.5*vec2(gh,fract(gh*43.)))));
+    }else if(kind>2.5){ // grass: blades, and daisies here and there
+      base*=1.+nr*.42*(vnoise(g*vec2(17.,23.)+vnoise(g*3.)*4.)-.5)*(1.-smoothstep(4.,22.,dist));
+      vec2 fc=floor(g*2.3);float fh=hash(fc);base=mix(base,vec3(.95,.93,.8),nr*step(.94,fh)*(1.-smoothstep(.06,.09,length(fract(g*2.3)-.5))));
+    }
+  }
+  #endif
   vec3 c=base*L+glow*base;
   float fr=clamp(mix(.1,.8,pow(1.-max(V.y,0.),4.))*mix(.3,1.,pud)*uWet*(kind>2.5?.15:1.),0.,.94);
   vec2 r=vR.xy/vR.w; float j=(n-.5)*.02*(1.-pud*.8); vec3 rf=vec3(0.); float sp=mix(.02,.006,pud);
@@ -208,7 +245,8 @@ void main(){
     }
   }
   for(int i=0;i<5;i++)rf+=texture2D(uRefl,r+vec2(j,(float(i)-2.)*sp+j)).rgb; c=mix(c,rf*.2*(.75+base*.6),fr);
-  if(uDetail>0. && dist<55.){
+  #ifndef INTERIOR
+  if(uDetail>0. && dist<55.){ // cars only shade the street, never a club floor
     for(int i=0;i<6;i++){
       vec4 car=uTraffic[i];
       vec2 delta=g-car.xy;
@@ -221,6 +259,7 @@ void main(){
       c+=vec3(.32,.54,.78)*beam*uLamp*(.23+pud*.35);
     }
   }
+  #endif
  #elif defined(SEA)
   vec2 q=vW.xz;float t1=uTime*.6;
   vec2 dn=vec2(sin(q.x*.35+t1+sin(q.y*.2+t1)*1.3)+sin(q.x*.9-q.y*.7+t1*1.7)*.6,cos(q.y*.42-t1*.9+sin(q.x*.15)*2.)+cos(q.y*1.1+q.x*.5+t1*1.4)*.6)*.035/(1.+dist*.01);
@@ -233,6 +272,23 @@ void main(){
    #ifdef CUT
    if(t.a<.5)discard;
    #endif
+  #endif
+  #ifdef GRIT
+  if(uDetail>0.&&dist<80.){ // stains, rain runs, grain and dirt along the foot of walls
+    float nr=1.-smoothstep(16.,80.,dist),side=step(abs(N.y),.6);
+    vec2 gp=side<.5?vW.xz:vec2(abs(N.x)>abs(N.z)?vW.z:vW.x,vW.y);
+    float k=(.8+.24*vnoise(gp*.55)+.16*vnoise(gp*2.6))*(1.-.24*side*smoothstep(.55,.9,vnoise(vec2(gp.x*3.1,gp.y*.22+5.))));
+    k*=1.+.16*(hash(floor(gp*55.))-.5)*(1.-smoothstep(3.,11.,dist));
+    k*=1.-.26*side*exp(-max(vW.y-.15,0.)*1.7);
+    base*=mix(1.,k,nr*(1.-min(glow*2.,1.)));
+  }
+  #endif
+  #ifdef SWAYTREE
+  if(uDetail>0.&&vC.g>vC.r&&dist<90.){ // leaves: mottled, with a ragged outline
+    float leaf=vnoise(vN.xy*9.+vN.z*5.)*.6+vnoise(vN.zy*21.+vN.x*9.)*.4;
+    if(dist<60.&&dot(N,V)<.42&&leaf<.5)discard;
+    base*=mix(1.,.5+leaf,1.-smoothstep(40.,90.,dist));
+  }
   #endif
   vec3 c=base*L+base*glow;
   float rim=pow(1.-max(dot(N,V),0.),3.);
