@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08091a"><title>AFTERHOUR / 2002 — Night City</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage" aria-label="Interactive city">
+<div id="view"></div><div id="crt"></div><div id="vignette"></div>
+<header class="top"><div class="brand"><span class="mark">A//</span><div><strong>AFTERHOUR</strong><small>2002 • NIGHT CITY</small></div></div><div class="top-right"><div class="clock"><span class="sig"></span><span>02:47 AM</span></div><button id="sound" title="Toggle sound" aria-label="Toggle sound">♪ <span>SOUND OFF</span></button><button id="quality" title="Change resolution">PS2</button><button id="cinema" title="Hide or show interface (V)">CINEMA</button><button id="help" title="Controls">?</button></div></header>
+<div class="location"><span id="zoneType">DISTRICT 01 / STREET LEVEL</span><h2 id="zoneName">Neon Quarter</h2><span id="weather">LIGHT RAIN • 12°C</span></div>
+<div id="reticle">+</div>
+<div id="prompt" class="prompt hidden"><strong id="promptName"></strong><button id="interact"><kbd>E</kbd> <span id="actionText">ENTER</span></button></div>
+<aside class="map-panel"><div class="map-head"><span>NEON QUARTER</span><span id="mode">WALK</span></div><canvas id="map" width="180" height="180"></canvas><button id="mapToggle" aria-expanded="true">PLACES <span>−</span></button><div id="venues"></div></aside>
+<div class="bottom"><section class="track"><div class="disc"><i></i></div><div><small>NOW PLAYING</small><strong id="trackName">Night Signal</strong><span id="trackGenre">Ambient breaks · 100 BPM</span></div><div class="meter"><i></i><i></i><i></i><i></i><i></i></div></section><div class="controls"><span><kbd>W A S D</kbd> Move</span><span><kbd>Mouse</kbd> Look</span><span><kbd>F</kbd> Float</span><span><kbd>Space</kbd> Rise</span><span><kbd>Ctrl</kbd> Descend</span></div><div class="actions"><button id="skyline" title="Rooftop overlook (T)">SKYLINE</button><button id="reset" title="Return to spawn">RESET</button><button id="float">FLOAT <span>F</span></button></div></div>
+<div class="mobile-controls"><div class="dpad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div><div class="vertical"><button data-key="Space">RISE</button><button data-key="ControlLeft">LOWER</button></div></div>
+<section id="intro" class="overlay"><div class="intro-card"><div class="eyebrow"><span class="sig"></span> EST. 2002 / A VIRTUAL NIGHT OUT</div><div class="title"><span>AFTER</span><br>HOUR<span class="slash">//</span></div><p>Blue hour after midnight. Lose yourself in a rain-soaked metropolis, drift between the rooftops, and follow the music below.</p><div class="intro-genres"><span>UK GARAGE</span><span>DRUM & BASS</span><span>TRANCE / TECHNO</span></div><button id="start" class="primary">ENTER THE CITY <span>↵</span></button><button id="silent" class="secondary">Explore without audio</button><div class="intro-foot">WASD / Mouse to look • F to float • T skyline • E enter</div></div><div class="intro-credit">An original virtual city & soundtrack<br>Best experienced with headphones</div></section>
+<section id="helpOverlay" class="overlay hidden"><div class="help-card"><h2>Controls</h2><p>Explore the streets, discover the clubs, or drift over the skyline.</p><div class="keylist"><span><kbd>W A S D</kbd> Walk / fly</span><span><kbd>Mouse / drag</kbd> Look around</span><span><kbd>Shift</kbd> Move faster</span><span><kbd>F</kbd> Toggle float</span><span><kbd>Space / Ctrl</kbd> Ascend / descend</span><span><kbd>E</kbd> Enter or leave club</span><span><kbd>M</kbd> Toggle audio</span><span><kbd>R</kbd> Return to street</span><span><kbd>T</kbd> Rooftop overlook</span><span><kbd>V</kbd> Toggle cinematic view</span><span><kbd>Esc</kbd> Release mouse</span></div><button id="closeHelp" class="primary">BACK TO CITY</button></div></section>
+<div id="transition" aria-hidden="true"></div><div id="toast" class="hidden"></div><div id="error" class="hidden"></div>
+</main>
+<script type="module" src="world.js"></script>
+</body></html>
