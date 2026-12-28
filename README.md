@@ -149,6 +149,18 @@ Three others with jetpacks wait by a glowing pad, ready for two laps. Press **E*
 
 A see-through path of light shows the way. Hold forward and it does most of the steering. **Shift** boosts. Press **V** for first person and the path closes round you like the sewer run. The others ease off if you fall behind, and your best time stays in this browser.
 
+## Tag
+
+Press **Y** or choose **Menu → Play tag** to play against three other flyers, right where you are if you are out in the open and over Halo Plaza if not. Whoever is it glows orange and has to touch someone else. After two minutes, the one who was it for the shortest time wins.
+
+Names float over the others, even behind buildings, and dots on the small map show where they are. **Shift** gives a short burst that needs time to recharge. Stay in the air, within about 150 metres of the start and out of the clubs, or you become it. Press **Y** again to stop.
+
+## Company in the air
+
+Float in one spot above the city for 15 to 30 seconds and someone with a jetpack flies over to ask you along, to one of the six surface clubs, a casual race or a game of tag. Their clothes match the place they want to go and change every time: tracksuits and chains for MOTION, black harnesses for WERK 9, fluffy leg warmers for ORBITAL, straw hats for SOFT RESET, helmets for a race.
+
+Press **E** to say yes and follow their trail of light. They wait if you fall behind and show as a dot on the small map. At a club they go in and dance. At a race pad the race starts, and they fly in it. Tag starts on the spot. Ignore them or fly off and they leave you alone for a while.
+
 ## Conga line
 
 Dance in any club, then press **K** or the **Conga line** button. Eight dancers with jetpacks line up behind you and follow wherever you walk or fly, out of the door too. Press **K** again to end it. On a controller, use up on the D-pad.
@@ -159,6 +171,7 @@ Dance in any club, then press **K** or the **Conga line** button. Eight dancers 
 - F: fly, Space: rise, C: descend, Shift: boost
 - Z: sit down or stand up
 - X: change how fast time runs, sitting (slow, normal, fast) or moving (bullet time, sloth time)
+- Y: start or stop a game of tag
 - K: start or end a conga line in a club
 - V or the touch View button toggles first-person and third-person views, including during jetpack races. You can also select **Menu → Sound and picture → First-person view**. The browser remembers your choice.
 - T: cycle blue hour, midnight rain, sunrise, and clear noon; direct Day/Night buttons select noon or midnight

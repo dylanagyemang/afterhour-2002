@@ -13,6 +13,8 @@ import { buildPartyCar } from './partycar.js';
 import { createRace } from './race.js';
 import { RUNS, createRuns } from './runs.js';
 import { congaPose, createConga } from './jets.js';
+import { createFlyer } from './flyer.js';
+import { createTag } from './tag.js';
 import { createPad } from './gamepad.js';
 import * as THREE from 'three';
 import { G, clamp, col, lerp, v3, glows } from './core.js';
@@ -131,7 +133,7 @@ const turn = (dx, dy) => { if (dx || dy) runs.turned(); pl.yaw -= dx * .0023 * s
 canvas.addEventListener('pointerdown', e => { if (isIdle(mode)) return setMode('play'); if (mode !== 'play') return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.focus(); if (e.pointerType === 'mouse' && !locked()) { try { canvas.requestPointerLock()?.catch?.(() => { }); } catch { } } try { canvas.setPointerCapture(e.pointerId); } catch { } });
 canvas.addEventListener('pointermove', e => { if (mode !== 'play') return; if (locked()) turn(clamp(e.movementX, -160, 160), clamp(e.movementY, -160, 160)); else if (drag?.id === e.pointerId) { const k = e.pointerType === 'mouse' ? 1.6 : 2.6; turn((e.clientX - drag.x) * k, (e.clientY - drag.y) * k); drag.x = e.clientX; drag.y = e.clientY; } });
 for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => drag = null); canvas.addEventListener('wheel', e => { cd = clamp(cd + e.deltaY * .004, 2.4, 14); }, { passive: true });
-const act = { KeyK: () => toggleConga(), KeyU: startChannel, KeyJ: toggleRace, Space() { if (sitting) return stand(); if (pl.fly || (ride && !pl.ground)) return; if (pl.ground) { pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else setFly(true); }, KeyF() { ride ? getOff() : setFly(!pl.fly); }, KeyV() { mode === 'drift' ? nextDrift() : setFirstPerson(!first); }, KeyZ() { sitting ? stand() : sit(); }, KeyX() { if (!race.active) setTiming((sitting ? { slow: 'normal', normal: 'fast', fast: 'slow' } : { normal: 'slow', slow: 'fast', fast: 'normal' })[timing]); }, KeyE() { use(); }, KeyR() { tune(1); }, KeyQ() { tune(-1); }, BracketLeft() { skip(-1); }, BracketRight() { skip(1); }, Comma() { skip(-1); }, Period() { skip(1); }, KeyO() { setDisplay(!display); }, KeyL() { setEndless(!endless); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { nextSky(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyI() { setMode(mode === 'wheel' ? 'play' : 'wheel'); }, KeyP() { mode === 'drift' ? setMode('play') : startDrift(); } };
+const act = { KeyK: () => toggleConga(), KeyU: startChannel, KeyJ: toggleRace, KeyY: () => toggleTag(), Space() { if (sitting) return stand(); if (pl.fly || (ride && !pl.ground)) return; if (pl.ground) { pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else setFly(true); }, KeyF() { ride ? getOff() : setFly(!pl.fly); }, KeyV() { mode === 'drift' ? nextDrift() : setFirstPerson(!first); }, KeyZ() { sitting ? stand() : sit(); }, KeyX() { if (!race.active) setTiming((sitting ? { slow: 'normal', normal: 'fast', fast: 'slow' } : { normal: 'slow', slow: 'fast', fast: 'normal' })[timing]); }, KeyE() { use(); }, KeyR() { tune(1); }, KeyQ() { tune(-1); }, BracketLeft() { skip(-1); }, BracketRight() { skip(1); }, Comma() { skip(-1); }, Period() { skip(1); }, KeyO() { setDisplay(!display); }, KeyL() { setEndless(!endless); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { nextSky(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyI() { setMode(mode === 'wheel' ? 'play' : 'wheel'); }, KeyP() { mode === 'drift' ? setMode('play') : startDrift(); } };
 addEventListener('keydown', e => { if (mode === 'title' || e.ctrlKey || e.metaKey || e.altKey) return; const open = document.querySelector('.sheet:not([hidden])'); if (open) { if (e.target === $('playlistLink') && e.code !== 'Escape') return; if (e.code === 'Escape' || (e.code === 'KeyM' && open.id === 'mapS') || (e.code === 'KeyH' && open.id === 'menuS')) { closeSheets(); } return; } if (mode === 'channel') {
     if (!e.repeat && ['KeyU','Escape'].includes(e.code)) setMode('play');
     else if (!e.repeat && e.code === 'Enter') channel.reset();
@@ -187,7 +189,7 @@ $('sitButton').onclick = $('t-sit').onclick = () => sitting ? stand() : (closeSh
 $('standUp').onclick = stand;
 for (const b of document.querySelectorAll('[data-time]')) b.onclick = () => { setTiming(b.dataset.time); canvas.focus(); };
 function setFly(f) {
-  stand(); if (!f && race.active) race.stop(); pl.fly = f; if (f) { pl.v.y = Math.max(pl.v.y, 3.5); pl.ground = false; tip('fly', say3('Flying. Look where you want to go and push the stick.', 'Flying. W goes where you look, Space rises, C sinks, Shift boosts, E dances.', `Flying. Push forward to go where you look. ${pad.face(0)} rises, left trigger sinks, right trigger boosts, ${pad.face(2)} dances.`)); } $('t-fly').classList.toggle('on', f); }
+  stand(); if (!f && tag.active) return hint('Stay in the air! ' + say3('End the game from the menu.', 'Y ends the game.', 'End the game from the menu.'), 2.5); if (!f && race.active) race.stop(); pl.fly = f; if (f) { pl.v.y = Math.max(pl.v.y, 3.5); pl.ground = false; tip('fly', say3('Flying. Look where you want to go and push the stick.', 'Flying. W goes where you look, Space rises, C sinks, Shift boosts, E dances.', `Flying. Push forward to go where you look. ${pad.face(0)} rises, left trigger sinks, right trigger boosts, ${pad.face(2)} dances.`)); } $('t-fly').classList.toggle('on', f); }
 let basement, below = false;
 const inTunnels = () => mode === 'play' ? below : drifting('underground');
 function openBasement() {
@@ -381,6 +383,7 @@ function use() {
   if (perch) return stand();
   stand();
   if (race.active || fadeFn) return;
+  if (flyer.asking) { danceOn = false; return flyer.accept(W); }
   if (lift) { const s = lift.press(); return hint(s.name, 1.6); }
   if (ride) { if (atDoor()) getOff(); else if (resting) sit(resting); else danceOn = !danceOn; return; }
   if (!below && runs.near(pl.p)) return startRun(runs.near(pl.p));
@@ -426,18 +429,30 @@ function setFirstPerson(enabled) {
 }
 syncView();
 viewOption.onchange = () => setFirstPerson(viewOption.checked);
-const trial = createRace(scene, pl, store, hint), runs = createRuns(scene, pl, store, hint), conga = createConga(8);
+const trial = createRace(scene, pl, store, hint), runs = createRuns(scene, pl, store, hint), conga = createConga(8), tag = createTag(scene, pl, { hint, chime: () => snd.chime(), tight: p => tight(p) });
 // The ring trial and the two casual races share one set of rules for the rest of the game.
 const race = {
-  get active() { return trial.active || runs.active; }, get waiting() { return trial.waiting || runs.waiting; },
-  stop() { trial.stop(); runs.stop(); }, launch() { trial.launch(); },
-  update(dt) { if (trial.active) trial.update(dt); else { const now = runs.update(dt, first); if (now === 'back') snapCam(); } }
+  get active() { return trial.active || runs.active || tag.active; }, get waiting() { return trial.waiting || runs.waiting || tag.waiting; },
+  stop() { trial.stop(); runs.stop(); tag.stop(); }, launch() { trial.launch(); },
+  update(dt) { if (trial.active) trial.update(dt); else if (tag.active) tag.update(dt, t, W, !!club); else { const now = runs.update(dt, first); if (now === 'back') snapCam(); } }
 };
-function startRun(r) {
+function startRun(r, rival) { // rival: what the first of the others wears
   closeSheets();
   if (fadeFn || mode !== 'play') return;
-  flash(() => { race.stop(); endConga(); changeLevel(false); setFly(true); danceOn = false; raceStart = snd.c?.currentTime || 0; shift.race = 0; runs.launch(r); snapCam(); });
+  flash(() => { if (rival) runs.jets[0].wear(rival); race.stop(); endConga(); changeLevel(false); setFly(true); danceOn = false; raceStart = snd.c?.currentTime || 0; shift.race = 0; runs.launch(r); snapCam(); });
 }
+// Tag starts right where you are, if you are out in the open air. Otherwise it starts over Halo Plaza.
+function startTag(friend) {
+  closeSheets();
+  if (fadeFn || mode !== 'play') return;
+  flash(() => {
+    race.stop(); endConga(); const here = !below && !ride && !club && (friend || W.ceil(pl.p.x, pl.p.z, pl.p.y + 1) - pl.p.y > 14); changeLevel(false); if (!here) { pl.p.set(-34, 16, 40); snapCam(); } else if (pl.p.y - W.floor(pl.p.x, pl.p.z, pl.p.y) < 6) pl.p.y += 9;
+    setFly(true); pl.v.set(0, 0, 0); danceOn = false; raceStart = snd.c?.currentTime || 0; shift.race = 0; tag.launch(W, friend); hint('Whoever is it must touch someone. Least time as it wins.', 4);
+  });
+}
+function toggleTag() { if (tag.active) { closeSheets(); race.stop(); return hint('Game over', 2); } startTag(); }
+// Someone who comes over when you hang in the air for a while.
+const flyer = createFlyer(scene, CLUBS, { hint, race: startRun, tag: startTag, dance: (q, id) => { dancePose(q, false, id); return 0; } });
 /* A conga line, started on a dance floor. It follows wherever you walk or fly until you call it off. */
 function toggleConga() {
   if (conga.active) return endConga(true);
@@ -458,7 +473,7 @@ function toggleRace() {
   race.launch();
   snapCam();
 }
-$('raceStart').onclick = toggleRace; for (const r of RUNS) $('run-' + r.id).onclick = () => runs.run === r ? (race.stop(), closeSheets()) : startRun(r); $('congaButton').onclick = $('congaMenu').onclick = () => { closeSheets(); toggleConga(); canvas.focus(); };
+$('raceStart').onclick = toggleRace; $('tagStart').onclick = toggleTag; for (const r of RUNS) $('run-' + r.id).onclick = () => runs.run === r ? (race.stop(), closeSheets()) : startRun(r); $('congaButton').onclick = $('congaMenu').onclick = () => { closeSheets(); toggleConga(); canvas.focus(); };
 let playlist = '';
 function playlistTarget(raw) {
   let url;
@@ -665,7 +680,7 @@ function ui(dt) { if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.add('
     }
   }
   eqx.clearRect(0, 0, 360, 20); for (let i = 0; i < 40; i++) { const v = snd.bins[1 + (i ** 1.32 / 2.6 | 0)] / 255, h = Math.round(v * 6) * 3; eqx.fillStyle = i < 30 ? '#6fe4ff' : '#ff8a3a'; for (let y = 0; y < h; y += 3) eqx.fillRect(4 + i * 8.9, 18 - y - 2, 7, 2); }
-  const k = 900 / 820; if (!mapImg) baseMap(); mx.fillStyle = '#0a6f9c'; mx.fillRect(0, 0, 272, 272); mx.save(); mx.translate(136, 136); mx.rotate(pl.yaw); mx.scale(1.15, 1.15); mx.translate(-(pl.p.x + 410) * k, -(pl.p.z + 410) * k); mx.drawImage(below ? basement.layout : mapImg, 0, 0); if (!below) for (const c of venues()) { mx.fillStyle = c.trim; mx.strokeStyle = '#0b2230'; mx.lineWidth = 3; mx.beginPath(); mx.arc((c.x + 410) * k, (c.z + 410) * k, 13, 0, 7); mx.fill(); mx.stroke(); } mx.restore(); mx.save(); mx.translate(136, 136); mx.fillStyle = '#ff6410'; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.moveTo(0, -16); mx.lineTo(11, 12); mx.lineTo(0, 6); mx.lineTo(-11, 12); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
+  const k = 900 / 820; if (!mapImg) baseMap(); mx.fillStyle = '#0a6f9c'; mx.fillRect(0, 0, 272, 272); mx.save(); mx.translate(136, 136); mx.rotate(pl.yaw); mx.scale(1.15, 1.15); mx.translate(-(pl.p.x + 410) * k, -(pl.p.z + 410) * k); mx.drawImage(below ? basement.layout : mapImg, 0, 0); if (!below) for (const c of venues()) { mx.fillStyle = c.trim; mx.strokeStyle = '#0b2230'; mx.lineWidth = 3; mx.beginPath(); mx.arc((c.x + 410) * k, (c.z + 410) * k, 13, 0, 7); mx.fill(); mx.stroke(); } const marks = below ? [] : [flyer.dot, ...tag.dots()]; for (const guide of marks) if (guide) { mx.fillStyle = guide.col; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.arc((guide.p.x + 410) * k, (guide.p.z + 410) * k, 8, 0, 7); mx.fill(); mx.stroke(); } mx.restore(); mx.save(); mx.translate(136, 136); mx.fillStyle = '#ff6410'; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.moveTo(0, -16); mx.lineTo(11, 12); mx.lineTo(0, 6); mx.lineTo(-11, 12); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
   const x = pl.p.x, z = pl.p.z, ax = Math.round(x / P), az = Math.round(z / P); let nm = club ? club.name : below && warren.lower.inside(pl.p) ? 'Lower Warren' : below ? 'B1 / Storm drains' : onBridge(pl.p) ? (x > 0 ? 'East bridge' : 'West bridge') : Math.abs(x) > EDGE_X || Math.abs(z) > 304 ? (z > 290 && x > PIER.x0 && x < PIER.x1 ? 'The pier' : 'Open water') : ax === 0 && az === 0 ? 'Halo Plaza' : ax === -1 && az === -1 ? 'Glass Garden' : ax === 2 && az === 2 ? 'Mirrorball Park' : inWarren(pl.p, 3) ? 'The Warren' : ax === -3 && az === -3 ? 'Blue Hour Park' : z > 180 ? 'Southbank' : z < -180 ? 'North Quay' : x > 180 ? 'East Dock' : x < -180 ? 'West Yards' : 'Midtown'; const sub = ride ? TRACKS[activeTrack(heard())].genre : club ? (below || club === den ? TRACKS[activeTrack(club.id)].genre : TRACKS[club.id].genre) : below ? (warren.lower.inside(pl.p) ? (pl.p.y < -22 ? 'Market / Way out to B1' : `${Math.max(1, Math.round(-pl.p.y / 3))} floors down`) : 'Cyan exits / Pink rave') : pl.p.y > 6 ? `${Math.round(pl.p.y)} m up` : SKY[skyI].n; $('place').firstChild.textContent = nm; $('place').lastChild.textContent = sub; }
 
 /* ---------- sound placement ---------- */
@@ -812,8 +827,8 @@ function padMenu(box, now, click) {
 }
 // Fills in a dance pose on the beat. In the air the legs kick free and every fourth phrase ends in a spin.
 const congaBeat = () => { const id = activeTrack(heard()); return (snd.beat(id) * (TRACKS[id].bpm >= 150 ? .5 : 1)) % 4096; };
-function dancePose(q, air) {
-  const id = heard(), b = snd.beat(activeTrack(id)) * (TRACKS[activeTrack(id)].bpm >= 150 ? .5 : 1), s1 = Math.sin(Math.PI * b), pu = Math.abs(Math.cos(Math.PI * b)) ** 3, up = Math.floor(b / 8) % 3; if (up === 2) { q[0] = -2.6 + s1 * .3; q[3] = -2.6 - s1 * .3; q[1] = .3; q[4] = -.3; q[2] = q[5] = -.4 - pu * .4; } else { q[0] = -.55 + s1 * .7; q[3] = -.55 - s1 * .7; q[1] = .3; q[4] = -.3; q[2] = q[5] = -1.5; } q[6] = -.12 - pu * .16 + s1 * (up ? .4 : .16); q[8] = -.12 - pu * .16 - s1 * (up ? .4 : .16); q[7] = .2 + pu * .4 + Math.max(0, s1) * .5 * up; q[9] = .2 + pu * .4 + Math.max(0, -s1) * .5 * up; q[10] = -pu * .07; q[11] = .06;
+function dancePose(q, air, id = heard()) {
+  const b = snd.beat(activeTrack(id)) * (TRACKS[activeTrack(id)].bpm >= 150 ? .5 : 1), s1 = Math.sin(Math.PI * b), pu = Math.abs(Math.cos(Math.PI * b)) ** 3, up = Math.floor(b / 8) % 3; if (up === 2) { q[0] = -2.6 + s1 * .3; q[3] = -2.6 - s1 * .3; q[1] = .3; q[4] = -.3; q[2] = q[5] = -.4 - pu * .4; } else { q[0] = -.55 + s1 * .7; q[3] = -.55 - s1 * .7; q[1] = .3; q[4] = -.3; q[2] = q[5] = -1.5; } q[6] = -.12 - pu * .16 + s1 * (up ? .4 : .16); q[8] = -.12 - pu * .16 - s1 * (up ? .4 : .16); q[7] = .2 + pu * .4 + Math.max(0, s1) * .5 * up; q[9] = .2 + pu * .4 + Math.max(0, -s1) * .5 * up; q[10] = -pu * .07; q[11] = .06;
   if (!air) return 0;
   const kick = up === 1 ? .95 : .55, float = Math.sin(t * 1.6) * .08;
   q[6] = -.3 + s1 * kick + float; q[8] = -.3 - s1 * kick - float;
@@ -830,7 +845,7 @@ function move(dt) {
   if (g) turn(pad.lookX * 1020 * dt, pad.lookY * 780 * dt);
   let ix = (K('KeyD') || K('ArrowRight') ? 1 : 0) - (K('KeyA') || K('ArrowLeft') ? 1 : 0) + stick.x + (g?.x || 0), iz = (K('KeyS') || K('ArrowDown') ? 1 : 0) - (K('KeyW') || K('ArrowUp') ? 1 : 0) + stick.y + (g?.y || 0); const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; } const run = K('ShiftLeft') || K('ShiftRight') || g?.run, moving = l > .1; if (moving && !pl.fly && !conga.active) danceOn = false; if (conga.active && !danceOn && !sitting) danceOn = true; if (sitting && (moving || K('Space') || K('KeyC') || g?.up || g?.dn)) stand();
   const sy = Math.sin(pl.yaw), cy = Math.cos(pl.yaw); rgt.set(cy, 0, -sy); const p = pl.p, v = pl.v;
-  if (pl.fly) { const cp = Math.cos(pl.pitch); fwd.set(-sy * cp, Math.sin(pl.pitch), -cy * cp); const s = runs.active ? runs.speed(run) : tight(p) ? (run ? 23 : 10) : run ? 62 : club ? 7 : 21; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s * .7); if (K('Space') || g?.up) want.y += s * .55; if (K('KeyC') || K('ControlLeft') || g?.dn) want.y -= s * .55; v.lerp(want, 1 - Math.exp(-dt * (moving ? 2.3 : 1.5))); runs.guide(dt, iz < -.3); }
+  if (pl.fly) { const cp = Math.cos(pl.pitch); fwd.set(-sy * cp, Math.sin(pl.pitch), -cy * cp); const s = runs.active ? runs.speed(run) : tag.active ? tag.speed(run && moving, dt, tight(p)) : tight(p) ? (run ? 23 : 10) : run ? 62 : club ? 7 : 21; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s * .7); if (K('Space') || g?.up) want.y += s * .55; if (K('KeyC') || K('ControlLeft') || g?.dn) want.y -= s * .55; v.lerp(want, 1 - Math.exp(-dt * (moving ? 2.3 : 1.5))); runs.guide(dt, iz < -.3); }
   else { fwd.set(-sy, 0, -cy); const s = run ? 11 : 4.6, vy = v.y; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s); v.lerp(want, 1 - Math.exp(-dt * (pl.ground ? 12 : 3))); v.y = vy - 15 * dt; if (v.y < -34) v.y = -34; }
   const n = Math.ceil(v.length() * dt / .3) || 1, h = dt / n; const w0 = W.base(p.x, p.z);
   for (let i = 0; i < n; i++) { const fl0 = W.floor(p.x, p.z, p.y); p.addScaledVector(v, h); const bore = inBore(); if (!bore) W.push(p, .36, 1.75); const fl = W.floor(p.x, p.z, p.y + .05), ce = bore ? 1e9 : W.ceil(p.x, p.z, p.y + .9); if (p.y + 1.85 > ce) { p.y = Math.min(p.y, Math.max(fl, ce - 1.85)); if (v.y > 0) v.y = 0; } if (p.y <= fl) { p.y = fl; if (v.y < -9) bump = Math.min(.5, -v.y * .02); v.y = Math.max(0, v.y); if (!pl.fly) pl.ground = true; else if (K('KeyC') && !race.active && (below || fl > -1)) { setFly(false); pl.ground = true; } } else if (!pl.fly) { if (pl.ground && v.y <= 0 && p.y - fl < .5) p.y = Math.max(fl, p.y - 5 * h); else pl.ground = p.y - fl < .02; } }
@@ -1071,8 +1086,9 @@ function step(dt) {
     const seat = resting && !sitting && !lift && !(club?.lift && club.lift.some(q => pl.p.distanceTo(q) < 3.2));
     const contest = !ride && !below && runs.near(pl.p);
     $('congaButton').hidden = !(conga.active || (danceOn && club && !ride)) || race.active; $('congaButton').textContent = (pad.using ? '\u2191' : 'K') + (conga.active ? ' / End the line' : ' / Conga line');
-    $('hatchAction').hidden = !(ride ? door || seat : contest || lift || calling || seat || hatch || stop || old || tubeStop || atRunner()) || race.active;
-    if (lift) { const i = lift.want; $('hatchAction').textContent = lift.moving ? 'Going to: ' + lift.stops[lift.to].name : press + (i >= 0 ? ' / ' + lift.stops[i].name : ' / Pick a floor'); tip('car', say3('Tap a floor to go there.', 'Press E until the floor you want lights up, or click it.', `Press ${pad.face(2)} until the floor you want lights up.`), 6); }
+    $('hatchAction').hidden = !(flyer.asking || (ride ? door || seat : contest || lift || calling || seat || hatch || stop || old || tubeStop || atRunner())) || race.active;
+    if (flyer.asking) $('hatchAction').textContent = press + (flyer.trip.kind === 'tag' ? ' / Play tag' : flyer.trip.kind === 'race' ? ' / Race the ' + flyer.trip.c.name : ' / Follow to ' + flyer.trip.name);
+    else if (lift) { const i = lift.want; $('hatchAction').textContent = lift.moving ? 'Going to: ' + lift.stops[lift.to].name : press + (i >= 0 ? ' / ' + lift.stops[i].name : ' / Pick a floor'); tip('car', say3('Tap a floor to go there.', 'Press E until the floor you want lights up, or click it.', `Press ${pad.face(2)} until the floor you want lights up.`), 6); }
     else if (contest) $('hatchAction').textContent = press + ' / Race the ' + contest.name;
     else if (door) $('hatchAction').textContent = press + ' / Get off'; else if (old) $('hatchAction').textContent = press + ' / Ride the Rust Line'; else if (tubeStop) $('hatchAction').textContent = press + (metroHere(now2002) ? ' / Ride the metro' : ` / Metro in ${Math.ceil(metro(now2002).wait)} s`); else if (stop) $('hatchAction').textContent = press + ' / Ride the train';
     else if (atRunner()) { $('hatchAction').textContent = press + (endless ? ' / Endless sewer run' : ' / Sewer run'); tip('runner', say3('Tap the button to get in and start the sewer run. Endless is in the menu.', 'Press E to get in and start the sewer run. L switches endless on or off.', `Press ${pad.face(2)} to get in and start the sewer run. Endless is in the menu.`)); }
@@ -1096,6 +1112,8 @@ function step(dt) {
   if (conga.active && (mode !== 'play' || ride)) endConga();
   conga.update(dt, pl.p, pl.face, pl.fly, conga.active ? congaBeat() : 0, crew, lighting?.env || null);
   runs.others(dt, t, cam.position, scene, !inTunnels());
+  if (tag.active && (mode !== 'play' || below || ride)) race.stop(); tag.draw(dt, t, CLUBS);
+  { const here = mode === 'play' && !below && !ride && !race.active && !fadeFn, open = here && !!document.querySelector('.sheet:not([hidden])'); if (!open) flyer.update(dt, t, W, pl, club, here && pl.fly && !club && !conga.active, here || (mode === 'play' && !!fadeFn)); }
   heroMesh.material = lighting ? (lighting.heroM ||= heroMat(lighting.env, pose)) : matOut;
   if (fadeFn) { fadeT -= 0; uFin.fade.value = Math.max(0, uFin.fade.value - dt * 6); if (uFin.fade.value <= 0) { fadeFn(); fadeFn = null; } } else uFin.fade.value = Math.min(1, uFin.fade.value + dt * 1.8);
   const bt = snd.beat(activeTrack('city')); G.uBeat.value = bt % 4096;
@@ -1125,6 +1143,6 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
   say('Raising towers'); await wait(); await wait(); applySky(1); city = buildCity(scene); W = city.world; warren = buildWarren(scene, city); city.world.extra = deckFloor; den = warren.den && buildDen(scene, city, warren.den); listPlaces(); clutter = buildClutter(scene, city, [...shafts, ...STOPS.map(s => [s.px, s.pz]), ...OLD_STOPS.filter(s => !s.under && !s.py).map(s => [s.px, s.pz])], warren.wallMat); streetHatches(scene); for (const r of RUNS) hatchRing(scene, r.pad.x, r.pad.y, r.pad.z, true, 'RACE / ' + r.name.toUpperCase(), r.near); for (const s of STOPS) hatchRing(scene, s.px, .15, s.pz, true, 'TRAIN / ' + s.name.replace(' station', '').toUpperCase(), '#c9f02e'); for (const s of OLD_STOPS) if (!s.under) hatchRing(scene, s.px, s.py || .15, s.pz, true, 'RUST LINE / ' + s.name.replace('The ', '').toUpperCase(), '#ff9a3a'); $('hatchAction').onclick = use; say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose); heroMesh = new THREE.Mesh(bodyGeo(true), matOut); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
   baseMap(); const enter = snds => { if (snds) startSound(); $('title').classList.add('gone'); setTimeout(() => $('title').hidden = true, 800); uFin.fade.value = 0; setMode('play'); canvas.focus(); hint(say3('Stick to move, drag to look, Fly to take off.', 'W A S D to move, mouse to look, F to fly. Switch Day / Night any time. Follow the music to MOTION.', `Left stick to move, right stick to look, ${pad.face(3)} to fly. ${pad.face(4)} opens the menu and controls.`), 8); };
   step(.016); say('Switching on the lights'); await wait(); render(); say(''); $('enter').textContent = 'Enter the city'; $('enter').disabled = false; $('silent').hidden = false; $('enter').onclick = () => enter(true); $('silent').onclick = () => enter(false);
-  window.__city = { get warren() { return warren; }, get den() { return den; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get lift() { return lift; }, get deck() { return deck; }, get timing() { return timing; }, cross, runs, RUNS, startRun, conga, toggleConga, warp, liftCall, readDecks, decks, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
+  window.__city = { get warren() { return warren; }, get den() { return den; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get lift() { return lift; }, get deck() { return deck; }, get timing() { return timing; }, cross, flyer, tag, toggleTag, startTag, runs, RUNS, startRun, conga, toggleConga, warp, liftCall, readDecks, decks, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
   requestAnimationFrame(loop);
 })().catch(e => { console.error(e); $('load').textContent = 'Something failed while building the city: ' + e.message; });

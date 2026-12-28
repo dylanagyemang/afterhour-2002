@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GB, mat, rgb, rng, G } from './core.js';
 const K = { top: 1, bot: 2, skin: 3, hair: 4 }, w = [1, 1, 1];
 function limb(g, x, z, y0, y1, r0, r1, part, tint, c = w, seg = 6, glow = 0) { g.part = part; g.cyl(x, y0, y1, z, r0, r1, seg, c, glow, { uvx: tint }); }
-export function bodyGeo(hero) {
+export function bodyGeo(hero, more) { // more: adds clothes to the body before it is finished
   const g = new GB(), t = hero ? 0 : 1, C = hero ? { top: rgb('#e9eff2'), bot: rgb('#22303a'), skin: rgb('#8a5a3c'), hair: rgb('#15110f') } : { top: w, bot: w, skin: w, hair: w }, k = n => t ? K[n] : 0;
   for (const [s, up, lo, th, sh] of [[1, 2, 3, 6, 7], [-1, 4, 5, 8, 9]]) {
     limb(g, s * .1, 0, .5, .95, .085, .115, th, k('bot'), C.bot); limb(g, s * .1, 0, .08, .52, hero ? .13 : .1, .09, sh, k('bot'), C.bot);
@@ -31,6 +31,7 @@ export function bodyGeo(hero) {
     g.va = 5; g.cyl(0, 1.71, 1.8, 0, .128, .1, 10, w, 0, { uvx: K.bot }); g.box(0, 1.71, .15, .17, .02, .13, w, 0, { uv: K.bot });        // cap
     g.va = 0;
   }
+  more?.(g);
   return g.geo(true);
 }
 const TOPS = ['#f4f7f8', '#ff6410', '#c9f02e', '#1f9fd0', '#1b242b', '#e2231a', '#b9c7ce', '#ffd400', '#0b63c8', '#f58fb0', '#3b4a35'], BOTS = ['#26323b', '#c3ccd1', '#8a7a5c', '#3d5c86', '#15191d', '#e9eef0', '#5b6b4a'], SKIN = ['#6b432c', '#8a5a3c', '#c58f6b', '#e6b795', '#4c2f20', '#a9714b'];

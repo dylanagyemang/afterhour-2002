@@ -24,6 +24,9 @@ export class Jet {
     this.group.visible = true; this.group.position.copy(this.p); this.group.position.y += .95; this.group.rotation.set(this.tilt, this.face + spin, roll);
   }
   hide() { this.group.visible = false; }
+  // Other clothes. They belong to this one until lent to someone else.
+  wear(geometry) { if (this.own) this.mesh.geometry.dispose(); this.mesh.geometry = geometry; this.own = true; }
+  lend() { this.own = false; }
 }
 export function flyPose(q, speed, t) { // arms back, legs trailing; one arm out at speed
   const k = clamp(speed / 24, 0, 1), f = Math.sin(t * 1.6) * .1;

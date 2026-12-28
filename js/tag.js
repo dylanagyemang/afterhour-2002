@@ -1,0 +1,123 @@
+// Tag in the air. You and three others: whoever is it has to touch someone else. After two minutes the one who was it for
+// the shortest time wins. The others find their own way round the buildings.
+import * as THREE from 'three';
+import { Beams, clamp } from './core.js';
+import { Jet, flyPose } from './jets.js';
+import { open, outfit, STYLES } from './flyer.js';
+
+const V = THREE.Vector3, TIME = 120, WIDE = 115, REACH = 2.6, NAMES = ['Juno', 'Pixel', 'Dex', 'Mika', 'Zed', 'Nova', 'Rio', 'Kit', 'Sora', 'Bex', 'Ty', 'Lux'];
+const COLOURS = ['#22d8ff', '#ff4fd0', '#c9f02e'], IT = '#ff8a1a';
+function label(name, colour) { // name over the head, seen through walls
+  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 256; c.height = 96;
+  x.font = '700 40px Saira, sans-serif'; x.textAlign = 'center'; x.lineWidth = 9; x.strokeStyle = '#04141fdd'; x.lineJoin = 'round'; x.strokeText(name, 128, 42, 240); x.fillStyle = colour; x.fillText(name, 128, 42, 240);
+  x.beginPath(); x.moveTo(112, 60); x.lineTo(144, 60); x.lineTo(128, 82); x.closePath(); x.lineWidth = 6; x.stroke(); x.fill();
+  const m = new THREE.CanvasTexture(c); m.colorSpace = THREE.SRGBColorSpace; return m;
+}
+export function createTag(scene, pl, { hint, chime, tight }) {
+  const hud = document.getElementById('race'), glow = new Beams(24), tmp = new V(), dir = new V(), hot = new THREE.Color(IT); scene.add(glow.mesh); glow.mesh.visible = false;
+  const others = [0, 1, 2].map(n => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true, sizeAttenuation: false })); s.scale.set(.18, .0675, 1); s.renderOrder = 9; s.layers.set(1); s.visible = false; scene.add(s); return { n, jet: new Jet(n), p: null, v: new V(), want: new V(), sign: s, it: 0, trail: [] }; });
+  for (const a of others) a.p = a.jet.p;
+  const you = { you: true, p: pl.p, v: pl.v, it: 0, trail: [], name: 'You' }, all = [you, ...others]; let on = false, clock = 0, it = you, last = null, since = 0, out = 0, fuel = 1, dry = false, bye = 0, mid = new V(), tail = [];
+  const free = (W, p) => !W.solid(p.x, p.y + .3, p.z) && !W.solid(p.x, p.y + 1, p.z) && !W.solid(p.x, p.y + 1.7, p.z);
+  const hide = () => { for (const a of others) { a.jet.hide(); a.sign.visible = false; } glow.mesh.visible = false; };
+  function sign(a) { const c = a === it ? IT : COLOURS[a.n], key = a.name + c; if (a.key === key) return; a.key = key; a.sign.material.map?.dispose(); a.sign.material.map = label(a.name, c); a.sign.material.needsUpdate = true; }
+  function pass(to, by) {
+    last = by; it = to; since = 0; tail.length = 0; for (const a of others) { sign(a); a.think = 0; } chime();
+    hint(!by ? to === you ? 'You are it! Touch someone.' : `${to.name} is it. Get away!` : to === you ? `${by.name} got you. You are it!` : by === you ? `You got ${to.name}. Now get away!` : `${by.name} got ${to.name}.`, by && to !== you && by !== you ? 1.8 : 3);
+  }
+  // Tries a handful of directions and takes the best one with room to fly.
+  function steer(W, a, score, far = 13) {
+    let best = -1e9; const q = new V(), d = new V(), old = a.v.clone().normalize(); a.want.set(0, 0, 0);
+    for (let i = 0; i < 16; i++) {
+      if (i === 0 && a.aim) d.copy(a.aim).sub(a.p).normalize(); else if (i === 1) d.copy(old); else if (i === 2) d.set(0, 1, 0); else if (i === 3) d.set(0, -1, 0); else { const w = Math.random() * 6.283, e = (Math.random() - .5) * 1.1; d.set(Math.sin(w) * Math.cos(e), Math.sin(e), Math.cos(w) * Math.cos(e)); }
+      if (d.lengthSq() < .5) continue; let l = far; q.copy(a.p).addScaledVector(d, l); if (!open(W, a.p, q)) { l = 5; q.copy(a.p).addScaledVector(d, l); if (!open(W, a.p, q)) continue; }
+      if (q.y < W.floor(q.x, q.z, q.y + 1) + 1.2 || q.y < 1.5) continue;
+      const k = score(q, d) + d.dot(old) * 3 - (l < far ? 6 : 0); if (k > best) { best = k; a.want.copy(d); }
+    }
+  }
+  // The lowest climb with a clear line down to the other, straight above one of the two.
+  function overTop(W, a, b) {
+    for (let y = Math.max(a.y, b.y) + 6; y < 200; y += 14) for (const c of [new V(a.x, y, a.z), new V(b.x, y, b.z)]) if (c.distanceToSquared(a) > 4 && open(W, a, c) && open(W, c, b)) return c;
+    return null;
+  }
+  function think(W, a, t) {
+    // Hung up on a corner: a short hop in any open direction.
+    if (a.p.distanceToSquared(a.was) > 2) { a.was.copy(a.p); a.held = t; }
+    if (t - a.held > .9 && since > 2) { a.held = t; for (let k = 0; k < 30; k++) { dir.set(Math.random() - .5, Math.random() - .3, Math.random() - .5).normalize(); tmp.copy(a.p).addScaledVector(dir, 3); if (free(W, tmp) && free(W, tmp.addScaledVector(dir, -1.5))) { a.want.copy(dir).multiplyScalar(14); a.v.copy(a.want); a.think = .55; return; } } }
+    const slow = tight(a.p) ? .55 : 1, burst = (t + a.n * 2.3) % 7 < 2.2; let speed; a.aim = null;
+    if (a === it) {
+      const [prey] = all.filter(b => b !== a && b !== (since < 5 ? last : null)).sort((b, c) => b.p.distanceTo(a.p) - c.p.distanceTo(a.p)), d = prey.p.distanceTo(a.p);
+      const ahead = prey.p.clone().addScaledVector(prey.v, Math.min(.5, d / 45)); speed = burst ? 30 : 23.5;
+      a.aim = open(W, a.p, ahead) ? ahead : open(W, a.p, prey.p) ? prey.p.clone() : null;
+      if (a.aim) { a.over = 0; a.want.subVectors(a.aim, a.p).normalize(); } // straight at them
+      else {
+        a.aim = prey.trail.find(q => q.distanceToSquared(a.p) > 4 && open(W, a.p, q)) || null; // the way they went
+        if (!a.aim) a.aim = overTop(W, a.p, prey.p); // or up and over whatever is between them
+        if (a.aim) a.want.subVectors(a.aim, a.p).normalize(); else { a.over = Math.min(6, a.over + .15); const top = Math.max(mid.y, prey.p.y) + 40; steer(W, a, (q, dd) => -q.distanceTo(prey.p) + (q.y < top ? dd.y * a.over * 8 : 0)); }
+      }
+      if (since < 2) speed = 0; // counts to two first
+    } else {
+      const d = a.p.distanceTo(it.p); speed = d > 65 ? 11 : burst && d < 30 ? 27 : 20;
+      steer(W, a, (q, dd) => Math.min(q.distanceTo(it.p), 80) * .8 + Math.random() * 5 - Math.max(0, q.distanceTo(mid) - WIDE * .75) * 1.6 - Math.max(0, q.y - mid.y - 45) * .8 - Math.max(0, 8 - q.y) * .8);
+    }
+    a.want.multiplyScalar(speed * slow);
+  }
+  function fly(W, a, dt) {
+    a.v.lerp(a.want, 1 - Math.exp(-dt * 3.2)); tmp.copy(a.p).addScaledVector(a.v, dt);
+    if (free(W, tmp)) a.p.copy(tmp);
+    else { let moved = false; for (const k of ['x', 'y', 'z']) { tmp.copy(a.p); tmp[k] += a.v[k] * dt; if (free(W, tmp)) { a.p[k] = tmp[k]; moved = true; } else a.v[k] = 0; } a.think = moved ? Math.min(a.think, .05) : 0; }
+    const low = W.floor(a.p.x, a.p.z, a.p.y + .4) + .3; if (a.p.y < low) { a.p.y = low; if (a.v.y < 0) a.v.y = 0; }
+  }
+  const secs = v => `${Math.floor(v / 60)}:${String(Math.floor(v % 60)).padStart(2, '0')}`, ordinal = n => ['1st', '2nd', '3rd', '4th'][n - 1];
+  return {
+    get active() { return on; }, get waiting() { return on && clock < 0; }, get it() { return it; }, get fuel() { return fuel; }, get clock() { return clock; }, others, you, mid,
+    dots: () => on ? others.map(a => ({ p: a.p, col: a === it ? IT : COLOURS[a.n] })) : [],
+    stop() { if (!on) return; on = false; hud.hidden = true; bye = 0; hide(); },
+    // Shift gives a burst that runs dry, so nobody can simply outrun the rest.
+    speed(run, dt, slow) { const go = run && !dry; fuel = clamp(fuel + (go ? -dt / 3.2 : dt / 5), 0, 1); if (fuel <= 0) dry = true; else if (fuel > .35) dry = false; return (go ? 36 : 23) * (slow ? .55 : 1); },
+    // friend: whoever asked you, already here.
+    launch(W, friend) {
+      on = true; clock = -3; bye = 0; out = 0; fuel = 1; dry = false; last = null; tail.length = 0; mid.copy(pl.p); hud.hidden = false; const names = [...NAMES].sort(() => Math.random() - .5), kinds = Object.keys(STYLES).sort(() => Math.random() - .5);
+      you.it = 0; you.trail.length = 0;
+      others.forEach((a, i) => {
+        a.name = names[i]; a.it = 0; a.trail.length = 0; a.v.set(0, 0, 0); a.want.set(0, 0, 0); a.think = i * .05; a.over = 0; a.held = 0; a.was = new V(0, -99, 0);
+        if (i === 0 && friend) { a.jet.wear(friend.look); a.p.copy(friend.p); } else {
+          a.jet.wear(outfit(kinds[i])); a.p.copy(pl.p); let found = false;
+          for (const d of [17, 11, 6, 3]) for (let k = 0; k < 12 && !found; k++) { const w = pl.yaw + Math.PI + (i - 1) * .7 + k * 2.4, q = tmp.set(pl.p.x + Math.sin(w) * d, pl.p.y + (Math.random() - .3) * d * .3, pl.p.z + Math.cos(w) * d); if (q.y > 1 && open(W, pl.p, q)) { a.p.copy(q); found = true; } }
+        }
+        a.jet.face = Math.atan2(pl.p.x - a.p.x, pl.p.z - a.p.z);
+      });
+      it = all[Math.random() * 4 | 0]; for (const a of others) sign(a);
+    },
+    // Returns 'end' when the time is up. indoors: hiding in a club does not count.
+    update(dt, t, W, indoors) {
+      const start = clock < 0; clock += dt; if (clock < 0) { hud.textContent = `TAG  /  ${Math.ceil(-clock)}`; return; } if (start) pass(it, null);
+      since += dt; it.it += dt;
+      for (const a of all) if (!a.trail.length || a.trail[0].distanceToSquared(a.p) > 9) { a.trail.unshift(a.p.clone()); if (a.trail.length > 24) a.trail.pop(); }
+      for (const a of others) { if ((a.think -= dt) <= 0) { a.think = .14 + Math.random() * .06; think(W, a, t); } fly(W, a, dt); }
+      if (since > 2) for (const a of all) if (a !== it && !(a === last && since < 5) && a.p.distanceTo(it.p) < (it === you ? REACH + .6 : REACH)) { pass(a, it); break; }
+      const away = indoors || pl.p.distanceTo(mid) > WIDE + 35; out = away ? out + dt : 0;
+      if (away && it !== you) { if (out - dt === 0) hint(indoors ? 'No hiding indoors! Come back out.' : 'Too far out! Come back or you are it.', 3); if (out > 6) { pass(you, it); hint('You left the game area. You are it!', 3); out = 0; } }
+      if (clock >= TIME) {
+        const rank = [...all].sort((a, b) => a.it - b.it), n = rank.indexOf(you) + 1; hint(n === 1 ? `Time! You win. It for only ${Math.round(you.it)} s.` : `Time! You came ${ordinal(n)}. ${rank[0].name} wins with ${Math.round(rank[0].it)} s, you had ${Math.round(you.it)} s.`, 7);
+        on = false; hud.hidden = true; bye = 4; return 'end';
+      }
+      const bar = Math.round(fuel * 5); hud.textContent = `${it === you ? 'YOU ARE IT' : it.name + ' is it'}  \u00b7  ${secs(TIME - clock)}  \u00b7  you: ${Math.floor(you.it)} s  \u00b7  boost ${'\u25ae'.repeat(bar)}${'\u25af'.repeat(5 - bar)}`;
+    },
+    // Bodies, names and the glow round whoever is it. Also waves them off afterwards.
+    draw(dt, t, clubs) {
+      if (!on && bye <= 0) return; if (!on && (bye -= dt) <= 0) return hide();
+      for (const a of others) {
+        const { jet } = a; if (!on) { a.v.set(0, bye < 2.4 ? 16 : 0, 0); a.p.addScaledVector(a.v, dt); }
+        const sp = a.v.length(), flat = Math.hypot(a.v.x, a.v.z), look = flat > 2 ? Math.atan2(a.v.x, a.v.z) : Math.atan2(pl.p.x - a.p.x, pl.p.z - a.p.z), turn = Math.atan2(Math.sin(look - jet.face), Math.cos(look - jet.face)); jet.face += turn * Math.min(1, dt * 7);
+        jet.tilt += (clamp(flat / 24, 0, 1) * 1.2 - jet.tilt) * Math.min(1, dt * 4); flyPose(jet.goal, sp, t + a.n); if (a === it && sp > 6 && on) { jet.goal[0] = -2.9; jet.goal[3] = -2.9; } else if (!on || clock < 0) { jet.goal[3] = -2.75; jet.goal[4] = -.35 + Math.sin(t * 8 + a.n) * .3; }
+        jet.show(dt, scene, clubs.find(c => c.inside(a.p))?.env || null, 0, clamp(-turn, -.6, .6)); a.sign.visible = on; a.sign.position.set(a.p.x, a.p.y + 2.5, a.p.z);
+      }
+      glow.mesh.visible = on && clock >= 0; if (!glow.mesh.visible) return;
+      const p = it.p, N = 10; if (!tail.length || tail[0].distanceTo(p) > 1.2) { tail.unshift(p.clone()); if (tail.length > 24 - N) tail.pop(); }
+      for (let i = 0; i < N; i++) { const a = i / N * 6.283 + t * 1.6; tmp.set(p.x + Math.sin(a) * .8, p.y + .15, p.z + Math.cos(a) * .8); glow.set(i, tmp, dir.set(Math.cos(a), 0, -Math.sin(a)), .72, .06, .06, hot, 1); }
+      for (let i = N; i < 24; i++) { const a = tail[i - N], b = tail[i - N + 1]; if (!a || !b) { glow.set(i, p, dir.set(0, 1, 0), 0, 0, 0, hot, 0); continue; } dir.subVectors(b, a); const l = dir.length() || 1; dir.divideScalar(l); tmp.copy(a).y += 1; const k = 1 - (i - N) / (24 - N); glow.set(i, tmp, dir, l * 1.45, .4 * k, .4 * k, hot, .9 * k); }
+      glow.done();
+    }
+  };
+}
