@@ -240,6 +240,15 @@ export class Sound {
     // sea and wind under everything
     const n = c.createBuffer(1, c.sampleRate * 4, c.sampleRate), d = n.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l += (Math.random() * 2 - 1 - l) * .04; d[i] = l * 3 * Math.min(1, i / 9000, (d.length - i) / 9000); }
     const s = c.createBufferSource(); s.buffer = n; s.loop = true; this.windF = c.createBiquadFilter(); this.windF.type = 'lowpass'; this.windF.frequency.value = 400; this.windG = c.createGain(); this.windG.gain.value = .03; s.connect(this.windF); this.windF.connect(this.windG); this.windG.connect(this.master); s.start();
+    // B1 metro: rumble, wheels over the joints and brakes, silent until rail() turns them up
+    const noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource(), node = (type, f, q) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }, gain = v => { const g = c.createGain(); g.gain.value = v; return g; };
+    src.buffer = noise; src.loop = true;
+    const R = this.metro = { out: gain(0), far: node('lowpass', 300, .5), pan: c.createStereoPanner(), roar: gain(0), clack: gain(0), brake: gain(0), beat: c.createOscillator(), swing: gain(0) };
+    const low = node('lowpass', 130, 1), mid = node('bandpass', 520, 1.4), high = node('bandpass', 2700, 14);
+    R.beat.type = 'sawtooth'; R.beat.frequency.value = 2; R.beat.connect(R.swing); R.swing.connect(R.clack.gain);
+    for (const [f, g] of [[low, R.roar], [mid, R.clack], [high, R.brake]]) { src.connect(f); f.connect(g); g.connect(R.far); }
+    R.far.connect(R.pan); R.pan.connect(R.out); R.out.connect(this.master); src.start(); R.beat.start();
     // Load the original AFTERHOUR recordings in parallel with the supplied daytime score.
     for(const [id,T] of Object.entries(TRACKS)) if(T.file) {
       if (T.stream) {
@@ -307,6 +316,17 @@ export class Sound {
   addDisc(buf, name) { const c = this.c; if (this.live.disc) this.live.disc.src.stop(); const out = c.createGain(), lp = c.createBiquadFilter(), pan = c.createStereoPanner(), s = c.createBufferSource(); lp.type = 'lowpass'; out.gain.value = 0; s.buffer = buf; s.loop = true; s.connect(out); out.connect(lp); lp.connect(pan); pan.connect(this.master); s.start(); TRACKS.disc = { title: name, genre: 'Your disc', bpm: 130, form: [] }; this.live.disc = { out, lp, pan, g: {}, t0: c.currentTime, src: s, sec: 0 }; }
   beat(id) { const T = TRACKS[id], L = this.live[id]; if (L?.media) return L.media.currentTime * T.bpm / 60; return L ? Math.max(0, this.c.currentTime - L.t0) * T.bpm / 60 : performance.now() / 1000 * T.bpm / 60; }
   section(id) { const {form,sectionBeats=32} = TRACKS[id]; return form[Math.floor(this.beat(id) / sectionBeats) % form.length] || 'dbml'; }
+  // level 0 to 1 by distance, speed 0 to 1, pan -1 to 1
+  rail(level, speed = 0, braking = false, pan = 0) {
+    const R = this.metro; if (!R) return;
+    const now = this.c.currentTime, to = (p, v, k = .12) => p.setTargetAtTime(v, now, k);
+    to(R.out.gain, level); to(R.far.frequency, 180 + 5200 * level * level); to(R.pan.pan, pan);
+    to(R.roar.gain, 1.9 * speed); to(R.clack.gain, .16 * speed); to(R.swing.gain, .15 * speed); to(R.beat.frequency, .4 + 4.2 * speed); to(R.brake.gain, braking ? .5 * Math.min(1, speed * 3) : 0, .3);
+  }
+  chime() { // two notes as the doors open
+    if (!this.c) return;
+    [[740, 0], [587, .32]].forEach(([f, d]) => { const c = this.c, at = c.currentTime + d, o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.11, at + .02); g.gain.exponentialRampToValueAtTime(.001, at + .9); o.connect(g); g.connect(this.master); o.start(at); o.stop(at + 1); });
+  }
   // mix: { id: [gain, cutoff, pan] }
   // Render once on the first descent. A retry keeps the groove running.
   channelMusic(choice) {

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { World, P } from './city.js';
 import { Beams, COMMON, G, col, glows, v3, rng } from './core.js';
 import { crowd } from './people.js';
+import { METRO, PARTY, SPACING, metro, shell } from './train.js';
 
 export const B1 = -24;
 const Y = B1;
@@ -12,7 +13,7 @@ for (const s of [-1,1]) for (const d of [-1,1])
 // Shared by walls, floor and mist. Tunnels run along x or z = 42 (mod 84), with a ceiling tube every 12 metres.
 // Many tubes are dead or failing. Red beacons turn at every junction and SUMP lights up the middle.
 const LIGHT = COMMON + `
-uniform float time,beat,flash,soft; uniform vec3 rave;
+uniform float time,beat,flash,soft; uniform vec3 rave,metro; // metro: tail, nose, brightness
 float tube(vec2 id){
   float h=hash(id+.37);
   if(h<.46)return 0.;
@@ -36,6 +37,11 @@ vec3 lightAt(vec3 p,vec3 n){ // p.y is height above the floor
   vec2 cell=floor(p.xz/84.),off=mod(p.xz,84.)-42.;
   vec3 c=row(vec2(p.x,off.y),p.y,cell.y*3.+100.,n,vec2(1.,0.))+row(vec2(p.z,off.x),p.y,cell.x*3.+200.,n,vec2(0.,1.));
   c+=vec3(1.7,.1,.03)*beacon(cell)/(1.+dot(off,off)*.022);
+  if(metro.z>0.){ // carriage windows wash the walls as they pass, with a headlight ahead
+    float dx=p.x-clamp(p.x,metro.x,metro.y),dz=max(abs(p.z-42.)-2.3,0.),ahead=p.x-metro.y;
+    c+=vec3(1.,.9,.66)*(.8+.35*mix(sin((p.x-metro.y)*.795),0.,soft))*1.15/(1.+dx*dx*.1+dz*dz*.14+(p.y-5.)*(p.y-5.)*.03);
+    c+=vec3(1.2,1.12,.9)*step(0.,ahead)*exp(-ahead*.032)*(1.-smoothstep(3.,9.,abs(p.z-42.)))*.8;
+  }
   float r=max(abs(p.x),abs(p.z));
   c+=(rave*(.55+.45*exp(-fract(beat)*4.))+vec3(1.4,1.5,1.7)*flash)*(1.-smoothstep(24.,58.,r))*(.55+.45*max(dot(n,normalize(vec3(-p.x,6.-p.y,-p.z)+.01)),0.));
   return c;
@@ -63,14 +69,13 @@ function label(scene, text, x,y,z, width, color) {
   scene.add(sign);
 }
 
-function hatch(scene,x,y,z,down) {
-  const cyan='#39ffef';
+export function hatch(scene,x,y,z,down,text,cyan='#39ffef') {
   const disk=new THREE.Mesh(new THREE.CylinderGeometry(1.65,1.65,.05,36),new THREE.MeshBasicMaterial({color:'#081527'}));
   disk.position.set(x,y+.035,z);
   const ring=new THREE.Mesh(new THREE.TorusGeometry(1.52,.085,8,48),new THREE.MeshBasicMaterial({color:cyan}));
   ring.rotation.x=Math.PI/2; ring.position.set(x,y+.1,z);
   scene.add(disk,ring);
-  label(scene,down?'B1 / UNDERGROUND':'EXIT / STREET',x,y+3.2,z,4.5,cyan);
+  label(scene,text||(down?'B1 / UNDERGROUND':'EXIT / STREET'),x,y+3.2,z,4.5,cyan);
 }
 
 export function streetHatches(scene) {
@@ -133,7 +138,7 @@ export function buildBasement() {
   scene.add(root); root.position.y=Y;
   scene.background=new THREE.Color('#0a1110');
   scene.fog=new THREE.FogExp2('#101a19',.026);
-  const lit={time:{value:0},beat:{value:0},flash:{value:0},soft:{value:0},rave:{value:col('#ff2479')}};
+  const lit={time:{value:0},beat:{value:0},flash:{value:0},soft:{value:0},rave:{value:col('#ff2479')},metro:{value:v3()}};
   world.base=()=>Y;
   world.box(0,0,780,610,Y+9,Y+11);
   const layout=document.createElement('canvas');
@@ -155,6 +160,7 @@ export function buildBasement() {
           vec2 id=alongX?vec2(floor(o.x/12.),floor(o.z/84.)*3.+100.):vec2(floor(o.z/12.),floor(o.x/84.)*3.+200.);
           c=tubeTint(id)*(.03+.95*tube(id));
         }else if(lamp>1.5&&lamp<2.5)c=tint*(.08+.75*step(.55,hash(floor((o.xz+1.3)/3.))));
+        else if(lamp>3.5)c=tint*.9;
         else if(lamp>2.5)c=rave*(.35+1.1*exp(-fract(beat)*4.))+vec3(flash);
         else{
           vec2 uv=abs(n.y)>.5?p.xz:vec2(abs(n.x)>.5?p.z:p.x,p.y);
@@ -246,7 +252,16 @@ export function buildBasement() {
     const [x,z]=i%2?[along,lane+side]:[lane+side,along], s=.08+junk()**3*.5;
     if(walk(x,z) && Math.abs(x)<297 && Math.abs(z)<213) block(x,0,z,s*(1+junk()*2),s*.7,s*(1+junk()),junk()<.25?'#3b2417':'#1c2020');
   }
-  const LAMPS={'#49cdda':1,'#ff8144':2,'#bb237d':3,[pink]:3}; // tubes, wall markers, rave lights
+  // Metro: hanging rail, black tunnel mouths and a platform on the far side.
+  block(0,7.62,METRO.z,596,.34,.7,'#2a3338');
+  for(const s of [-1,1]){
+    block(s*298.9,2.9,METRO.z,.3,5.4,6,'#000000');
+    for(const k of [-1,1]) block(s*298.7,2.7,METRO.z+k*3.1,.4,5.8,.3,'#ff8144');
+  }
+  block(METRO.stop,3.05,45.9,46,.35,2.1,'#3a4448');block(METRO.stop,3.4,44.95,46,.06,.16,'#ffd23a');
+  world.box(METRO.stop,45.9,46,2.1,Y+3.05,Y+3.4);
+  for(let i=-2;i<=2;i++) block(METRO.stop+i*10.5,0,46.4,.4,3.1,.4,'#2a3338');
+  const LAMPS={'#49cdda':1,'#ff8144':2,'#bb237d':3,'#ffd23a':4,[pink]:3}; // tubes, wall markers, rave lights
   const cube=new THREE.BoxGeometry();
   for(const [color,matrices] of batches){
     const mesh=new THREE.InstancedMesh(cube,grime(color,LAMPS[color]||0),matrices.length);
@@ -293,6 +308,20 @@ export function buildBasement() {
     hatch(root,x,0,z,false);
     map.fillStyle='#5ffff4';map.beginPath();map.arc(x,z,6,0,Math.PI*2);map.fill();
   }
+  hatch(root,METRO.px,0,METRO.pz,false,'METRO / B1','#c9f02e');
+  map.fillStyle='#c9f02e';map.fillRect(-299,METRO.z-1.5,598,3);map.fillRect(METRO.px-7,METRO.pz-7,14,14);
+  const cars=new THREE.InstancedMesh(shell().geo(),new THREE.ShaderMaterial({
+    uniforms:{...G,...lit},
+    vertexShader:`attribute vec3 aCol;attribute float aGlow;varying vec3 p,n,k;varying float g;
+      void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);p=w.xyz-vec3(0.,${Y.toFixed(1)},0.);n=normalize(mat3(instanceMatrix)*normal);k=aCol;g=aGlow;gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader:LIGHT+`varying vec3 p,n,k;varying float g;
+      void main(){
+        vec3 eye=cameraPosition-vec3(0.,${Y.toFixed(1)},0.);
+        float dirt=.55+.45*vnoise(vec2(p.x*.9,p.y*2.3));
+        vec3 c=g>.6?k*1.25:k*dirt*(vec3(.1,.13,.13)+lightAt(p,n)*.34)+k*g*.8;
+        gl_FragColor=vec4(foggy(c,p,eye),1.);
+      }`}),METRO.cars);
+  cars.frustumCulled=false;root.add(cars);
   const env={
     uCA:{value:col('#222144')},uCF:{value:col('#180829')},
     uPL:{value:[[-6,-6],[6,-6],[-7,7],[7,7]].map(([x,z])=>v3(x,Y+6,z))},
@@ -311,10 +340,11 @@ export function buildBasement() {
   const mist=fogBank(lit);
   scene.add(mist);
   // 32 stage lasers, 24 that run out into the tunnels and 8 turning beacon beams near the camera.
-  const lasers=new Beams(64);
+  const lasers=new Beams(66);
   scene.add(lasers.mesh);
-  const origin=v3(),dir=v3(),red=col('#ff2a12'),hues=[pink,'#18caff','#7dff3a','#7a41ff','#ff5a1c'].map(col),tone=lit.rave.value;
-  function update(t,b,calm,eye){
+  const origin=v3(),dir=v3(),red=col('#ff2a12'),headlight=col('#fff0cc'),hues=[pink,'#18caff','#7dff3a','#7a41ff','#ff5a1c'].map(col),tone=lit.rave.value;
+  const line={};
+  function update(t,b,calm,eye,riding=false){
     beat.value=b;clock.value=t;lit.soft.value=calm?1:0;
     const bar=Math.floor(b/4),f=b%1;
     tone.copy(hues[bar%hues.length]).lerp(hues[(bar+1)%hues.length],Math.max(0,b/4%1*4-3));
@@ -344,6 +374,18 @@ export function buildBasement() {
       const x=(jx+(i&1))*P+P/2,z=(jz+(i>>1&1))*P+P/2,on=Math.abs(x)<298&&Math.abs(z)<214,a=t*(calm?.5:2.1)+x+z+(i>>2)*Math.PI;
       origin.set(x,Y+7.7,z);dir.set(Math.sin(a),-.16,Math.cos(a)).normalize();
       lasers.set(56+i,origin,dir,15,.12,2.3,red,on?.3:0);
+    }
+    metro(t,line);
+    lit.metro.value.set(line.x-(METRO.cars-1-PARTY)*SPACING-7.5,line.x+PARTY*SPACING+7.5,line.on?1:0);
+    for(let i=0;i<METRO.cars;i++){
+      const x=line.x-(i-PARTY)*SPACING;
+      obj.position.set(x,METRO.y,METRO.z);obj.rotation.set(0,Math.PI/2,0);
+      obj.scale.setScalar(!line.on||Math.abs(x)>309||(riding&&i===PARTY)?0:1);obj.updateMatrix();cars.setMatrixAt(i,obj.matrix);
+    }
+    cars.instanceMatrix.needsUpdate=true;
+    for(const k of [0,1]){
+      origin.set(lit.metro.value.y,Y+METRO.y+1.9,METRO.z+(k?.8:-.8));dir.set(1,-.07,0).normalize();
+      lasers.set(64+k,origin,dir,34,.3,3,headlight,line.on&&Math.abs(origin.x)<297?.26:0);
     }
     lasers.done();
     if(eye) mist.material.uniforms.eye.value.set(eye.x,eye.y-Y,eye.z);

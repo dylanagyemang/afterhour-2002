@@ -4,7 +4,7 @@
 
 Explore a 63-block city on foot or fly above the skyline. Visit six surface venues and a basement rave, ride the lift to the rooftop, or head to the south pier for a view of the city from the waterfront.
 
-The city now stretches seven blocks north to south and nine east to west. The 14 new blocks extend the east and west shores. Across the water, a far skyline rings the island, with ferries circling the water and two cable-stayed bridges carrying traffic that you can fly to and land on. It is scenery drawn by code, so it adds no downloads. Taller towers, cyan office windows, illuminated billboards, and blue fog give the streets a new look after dark.
+The city now stretches seven blocks north to south and nine east to west. The 14 new blocks extend the east and west shores. Across the water, a far skyline rings the island, with ferries circling the water and two cable-stayed bridges carrying traffic. Walk or fly up the ramps at the east and west shores. The glowing gate at the far end of each bridge brings you out on the other one, so you can keep going and loop round the city. Flying off any other edge brings you back in from the opposite side, except during a race. It is scenery drawn by code, so it adds no downloads. Taller towers, cyan office windows, illuminated billboards, and blue fog give the streets a new look after dark.
 
 New visitors start in **Midnight Rain**. The game remembers your last sky choice on this browser.
 
@@ -23,6 +23,27 @@ City radio, SUB:LEVEL and Skyline feature five [jungle and drum & bass loops by 
 Open **Menu (H)**, paste a Spotify, YouTube, or YouTube Music playlist link, and select **Open in Spotify** or **Open in YouTube**. Press Play in the new tab and return to the game. The city ambience stays on if you entered with sound. The radio, club music, and race soundtrack fade out.
 
 Control playlist playback and volume in the external tab. To switch back, pause the playlist there and press **R** in the city or select **Restore game music** in the menu. Closing the playlist tab alone leaves game music muted.
+
+## Party train
+
+Three monorail trains cross the city. The line runs beside both bridges and through its own loop gates, so a ride never ends. Board at one of four yellow-green **TRAIN** rings on the pavement with **E**, or choose **Menu → Ride the party train** from anywhere. The map marks the stations.
+
+The carriage takes its look, lights and dancers from the station you pick with **R** or the station menu:
+
+| Station | Carriage |
+| --- | --- |
+| UK garage | MOTION |
+| Jungle / DnB | SUB:LEVEL |
+| Liquid DnB | SUMP |
+| Techno | WERK 9 |
+| House | PARALLELOGRAM |
+| Trance | ORBITAL |
+| Chill-out | SOFT RESET |
+| Synthwave | Night Drive, its own neon look |
+
+B1 has its own metro. It hangs from the tunnel roof beside SUMP and passes every 84 seconds, over your head, with a rumble you can hear coming. Wait at the **METRO / B1** ring just south of the dance floor and press **E** when it stops. Pressing **E** while the tunnel is empty sends for the next one. At the far end it climbs out and joins the city line.
+
+On **Auto** the carriage follows the genre of the song that is playing. **E** dances, or gets off when you stand by the doors at the back. **F** gets you off anywhere: at the station if one is close, otherwise onto the street or bridge below.
 
 ## B1 underground and SUMP
 

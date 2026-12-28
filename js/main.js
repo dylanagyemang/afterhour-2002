@@ -1,6 +1,9 @@
-import { B1, shafts, buildBasement, streetHatches, nearbyHatch } from './basement.js';
+import { B1, shafts, buildBasement, hatch as hatchRing, streetHatches, nearbyHatch } from './basement.js';
 import { createChannel } from './underground.js';
 import { sets, slot, stations, stationOf, rotation, radioMix } from './radio.js';
+import { BRIDGES, GATE } from './horizon.js';
+import { METRO, PARTY, STOPS, callMetro, metro, metroHere, carriage, nearestTrain, padNear, stopNear, trackPlan } from './train.js';
+import { buildPartyCar } from './partycar.js';
 import { createRace } from './race.js';
 import { createPad } from './gamepad.js';
 import * as THREE from 'three';
@@ -120,7 +123,7 @@ const turn = (dx, dy) => { pl.yaw -= dx * .0023 * sens; pl.pitch = clamp(pl.pitc
 canvas.addEventListener('pointerdown', e => { if (isIdle(mode)) return setMode('play'); if (mode !== 'play') return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.focus(); if (e.pointerType === 'mouse' && !locked()) { try { canvas.requestPointerLock()?.catch?.(() => { }); } catch { } } try { canvas.setPointerCapture(e.pointerId); } catch { } });
 canvas.addEventListener('pointermove', e => { if (mode !== 'play') return; if (locked()) turn(clamp(e.movementX, -160, 160), clamp(e.movementY, -160, 160)); else if (drag?.id === e.pointerId) { const k = e.pointerType === 'mouse' ? 1.6 : 2.6; turn((e.clientX - drag.x) * k, (e.clientY - drag.y) * k); drag.x = e.clientX; drag.y = e.clientY; } });
 for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => drag = null); canvas.addEventListener('wheel', e => { cd = clamp(cd + e.deltaY * .004, 2.4, 14); }, { passive: true });
-const act = { KeyU: startChannel, KeyJ: toggleRace, Space() { if (pl.fly) return; if (pl.ground) { pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else setFly(true); }, KeyF() { setFly(!pl.fly); }, KeyV() { mode === 'drift' ? nextDrift() : setFirstPerson(!first); }, KeyE() { use(); }, KeyR() { tune(1); }, BracketLeft() { skip(-1); }, BracketRight() { skip(1); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { nextSky(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyI() { setMode(mode === 'wheel' ? 'play' : 'wheel'); }, KeyP() { mode === 'drift' ? setMode('play') : startDrift(); } };
+const act = { KeyU: startChannel, KeyJ: toggleRace, Space() { if (pl.fly || (ride && !pl.ground)) return; if (pl.ground) { pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else setFly(true); }, KeyF() { ride ? getOff() : setFly(!pl.fly); }, KeyV() { mode === 'drift' ? nextDrift() : setFirstPerson(!first); }, KeyE() { use(); }, KeyR() { tune(1); }, BracketLeft() { skip(-1); }, BracketRight() { skip(1); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { nextSky(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyI() { setMode(mode === 'wheel' ? 'play' : 'wheel'); }, KeyP() { mode === 'drift' ? setMode('play') : startDrift(); } };
 addEventListener('keydown', e => { if (mode === 'title' || e.ctrlKey || e.metaKey || e.altKey) return; const open = document.querySelector('.sheet:not([hidden])'); if (open) { if (e.target === $('playlistLink') && e.code !== 'Escape') return; if (e.code === 'Escape' || (e.code === 'KeyM' && open.id === 'mapS') || (e.code === 'KeyH' && open.id === 'menuS')) { closeSheets(); } return; } if (mode === 'channel') {
     if (!e.repeat && ['KeyU','Escape'].includes(e.code)) setMode('play');
     else if (!e.repeat && e.code === 'Enter') channel.reset();
@@ -141,6 +144,7 @@ function openBasement() {
   basement.club = {id:'sump', name:'SUMP / B1', env:basement.env, djSpot:v3(0,basement.y,-12)};
 }
 function changeLevel(down) {
+  leaveTrain();
   if (down === below) return;
   if (down) openBasement();
   below = down;
@@ -159,8 +163,83 @@ $('basementButton').onclick = () => {
   if (below) return go([0,.15,30],0);
   go([0,B1,32],0,'B1',true);
 };
+/* The party train. While riding, movement and camera run in the carriage's own space and are then moved to where it is. */
+let partyCar, ride = null;
+const wagon = {}, turnBy = new THREE.Quaternion(), UP = v3(0, 1, 0);
+const tube = {}; // the B1 metro this frame
+// Pose of the carriage being ridden, on the city line or in the tunnel.
+function placeWagon() {
+  if (!ride.metro) return carriage(t, ride.train, PARTY, wagon);
+  wagon.x = metro(t, tube).x; wagon.y = B1 + METRO.y; wagon.z = METRO.z; wagon.a = Math.PI / 2;
+}
+const atMetro = () => below && !ride && pl.p.y < B1 + 2.5 && Math.hypot(pl.p.x - METRO.px, pl.p.z - METRO.pz) < 3.2;
+function useMetro() {
+  if (metroHere(t)) return board(0, 0, true);
+  callMetro(t);
+  hint(`Next metro in ${Math.ceil(metro(t).wait)} seconds.`, 3);
+}
+function board(x = pl.p.x, z = pl.p.z, under = false) {
+  if (race.active || fadeFn) return;
+  closeSheets();
+  flash(() => {
+    changeLevel(under);
+    partyCar ||= buildPartyCar(scene);
+    partyCar.attach(under ? basement.scene : scene);
+    const train = under ? -1 : nearestTrain(t, x, z);
+    ride = { train, metro: under };
+    placeWagon();
+    if (pl.fly) setFly(false);
+    Object.assign(ride, { x: wagon.x, a: wagon.a, local: v3(0, .02, -3.6), club: { env: partyCar.env, djSpot: v3(0, 0, 6.3) } });
+    W = partyCar.world;
+    danceOn = false; pl.v.set(0, 0, 0); pl.pitch = -.04; pl.yaw = Math.PI + ride.a; pl.face = ride.a;
+    $('trainButton').textContent = 'Get off the train';
+    snapCam(); camP.copy(ride.local);
+    seen.delete('train'); tip('train', `Change the station and the carriage changes with it. ${say3('Fly', 'F', pad.face(3))} gets you off.`, 7);
+  });
+}
+function leaveTrain() {
+  if (!ride) return;
+  ride = null; W = below ? basement.world : city.world; club = null; partyCar.hide();
+  $('trainButton').textContent = 'Ride the party train';
+}
+function getOff() {
+  if (!ride || fadeFn) return;
+  if (ride.metro) return Math.abs(pl.p.x - METRO.stop) < 20 ? go([METRO.px, B1, METRO.pz], 0, 'B1', true) : go([clamp(pl.p.x, -290, 290), B1, METRO.z], pl.yaw, 'B1', true);
+  const { x, z } = pl.p, stop = stopNear(x, z, 40), road = BRIDGES.find(b => b.side * x > 392);
+  if (stop) return go([stop.px, .2, stop.pz], pl.yaw);
+  if (road) return go([road.side * Math.min(Math.abs(x), GATE - 12), 12.1, road.z + 1], pl.yaw);
+  go([x, city.world.floor(x, z, 5) + .05, z], pl.yaw);
+}
+$('trainButton').onclick = () => { closeSheets(); ride ? getOff() : board(); };
+const atDoor = () => ride && ride.local.z < -5;
+// The city lineup mixes genres, so on Auto the carriage follows whichever song is on.
+const trainLook = () => partyCar.look(station === 'auto' ? stationOf(activeTrack('city')) : station === 'disc' ? 'garage' : station);
+// The metro surfaces at the end of the tunnel and carries on as a city train.
+function climbOut() {
+  if (!ride?.metro) return;
+  const from = ride.a;
+  below = false; ride.metro = false; ride.train = nearestTrain(t, 252, 42);
+  scene.add(hero, trail.m); partyCar.attach(scene);
+  $('basementButton').textContent = 'Explore underground';
+  placeWagon();
+  pl.yaw += wagon.a - from; pl.face += wagon.a - from; ride.a = wagon.a; ride.x = wagon.x;
+  hint('Up out of the tunnel and onto the city line.', 4);
+}
+function intoCarriage() { pl.p.copy(ride.local); pl.yaw -= ride.a; pl.face -= ride.a; }
+function outOfCarriage() {
+  ride.local.copy(pl.p);
+  if (ride.metro && tube.x > METRO.exit && !fadeFn) flash(climbOut);
+  placeWagon();
+  if (Math.abs(wagon.x - ride.x) > 300) { uFin.fade.value = Math.min(uFin.fade.value, .15); tip('loop', 'Through the gate and in along the other bridge.', 4); }
+  ride.x = wagon.x; ride.a = wagon.a; turnBy.setFromAxisAngle(UP, ride.a);
+  for (const p of [pl.p, cam.position, hero.position]) { p.applyQuaternion(turnBy); p.x += wagon.x; p.y += wagon.y; p.z += wagon.z; }
+  cam.quaternion.premultiply(turnBy); hero.rotation.y += ride.a; pl.yaw += ride.a; pl.face += ride.a;
+}
 function use() {
   if (race.active || fadeFn) return;
+  if (ride) { if (atDoor()) getOff(); else danceOn = !danceOn; return; }
+  if (!below && padNear(pl.p)) return board();
+  if (atMetro()) return useMetro();
   const hatch = nearbyHatch(pl.p,below);
   if (hatch) return useHatch(hatch);
   if (below) { danceOn = !danceOn; return; }
@@ -263,7 +342,7 @@ function setStation(id) {
   songTime = 0;
   const at = stations[id]?.list.indexOf(now);
   if (at >= 0) spot[id] = at; // already hearing one of its songs: carry on
-  hint((inTunnels() ? 'Back on the street: ' : club ? 'Outside the club: ' : 'Station: ') + (id === 'auto' ? 'whatever is playing nearby' : stations[id].name), 2.4);
+  hint((ride ? 'Party car: ' : inTunnels() ? 'Back on the street: ' : club ? 'Outside the club: ' : 'Station: ') + (id === 'auto' ? 'whatever is playing nearby' : stations[id].name), 2.4);
 }
 function tune(d) {
   if (playlist) return restoreMusic();
@@ -303,6 +382,7 @@ function skipLineup(id, d) {
 function heard() {
   if (mode === 'wheel') return 'wheel';
   if (race.active) return 'race';
+  if (ride && mode === 'play') return station === 'auto' ? 'city' : 'station';
   if (inTunnels()) return club?.id ?? (loud === 'sump' ? 'sump' : 'tunnel');
   return club?.id ?? (station !== 'auto' ? 'station' : loud || 'city');
 }
@@ -312,7 +392,7 @@ function skip(d) {
   if (!snd.c) return hint('Sound is off', 2);
   let id = heard();
   if (id === 'tunnel') return skipTunnel(d);
-  if (id !== 'sump' && id !== 'station' && !club && !race.active && mode !== 'wheel') {
+  if (id !== 'sump' && id !== 'station' && (!club || ride) && !race.active && mode !== 'wheel') {
     setStation(stationOf(activeTrack(id))); // stay with the genre that was playing
     id = 'station';
   }
@@ -352,7 +432,7 @@ const hold = (id, k, tap) => { const b = $(id); b.addEventListener('pointerdown'
 if (touch) $('touch').hidden = false;
 $('places').innerHTML = [...CLUBS.map((c, i) => `<button data-c="${i}"><i style="background:${c.trim}"></i><span><b>${c.name}</b><small>${TRACKS[c.id].genre}${c.roof ? ', on a roof' : ''}</small></span><small>${TRACKS[c.id].bpm} BPM</small></button>`), ...PLACES.map((p, i) => `<button data-p="${i}"><i style="background:${p.c};box-shadow:0 0 0 1px #0b2230"></i><span><b>${p.n}</b><small>${p.d}</small></span></button>`)].join('');
 $('places').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.c) { const c = CLUBS[b.dataset.c]; go([c.spawn.x, c.spawn.y, c.spawn.z], c.rot * Math.PI / 2, c.name); } else { const p = PLACES[b.dataset.p]; go(p.p, p.y); } };
-let mapImg; function baseMap() { const Z = 900, c = document.createElement('canvas'); c.width = c.height = Z; const x = c.getContext('2d'), k = Z / 820, T = v => (v + 410) * k; x.fillStyle = '#0a6f9c'; x.fillRect(0, 0, Z, Z); x.strokeStyle = 'rgba(255,255,255,.14)'; for (let i = 0; i < 18; i++) { x.beginPath(); x.arc(Z / 2, Z / 2, 410 + i * 14, 0, 7); x.stroke(); } x.fillStyle = '#29404d'; x.fillRect(T(-EDGE_X), T(-304), 2 * EDGE_X * k, 608 * k); x.fillStyle = '#c9a97e'; x.fillRect(T(PIER.x0), T(304), 56 * k, 68 * k); for (let i = -4; i <= 4; i++) for (let j = -3; j <= 3; j++) { x.fillStyle = (i === 2 && j === 2) || (i === -3 && j === -3) ? '#86b95c' : i === 0 && j === 0 ? '#f4fbfd' : i === -1 && j === -1 ? '#5aa8f0' : '#b9ced7'; x.beginPath(); x.roundRect(T(i * P - 32), T(j * P - 32), 64 * k, 64 * k, 8); x.fill(); } x.strokeStyle = '#fff'; x.lineWidth = 6; x.beginPath(); x.roundRect(T(-126), T(-126), 252 * k, 252 * k, 18); x.stroke(); x.fillStyle = '#17303e'; x.beginPath(); x.arc(T(0), T(0), 14, 0, 7); x.fill(); x.lineWidth = 5; x.strokeStyle = '#17303e'; x.beginPath(); x.arc(T(-168), T(344), 22, 0, 7); x.stroke();
+let mapImg; function baseMap() { const Z = 900, c = document.createElement('canvas'); c.width = c.height = Z; const x = c.getContext('2d'), k = Z / 820, T = v => (v + 410) * k; x.fillStyle = '#0a6f9c'; x.fillRect(0, 0, Z, Z); x.strokeStyle = 'rgba(255,255,255,.14)'; for (let i = 0; i < 18; i++) { x.beginPath(); x.arc(Z / 2, Z / 2, 410 + i * 14, 0, 7); x.stroke(); } x.fillStyle = '#29404d'; x.fillRect(T(-EDGE_X), T(-304), 2 * EDGE_X * k, 608 * k); x.fillStyle = '#c9a97e'; x.fillRect(T(PIER.x0), T(304), 56 * k, 68 * k); for (let i = -4; i <= 4; i++) for (let j = -3; j <= 3; j++) { x.fillStyle = (i === 2 && j === 2) || (i === -3 && j === -3) ? '#86b95c' : i === 0 && j === 0 ? '#f4fbfd' : i === -1 && j === -1 ? '#5aa8f0' : '#b9ced7'; x.beginPath(); x.roundRect(T(i * P - 32), T(j * P - 32), 64 * k, 64 * k, 8); x.fill(); } x.strokeStyle = '#fff'; x.lineWidth = 6; x.beginPath(); for (const [a, b] of trackPlan) if (Math.abs(a) < 420) x.lineTo(T(a), T(b)); x.stroke(); for (const s of STOPS) { x.fillStyle = '#c9f02e'; x.fillRect(T(s.x) - 9, T(s.z) - 9, 18, 18); } x.fillStyle = '#17303e'; x.beginPath(); x.arc(T(0), T(0), 14, 0, 7); x.fill(); x.lineWidth = 5; x.strokeStyle = '#17303e'; x.beginPath(); x.arc(T(-168), T(344), 22, 0, 7); x.stroke();
   for (const [sx,sz] of shafts) {
     x.beginPath(); x.arc(T(sx),T(sz),8,0,Math.PI*2);
     x.fillStyle='#33ffeb'; x.fill(); x.lineWidth=3; x.strokeStyle='#051023'; x.stroke();
@@ -395,7 +475,7 @@ function ui(dt) { if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.add('
   }
   eqx.clearRect(0, 0, 360, 20); for (let i = 0; i < 40; i++) { const v = snd.bins[1 + (i ** 1.32 / 2.6 | 0)] / 255, h = Math.round(v * 6) * 3; eqx.fillStyle = i < 30 ? '#6fe4ff' : '#ff8a3a'; for (let y = 0; y < h; y += 3) eqx.fillRect(4 + i * 8.9, 18 - y - 2, 7, 2); }
   const k = 900 / 820; if (!mapImg) baseMap(); mx.fillStyle = '#0a6f9c'; mx.fillRect(0, 0, 272, 272); mx.save(); mx.translate(136, 136); mx.rotate(pl.yaw); mx.scale(1.15, 1.15); mx.translate(-(pl.p.x + 410) * k, -(pl.p.z + 410) * k); mx.drawImage(below ? basement.layout : mapImg, 0, 0); if (!below) for (const c of CLUBS) { mx.fillStyle = c.trim; mx.strokeStyle = '#0b2230'; mx.lineWidth = 3; mx.beginPath(); mx.arc((c.x + 410) * k, (c.z + 410) * k, 13, 0, 7); mx.fill(); mx.stroke(); } mx.restore(); mx.save(); mx.translate(136, 136); mx.fillStyle = '#ff6410'; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.moveTo(0, -16); mx.lineTo(11, 12); mx.lineTo(0, 6); mx.lineTo(-11, 12); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
-  const x = pl.p.x, z = pl.p.z, ax = Math.round(x / P), az = Math.round(z / P); let nm = club ? club.name : below ? 'B1 / Storm drains' : Math.abs(x) > EDGE_X || Math.abs(z) > 304 ? (z > 290 && x > PIER.x0 && x < PIER.x1 ? 'The pier' : 'Open water') : ax === 0 && az === 0 ? 'Halo Plaza' : ax === -1 && az === -1 ? 'Glass Garden' : ax === 2 && az === 2 ? 'Mirrorball Park' : ax === -3 && az === -3 ? 'Blue Hour Park' : z > 180 ? 'Southbank' : z < -180 ? 'North Quay' : x > 180 ? 'East Dock' : x < -180 ? 'West Yards' : 'Midtown'; const sub = club ? (below ? TRACKS[activeTrack('sump')].genre : TRACKS[club.id].genre) : below ? 'Cyan exits / Pink rave' : pl.p.y > 6 ? `${Math.round(pl.p.y)} m up` : SKY[skyI].n; $('place').firstChild.textContent = nm; $('place').lastChild.textContent = sub; }
+  const x = pl.p.x, z = pl.p.z, ax = Math.round(x / P), az = Math.round(z / P); let nm = club ? club.name : below ? 'B1 / Storm drains' : onBridge(pl.p) ? (x > 0 ? 'East bridge' : 'West bridge') : Math.abs(x) > EDGE_X || Math.abs(z) > 304 ? (z > 290 && x > PIER.x0 && x < PIER.x1 ? 'The pier' : 'Open water') : ax === 0 && az === 0 ? 'Halo Plaza' : ax === -1 && az === -1 ? 'Glass Garden' : ax === 2 && az === 2 ? 'Mirrorball Park' : ax === -3 && az === -3 ? 'Blue Hour Park' : z > 180 ? 'Southbank' : z < -180 ? 'North Quay' : x > 180 ? 'East Dock' : x < -180 ? 'West Yards' : 'Midtown'; const sub = ride ? TRACKS[activeTrack(heard())].genre : club ? (below ? TRACKS[activeTrack('sump')].genre : TRACKS[club.id].genre) : below ? 'Cyan exits / Pink rave' : pl.p.y > 6 ? `${Math.round(pl.p.y)} m up` : SKY[skyI].n; $('place').firstChild.textContent = nm; $('place').lastChild.textContent = sub; }
 
 /* ---------- sound placement ---------- */
 let loud = null; const mix = {}, rel = v3();
@@ -423,14 +503,29 @@ for (const { name, list } of Object.values(stations)) {
   row.textContent = name + ' station: ' + list.map(k => TRACKS[k].title).join(' / ');
   $('radioCredits').append(row);
 }
+// The metro is heard down the tunnels well before it is seen.
+let metroStopped = true;
+function metroSound() {
+  if (!inTunnels()) return snd.rail(0);
+  metro(t, tube);
+  if (ride && mode === 'play') snd.rail(.1, tube.speed / 18);
+  else {
+    const ear = mode === 'play' ? pl.p : cam.position, dx = tube.x - 8 - ear.x, off = Math.hypot(Math.max(0, Math.abs(dx) - 31), ear.z - METRO.z);
+    tube.near = tube.on ? 1 / (1 + (off / 26) ** 2) : 0;
+    snd.rail(tube.near * .62, tube.speed / 18, tube.x < METRO.stop && tube.speed < 14, clamp((dx * Math.cos(pl.yaw) - (METRO.z - ear.z) * Math.sin(pl.yaw)) / 40, -.8, .8));
+  }
+  if (tube.stopped && !metroStopped && (ride || tube.near > .25)) snd.chime();
+  metroStopped = tube.stopped;
+}
 function hear() { if (!snd.c) return;
   if (mode === 'wheel') {
     snd.update(playlist ? {} : radioMix({wheel:[.68,18000,0]},schedule));
     snd.windG.gain.setTargetAtTime(.035,snd.c.currentTime,.3);
     return;
   }
-  if (!club && !inTunnels() && !race.active && !playlist && station !== 'auto') playStation();
-  if (inTunnels()) {
+  if ((!club || ride) && (!inTunnels() || ride) && !race.active && !playlist && station !== 'auto') playStation();
+  metroSound();
+  if (inTunnels() && !(ride && mode === 'play')) {
     const ear = mode === 'play' ? pl.p : cam.position;
     // Sewer music out in the tunnels. SUMP bleeds in, muffled at first, over the last 28 metres.
     const proximity = club ? 1 : clamp(1-(Math.max(Math.abs(ear.x),Math.abs(ear.z))-17)/28,0,1), a = proximity*Math.PI/2;
@@ -445,7 +540,7 @@ function hear() { if (!snd.c) return;
   // Keep the outdoor selection intact while the room takes over the mixer.
   if (club || station !== 'auto') {
     for (const id in mix) delete mix[id];
-    if (club) mix[club.id] = [1, 16000, 0];
+    if (club) mix[ride ? heard() : club.id] = [1, 16000, 0];
     else mix.station = [.9, 16000, 0];
   } else {
     mix.city = [.62 * (1 - clamp(near * 1.25, 0, .92)), 16000, 0];
@@ -455,7 +550,7 @@ function hear() { if (!snd.c) return;
     mix.race = [.84, 19000, 0];
   }
   if (playlist) for (const id in mix) delete mix[id];
-  snd.update(radioMix(mix, schedule)); const sp = pl.v.length(); snd.windG.gain.setTargetAtTime(club ? 0 : .02 + Math.min(.2, (pl.fly ? sp / 60 : 0) * .22 + pl.p.y * .0002), snd.c.currentTime, .3); snd.windF.frequency.setTargetAtTime(300 + sp * 22, snd.c.currentTime, .3); }
+  snd.update(radioMix(mix, schedule)); const sp = pl.v.length(); snd.windG.gain.setTargetAtTime(ride ? .035 : club ? 0 : .02 + Math.min(.2, (pl.fly ? sp / 60 : 0) * .22 + pl.p.y * .0002), snd.c.currentTime, .3); snd.windF.frequency.setTargetAtTime(300 + sp * 22, snd.c.currentTime, .3); }
 function startSound() { soundOK = true; npLast = ''; snd.start(() => { npLast = ''; }); }
 document.addEventListener('visibilitychange', () => { if (snd.c) document.hidden ? snd.c.suspend() : snd.c.resume(); });
 
@@ -529,7 +624,7 @@ function move(dt) {
   else { fwd.set(-sy, 0, -cy); const s = run ? 11 : 4.6, vy = v.y; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s); v.lerp(want, 1 - Math.exp(-dt * (pl.ground ? 12 : 3))); v.y = vy - 15 * dt; if (v.y < -34) v.y = -34; }
   const n = Math.ceil(v.length() * dt / .3) || 1, h = dt / n; const w0 = W.base(p.x, p.z);
   for (let i = 0; i < n; i++) { const fl0 = W.floor(p.x, p.z, p.y); p.addScaledVector(v, h); W.push(p, .36, 1.75); const fl = W.floor(p.x, p.z, p.y + .05), ce = W.ceil(p.x, p.z, p.y + .9); if (p.y + 1.85 > ce) { p.y = Math.min(p.y, Math.max(fl, ce - 1.85)); if (v.y > 0) v.y = 0; } if (p.y <= fl) { p.y = fl; if (v.y < -9) bump = Math.min(.5, -v.y * .02); v.y = Math.max(0, v.y); if (!pl.fly) pl.ground = true; else if (K('KeyC') && !race.active && (below || fl > -1)) { setFly(false); pl.ground = true; } } else if (!pl.fly) { if (pl.ground && v.y <= 0 && p.y - fl < .5) p.y = Math.max(fl, p.y - 5 * h); else pl.ground = p.y - fl < .02; } }
-  if (!below && !pl.fly && p.y < -.6) { setFly(true); p.y = -1.1; } const r = Math.hypot(p.x, p.z); if (r > 760) { p.x *= 760 / r; p.z *= 760 / r; } if (p.y > 330) { p.y = 330; v.y = Math.min(0, v.y); }
+  if (!below && !pl.fly && p.y < -.6) { setFly(true); p.y = -1.1; } if (!below) edge(p); if (p.y > 330) { p.y = 330; v.y = Math.min(0, v.y); }
   // pose
   const hs = Math.hypot(v.x, v.z), sp = v.length(); let dF = pl.face; if (hs > .6) dF = Math.atan2(v.x, v.z); else if (danceOn && club?.djSpot) dF = Math.atan2(club.djSpot.x - p.x, club.djSpot.z - p.z); let da = ((dF - pl.face + Math.PI) % 6.28318 + 6.28318) % 6.28318 - Math.PI; pl.face += da * Math.min(1, dt * 9); pl.walk += hs * dt * (hs > 7 ? 1.75 : 2.9); const q = poseT; let spin = 0; q.fill(0); q[1] = .12; q[4] = -.12; const wv = pl.walk;
   if (pl.fly && danceOn) spin = dancePose(q, true);
@@ -543,6 +638,23 @@ function move(dt) {
   hero.position.copy(p); if (pl.fly) hero.position.y += Math.sin(t * 1.7) * .06; heroMesh.position.y = -.95; hero.position.y += .95; hero.rotation.set(0, 0, 0); hero.rotation.order = 'YXZ'; hero.rotation.y = pl.face + spin; hero.rotation.x = pl.tilt; hero.rotation.z = pl.roll;
   // light trails from the float pack
   hero.updateMatrixWorld(); const pa = trail.m.geometry.attributes.position, tk = trail.m.material.uniforms.k; tk.value = lerp(tk.value, pl.fly ? clamp((sp - 5) / 30, 0, 1) * .9 : 0, Math.min(1, dt * 3)); for (let s = 0; s < 2; s++) { tmp.set(s ? .1 : -.1, .05, -.2).applyMatrix4(hero.matrixWorld); const a = trail.pts[s]; if (!a.length || a[0].distanceTo(tmp) > .5) { a.unshift(tmp.clone()); if (a.length > trailN) a.pop(); } for (let i = 0; i < trailN; i++) { const q2 = i ? a[Math.min(i, a.length - 1)] : tmp, w = .055 * (1 - i / trailN), b = (i * 2 + s * trailN * 2); pa.setXYZ(b, q2.x, q2.y + w, q2.z); pa.setXYZ(b + 1, q2.x, q2.y - w, q2.z); } } pa.needsUpdate = true; trail.m.visible = tk.value > .01;
+}
+// The world loops: the far gate of one bridge leads to the other, and flying off any edge brings you in from the opposite one.
+const onBridge = p => BRIDGES.find(b => b.side * p.x > 390 && Math.abs(p.z - b.z) < 9 && p.y > 9 && p.y < 19);
+function edge(p) {
+  const r = Math.hypot(p.x, p.z), limit = race.active ? 760 : 900, bridge = onBridge(p);
+  if ((bridge ? bridge.side * p.x > GATE : r > 760) && !race.active && !fadeFn) {
+    flash(() => {
+      const from = onBridge(p);
+      if (from) {
+        const to = BRIDGES.find(b => b !== from);
+        p.x = to.side * (GATE - 12); p.z += to.z - from.z;
+      } else { const k = -752 / Math.hypot(p.x, p.z); p.x *= k; p.z *= k; }
+      snapCam();
+      tip('loop', from ? 'Through the gate and onto the other bridge.' : 'Over the edge and back in from the other side.', 4);
+    });
+  }
+  if (r > limit) { p.x *= limit / r; p.z *= limit / r; }
 }
 function camera(dt) {
   const p = pl.p, sp = pl.v.length(), cp = Math.cos(pl.pitch), hx = -Math.sin(pl.yaw) * cp, hy = Math.sin(pl.pitch), hz = -Math.cos(pl.yaw) * cp; const fov = 62 + (pl.fly ? clamp(sp / 62, 0, 1) * (calm ? 6 : 22) : 0) + (cam.aspect < .8 ? 10 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix(); }
@@ -583,7 +695,8 @@ const tunnelPath = new THREE.CatmullRomCurve3(tunnelStops.flatMap(([x, z], i) =>
   const n = tunnelStops.length;
   return [tunnelStops[(i + n - 1) % n], tunnelStops[(i + 1) % n]].map(([a, b]) => {
     const d = Math.hypot(a - x, b - z);
-    return v3(x + (a - x) / d * 7, B1 + 4.2, z + (b - z) / d * 7);
+    return v3(x + (a - x) / d * 7, B1 + (z === 42 ? 2.5 : 4.2), // duck under the metro
+      z + (b - z) / d * 7);
   });
 }), true, 'centripetal');
 tunnelPath.arcLengthDivisions = 600;
@@ -685,22 +798,34 @@ function step(dt) {
   }
   t += dt; G.uTime.value = t; applySky(Math.min(1, dt * 1.4)); rain.material.uniforms.a.value = rainV; if (mode === 'play') {
     const held = race.active && !!document.querySelector('.sheet:not([hidden])'); // menu or map pauses the race
+    if (ride) intoCarriage();
     if (!race.waiting && !held) move(dt);
     if (race.active && !held) race.update(dt);
-    camera(dt); club = below ? (basement.inside(pl.p) ? basement.club : null) : CLUBS.find(c => c.inside(pl.p)) || null;
+    camera(dt); if (ride) { outOfCarriage(); ride.club.name = partyCar.name(trainLook()); }
+    club = ride ? ride.club : below ? (basement.inside(pl.p) ? basement.club : null) : CLUBS.find(c => c.inside(pl.p)) || null;
     const hatch = nearbyHatch(pl.p,below);
-    $('hatchAction').hidden = !hatch || race.active;
-    if (hatch) $('hatchAction').textContent = (pad.using ? pad.face(2) : 'E') + (below ? ' / Street' : ' / Underground');
-    const l = CLUBS.find(c => c.lift).lift; if (l.some(q => pl.p.distanceTo(q) < 3.2)) tip('lift' + (t / 12 | 0), say3('Tap Dance to ride the lift', 'Press E to ride the lift', `Press ${pad.face(2)} to ride the lift`), 2.5); if (club) tip('in' + club.id, `${club.name}. ${say3('Tap Dance', 'Press E', 'Press ' + pad.face(2))} to dance.`, 4); } else { if (mode === 'wheel') wheelView(); else if (inTunnels()) driftTunnels(dt); else drift(dt); club = null; }
-  if (inTunnels()) basement.update(t,snd.beat(activeTrack('sump')),calm,cam.position);
-  rain.visible = rainV > .02 && !(club && !club.roof); const lighting = below && mode === 'play' ? basement.club : club;
+    const stop = !ride && !below && padNear(pl.p), door = atDoor(), tubeStop = atMetro(), press = pad.using ? pad.face(2) : 'E';
+    $('hatchAction').hidden = !(ride ? door : hatch || stop || tubeStop) || race.active;
+    if (door) $('hatchAction').textContent = press + ' / Get off'; else if (tubeStop) $('hatchAction').textContent = press + (metroHere(t) ? ' / Ride the metro' : ` / Metro in ${Math.ceil(metro(t).wait)} s`); else if (stop) $('hatchAction').textContent = press + ' / Ride the train';
+    else     if (hatch) $('hatchAction').textContent = (pad.using ? pad.face(2) : 'E') + (below ? ' / Street' : ' / Underground');
+    const l = CLUBS.find(c => c.lift).lift; if (l.some(q => pl.p.distanceTo(q) < 3.2)) tip('lift' + (t / 12 | 0), say3('Tap Dance to ride the lift', 'Press E to ride the lift', `Press ${pad.face(2)} to ride the lift`), 2.5); if (club && !ride) tip('in' + club.id, `${club.name}. ${say3('Tap Dance', 'Press E', 'Press ' + pad.face(2))} to dance.`, 4); } else { if (mode === 'wheel') wheelView(); else if (inTunnels()) driftTunnels(dt); else drift(dt); club = null; }
+  const riding = ride && mode === 'play';
+  if (inTunnels()) {
+    basement.update(t,snd.beat(activeTrack('sump')),calm,cam.position,riding);
+    if (!riding && !calm && metro(t, tube).on) { // the tunnel shakes as it passes
+      const shake = .035 * tube.speed / 18 * Math.exp(-(Math.max(0, Math.abs(tube.x - 8 - cam.position.x) - 31) ** 2 + (cam.position.z - METRO.z) ** 2) / 500);
+      cam.position.y += Math.sin(t * 47) * shake; cam.position.x += Math.sin(t * 39) * shake * .6;
+    }
+  }
+  rain.visible = rainV > .02 && !(club && !club.roof); const lighting = below && mode === 'play' && !ride ? basement.club : club;
   heroMesh.material = lighting ? (lighting.heroM ||= heroMat(lighting.env, pose)) : matOut;
   if (fadeFn) { fadeT -= 0; uFin.fade.value = Math.max(0, uFin.fade.value - dt * 6); if (uFin.fade.value <= 0) { fadeFn(); fadeFn = null; } } else uFin.fade.value = Math.min(1, uFin.fade.value + dt * 1.8);
   const bt = snd.beat(activeTrack('city')); G.uBeat.value = bt % 4096;
   if (!inTunnels()) {
-    city.update(t, dt, mode === 'play' ? pl.p : cam.position, cam.position);
+    city.update(t, dt, mode === 'play' ? pl.p : cam.position, cam.position, ride && mode === 'play' ? ride.train : -1);
     clubs.update(t, cam.position, {beat:id=>snd.beat(activeTrack(id)),section:id=>snd.section(activeTrack(id))}, calm);
   }
+  if (riding) { const now = activeTrack(heard()); partyCar.show(trainLook(), wagon, snd.beat(now), snd.section(now), calm); } else partyCar?.hide();
   hear(); if (mode === 'play') ui(dt);
 }
 function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) { last = now; return; } const dt = Math.min(.05, (now - last) / 1000 || .016), raw = now - last; last = now; padInput(now); step(dt); render(); if (raw >= 400 || PICS[pic].mode) return;
@@ -716,9 +841,9 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
 /* ---------- boot ---------- */
 (async () => {
   window.__up = 1; const say = s => { $('load').textContent = s; }; size(); say('Loading lettering'); try { await Promise.race([Promise.all(['Michroma', 'Audiowide', 'Dela Gothic One', '700 20px Saira'].map(f => document.fonts.load(/px/.test(f) ? f : `20px "${f}"`, 'AZaz09')).concat(document.fonts.load('20px "Dela Gothic One"', 'レコードカラオケラーメンゲームクラブ音楽ホテル未来'))), new Promise(r => setTimeout(r, 3500))]); } catch { }
-  say('Raising towers'); await wait(); await wait(); applySky(1); city = buildCity(scene); W = city.world; streetHatches(scene); $('hatchAction').onclick = use; say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose); heroMesh = new THREE.Mesh(bodyGeo(true), matOut); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
+  say('Raising towers'); await wait(); await wait(); applySky(1); city = buildCity(scene); W = city.world; streetHatches(scene); for (const s of STOPS) hatchRing(scene, s.px, .15, s.pz, true, 'TRAIN / ' + s.name.replace(' station', '').toUpperCase(), '#c9f02e'); $('hatchAction').onclick = use; say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose); heroMesh = new THREE.Mesh(bodyGeo(true), matOut); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
   baseMap(); const enter = snds => { if (snds) startSound(); $('title').classList.add('gone'); setTimeout(() => $('title').hidden = true, 800); uFin.fade.value = 0; setMode('play'); canvas.focus(); hint(say3('Stick to move, drag to look, Fly to take off.', 'W A S D to move, mouse to look, F to fly. Switch Day / Night any time. Follow the music to MOTION.', `Left stick to move, right stick to look, ${pad.face(3)} to fly. ${pad.face(4)} opens the menu and controls.`), 8); };
   step(.016); say('Switching on the lights'); await wait(); render(); say(''); $('enter').textContent = 'Enter the city'; $('enter').disabled = false; $('silent').hidden = false; $('enter').onclick = () => enter(true); $('silent').onclick = () => enter(false);
-  window.__city = { pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
+  window.__city = { pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get t() { return t; }, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
   requestAnimationFrame(loop);
 })().catch(e => { console.error(e); $('load').textContent = 'Something failed while building the city: ' + e.message; });

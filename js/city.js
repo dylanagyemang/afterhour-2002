@@ -3,6 +3,7 @@ import { G, GB, Beams, COMMON, chunked, LM_SIZE, circPts, clamp, col, glows, ler
 import { SHOPS, adUV, ads, cv, facade, screen, shopUV, shops, tex } from './textures.js';
 import { crowd } from './people.js';
 import { buildHorizon } from './horizon.js';
+import { buildTrain } from './train.js';
 
 export const P = 84, EDGE = 304; // block pitch, island half-size
 export const EDGE_X = EDGE + P;
@@ -160,12 +161,6 @@ export function buildCity(scene) {
   for (const s of [1, -1]) for (const q of [1, -1]) { const a = v3(px, wy, wz + s * 4), b = v3(px + q * 17, 0, wz + s * 11), d = b.clone().sub(a), m = new THREE.Matrix4().compose(a, new THREE.Quaternion().setFromUnitVectors(v3(0, 1, 0), d.clone().normalize()), v3(1, 1, 1)); M.mtx(m).cyl(0, 0, d.length(), 0, .8, 1.1, 10, white).home(); w.cyl(b.x, b.z, 1.2, 0, 8); } w.box(px, wz, 5, 9, wy - 2, wy + 2);
   L(px, 336, 40, '#7fdcff', .7); for (let i = 0; i < 4; i++) { const x = px + (i - 1.5) * 13; M.box(x, .15, 312, 6, 2.6, 4, rgb(['#ff6410', '#e9f0f3', '#0b63c8', '#c9f02e'][i])); A.quad(v3(x + 3, 1, 309.95), v3(x - 3, 1, 309.95), v3(x - 3, 2.6, 309.95), v3(x + 3, 2.6, 309.95), v3(0, 0, -1), adUV(i * 2, 'h'), [1, 1, 1], .95); w.box(x, 312, 6, 4, 0, 2.75); L(x, 308, 7, '#ffe0b0', .7); }
 
-  /* ---- monorail ---- */
-  const MR = 126, my = 14, rail = route(-MR, -MR, MR, MR, 16), o1 = {}, o2 = {}; for (let s = 0; s < rail.len; s += 6) { rail.at(s, o1); rail.at(s + 3, o2); M.at(o2.x, my, o2.z, o2.a).box(0, 0, 0, 1.3, 1.3, 6.3, white, 0, { skip: 'B' }).box(.68, .5, 0, .05, .25, 6.3, [.45, .95, 1], .9).box(-.68, .5, 0, .05, .25, 6.3, [.45, .95, 1], .9).home(); }
-  for (let s = 21; s < rail.len; s += 42) { rail.at(s, o1); GP.cyl(o1.x, 0, my - 1.4, o1.z, .85, .6, 12, white); GP.at(o1.x, my - 1.4, o1.z, o1.a).box(0, 0, 0, 3, 1.4, 1.2, white).home(); w.cyl(o1.x, o1.z, .85, 0, my); }
-  const tg = new GB(); tg.walls(roundPts(0, 0, 3, 14.6, 1.2, 4), 0, 3.1, { co: white, cap: rgb('#cdd8dd'), smooth: true, uvx: 0 }); for (const s of [1, -1]) { tg.box(s * 1.5, 1.2, 0, .06, 1.1, 11.6, [.8, .96, 1], .85); tg.box(s * 1.5, .5, 0, .07, .22, 12, rgb('#ff6410'), .5); } tg.box(0, 1.2, 7.28, 1.7, 1, .06, [1, .98, .9], .9); tg.box(0, 1.2, -7.28, 1.7, 1, .06, [1, .3, .2], .7);
-  const train = inst(tg.geo(), mat({ defs: ['GLOSS'] }), Array.from({ length: 10 }, () => [0, 0, 0])); scene.add(train);
-
   /* ---- traffic ---- */
   const cars = [], add = (n, k, fn) => { for (let i = 0; i < n; i++) cars.push({ k, ...fn(i) }); }, RL = [-210, -126, -42, 42, 126, 210];
   add(92, 0, i => { const a = R() * 5 | 0, b = a + 1 + (R() * (5 - a) | 0), c = R() * 5 | 0, d = c + 1 + (R() * (5 - c) | 0), cw = i % 2 ? 3.2 : -3.2; const q = route(RL[a] + cw, RL[c] + cw, RL[b] - cw, RL[d] - cw, 6); return { q, s: R() * q.len, v: (i % 2 ? 1 : -1) * (8 + R() * 6), c: pick(PAINT), y: 0 }; });
@@ -210,7 +205,7 @@ export function buildCity(scene) {
      gl_FragColor=vec4(c,1.);}` })); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
 
   const buildLight = () => { const Z = 2048, [c, x] = cv(Z, Z), k = Z / LM_SIZE; x.fillStyle = '#000'; x.fillRect(0, 0, Z, Z); x.globalCompositeOperation = 'lighter'; for (const [a, b, r, h, i] of lights) { if (!r) continue; const X = (a + LM_SIZE / 2) * k, Y = (b + LM_SIZE / 2) * k, q = r * k, g = x.createRadialGradient(X, Y, 0, X, Y, q), t = col(h), s = v => `rgba(${t.r * 255 | 0},${t.g * 255 | 0},${t.b * 255 | 0},${v * i * .62})`; g.addColorStop(0, s(1)); g.addColorStop(.3, s(.55)); g.addColorStop(.65, s(.16)); g.addColorStop(1, s(0)); x.fillStyle = g; x.fillRect(X - q, Y - q, q * 2, q * 2); } const t = tex(c); t.flipY = false; G.uLM.value = t; };
-  const updateHorizon = buildHorizon(scene, w, glow);
+  const updateHorizon = buildHorizon(scene, w, glow), updateTrain = buildTrain(scene, w, glow);
   const wheelSpeed = .03, cabinSpacing = Math.PI * 2 / N;
   function cabinPosition(time, index, out) {
     const angle = time * wheelSpeed + index * cabinSpacing;
@@ -221,17 +216,17 @@ export function buildCity(scene) {
     board: time => Math.round((Math.PI / 4 - time * wheelSpeed) / cabinSpacing),
     position: cabinPosition
   };
-  const city = { wheelRide, world: w, addLight: L, glow, buildLight, rail, map: { shops: S }, ground, cars, tower, M, A, GP };
+  const city = { wheelRide, world: w, addLight: L, glow, buildLight, map: { shops: S }, ground, cars, tower, M, A, GP };
   const d = new THREE.Object3D(), o = {}, fv = v3(), hc = col('#fff2d0'), dn = v3();
   city.finishGlow = () => scene.add(glows(glow));
-  city.update = (t, dt, pl, cam) => {
+  city.update = (t, dt, pl, cam, riding = -1) => {
     rings.forEach((r, i) => { r.rotation.x = Math.PI / 2 + Math.sin(t * (.21 + i * .06) + i * 2) * .5; r.rotation.y = Math.sin(t * .17 + i) * .5; });
     blobs.forEach((b, i) => { b.position.y = b.userData.y + Math.sin(t * .9 + i * 1.7) * .5; const q = 1 + Math.sin(t * 1.7 + i) * .06; b.scale.set(q, 2 - q, q); });
     const op = orbPts.geometry.attributes.position; orbs.forEach(i => { const a = t * (.35 + i * .05) + i * .9, r = 9 + (i * 5 % 13); op.setXYZ(i, gx + Math.sin(a) * r, 10 + 7 * Math.sin(t * .4 + i) + i * 2, gz + Math.cos(a) * r); }); op.needsUpdate = true;
     wheel.rotation.z = t * wheelSpeed; for (let i = 0; i < N; i++) { cabinPosition(t, i, d.position); d.rotation.set(0, 0, 0); d.scale.setScalar(1); d.updateMatrix(); cabs.setMatrixAt(i, d.matrix); } cabs.instanceMatrix.needsUpdate = true;
     updateHorizon(t);
     walk.count = G.uDetail.value ? NW : NW / 2; // lighter crowds on Balanced and the retro modes
-    const ts = t * 17; for (let i = 0; i < 10; i++) { rail.at(ts - (i % 5) * 15 + (i > 4 ? rail.len / 2 : 0), o); d.position.set(o.x, my + 1.4, o.z); d.rotation.set(0, o.a, 0); d.updateMatrix(); train.setMatrixAt(i, d.matrix); } train.instanceMatrix.needsUpdate = true;
+    updateTrain(t, riding);
     { const a = t * .022; blimp.position.set(Math.sin(a) * 190, 172 + Math.sin(t * .2) * 4, Math.cos(a) * 190); blimp.rotation.y = a + Math.PI / 2; }
     let n = 0; const lit = G.uLamp.value; for (const f of fleets) { f.l.forEach((c, i) => { let v = c.v; if (!c.y && pl.y < 2) { const dx = pl.x - c.x, dz = pl.z - c.z; if (dx * dx + dz * dz < 90) { const f2 = Math.sin(c.a) * dx + Math.cos(c.a) * dz, sd = Math.abs(Math.cos(c.a) * dx - Math.sin(c.a) * dz); if (f2 > 0 && sd < 1.8) v = 0; } } c.cv = lerp(c.cv ?? v, v, Math.min(1, dt * 4)); c.s += c.cv * dt; c.q.at(c.s, o); const ha = c.v < 0 ? o.a + Math.PI : o.a; c.x = o.x; c.z = o.z; c.a = ha; d.position.set(o.x, c.y + (c.y ? Math.sin(t + i) * .8 : 0), o.z); d.rotation.set(0, ha, 0); d.updateMatrix(); f.me.setMatrixAt(i, d.matrix); fv.set(Math.sin(ha), c.y ? 0 : -.05, Math.cos(ha)); if (c.y) { dn.copy(fv).multiplyScalar(-1); heads.set(n++, d.position.clone().addScaledVector(fv, -2.2), dn, 16, .5, .1, col('#ff7a30'), .5); } else heads.set(n++, d.position.clone().addScaledVector(fv, 2.1).setY(.62), fv, 13, .25, 1.7, hc, .16 * lit); }); f.me.instanceMatrix.needsUpdate = true; } heads.done();
     if (G.uDetail.value) {

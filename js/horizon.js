@@ -3,7 +3,9 @@
 import * as THREE from 'three';
 import { COMMON, G, rgb, rng, v3 } from './core.js';
 
-const TOWER = 0, PLAIN = 1, LIGHT = 2;
+// Each bridge ends in a gate that leads to the other bridge, so the city loops round.
+export const BRIDGES = [{ side: 1, z: 42 }, { side: -1, z: -126 }], GATE = 752;
+const TOWER = 0, PLAIN = 1, LIGHT = 2, FIELD = 3;
 const material = () => new THREE.ShaderMaterial({
   uniforms: { ...G },
   vertexShader: `attribute vec3 iCol;attribute vec2 iInfo;varying vec3 vP,vN,vC;varying vec2 vI;
@@ -19,6 +21,9 @@ const material = () => new THREE.ShaderMaterial({
         c*=1.-.3*pane;
         glow=pane*step(1.-uWin*.8,h)*mix(vec3(1.,.78,.45),vec3(.45,.85,1.),step(.45,fract(h*37.)))*min(uLamp,1.)*.85;
         glow=mix(glow,vec3(.75,.8,.7)*uWin*min(uLamp,1.)*.22,fine); // too small to resolve: use the average instead of shimmering
+      }else if(vI.x>2.5){
+        float line=.5+.5*sin(vP.y*9.-uTime*5.),wave=vnoise(vec2(vP.z*.5,vP.y*.7-uTime*1.3));
+        c=vC*.1;glow=vC*(.16+.2*line*wave+.45*smoothstep(.62,.8,wave));
       }else if(vI.x>1.5)glow=vC*max(uLamp,.12);
       float haze=min(.78,1.-exp(-dist*uFog*.55));
       c=mix(c,skyCol(normalize(vec3(toEye.x,max(toEye.y,0.)*.6,toEye.z))),haze)+glow*(1.-haze*.65);
@@ -26,7 +31,7 @@ const material = () => new THREE.ShaderMaterial({
     }`
 });
 
-function boxes(list) {
+export function boxes(list) {
   const geo = new THREE.BoxGeometry(), n = list.length, m = new THREE.InstancedMesh(geo, material(), n);
   const color = new Float32Array(n * 3), info = new Float32Array(n * 2), o = new THREE.Object3D();
   list.forEach(({ p, s, r = [0, 0, 0], c, kind = PLAIN, seed = 0 }, i) => {
@@ -62,12 +67,23 @@ export function buildHorizon(scene, world, glow) {
   }
 
   /* ---- bridges: east on the 42 street, west on the -126 street ---- */
-  for (const [side, z] of [[1, 42], [-1, -126]]) {
+  const gate = (side, x, z, foot) => { // open frame filled with light, which also hides cars coming and going
+    for (const s of [-1, 1]) { list.push({ p: [side * x, 7, z + s * 9.4], s: [5, 26, 2.4], c: dark }); world.box(side * x, z + s * 9.4, 5, 2.4, foot, 20); }
+    list.push({ p: [side * x, 19.5, z], s: [5, 3, 21.2], c: dark }, { p: [side * x, 15, z], s: [.2, 6, 16.4], c: cyan, kind: FIELD });
+    world.box(side * x, z, 5, 21.2, 18, 21);
+    for (const e of [-1, 1]) list.push({ p: [side * x + e * 2.6, 18.4, z], s: [.2, .3, 16.4], c: amber, kind: LIGHT });
+  };
+  for (const { side, z } of BRIDGES) {
     const x0 = 396, x1 = 850, mid = side * (x0 + x1) / 2, y = 12;
     list.push({ p: [mid, y - 1, z], s: [x1 - x0, 2, 17], c: steel });
     world.box(mid, z, x1 - x0, 17, y - 2, y);
-    list.push({ p: [side * (x0 + 4), 7, z], s: [12, 24, 21], c: dark }, { p: [side * (x0 + 10.1), 17.4, z], s: [.3, .4, 18], c: amber, kind: LIGHT }); // gatehouse the cars drive into
-    world.box(side * (x0 + 4), z, 12, 21, 0, 19);
+    gate(side, 401, z, -6); gate(side, GATE, z, -6);
+    // Ramp up from the street, as fine steps under a smooth slab.
+    const foot = 334, run = x0 - foot, tilt = Math.atan2(y, run), n = 104;
+    list.push({ p: [side * (foot + run / 2 + Math.sin(tilt) * .4), y / 2 - Math.cos(tilt) * .4, z], s: [Math.hypot(run, y), .8, 11], r: [0, 0, side * tilt], c: rgb('#59646b') });
+    for (const s of [-1, 1]) list.push({ p: [side * (foot + run / 2), y / 2 + .45, z + s * 5.3], s: [Math.hypot(run, y), .2, .2], r: [0, 0, side * tilt], c: cyan, kind: LIGHT });
+    for (const px of [352, 370, 386]) list.push({ p: [side * px, (px - foot) / run * y / 2 - .5, z], s: [1.6, (px - foot) / run * y - .8, 7], c: dark });
+    for (let i = 0; i < n; i++) { const h = (i + .5) / n * y; world.box(side * (foot + (i + .5) / n * run), z, run / n, 11, h < 2.6 ? 0 : h - .8, h); }
     list.push({ p: [mid, y + .03, z], s: [x1 - x0, .06, 13.6], c: rgb('#1d262c') }, { p: [mid, y + .07, z], s: [x1 - x0, .06, .3], c: amber });
     for (const s of [-1, 1]) {
       list.push({ p: [mid, y + .9, z + s * 8.3], s: [x1 - x0, .25, .25], c: cyan, kind: LIGHT });
