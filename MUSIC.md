@@ -12,6 +12,14 @@
 | Short Circuit | [OGG](audio/short-circuit.ogg) | Skyline |
 | Sunset Relay | [OGG](audio/sunset-relay.ogg) | City |
 
+## Installed French house
+
+[Pool](audio/kv-pool.mp3) by [KV](https://www.youtube.com/c/KVmusicprod) ? Royalty Free Music by [free-stock-music.com](https://www.free-stock-music.com/kv-pool.html) ? [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The original MP3 opens both PARALLELOGRAM lineups at 129 BPM. The game adjusts volume, filters and crossfades during playback.
+
+## Installed trance
+
+[The Lift](audio/the-lift.mp3) by [Kevin MacLeod (incompetech.com)](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500066) ? [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The original MP3 opens both ORBITAL lineups at 133 BPM. The game adjusts volume, filters and crossfades during playback.
+
 ## Additional candidates
 
 These recordings are recommendations based on catalog descriptions and published licenses. They are not bundled.
@@ -19,9 +27,9 @@ These recordings are recommendations based on catalog descriptions and published
 | Destination | Sources | Suggested use |
 | --- | --- | --- |
 | MOTION | [Warm Garage Shuffle](https://budgetpixel.com/background-music/warm-garage-shuffle-0db54fd4) and [Crisp Uk Garage Bounce](https://budgetpixel.com/background-music/crisp-uk-garage-bounce-724ed0a3) by BudgetPixel AI, CC BY 4.0 | Two-step selections alongside the existing Late Licence. Both are AI-generated. |
-| ORBITAL | [The Lift](https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1500066), [Cut Trance](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100273) and [Blippy Trance](https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1900055) by Kevin MacLeod, CC BY 4.0 | Start with a gradual build and move into sharper trance rhythms. |
+| ORBITAL | [Cut Trance](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100273) and [Blippy Trance](https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1900055) by Kevin MacLeod, CC BY 4.0 | Start with a gradual build and move into sharper trance rhythms. |
 | WERK 9 | [techno feelings](https://madmakingmistery.itch.io/techno-feelings) by madmakingmistery, CC0. [Warehouse Hypno Drive](https://budgetpixel.com/background-music/warehouse-hypno-drive-6c47d888) and [Dark Warehouse Techno Drive](https://budgetpixel.com/background-music/dark-warehouse-techno-drive-a3ae348a) by BudgetPixel AI, CC BY 4.0 | Try the two AI-generated warehouse tracks during the red laser sequences. |
-| PARALLELOGRAM | [Breath](https://www.free-stock-music.com/kv-breath.html), [Designed](https://www.free-stock-music.com/kv-designed.html) and [Pool](https://www.free-stock-music.com/kv-pool.html) by KV, CC BY 4.0 | French house, electro and disco for the illuminated dance floor. |
+| PARALLELOGRAM | [Breath](https://www.free-stock-music.com/kv-breath.html) and [Designed](https://www.free-stock-music.com/kv-designed.html) by KV, CC BY 4.0 | French house, electro and disco for the illuminated dance floor. |
 | SOFT RESET and the wheel | [Chill](https://www.incompetech.com/music/royalty-free/index.html?isrc=USUAN1100375), [Chill Wave](https://www.incompetech.com/music/royalty-free/index.html?isrc=USUAN1600048) and [Hypnothis](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100634) by Kevin MacLeod, CC BY 4.0 | Test laid-back synths against the skyline and rooftop ambience. |
 
 ## Before publishing new recordings

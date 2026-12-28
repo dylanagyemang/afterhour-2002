@@ -44,6 +44,10 @@ export const TRACKS = {
   jargon: jungle('Jungle Jargon', 168, 'jungle-jargon.ogg'),
   midnight: jungle('Midnight Trial', 160, 'midnight-trial.ogg'),
   circuit: jungle('Short Circuit', 160, 'short-circuit.ogg'),
+  lift: { title: 'The Lift', artist: 'Kevin MacLeod', genre: 'Trance', bpm: 133,
+    file: 'the-lift.mp3', stream: true, form: ['dbml'] },
+  pool: { title: 'Pool', artist: 'KV', genre: 'French house', bpm: 129,
+    file: 'kv-pool.mp3', stream: true, form: ['dbml'] },
   sunset: jungle('Sunset Relay', 155, 'sunset-relay.ogg'),
   nightcity:{title:'Afterhour Radio',genre:'Late-night atmospheric breaks',bpm:100,form:['dbml'],file:'street.mp3'},
   nightukg:{title:'Motion FM',genre:'UK garage / 2-step',bpm:132,form:['dbml'],file:'garage.mp3'},
@@ -146,7 +150,7 @@ export class Sound {
   }
   addStream(id, track) {
     const media = new Audio();
-    if (!media.canPlayType('audio/ogg; codecs="vorbis"')) return;
+    if (!media.canPlayType(track.file.endsWith('.mp3') ? 'audio/mpeg' : 'audio/ogg; codecs="vorbis"')) return;
     media.preload = 'none';
     media.loop = true;
     const c = this.c, out = c.createGain(), lp = c.createBiquadFilter(), pan = c.createStereoPanner();

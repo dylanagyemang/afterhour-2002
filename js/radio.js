@@ -3,9 +3,9 @@ export const sets = {
   city:   [['city','sunset','jargon'], ['nightcity','midnight','sunset']],
   ukg:    [['ukg','nightukg','house'], ['nightukg','ukg','nightcity']],
   dnb:    [['jargon','dnb','activez'], ['nightdnb','activez','midnight']],
-  trance: [['trance','nighttrance','techno'], ['nighttrance','trance','house']],
+  trance: [['lift','trance','nighttrance'], ['lift','nighttrance','trance']],
   techno: [['techno','trance','house'], ['techno','nighttrance','dnb']],
-  house:  [['house','ukg','trance'], ['house','nightukg','nighttrance']],
+  house:  [['pool','house','ukg'], ['pool','house','nightukg']],
   chill:  [['chill','nightcity','house'], ['chill','nightcity','nightukg']],
   race:   [['circuit','dnb','activez'], ['jargon','circuit','nightdnb']]
 };
