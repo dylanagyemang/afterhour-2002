@@ -15,6 +15,8 @@ import { RUNS, createRuns } from './runs.js';
 import { congaPose, createConga } from './jets.js';
 import { createFlyer } from './flyer.js';
 import { createTag } from './tag.js';
+import { createMirror, tallMap } from './mirror.js';
+import { PIPE, SEA, buildOcean, buoy, inPipe, openSea, pipeOutdoors } from './ocean.js';
 import { createPad } from './gamepad.js';
 import * as THREE from 'three';
 import { G, clamp, col, lerp, v3, glows } from './core.js';
@@ -38,25 +40,44 @@ const PICS = [
   { name: 'Interlaced', height: 448, ratio: 1, samples: 0, reflection: 448, mode: 2 }
 ];
 const legacyPic = [0, 3, 4][store.get('pic', -1)];
-let pic = store.get('quality', legacyPic ?? (touch ? 0 : 1)), scale = 1, rt, b1, b2;
+let pic = store.get('quality', legacyPic ?? (touch ? 0 : 1)), scale = 1, rt, b1, b2, w1, w2;
 if (!PICS[pic]) pic = 0;
 const hdr = rd.extensions.has('EXT_color_buffer_float') && rd.extensions.has('EXT_float_blend');
 const refl = new THREE.WebGLRenderTarget(512, 288); G.uRefl.value = refl.texture;
+const mirror = createMirror(rd, scene, hdr);
 const fsq = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), fsc = new THREE.Scene(), ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); fsq.frustumCulled = false; fsc.add(fsq);
 const pass = (u, fs) => new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 vUv;' + fs });
-const uBright = { t: { value: null } }, uBlur = { t: { value: null }, d: { value: new THREE.Vector2() } }, uFin = { t: { value: null }, b: { value: null }, res: { value: new THREE.Vector2() }, detail: G.uDetail, mode: { value: 0 }, uTime: G.uTime, fade: { value: 0 } };
+const uBright = { t: { value: null } }, uBlur = { t: { value: null }, d: { value: new THREE.Vector2() } }, uFin = { t: { value: null }, b: { value: null }, b2: { value: null }, drops: { value: 0 }, rush: { value: 0 }, lens: { value: 0 }, deep: { value: 0 }, res: { value: new THREE.Vector2() }, detail: G.uDetail, mode: { value: 0 }, uTime: G.uTime, fade: { value: 0 } };
 const mBright = pass(uBright, 'uniform sampler2D t;void main(){vec3 c=texture2D(t,vUv).rgb;float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.62,1.,l),1.);}');
 const mBlur = pass(uBlur, 'uniform sampler2D t;uniform vec2 d;void main(){vec3 c=texture2D(t,vUv).rgb*.227;c+=(texture2D(t,vUv+d*1.38).rgb+texture2D(t,vUv-d*1.38).rgb)*.316;c+=(texture2D(t,vUv+d*3.23).rgb+texture2D(t,vUv-d*3.23).rgb)*.0703;gl_FragColor=vec4(c,1.);}');
-const mFin = pass(uFin, `uniform sampler2D t,b;uniform vec2 res;uniform float mode,uTime,fade,detail;
+const mFin = pass(uFin, `uniform sampler2D t,b,b2;uniform vec2 res;uniform float mode,uTime,fade,detail,drops,rush,lens,deep;
  float bay(vec2 p){p=mod(floor(p),4.);float x=p.x,y=p.y;return (mod(x*2.+y*3.,4.)*4.+mod(x*3.+y,4.))/16.-.47;}
- void main(){vec2 u=vUv;if(mode>1.5){float ln=floor(u.y*res.y);u.x+=(mod(ln+floor(uTime*30.),2.)-.5)*.0009;}vec3 c=texture2D(t,u).rgb;vec3 g=texture2D(b,u).rgb;if(detail>0.){
+ float h1(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
+ vec3 bead(vec2 d,float r){float l=length(d)/r;return vec3(d/r,1.)*(1.-smoothstep(.82,1.,l));} // xy: where in the drop, z: how much of it is there
+ vec3 water(vec2 u){ // drops on the visor: small ones that dry up, big ones that run down and leave beads behind
+   vec2 p=u*vec2(res.x/res.y,1.);vec3 o=vec3(0.);
+   for(int k=0;k<2;k++){float s=k==0?11.:23.;vec2 g=p*s+float(k)*7.3,i=floor(g),f=fract(g)-.5;float n=h1(i),life=fract(uTime*(.03+.05*n)+n*9.),on=step(n,.3*drops+.04*float(k));
+     vec2 c=(vec2(h1(i+3.),h1(i+7.))-.5)*.5;float r=(.1+.2*h1(i+11.))*smoothstep(0.,.06,life)*(1.-smoothstep(.55,1.,life));if(r>.02){vec3 q=bead((f-c)*vec2(1.,.86),r)*on;if(q.z>o.z)o=q;}}
+   for(int k=0;k<2;k++){float s=k==0?5.:9.;float gx=p.x*s+float(k)*3.7,ix=floor(gx),n=h1(vec2(ix,float(k)+2.));float tt=uTime*(.09+.1*n)+n*13.,lap=floor(tt),q=fract(tt),m=h1(vec2(ix,lap));
+     float slide=q+.045*sin(q*31.+n*9.)+.03*sin(q*67.),y=1.15-slide*1.35,sway=(m-.5)*.5+.13*sin(p.y*17.+m*40.)+.05*sin(p.y*43.);vec2 d=vec2(fract(gx)-.5-sway,(p.y-y)*s);float on=step(m,.45*drops);
+     vec3 a=bead(d*vec2(1.,d.y>0.?.6:1.),.17)*on;if(a.z>o.z)o=a;
+     float above=p.y-y;if(above>0.&&above<.5){float gy=p.y*s*4.,iy=floor(gy);float r=.075*h1(vec2(ix+lap,iy))*(1.-above*2.);if(r>.012){a=bead(vec2(fract(gx)-.5-(m-.5)*.5-.13*sin((iy+.5)/(s*4.)*17.+m*40.)-.05*sin((iy+.5)/(s*4.)*43.),(fract(gy)-.5)*.25),r)*on;if(a.z>o.z)o=a;}}}
+   return o;}
+ vec3 view(vec2 u){vec2 d=u-.5;float q=dot(d,d);vec3 c;if(lens>0.){vec2 e=d*q*.011*lens;c=vec3(texture2D(t,u-e).r,texture2D(t,u).g,texture2D(t,u+e).b);}else c=texture2D(t,u).rgb;
+   if(rush>.004){float n=h1(gl_FragCoord.xy);vec3 s=c;for(int i=1;i<7;i++)s+=texture2D(t,u-d*q*rush*(float(i)-n)*.075).rgb;c=s/7.;}return c;}
+ void main(){vec2 u=vUv;if(mode>1.5){float ln=floor(u.y*res.y);u.x+=(mod(ln+floor(uTime*30.),2.)-.5)*.0009;}
+ if(deep>0.)u=clamp(u+vec2(sin(u.y*13.+uTime*1.7)+sin(u.y*29.-uTime*2.3)*.4,cos(u.x*11.+uTime*1.4))*.0016*deep,.001,.999);
+ vec3 wet=vec3(0.);if(drops>.01){wet=water(u);u=mix(u,clamp(u-wet.xy*vec2(.075,.12),.002,.998),wet.z);}
+ vec3 c=view(u),g=texture2D(b,u).rgb;if(detail>0.){
    vec2 px=1./res;
-   vec3 avg=(texture2D(t,u+vec2(px.x,0.)).rgb+texture2D(t,u-vec2(px.x,0.)).rgb+
+   if(wet.z<.01&&rush<.004){vec3 avg=(texture2D(t,u+vec2(px.x,0.)).rgb+texture2D(t,u-vec2(px.x,0.)).rgb+
              texture2D(t,u+vec2(0.,px.y)).rgb+texture2D(t,u-vec2(0.,px.y)).rgb)*.25;
-   c=max(vec3(0.),c+clamp((c-avg)*.28,-.035,.045));
-   c+=g*.36;
+   c=max(vec3(0.),c+clamp((c-avg)*.28,-.035,.045));}
+   c+=g*.36+texture2D(b2,u).rgb*.3;
+   if(wet.z>0.){float l=length(wet.xy);c*=1.-wet.z*.42*smoothstep(.45,1.,l);c+=wet.z*(.10+g*.5)*smoothstep(.42,.12,length(wet.xy-vec2(-.35,.42)));}
    c=c*(1.+c*.18)/(1.+c*.72);
  }else c+=g*.62;c=1.-(1.-min(c,1.4)/1.4)*(1.-min(c,1.4)/1.4);c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.08);
+ if(lens>0.){vec2 d=vUv-.5;c*=1.-lens*.75*dot(d,d);c+=(h1(gl_FragCoord.xy+fract(uTime)*91.)-.5)*.018*lens;}
  if(mode>.5){c+=bay(u*res)/26.;c=floor(c*31.+.5)/31.;}if(mode>1.5)c*=.9+.1*step(.5,fract(u.y*res.y*.5));gl_FragColor=vec4(c*fade,1.);}`);
 function size() {
   const p = PICS[pic], w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
@@ -66,13 +87,14 @@ function size() {
   rd.setSize(w, h, false);
   cam.aspect = w / h;
   cam.updateProjectionMatrix();
-  [rt, b1, b2].forEach(r => r?.dispose());
+  [rt, b1, b2, w1, w2].forEach(r => r?.dispose());
   G.uDetail.value = pic === 1 || pic === 2 ? pic : 0;
   const type = hdr && G.uDetail.value ? THREE.HalfFloatType : THREE.UnsignedByteType;
   rt = new THREE.WebGLRenderTarget(W, H, { type, samples: Math.min(p.samples, rd.capabilities.maxSamples) });
   if (p.mode) rt.texture.magFilter = rt.texture.minFilter = THREE.NearestFilter;
   b1 = new THREE.WebGLRenderTarget(W >> 2, H >> 2, { type, depthBuffer: false });
-  b2 = b1.clone();
+  b2 = b1.clone(); w1 = new THREE.WebGLRenderTarget(Math.max(1, W >> 4), Math.max(1, H >> 4), { type, depthBuffer: false }); w2 = w1.clone(); // a second, much wider glow
+  mirror.resize(pic === 2 ? 512 : pic === 1 ? 256 : 0);
   uFin.res.value.set(W, H);
   uFin.mode.value = p.mode || 0;
   glows.h.value = H * .95;
@@ -97,15 +119,19 @@ function render() {
     rd.render(basement.scene,cam);
     return finishFrame();
   }
+  if (sunk) { rd.info.reset(); hero.visible = heroVis; rd.setRenderTarget(rt); rd.clear(); rd.render(ocean.scene, cam); return finishFrame(); }
   rd.info.reset(); cam.updateMatrixWorld(); const y = cam.position.y;
+  if (W && (!club || club.roof)) mirror.update(cam, [hero, rain, trail.m]); const live = G.uEnvOn.value;
   if (y < 170) { cam.getWorldDirection(look); upv.set(0, 1, 0).applyQuaternion(cam.quaternion); mcam.position.set(cam.position.x, 2 * RP - y, cam.position.z); look.y *= -1; mcam.up.set(-upv.x, upv.y, -upv.z).normalize(); mcam.up.set(upv.x, -upv.y, upv.z).negate(); mcam.lookAt(look.add(mcam.position)); mcam.projectionMatrix.copy(cam.projectionMatrix); mcam.projectionMatrixInverse.copy(cam.projectionMatrixInverse); mcam.updateMatrixWorld(); mcam.matrixWorldInverse.copy(mcam.matrixWorld).invert();
-    G.uReflMat.value.copy(bias).multiply(mcam.projectionMatrix).multiply(mcam.matrixWorldInverse); G.uRefl.value = null; hero.visible = heroVis; rd.setRenderTarget(refl); rd.clear(); rd.render(scene, mcam); G.uRefl.value = refl.texture; }
+    G.uReflMat.value.copy(bias).multiply(mcam.projectionMatrix).multiply(mcam.matrixWorldInverse); G.uRefl.value = null; hero.visible = heroVis; G.uEnvOn.value = 0; rd.setRenderTarget(refl); rd.clear(); rd.render(scene, mcam); G.uRefl.value = refl.texture; G.uEnvOn.value = live; }
   hero.visible = heroVis; rd.setRenderTarget(rt); rd.clear(); rd.render(scene, cam);
   finishFrame();
 }
+const blitCopy = (from, to) => { uBlur.t.value = from.texture; uBlur.d.value.set(1 / from.width, 1 / from.height); blit(mBlur, to); };
 function finishFrame() {
   uBright.t.value = rt.texture; blit(mBright, b1); for (let i = 0; i < 2; i++) { uBlur.t.value = b1.texture; uBlur.d.value.set((1 + i) / b1.width, 0); blit(mBlur, b2); uBlur.t.value = b2.texture; uBlur.d.value.set(0, (1 + i) / b1.height); blit(mBlur, b1); }
-  uFin.t.value = rt.texture; uFin.b.value = b1.texture; blit(mFin, null);
+  if (G.uDetail.value) { blitCopy(b1, w1); for (let i = 0; i < 2; i++) { uBlur.t.value = w1.texture; uBlur.d.value.set((1 + i) / w1.width, 0); blit(mBlur, w2); uBlur.t.value = w2.texture; uBlur.d.value.set(0, (1 + i) / w1.height); blit(mBlur, w1); } }
+  uFin.b2.value = w1.texture; uFin.t.value = rt.texture; uFin.b.value = b1.texture; blit(mFin, null);
 }
 
 /* ---------- skies ---------- */
@@ -211,16 +237,38 @@ function changeLevel(down) {
   $('basementButton').textContent = down ? 'Return to street' : 'Explore underground';
 }
 // Halfway down a stair or lift shaft in the Warren the city and B1 swap places. Nothing outside the shaft is in view there.
-function cross(down) {
+function cross(down, lock) {
   openBasement();
   below = down; W = down ? basement.world : city.world; club = null;
   (down ? basement.scene : scene).add(hero, trail.m);
   $('basementButton').textContent = down ? 'Return to street' : 'Explore underground';
-  if (down) { cueSewer(); tip('lower', 'The lower Warren. The market and the tunnels of B1 are at the very bottom.', 6); }
+  if (down) { cueSewer(); if (!lock) tip('lower', 'The lower Warren. The market and the tunnels of B1 are at the very bottom.', 6); }
 }
 function shafts2(p) {
   if (ride || fadeFn || !warren.lower.shaftAt(p)) return;
   if (!below && p.y < -3.9) cross(true); else if (below && p.y > -3.6) cross(false);
+}
+/* The sea. sunk: the camera is under water and sees the ocean. swimming: the player is. The two change a moment apart. */
+let ocean, sunk = false, swimming = false;
+const underSea = (p, y) => p.y < y && openSea(p.x, p.z);
+function seaLock(p) { // the sheet of water in the outfall, where the sea and B1 meet
+  if (ride || fadeFn || Math.abs(p.x - PIPE.x) > 5 || Math.abs(p.z - PIPE.lock) > 14 || p.y > PIPE.floor + 9) return;
+  const down = !below && p.z > PIPE.lock + .15; if (!down && !(below && p.z < PIPE.lock - .15)) return;
+  if (!down && conga.active) endConga();
+  cross(down, true); snd.splash(.22); uFin.drops.value = down && first && G.uDetail.value ? 1 : 0;
+  if (down) tip('lock', 'Through the lock and into B1. SUMP is straight on and to the right.', 6);
+  else { pl.fly = true; pl.ground = false; $('t-fly').classList.add('on'); tip('out', 'The old outfall. It opens into the sea, north of the city.', 6); }
+}
+function tide(dt) {
+  const play = mode === 'play' && !ride, was = swimming; swimming = play && !below && underSea(pl.p, SEA - .5);
+  const dip = play && !below && underSea(cam.position, SEA - .06); if (dip && !fadeFn) tip('sea', say3('Under water. Look where you want to swim. A lime buoy and a row of lime lamps on the north wall mark a way into B1.', 'Under water. W swims where you look, Space rises, C sinks, Shift goes faster. Lime lamps on the north wall lead to a way into B1.', `Under water. Push forward to swim where you look, ${pad.face(0)} rises, left trigger sinks. Lime lamps on the north wall lead to a way into B1.`), 9);
+  if (swimming !== was && play && !below && Math.abs(pl.p.z - PIPE.lock) > 3) { const hard = clamp(Math.abs(pl.v.y) / 40, .12, .4); snd.splash(hard); if (swimming) { ocean.splash(pl.p); if (tag.active) race.stop(); } }
+  if (sunk && !dip && !below && first && G.uDetail.value) uFin.drops.value = 1; // water runs off the visor
+  sunk = dip; snd.deep(sunk); uFin.deep.value = lerp(uFin.deep.value, sunk && !calm ? 1 : 0, 1 - Math.exp(-dt * 4)); if (!sunk) uFin.deep.value = 0;
+  if (sunk && hero.parent !== ocean.scene) ocean.scene.add(hero, trail.m); else if (!sunk && hero.parent === ocean.scene) (below ? basement.scene : scene).add(hero, trail.m);
+  if (!ocean.ready && play && !below && openSea(pl.p.x, pl.p.z)) { ocean.ready = true; const at = rd.getRenderTarget(); rd.setRenderTarget(rt); rd.compileAsync(ocean.scene, cam).catch(() => {}); rd.setRenderTarget(at); } // before the first dive
+  if (sunk) trail.m.visible = false; // bubbles instead
+  if (sunk) ocean.update(dt, pace, t, cam.position, pl.p, pl.v, swimming, calm); else { ocean.sleep(); if (below && Math.abs(pl.p.x - PIPE.x) < 12) ocean.near(pl.p); }
 }
 /* Lifts: walk in and press E to pick a floor. */
 let lift = null, liftFor = null;
@@ -446,7 +494,7 @@ function startTag(friend) {
   closeSheets();
   if (fadeFn || mode !== 'play') return;
   flash(() => {
-    race.stop(); endConga(); const here = !below && !ride && !club && (friend || W.ceil(pl.p.x, pl.p.z, pl.p.y + 1) - pl.p.y > 14); changeLevel(false); if (!here) { pl.p.set(-34, 16, 40); snapCam(); } else if (pl.p.y - W.floor(pl.p.x, pl.p.z, pl.p.y) < 6) pl.p.y += 9;
+    race.stop(); endConga(); const here = !below && !swimming && !ride && !club && (friend || W.ceil(pl.p.x, pl.p.z, pl.p.y + 1) - pl.p.y > 14); changeLevel(false); if (!here) { pl.p.set(-34, 16, 40); snapCam(); } else if (pl.p.y - W.floor(pl.p.x, pl.p.z, pl.p.y) < 6) pl.p.y += 9;
     setFly(true); pl.v.set(0, 0, 0); danceOn = false; raceStart = snd.c?.currentTime || 0; shift.race = 0; tag.launch(W, friend); hint('Whoever is it must touch someone. Least time as it wins.', 4);
   });
 }
@@ -638,7 +686,7 @@ const venues = () => den && denFound ? [...CLUBS, den] : CLUBS;
 function listPlaces() { $('places').innerHTML = [...venues().map((c, i) => `<button data-c="${i}"><i style="background:${c.trim}"></i><span><b>${c.name}</b><small>${c === den ? 'Dark techno and jungle, in the Warren' : TRACKS[c.id].genre}${c.roof ? ', on a roof' : ''}</small></span><small>${c === den ? 'Found' : TRACKS[c.id].bpm + ' BPM'}</small></button>`), ...PLACES.map((p, i) => `<button data-p="${i}"><i style="background:${p.c};box-shadow:0 0 0 1px #0b2230"></i><span><b>${p.n}</b><small>${p.d}</small></span></button>`)].join(''); }
 listPlaces();
 $('places').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.c) { const c = venues()[b.dataset.c]; go([c.spawn.x, c.spawn.y, c.spawn.z], c.rot * Math.PI / 2, c.name); } else { const p = PLACES[b.dataset.p]; go(p.p, p.y, p.n, p.down); } };
-let mapImg; function baseMap() { const Z = 900, c = document.createElement('canvas'); c.width = c.height = Z; const x = c.getContext('2d'), k = Z / 820, T = v => (v + 410) * k; x.fillStyle = '#0a6f9c'; x.fillRect(0, 0, Z, Z); x.strokeStyle = 'rgba(255,255,255,.14)'; for (let i = 0; i < 18; i++) { x.beginPath(); x.arc(Z / 2, Z / 2, 410 + i * 14, 0, 7); x.stroke(); } x.fillStyle = '#29404d'; x.fillRect(T(-EDGE_X), T(-304), 2 * EDGE_X * k, 608 * k); x.fillStyle = '#c9a97e'; x.fillRect(T(PIER.x0), T(304), 56 * k, 68 * k); for (let i = -4; i <= 4; i++) for (let j = -3; j <= 3; j++) { x.fillStyle = (i === 2 && j === 2) || (i === -3 && j === -3) ? '#86b95c' : i === 0 && j === 0 ? '#f4fbfd' : i === -1 && j === -1 ? '#5aa8f0' : '#b9ced7'; x.beginPath(); x.roundRect(T(i * P - 32), T(j * P - 32), 64 * k, 64 * k, 8); x.fill(); } x.fillStyle = '#4a3a3c'; x.fillRect(T(-368), T(136), 148 * k, 148 * k); x.fillStyle = '#c98a7c'; for (const [a, b, w, d] of warren.layout) x.fillRect(T(a), T(b), w * k, d * k); x.strokeStyle = '#fff'; x.lineWidth = 6; x.beginPath(); for (const [a, b] of trackPlan) if (Math.abs(a) < 420) x.lineTo(T(a), T(b)); x.stroke(); x.strokeStyle = '#d98a3a'; x.setLineDash([14, 7]); x.beginPath(); for (const [a, b] of oldPlan) x.lineTo(T(a), T(b)); x.stroke(); x.setLineDash([]); for (const s of OLD_STOPS) if (!s.under) { x.fillStyle = '#ff9a3a'; x.fillRect(T(s.x) - 9, T(s.z) - 9, 18, 18); } for (const s of STOPS) { x.fillStyle = '#c9f02e'; x.fillRect(T(s.x) - 9, T(s.z) - 9, 18, 18); } x.fillStyle = '#17303e'; x.beginPath(); x.arc(T(0), T(0), 14, 0, 7); x.fill(); x.lineWidth = 5; x.strokeStyle = '#17303e'; x.beginPath(); x.arc(T(-168), T(344), 22, 0, 7); x.stroke();
+let mapImg; function baseMap() { const Z = 900, c = document.createElement('canvas'); c.width = c.height = Z; const x = c.getContext('2d'), k = Z / 820, T = v => (v + 410) * k; x.fillStyle = '#0a6f9c'; x.fillRect(0, 0, Z, Z); x.strokeStyle = 'rgba(255,255,255,.14)'; for (let i = 0; i < 18; i++) { x.beginPath(); x.arc(Z / 2, Z / 2, 410 + i * 14, 0, 7); x.stroke(); } x.fillStyle = '#29404d'; x.fillRect(T(-EDGE_X), T(-304), 2 * EDGE_X * k, 608 * k); x.fillStyle = '#c9a97e'; x.fillRect(T(PIER.x0), T(304), 56 * k, 68 * k); x.fillStyle = '#c9f02e'; x.fillRect(T(PIPE.x - 5), T(PIPE.mouth), 10 * k, 12 * k); for (let i = -4; i <= 4; i++) for (let j = -3; j <= 3; j++) { x.fillStyle = (i === 2 && j === 2) || (i === -3 && j === -3) ? '#86b95c' : i === 0 && j === 0 ? '#f4fbfd' : i === -1 && j === -1 ? '#5aa8f0' : '#b9ced7'; x.beginPath(); x.roundRect(T(i * P - 32), T(j * P - 32), 64 * k, 64 * k, 8); x.fill(); } x.fillStyle = '#4a3a3c'; x.fillRect(T(-368), T(136), 148 * k, 148 * k); x.fillStyle = '#c98a7c'; for (const [a, b, w, d] of warren.layout) x.fillRect(T(a), T(b), w * k, d * k); x.strokeStyle = '#fff'; x.lineWidth = 6; x.beginPath(); for (const [a, b] of trackPlan) if (Math.abs(a) < 420) x.lineTo(T(a), T(b)); x.stroke(); x.strokeStyle = '#d98a3a'; x.setLineDash([14, 7]); x.beginPath(); for (const [a, b] of oldPlan) x.lineTo(T(a), T(b)); x.stroke(); x.setLineDash([]); for (const s of OLD_STOPS) if (!s.under) { x.fillStyle = '#ff9a3a'; x.fillRect(T(s.x) - 9, T(s.z) - 9, 18, 18); } for (const s of STOPS) { x.fillStyle = '#c9f02e'; x.fillRect(T(s.x) - 9, T(s.z) - 9, 18, 18); } x.fillStyle = '#17303e'; x.beginPath(); x.arc(T(0), T(0), 14, 0, 7); x.fill(); x.lineWidth = 5; x.strokeStyle = '#17303e'; x.beginPath(); x.arc(T(-168), T(344), 22, 0, 7); x.stroke();
   for (const [sx,sz] of shafts) {
     x.beginPath(); x.arc(T(sx),T(sz),8,0,Math.PI*2);
     x.fillStyle='#33ffeb'; x.fill(); x.lineWidth=3; x.strokeStyle='#051023'; x.stroke();
@@ -681,7 +729,7 @@ function ui(dt) { if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.add('
   }
   eqx.clearRect(0, 0, 360, 20); for (let i = 0; i < 40; i++) { const v = snd.bins[1 + (i ** 1.32 / 2.6 | 0)] / 255, h = Math.round(v * 6) * 3; eqx.fillStyle = i < 30 ? '#6fe4ff' : '#ff8a3a'; for (let y = 0; y < h; y += 3) eqx.fillRect(4 + i * 8.9, 18 - y - 2, 7, 2); }
   const k = 900 / 820; if (!mapImg) baseMap(); mx.fillStyle = '#0a6f9c'; mx.fillRect(0, 0, 272, 272); mx.save(); mx.translate(136, 136); mx.rotate(pl.yaw); mx.scale(1.15, 1.15); mx.translate(-(pl.p.x + 410) * k, -(pl.p.z + 410) * k); mx.drawImage(below ? basement.layout : mapImg, 0, 0); if (!below) for (const c of venues()) { mx.fillStyle = c.trim; mx.strokeStyle = '#0b2230'; mx.lineWidth = 3; mx.beginPath(); mx.arc((c.x + 410) * k, (c.z + 410) * k, 13, 0, 7); mx.fill(); mx.stroke(); } const marks = below ? [] : [flyer.dot, ...tag.dots()]; for (const guide of marks) if (guide) { mx.fillStyle = guide.col; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.arc((guide.p.x + 410) * k, (guide.p.z + 410) * k, 8, 0, 7); mx.fill(); mx.stroke(); } mx.restore(); mx.save(); mx.translate(136, 136); mx.fillStyle = '#ff6410'; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.moveTo(0, -16); mx.lineTo(11, 12); mx.lineTo(0, 6); mx.lineTo(-11, 12); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
-  const x = pl.p.x, z = pl.p.z, ax = Math.round(x / P), az = Math.round(z / P); let nm = club ? club.name : below && warren.lower.inside(pl.p) ? 'Lower Warren' : below ? 'B1 / Storm drains' : onBridge(pl.p) ? (x > 0 ? 'East bridge' : 'West bridge') : Math.abs(x) > EDGE_X || Math.abs(z) > 304 ? (z > 290 && x > PIER.x0 && x < PIER.x1 ? 'The pier' : 'Open water') : ax === 0 && az === 0 ? 'Halo Plaza' : ax === -1 && az === -1 ? 'Glass Garden' : ax === 2 && az === 2 ? 'Mirrorball Park' : inWarren(pl.p, 3) ? 'The Warren' : ax === -3 && az === -3 ? 'Blue Hour Park' : z > 180 ? 'Southbank' : z < -180 ? 'North Quay' : x > 180 ? 'East Dock' : x < -180 ? 'West Yards' : 'Midtown'; const sub = ride ? TRACKS[activeTrack(heard())].genre : club ? (below || club === den ? TRACKS[activeTrack(club.id)].genre : TRACKS[club.id].genre) : below ? (warren.lower.inside(pl.p) ? (pl.p.y < -22 ? 'Market / Way out to B1' : `${Math.max(1, Math.round(-pl.p.y / 3))} floors down`) : 'Cyan exits / Pink rave') : pl.p.y > 6 ? `${Math.round(pl.p.y)} m up` : SKY[skyI].n; $('place').firstChild.textContent = nm; $('place').lastChild.textContent = sub; }
+  const x = pl.p.x, z = pl.p.z, ax = Math.round(x / P), az = Math.round(z / P); let nm = club ? club.name : swimming ? (inPipe(x, z) ? 'The outfall' : 'Under the sea') : below && warren.lower.inside(pl.p) ? 'Lower Warren' : below ? 'B1 / Storm drains' : onBridge(pl.p) ? (x > 0 ? 'East bridge' : 'West bridge') : Math.abs(x) > EDGE_X || Math.abs(z) > 304 ? (z > 290 && x > PIER.x0 && x < PIER.x1 ? 'The pier' : 'Open water') : ax === 0 && az === 0 ? 'Halo Plaza' : ax === -1 && az === -1 ? 'Glass Garden' : ax === 2 && az === 2 ? 'Mirrorball Park' : inWarren(pl.p, 3) ? 'The Warren' : ax === -3 && az === -3 ? 'Blue Hour Park' : z > 180 ? 'Southbank' : z < -180 ? 'North Quay' : x > 180 ? 'East Dock' : x < -180 ? 'West Yards' : 'Midtown'; const sub = ride ? TRACKS[activeTrack(heard())].genre : club ? (below || club === den ? TRACKS[activeTrack(club.id)].genre : TRACKS[club.id].genre) : below ? (warren.lower.inside(pl.p) ? (pl.p.y < -22 ? 'Market / Way out to B1' : `${Math.max(1, Math.round(-pl.p.y / 3))} floors down`) : 'Cyan exits / Pink rave') : swimming ? `${Math.max(1, Math.round(SEA - pl.p.y))} m down / ${Math.max(0, Math.round(pl.p.y - W.base(x, z, pl.p.y)))} m to the bottom` : pl.p.y > 6 ? `${Math.round(pl.p.y)} m up` : SKY[skyI].n; $('place').firstChild.textContent = nm; $('place').lastChild.textContent = sub; }
 
 /* ---------- sound placement ---------- */
 let loud = null; const mix = {}, rel = v3();
@@ -845,17 +893,18 @@ function move(dt) {
   if (g) turn(pad.lookX * 1020 * dt, pad.lookY * 780 * dt);
   let ix = (K('KeyD') || K('ArrowRight') ? 1 : 0) - (K('KeyA') || K('ArrowLeft') ? 1 : 0) + stick.x + (g?.x || 0), iz = (K('KeyS') || K('ArrowDown') ? 1 : 0) - (K('KeyW') || K('ArrowUp') ? 1 : 0) + stick.y + (g?.y || 0); const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; } const run = K('ShiftLeft') || K('ShiftRight') || g?.run, moving = l > .1; if (moving && !pl.fly && !conga.active) danceOn = false; if (conga.active && !danceOn && !sitting) danceOn = true; if (sitting && (moving || K('Space') || K('KeyC') || g?.up || g?.dn)) stand();
   const sy = Math.sin(pl.yaw), cy = Math.cos(pl.yaw); rgt.set(cy, 0, -sy); const p = pl.p, v = pl.v;
-  if (pl.fly) { const cp = Math.cos(pl.pitch); fwd.set(-sy * cp, Math.sin(pl.pitch), -cy * cp); const s = runs.active ? runs.speed(run) : tag.active ? tag.speed(run && moving, dt, tight(p)) : tight(p) ? (run ? 23 : 10) : run ? 62 : club ? 7 : 21; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s * .7); if (K('Space') || g?.up) want.y += s * .55; if (K('KeyC') || K('ControlLeft') || g?.dn) want.y -= s * .55; v.lerp(want, 1 - Math.exp(-dt * (moving ? 2.3 : 1.5))); runs.guide(dt, iz < -.3); }
+  if (pl.fly) { const cp = Math.cos(pl.pitch); fwd.set(-sy * cp, Math.sin(pl.pitch), -cy * cp); const s = runs.active ? runs.speed(run) : tag.active ? tag.speed(run && moving, dt, tight(p)) : tight(p) ? (run ? 23 : 10) : swimming ? (run ? 30 : 11) : run ? 62 : club ? 7 : 21; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s * .7); if (K('Space') || g?.up) want.y += s * .55; if (K('KeyC') || K('ControlLeft') || g?.dn) want.y -= s * .55; v.lerp(want, 1 - Math.exp(-dt * (moving ? 2.3 : 1.5))); runs.guide(dt, iz < -.3); }
   else { fwd.set(-sy, 0, -cy); const s = run ? 11 : 4.6, vy = v.y; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s); v.lerp(want, 1 - Math.exp(-dt * (pl.ground ? 12 : 3))); v.y = vy - 15 * dt; if (v.y < -34) v.y = -34; }
   const n = Math.ceil(v.length() * dt / .3) || 1, h = dt / n; const w0 = W.base(p.x, p.z);
-  for (let i = 0; i < n; i++) { const fl0 = W.floor(p.x, p.z, p.y); p.addScaledVector(v, h); const bore = inBore(); if (!bore) W.push(p, .36, 1.75); const fl = W.floor(p.x, p.z, p.y + .05), ce = bore ? 1e9 : W.ceil(p.x, p.z, p.y + .9); if (p.y + 1.85 > ce) { p.y = Math.min(p.y, Math.max(fl, ce - 1.85)); if (v.y > 0) v.y = 0; } if (p.y <= fl) { p.y = fl; if (v.y < -9) bump = Math.min(.5, -v.y * .02); v.y = Math.max(0, v.y); if (!pl.fly) pl.ground = true; else if (K('KeyC') && !race.active && (below || fl > -1)) { setFly(false); pl.ground = true; } } else if (!pl.fly) { if (pl.ground && v.y <= 0 && p.y - fl < .5) p.y = Math.max(fl, p.y - 5 * h); else pl.ground = p.y - fl < .02; } }
-  if (!below && !pl.fly && p.y < -.6 && !warren.lower.shaftAt(p)) { setFly(true); p.y = -1.1; } if (!below) edge(p); else if (!ride) tunnelLoop(p); if (p.y > 330) { p.y = 330; v.y = Math.min(0, v.y); }
+  for (let i = 0; i < n; i++) { const fl0 = W.floor(p.x, p.z, p.y); p.addScaledVector(v, h); const bore = inBore(); if (!bore) W.push(p, .36, 1.75); const fl = race.active && !tag.active && !below && p.y < .5 && openSea(p.x, p.z) ? -1.25 : W.floor(p.x, p.z, p.y + .05), ce = bore ? 1e9 : W.ceil(p.x, p.z, p.y + .9); if (p.y + 1.85 > ce) { p.y = Math.min(p.y, Math.max(fl, ce - 1.85)); if (v.y > 0) v.y = 0; } if (p.y <= fl) { p.y = fl; if (v.y < -9) bump = Math.min(.5, -v.y * .02); v.y = Math.max(0, v.y); if (!pl.fly) pl.ground = true; else if (K('KeyC') && !race.active && (below || fl > -1)) { setFly(false); pl.ground = true; } } else if (!pl.fly) { if (pl.ground && v.y <= 0 && p.y - fl < .5) p.y = Math.max(fl, p.y - 5 * h); else pl.ground = p.y - fl < .02; } }
+  if (!below && !pl.fly && p.y < -.6 && !warren.lower.shaftAt(p)) { setFly(true); if (p.y > -2) p.y = -1.1; } if (!below) edge(p); else if (!ride) tunnelLoop(p); if (p.y > 330) { p.y = 330; v.y = Math.min(0, v.y); }
   if (perch) { p.copy(perch.at); v.set(0, 0, 0); pl.ground = true; }
   // pose
   const hs = Math.hypot(v.x, v.z), sp = v.length(); let dF = pl.face; if (hs > .6) dF = Math.atan2(v.x, v.z); else if (danceOn && club?.djSpot) dF = Math.atan2(club.djSpot.x - p.x, club.djSpot.z - p.z); let da = ((dF - pl.face + Math.PI) % 6.28318 + 6.28318) % 6.28318 - Math.PI; pl.face += da * Math.min(1, dt * 9); pl.walk += hs * dt * (hs > 7 ? 1.75 : 2.9); const q = poseT; let spin = 0; q.fill(0); q[1] = .12; q[4] = -.12; const wv = pl.walk;
   if (sitting) { q[0] = q[3] = dangle ? -.35 : .55; q[1] = .28; q[4] = -.28; q[2] = q[5] = dangle ? -.35 : -.05; const swing = dangle && !perch?.feet ? Math.sin(t * 1.4) * .12 : 0; q[6] = q[8] = dangle ? -1.5 : -2; q[7] = (dangle ? 1.45 : 1.3) + swing; q[9] = (dangle ? 1.45 : 1.45) - swing; q[10] = pl.fly ? -.3 : -.74; q[11] = dangle ? .02 : -.14; }
   else if (conga.active) congaPose(q, congaBeat(), pl.fly, true);
   else if (pl.fly && danceOn) spin = dancePose(q, true);
+  else if (swimming && pl.fly) { const k = clamp(sp / 10, 0, 1), f = Math.sin(t * (3 + 5 * k)) * (.18 + .24 * k), a = Math.sin(t * 1.9); q[0] = lerp(-.4 + a * .25, -2.75, k); q[3] = lerp(-.4 - a * .25, -2.75, k); q[1] = lerp(.8, .16, k); q[4] = -q[1]; q[2] = q[5] = lerp(-.4, -.08, k); q[6] = f; q[8] = -f; q[7] = .12 + Math.max(0, -f) * .9; q[9] = .12 + Math.max(0, f) * .9; }
   else if (pl.fly) { const k = clamp(sp / 24, 0, 1), fl = Math.sin(t * 1.6) * .1; q[0] = lerp(-.25 + fl, .32, k); q[1] = lerp(.7, .26, k) + fl; q[2] = -.2; q[3] = lerp(-.25 - fl, sp > 40 ? -2.95 : .32, k); q[4] = lerp(-.7, -.26, k) - fl; q[5] = -.2; q[6] = lerp(-.35 + fl, .06, k); q[7] = lerp(.7, .12, k); q[8] = lerp(-.05 - fl, .1, k); q[9] = lerp(.35, .3, k); }
   else if (!pl.ground) { q[0] = -.8; q[1] = .7; q[3] = -.8; q[4] = -.7; q[2] = q[5] = -.5; q[6] = -.6; q[7] = 1; q[8] = .15; q[9] = .5; }
   else if (hs > .5) { const a = hs > 7 ? .95 : .58, s = Math.sin(wv), c = Math.cos(wv); /* positive hip angles swing back; each knee bends as its leg comes forward */ q[6] = -s * a; q[8] = s * a; q[7] = Math.max(0, c) * a * 1.5 + .05; q[9] = Math.max(0, -c) * a * 1.5 + .05; q[0] = s * a * .9; q[3] = -s * a * .9; q[2] = q[5] = hs > 7 ? -1.5 : -.35; q[10] = Math.abs(c) * .05 - .03; q[11] = hs > 7 ? .22 : .05; }
@@ -1054,7 +1103,7 @@ function step(dt) {
     const lift = clamp(Number(!!(keys.KeyW || keys.ArrowUp || pad.down(12))) - Number(!!(keys.KeyS || keys.ArrowDown || pad.down(13))) - pad.y, -1, 1);
     if (mode === 'drift') channel.cruise(dt,calm);
     else channel.update(dt,steer,lift,keys.ShiftLeft || keys.ShiftRight || pad.down(0) || pad.down(7),keys.Space || pad.down(6),calm);
-    uFin.fade.value = 1;
+    uFin.fade.value = 1; uFin.drops.value = uFin.rush.value = uFin.lens.value = uFin.deep.value = 0; snd.deep(false);
     if (snd.c) {
       const source = playlist ? null : snd.channelMusic(channelTrack.value);
       snd.update(source ? radioMix({[source]:[.82,18000,0]},schedule) : {});
@@ -1073,7 +1122,7 @@ function step(dt) {
     rideDeck(); lift = liftHere(); for (const l of warren.lifts) if (l.update(dt, pl.p) && l === lift) { snd.chime(); hint(l.stop.name, 2); }
     if (ride) intoCarriage();
     if (!race.waiting && !held) move(dt);
-    findDeck(); shafts2(pl.p); if (!basement && !ride && inWarren(pl.p) && warren.lower.shaftAt(pl.p)) openBasement();
+    findDeck(); shafts2(pl.p); seaLock(pl.p); if (!basement && swimming && Math.hypot(pl.p.x - PIPE.x, pl.p.z - PIPE.mouth) < 45) openBasement(); if (!basement && !ride && inWarren(pl.p) && warren.lower.shaftAt(pl.p)) openBasement();
     if (!ride) { const y = below ? B1 : 0; pl.p.y -= y; if (!streaking() && !deck && oldShove(now2002, pl.p, below)) W.push(pl.p, .36, 1.75); pl.p.y += y; }
     if (race.active && !held) race.update(dt);
     camera(dt); if (ride) { outOfCarriage(); ride.club.name = ride.car.name(trainLook()); }
@@ -1108,12 +1157,15 @@ function step(dt) {
     }
   }
   rain.visible = rainV > .02 && !(club && !club.roof) && !(inWarren(cam.position) && city.world.ceil(cam.position.x, cam.position.z, cam.position.y) < 1e8); const lighting = below && mode === 'play' && !ride ? (warren.lower.inside(pl.p) || pl.p.y > -3 ? null : basement.club) : club;
+  // First person looks through a visor: rain on it, blur at speed, a hint of lens.
+  { const eyes = first && mode === 'play' && G.uDetail.value > 0, K = k => 1 - Math.exp(-dt * k), sp = ride ? 0 : pl.v.length(), wet = eyes && rain.visible && !inTunnels() && !ride && !sunk ? rainV : 0; uFin.lens.value = eyes ? 1 : 0; uFin.drops.value += (wet - uFin.drops.value) * K(wet ? 1.2 : .7); if (!eyes || sunk) uFin.drops.value = 0; uFin.rush.value = eyes && !calm ? lerp(uFin.rush.value, clamp((sp - 12) / 45, 0, 1), K(4)) : 0; }
+  tide(dt);
   const crew = mode === 'play' ? hero.parent : inTunnels() ? basement.scene : scene;
   if (conga.active && (mode !== 'play' || ride)) endConga();
   conga.update(dt, pl.p, pl.face, pl.fly, conga.active ? congaBeat() : 0, crew, lighting?.env || null);
   runs.others(dt, t, cam.position, scene, !inTunnels());
   if (tag.active && (mode !== 'play' || below || ride)) race.stop(); tag.draw(dt, t, CLUBS);
-  { const here = mode === 'play' && !below && !ride && !race.active && !fadeFn, open = here && !!document.querySelector('.sheet:not([hidden])'); if (!open) flyer.update(dt, t, W, pl, club, here && pl.fly && !club && !conga.active, here || (mode === 'play' && !!fadeFn)); }
+  { const here = mode === 'play' && !below && !ride && !race.active && !fadeFn, open = here && !!document.querySelector('.sheet:not([hidden])'); if (!open) flyer.update(dt, t, W, pl, club, here && pl.fly && !club && !conga.active && !swimming, here || (mode === 'play' && !!fadeFn)); }
   heroMesh.material = lighting ? (lighting.heroM ||= heroMat(lighting.env, pose)) : matOut;
   if (fadeFn) { fadeT -= 0; uFin.fade.value = Math.max(0, uFin.fade.value - dt * 6); if (uFin.fade.value <= 0) { fadeFn(); fadeFn = null; } } else uFin.fade.value = Math.min(1, uFin.fade.value + dt * 1.8);
   const bt = snd.beat(activeTrack('city')); G.uBeat.value = bt % 4096;
@@ -1140,9 +1192,9 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
 /* ---------- boot ---------- */
 (async () => {
   window.__up = 1; const say = s => { $('load').textContent = s; }; size(); say('Loading lettering'); try { await Promise.race([Promise.all(['Michroma', 'Audiowide', 'Dela Gothic One', '700 20px Saira'].map(f => document.fonts.load(/px/.test(f) ? f : `20px "${f}"`, 'AZaz09')).concat(document.fonts.load('20px "Dela Gothic One"', 'レコードカラオケラーメンゲームクラブ音楽ホテル未来'))), new Promise(r => setTimeout(r, 3500))]); } catch { }
-  say('Raising towers'); await wait(); await wait(); applySky(1); city = buildCity(scene); W = city.world; warren = buildWarren(scene, city); city.world.extra = deckFloor; den = warren.den && buildDen(scene, city, warren.den); listPlaces(); clutter = buildClutter(scene, city, [...shafts, ...STOPS.map(s => [s.px, s.pz]), ...OLD_STOPS.filter(s => !s.under && !s.py).map(s => [s.px, s.pz])], warren.wallMat); streetHatches(scene); for (const r of RUNS) hatchRing(scene, r.pad.x, r.pad.y, r.pad.z, true, 'RACE / ' + r.name.toUpperCase(), r.near); for (const s of STOPS) hatchRing(scene, s.px, .15, s.pz, true, 'TRAIN / ' + s.name.replace(' station', '').toUpperCase(), '#c9f02e'); for (const s of OLD_STOPS) if (!s.under) hatchRing(scene, s.px, s.py || .15, s.pz, true, 'RUST LINE / ' + s.name.replace('The ', '').toUpperCase(), '#ff9a3a'); $('hatchAction').onclick = use; say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose); heroMesh = new THREE.Mesh(bodyGeo(true), matOut); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
+  say('Raising towers'); await wait(); await wait(); applySky(1); city = buildCity(scene); W = city.world; warren = buildWarren(scene, city); G.uTall.value = tallMap(city.world); ocean = buildOcean(city.world, BRIDGES); pipeOutdoors(ocean.scene); buoy(scene); city.world.extra = deckFloor; den = warren.den && buildDen(scene, city, warren.den); listPlaces(); clutter = buildClutter(scene, city, [...shafts, ...STOPS.map(s => [s.px, s.pz]), ...OLD_STOPS.filter(s => !s.under && !s.py).map(s => [s.px, s.pz])], warren.wallMat); streetHatches(scene); for (const r of RUNS) hatchRing(scene, r.pad.x, r.pad.y, r.pad.z, true, 'RACE / ' + r.name.toUpperCase(), r.near); for (const s of STOPS) hatchRing(scene, s.px, .15, s.pz, true, 'TRAIN / ' + s.name.replace(' station', '').toUpperCase(), '#c9f02e'); for (const s of OLD_STOPS) if (!s.under) hatchRing(scene, s.px, s.py || .15, s.pz, true, 'RUST LINE / ' + s.name.replace('The ', '').toUpperCase(), '#ff9a3a'); $('hatchAction').onclick = use; say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose); heroMesh = new THREE.Mesh(bodyGeo(true), matOut); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
   baseMap(); const enter = snds => { if (snds) startSound(); $('title').classList.add('gone'); setTimeout(() => $('title').hidden = true, 800); uFin.fade.value = 0; setMode('play'); canvas.focus(); hint(say3('Stick to move, drag to look, Fly to take off.', 'W A S D to move, mouse to look, F to fly. Switch Day / Night any time. Follow the music to MOTION.', `Left stick to move, right stick to look, ${pad.face(3)} to fly. ${pad.face(4)} opens the menu and controls.`), 8); };
   step(.016); say('Switching on the lights'); await wait(); render(); say(''); $('enter').textContent = 'Enter the city'; $('enter').disabled = false; $('silent').hidden = false; $('enter').onclick = () => enter(true); $('silent').onclick = () => enter(false);
-  window.__city = { get warren() { return warren; }, get den() { return den; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get lift() { return lift; }, get deck() { return deck; }, get timing() { return timing; }, cross, flyer, tag, toggleTag, startTag, runs, RUNS, startRun, conga, toggleConga, warp, liftCall, readDecks, decks, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
+  window.__city = { get warren() { return warren; }, get den() { return den; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get lift() { return lift; }, get deck() { return deck; }, get timing() { return timing; }, cross, ocean, get sunk() { return sunk; }, get swimming() { return swimming; }, uFin, flyer, tag, toggleTag, startTag, runs, RUNS, startRun, conga, toggleConga, warp, liftCall, readDecks, decks, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
   requestAnimationFrame(loop);
 })().catch(e => { console.error(e); $('load').textContent = 'Something failed while building the city: ' + e.message; });

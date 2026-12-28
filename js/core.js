@@ -12,12 +12,14 @@ export const WARREN = { x: -294, z: 210, r: 70 }; // the walled city on the sout
 export const LM_SIZE = 800; // metres covered by the street light map
 export const UNDER = { x: -366, z: 126, size: 160, deck: 6, top: .15 }; // light map of the streets under the Warren: one tile for each of four decks
 
+export const TALL = { size: 860, high: 200 }; // height map of the city for reflections
 const U = v => ({ value: v });
 export const G = {
   uDetail: U(0), uTime: U(0), uWorld: U(0), uSkyTop: U(col('#04122e')), uSkyMid: U(col('#0d4a78')), uSkyHor: U(col('#5fb4c4')),
   uSunDir: U(v3(-.5, .12, -.85).normalize()), uSunCol: U(col('#ff9a4a')), uAmbSky: U(col('#456')), uAmbGnd: U(col('#234')),
   uKey: U(col('#000')), uNight: U(0), uLamp: U(1), uWin: U(.4), uFog: U(.0023), uStars: U(1), uCloud: U(.5), uWet: U(1),
   uLM: U(null), uUnder: U(null), uHoles: U(Array.from({ length: 6 }, () => new THREE.Vector4(1e6, 1e6, 1e6, 1e6))), uRefl: U(null), uReflMat: U(new THREE.Matrix4()), uBeat: U(0), uCrowd: U(0), uPulse: U(0),
+  uTall: U(null), uEnvA: U(null), uEnvB: U(null), uEnvPA: U(v3()), uEnvPB: U(v3()), uEnvMix: U(1), uEnvOn: U(0),
 };
 
 export const COMMON = /* glsl */`
@@ -107,6 +109,22 @@ vec3 underLight(vec3 p,vec3 n){ // four decks below the Warren, blended where th
   return vec3(.075,.085,.078)+(1.-exp(-l*2.5))*1.15*(.8+.2*n.y);
 }
 #endif
+#ifndef INTERIOR
+uniform samplerCube uEnvA,uEnvB; uniform vec3 uEnvPA,uEnvPB; uniform float uEnvMix,uEnvOn; uniform sampler2D uTall;
+float tall(vec2 p){return texture2D(uTall,p/${TALL.size.toFixed(1)}+.5).r*${TALL.high.toFixed(1)};}
+// The surroundings as seen towards a point in the world.
+vec3 envAt(vec3 q,float lod){return mix(textureLod(uEnvA,q-uEnvPA,lod).rgb,textureLod(uEnvB,q-uEnvPB,lod).rgb,uEnvMix);}
+float openSky; // 1 when the last reflected ray got away
+vec3 cityRefl(vec3 p,vec3 r,float lod){
+  float far=r.y<-.002?min(400.,p.y/-r.y):400.,t=2.2,last=0.;openSky=step(399.,far);
+  for(int i=0;i<16;i++){
+    if(t>far)break; vec3 q=p+r*t; if(q.y>${TALL.high.toFixed(1)})break;
+    if(q.y<tall(q.xz)){for(int k=0;k<3;k++){float m=(t+last)*.5;vec3 w=p+r*m;if(w.y<tall(w.xz))t=m;else last=m;} far=t;openSky=0.;break;}
+    last=t;t*=1.36;
+  }
+  return envAt(p+r*far,lod);
+}
+#endif
 #if defined(MAP)||defined(FACADE)||defined(FLATS)
 uniform sampler2D map;
 #endif
@@ -186,6 +204,17 @@ void main(){
   }
   float fr=.22+.6*pow(1.-max(dot(N,V),0.),3.);
   vec3 gl=skyCol(reflect(-V,N))*fr*mix(1.,.56,uNight)+t.rgb*L*.35;
+  if(uEnvOn>.5&&dist<420.&&m>.01){ // real reflections. No pane hangs quite straight, so each one bends the picture a little
+    float near=1.-smoothstep(.3,1.2,fw);
+    vec3 side=vec3(N.z,0.,-N.x);vec2 bow=(vec2(h,h2)-.5)*.034+(f-.5)*.02*(hash(cell+5.)-.3);
+    vec3 r=reflect(-V,normalize(N+(side*bow.x+vec3(0.,1.,0.)*bow.y)*near));
+    float g=mix(.46,.22,uNight)+mix(.5,.74,uNight)*pow(1.-max(dot(N,V),0.),3.2); // coated office glass
+    vec3 env=cityRefl(vW+N*1.4,r,.4+1.6*(1.-near));
+    float s=max(dot(r,uSunDir),0.);env+=uSunCol*openSky*(pow(s,700.)*20.+pow(s,40.)*1.5); // the sun flares in the glass
+    vec3 real=env*g*mix(vec3(1.02,1.1,1.16),vec3(1.5,1.6,1.7),uNight)+t.rgb*L*.12;
+    gl=mix(real,gl,smoothstep(300.,420.,dist));
+    room*=1.-.55*g*(1.-uNight*.4);
+  }
   vec3 c=mix(base*t.rgb*L,gl+room*on,m);
   if(uDetail>0.){
     // Up close the glass sits back in the wall: a shadow under each head, a bright sill, slab lines and rain streaks.
@@ -210,7 +239,11 @@ void main(){
   vec3 c=base*t.rgb*L;
   c=mix(c,t.rgb*L*.32+t.rgb*room*vG*flick*1.45*mix(clamp(uLamp+.25,0.,1.),1.,max(kin,under)),t.a);
  #elif defined(CHROME)
-  vec3 c=chromeCol(reflect(-V,N))*base+L*base*.12+glow*base;
+  vec3 cr=chromeCol(reflect(-V,N));
+  #ifndef INTERIOR
+  if(uEnvOn>.5)cr=mix(cr*.35,envAt(vW+reflect(-V,N)*30.,0.)*1.15,.85);
+  #endif
+  vec3 c=cr*base+L*base*.12+glow*base;
   #ifdef INTERIOR
   c=mix(c*uCA*2.,c*(L*.6),.6)+pow(max(dot(reflect(-V,N),normalize(uPL[0]-vW)),0.),12.)*uPC[0]*.5;
   #endif
@@ -265,7 +298,15 @@ void main(){
       c*=1.+grit*.26*(1.-smoothstep(2.,13.,dist));
     }
   }
-  for(int i=0;i<5;i++)rf+=texture2D(uRefl,r+vec2(j,(float(i)-2.)*sp+j)).rgb; c=mix(c,rf*.2*(.75+base*.6),fr);
+  if(uDetail>0.&&kind<2.5){ // rough wet ground pulls every light into a long streak, broken up by the grain
+    float grain=vnoise(g*31.)*.6+vnoise(g*74.)*.4,fine=1.-smoothstep(5.,30.,dist),dither=hash(gl_FragCoord.xy+fract(uTime)*7.)-.5;
+    float rough=mix(1.,.16,pud),reach=.075*rough*mix(1.,.45,smoothstep(20.,140.,dist));
+    r+=vec2(grain-.5,(grain-.5)*1.6)*.011*rough*fine; vec3 sum=vec3(0.);float w=0.;
+    for(int i=0;i<9;i++){float a=(float(i)-4.+dither)/4.,k=exp(-a*a*1.6);vec3 q=texture2D(uRefl,r+vec2(a*(fract(float(i)*.618)-.5)*.02*rough,a*abs(a)*reach)).rgb;sum+=q*(1.+max(max(q.r,q.g),q.b)*.6)*k;w+=k;}
+    rf=sum/w; c*=1.-.3*min(uWet,1.)*(kind<.5?1.:.5); c=mix(c,rf*(.9+base*.4),fr*(.82+.36*(grain-.5)*fine));
+    vec3 h=normalize(V+uSunDir);c+=uSunCol*pow(max(dot(normalize(vec3((grain-.5)*.16*rough*fine,1.,(vnoise(g*31.+9.)-.5)*.16*rough*fine)),h),0.),mix(90.,700.,pud))*min(uWet,1.)*2.2*step(.02,uSunDir.y);
+  } else {
+  for(int i=0;i<5;i++)rf+=texture2D(uRefl,r+vec2(j,(float(i)-2.)*sp+j)).rgb; c=mix(c,rf*.2*(.75+base*.6),fr); }
   #ifndef INTERIOR
   if(uDetail>0. && dist<55.){ // cars only shade the street, never a club floor
     for(int i=0;i<6;i++){
@@ -321,7 +362,14 @@ void main(){
    #endif
   #endif
   #ifdef GLOSS
-   c+=chromeCol(reflect(-V,N))*(.1+.55*rim)*(1.-clamp(glow,0.,1.));
+   vec3 shine=chromeCol(reflect(-V,N))*(.1+.55*rim);
+   #if !defined(INTERIOR)&&!defined(AVATAR)
+   if(uEnvOn>.5&&dist<160.){ // lacquer: a clear mirror over the paint, strongest at a glance
+     vec3 r=reflect(-V,N);float s=max(dot(r,uSunDir),0.);
+     shine=mix((envAt(vW+r*24.,.6)+uSunCol*(pow(s,500.)*9.+pow(s,40.)*.5))*(.09+.8*pow(1.-max(dot(N,V),0.),4.)+.12*max(N.y,0.)),shine,smoothstep(110.,160.,dist));
+   }
+   #endif
+   c+=shine*(1.-clamp(glow,0.,1.));
   #endif
  #endif
  #ifdef ALPHA

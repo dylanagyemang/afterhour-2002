@@ -6,6 +6,7 @@ import { buildOldLine } from './oldline.js';
 import { SPAN, Trails, blurred, streak } from './trails.js';
 import { buildHorizon } from './horizon.js';
 import { buildTrain } from './train.js';
+import { openSea, seaFloor } from './ocean.js';
 
 export const P = 84, EDGE = 304; // block pitch, island half-size
 export const EDGE_X = EDGE + P;
@@ -49,7 +50,8 @@ export class World { // colliders in a coarse grid
   cyl(x, z, r, y0, y1) { this.put({ x, z, r, y0, y1 }, x - r - 1, x + r + 1, z - r - 1, z + r + 1); }
   near(x, z) { return this.g.get(Math.floor(x / 16) * 4096 + Math.floor(z / 16)) || []; }
   // The Warren carries on below the street: y tells the levels apart, and holes are the ways down.
-  base(x, z, y = 9) { if (Math.abs(x - WARREN.x) < 74 && Math.abs(z - WARREN.z) < 74) return y < -.2 || (y < 9 && this.holes.some(h => x > h[0] && z > h[1] && x < h[2] && z < h[3])) ? -23.85 : .15; const a = Math.abs(x), b = Math.abs(z); if (a < EDGE_X && b < EDGE) { if (a > EDGE_X - 10 || b > 294) return .15; const q = Math.abs(((x + P * 3.5) % P + P) % P - P / 2), w = Math.abs(((z + P * 3.5) % P + P) % P - P / 2); return q < 32 && w < 32 ? .15 : 0; } if (x > PIER.x0 && x < PIER.x1 && z > 290 && z < PIER.z1) return .15; return -1.25; }
+  // Off the island it is the waves above -0.9 m and the seabed below that.
+  base(x, z, y = 9) { if (y < -.9 && openSea(x, z)) return seaFloor(x, z); if (Math.abs(x - WARREN.x) < 74 && Math.abs(z - WARREN.z) < 74) return y < -.2 || (y < 9 && this.holes.some(h => x > h[0] && z > h[1] && x < h[2] && z < h[3])) ? -23.85 : .15; const a = Math.abs(x), b = Math.abs(z); if (a < EDGE_X && b < EDGE) { if (a > EDGE_X - 10 || b > 294) return .15; const q = Math.abs(((x + P * 3.5) % P + P) % P - P / 2), w = Math.abs(((z + P * 3.5) % P + P) % P - P / 2); return q < 32 && w < 32 ? .15 : 0; } if (x > PIER.x0 && x < PIER.x1 && z > 290 && z < PIER.z1) return .15; return -1.25; }
   floor(x, z, y, r = 0) { let f = this.base(x, z, y); for (const c of this.near(x, z)) if (c.y1 <= y + .5 && c.y1 > f && this.over(c, x, z, r)) f = c.y1; return this.extra ? Math.max(f, this.extra(x, z, y)) : f; } // extra: floors that move, like the roof of a train
   ceil(x, z, y) { let f = 1e9; for (const c of this.near(x, z)) if (c.y0 >= y && c.y0 < f && this.over(c, x, z, 0)) f = c.y0; return f; }
   over(c, x, z, r) { return c.r ? Math.hypot(x - c.x, z - c.z) < c.r + r : Math.abs(x - c.x) < c.hx + r && Math.abs(z - c.z) < c.hz + r; }

@@ -161,6 +161,14 @@ Float in one spot above the city for 15 to 30 seconds and someone with a jetpack
 
 Press **E** to say yes and follow their trail of light. They wait if you fall behind and show as a dot on the small map. At a club they go in and dance. At a race pad the race starts, and they fly in it. Tag starts on the spot. Ignore them or fly off and they leave you alone for a while.
 
+## Under the sea
+
+Dive into the water anywhere around the island: fly down through the waves, or walk off the quay and hold **C**. **W** swims where you look, **Space** rises, **C** sinks and **Shift** goes faster. The place name shows how deep you are and how far it is to the bottom. Sound goes dull until you come up.
+
+Glowing jellyfish drift everywhere and brighten when you come close. Three dolphins made of light keep you company, two rays glide lower down, and shoals of fish part around you. Kelp, wrecks and a lost Rust Line carriage lie on the seabed. The light follows the time of day.
+
+**The outfall:** an old sewage pipe in the north wall leads back underground. Look for the lime buoy off the north quay, or the lime mark on the map, or follow the row of lime lamps along the foot of the wall. Swim through the sheet of water inside and you are in B1, with no loading. It works the other way too: in B1, the **SEA LOCK** is at the north end of the second tunnel east of SUMP.
+
 ## Conga line
 
 Dance in any club, then press **K** or the **Conga line** button. Eight dancers with jetpacks line up behind you and follow wherever you walk or fly, out of the door too. Press **K** again to end it. On a controller, use up on the D-pad.
@@ -199,6 +207,8 @@ If the browser holds the music back after you enter with a controller, click or 
 The music starts after you enter with sound. Day/night changes preserve your location and flight state. Adjust picture mode for slower devices.
 
 ## Picture quality
+
+On **High** and **Ultra**, glass towers, cars and chrome reflect the city around them, wet streets mirror the lights, and first person (**V**) looks through a visor: rain runs down it, the edges blur at speed and water streams off when you leave the sea. **Softer light shows** turns the speed blur off. The other settings leave these out to run faster.
 
 Press **G** or select **Picture** to cycle through five presets. The browser saves your choice.
 

@@ -236,14 +236,14 @@ export class Sound {
     const c = this.c = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' }); c.resume();
     for (const type of ['pointerup', 'keydown']) addEventListener(type, () => this.unblock(), true);
     this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : this.vol; const cmp = c.createDynamicsCompressor(); cmp.threshold.value = -12; cmp.ratio.value = 4; cmp.attack.value = .004; cmp.release.value = .16;
-    this.an = c.createAnalyser(); this.an.fftSize = 128; this.an.smoothingTimeConstant = .72; const clip = c.createWaveShaper(), cu = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 1.1; cu[i] = Math.abs(x) < .7 ? x : Math.sign(x) * (.7 + .27 * Math.tanh((Math.abs(x) - .7) / .27)); } clip.curve = cu; const trim = c.createGain(); trim.gain.value = .72; this.master.connect(cmp); cmp.connect(trim); trim.connect(clip); clip.connect(this.an); this.an.connect(c.destination);
+    this.an = c.createAnalyser(); this.an.fftSize = 128; this.an.smoothingTimeConstant = .72; const clip = c.createWaveShaper(), cu = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 1.1; cu[i] = Math.abs(x) < .7 ? x : Math.sign(x) * (.7 + .27 * Math.tanh((Math.abs(x) - .7) / .27)); } clip.curve = cu; const trim = c.createGain(); trim.gain.value = .72; this.deepF = c.createBiquadFilter(); this.deepF.type = 'lowpass'; this.deepF.frequency.value = 20000; this.deepF.Q.value = .4; this.master.connect(this.deepF); this.deepF.connect(cmp); cmp.connect(trim); trim.connect(clip); clip.connect(this.an); this.an.connect(c.destination);
     // sea and wind under everything
     const n = c.createBuffer(1, c.sampleRate * 4, c.sampleRate), d = n.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l += (Math.random() * 2 - 1 - l) * .04; d[i] = l * 3 * Math.min(1, i / 9000, (d.length - i) / 9000); }
     const s = c.createBufferSource(); s.buffer = n; s.loop = true; this.windF = c.createBiquadFilter(); this.windF.type = 'lowpass'; this.windF.frequency.value = 400; this.windG = c.createGain(); this.windG.gain.value = .03; s.connect(this.windF); this.windF.connect(this.windG); this.windG.connect(this.master); s.start();
     // B1 metro: rumble, wheels over the joints and brakes, silent until rail() turns them up
     const noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     const src = c.createBufferSource(), node = (type, f, q) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }, gain = v => { const g = c.createGain(); g.gain.value = v; return g; };
-    src.buffer = noise; src.loop = true;
+    src.buffer = noise; src.loop = true; this.hiss = noise;
     const R = this.metro = { out: gain(0), far: node('lowpass', 300, .5), pan: c.createStereoPanner(), roar: gain(0), clack: gain(0), brake: gain(0), beat: c.createOscillator(), swing: gain(0) };
     const low = node('lowpass', 130, 1), mid = node('bandpass', 520, 1.4), high = node('bandpass', 2700, 14);
     R.beat.type = 'sawtooth'; R.beat.frequency.value = 2; R.beat.connect(R.swing); R.swing.connect(R.clack.gain);
@@ -315,6 +315,9 @@ export class Sound {
   }
   addDisc(buf, name) { const c = this.c; if (this.live.disc) this.live.disc.src.stop(); const out = c.createGain(), lp = c.createBiquadFilter(), pan = c.createStereoPanner(), s = c.createBufferSource(); lp.type = 'lowpass'; out.gain.value = 0; s.buffer = buf; s.loop = true; s.connect(out); out.connect(lp); lp.connect(pan); pan.connect(this.master); s.start(); TRACKS.disc = { title: name, genre: 'Your disc', bpm: 130, form: [] }; this.live.disc = { out, lp, pan, g: {}, t0: c.currentTime, src: s, sec: 0 }; }
   beat(id) { const T = TRACKS[id], L = this.live[id]; if (L?.media) return L.media.currentTime * T.bpm / 60; return L ? Math.max(0, this.c.currentTime - L.t0) * T.bpm / 60 : performance.now() / 1000 * T.bpm / 60; }
+  // Under water everything above a low hum is lost. The plunge itself is a short burst of noise.
+  deep(on) { if (this.c && on !== this.isDeep) { this.isDeep = on; this.deepF.frequency.setTargetAtTime(on ? 520 : 20000, this.c.currentTime, on ? .12 : .2); } }
+  splash(loud = .3) { const c = this.c; if (!c) return; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), now = c.currentTime; s.buffer = this.hiss; s.loop = true; f.type = 'bandpass'; f.Q.value = .6; f.frequency.setValueAtTime(1900, now); f.frequency.exponentialRampToValueAtTime(240, now + .7); g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(loud, now + .02); g.gain.exponentialRampToValueAtTime(.001, now + .9); s.connect(f); f.connect(g); g.connect(this.master); s.start(); s.stop(now + 1); }
   section(id) { const {form,sectionBeats=32} = TRACKS[id]; return form[Math.floor(this.beat(id) / sectionBeats) % form.length] || 'dbml'; }
   // level 0 to 1 by distance, speed 0 to 1, pan -1 to 1
   rail(level, speed = 0, braking = false, pan = 0) {

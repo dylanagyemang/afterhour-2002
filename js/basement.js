@@ -6,6 +6,7 @@ import { HINGE, runnerBody, runnerCanopy, runnerPad } from './runner.js';
 import { SPAN, Trails, blurred, streak } from './trails.js';
 import { OLD, oldTrails, oldCarriage, oldShell, oldSkin, placeOld } from './oldline.js';
 import { DOORS, HALL } from './lower.js';
+import { PIPE, pipeIndoors } from './ocean.js';
 import { METRO, PARTY, SPACING, metro, railLanes, shell } from './train.js';
 
 export const B1 = -24;
@@ -236,7 +237,9 @@ export function buildBasement(lower) {
   }
   for(const s of [-1,1]){
     if(s>0){wall(300,0,2,430);continue;}
-    wall(0,-216,598,2);
+    // The north wall, with a round opening for the old outfall.
+    for(const [a,b] of [[-299,PIPE.x-4.4],[PIPE.x+4.4,299]]) wall((a+b)/2,-216,b-a,2);
+    block(PIPE.x,7.9,-216,8.8,1.1,2,'#132d42');world.box(PIPE.x,-216,8.8,2,Y+7.6,Y+10);
   }
   for(const s of [-1,1]) for(const d of [-1,1]) wall(27*s,27*d,20,20);
   // Walls with doorways, 6 metres high.
@@ -323,6 +326,7 @@ export function buildBasement(lower) {
     matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));
     root.add(mesh);
   }
+  pipeIndoors(scene,world); map.fillStyle='#35788b'; map.fillRect(PIPE.x-4,PIPE.lock,8,PIPE.inner-PIPE.lock+2); map.fillStyle='#5ff2ff'; map.fillRect(PIPE.x-5,PIPE.lock-3,10,5);
   const beat=lit.beat, clock=lit.time;
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(610,440).rotateX(-Math.PI/2),
     new THREE.ShaderMaterial({
