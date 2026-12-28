@@ -2,14 +2,7 @@
 
 This is a complete static Three.js project. All application code, procedural city textures, Three.js, and four original instrumental music loops are included. No server, npm installation, API key, CDN, or build step is needed.
 
-## Publish with GitHub Pages
-1. Create a GitHub repository named `afterhour-2002`.
-2. Upload the contents of this ZIP (not the ZIP itself) to the repository's root. Keep the `assets` and `audio` folders intact.
-3. Commit the changes to `main`.
-4. In repository Settings → Pages, under Build and deployment set Source to Deploy from a branch.
-5. Select the main branch and /(root), then Save. GitHub displays the resulting URL after deployment.
-
-The URL will typically look like https://YOUR-USERNAME.github.io/afterhour-2002/.
+Hosted at https://dylanagyemang.github.io/afterhour-2002/
 
 ## Run locally
 Inside the extracted folder:
