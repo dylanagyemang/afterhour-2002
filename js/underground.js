@@ -1,16 +1,41 @@
 import * as THREE from 'three';
 
+// The tunnel is built straight and bent in the vertex shader. track() gives the sideways and vertical
+// offset at s metres. The camera rides the tangent, so steering stays relative to the tunnel.
+// Keep the GLSL and JS versions identical.
+const BEND = {
+  amount:{value:1}, here:{value:0}, base:{value:new THREE.Vector4()}, flip:{value:1}
+};
+const BEND_GLSL = `uniform float amount,here,flip; uniform vec4 base;
+  vec2 track(float s){
+    return smoothstep(30.,130.,s)*amount*vec2(9.*sin(s*.027)+3.2*sin(s*.058+.8),2.2*sin(s*.041+1.7));
+  }
+  vec3 bend(vec3 w){
+    vec2 o=track(-w.z)-base.xy-base.zw*(-w.z-here);
+    return w+vec3(o.x,o.y*flip,0.);
+  }
+`;
+const bendUniforms = { amount:BEND.amount, here:BEND.here, base:BEND.base, flip:BEND.flip };
+function track(s) {
+  const k = THREE.MathUtils.smoothstep(s,30,130)*BEND.amount.value;
+  return [k*(9*Math.sin(s*.027)+3.2*Math.sin(s*.058+.8)), k*2.2*Math.sin(s*.041+1.7)];
+}
+function slope(s) {
+  const a = track(s-.5), b = track(s+.5);
+  return [b[0]-a[0], b[1]-a[1]];
+}
+
 // Strip lights, damp panel seams and highlights on the curved pipe runs.
 function lining(color) {
   const tint = new THREE.Color(color);
   return new THREE.ShaderMaterial({
-    uniforms:{tint:{value:tint}, lamp:{value:Math.max(tint.r,tint.g,tint.b)>.85}},
-    vertexShader:`varying vec3 p,n;
+    uniforms:{...bendUniforms, tint:{value:tint}, lamp:{value:Math.max(tint.r,tint.g,tint.b)>.85}},
+    vertexShader:BEND_GLSL+`varying vec3 p,n;
       void main(){
         vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);
         p=w.xyz;
         n=normalize(mat3(modelMatrix*instanceMatrix)*normal);
-        gl_Position=projectionMatrix*viewMatrix*w;
+        gl_Position=projectionMatrix*viewMatrix*vec4(bend(p),1.);
       }`,
     fragmentShader:`uniform vec3 tint; uniform bool lamp;
       varying vec3 p,n;
@@ -50,7 +75,11 @@ export function createChannel(store) {
   scene.add(structure);
   const batches = new Map(), dummy = new THREE.Object3D();
   const cube = new THREE.BoxGeometry(), pipe = new THREE.CylinderGeometry(1,1,1,20);
+  // Long pieces need extra segments to follow the bends.
+  const longCube = new THREE.BoxGeometry(1,1,1,1,1,8), longPipe = new THREE.CylinderGeometry(1,1,1,20,8);
   function part(geometry, color, x,y,z, w,h,d, rz=0, rx=0) {
+    if (geometry === cube && d > 4) geometry = longCube;
+    if (geometry === pipe && h > 4) geometry = longPipe;
     const key = geometry.id + color;
     if (!batches.has(key)) batches.set(key, {geometry,color,matrices:[]});
     dummy.position.set(x,y,z);
@@ -104,12 +133,12 @@ export function createChannel(store) {
     structure.add(mesh);
   }
   const clock={value:0};
-  const water=new THREE.Mesh(new THREE.PlaneGeometry(14,200).rotateX(-Math.PI/2),
+  const water=new THREE.Mesh(new THREE.PlaneGeometry(14,200,1,100).rotateX(-Math.PI/2),
     new THREE.ShaderMaterial({
-      uniforms:{clock, reflection:{value:reflection.texture}},
-      vertexShader:`varying vec4 clip; varying vec3 world;
+      uniforms:{...bendUniforms, clock, reflection:{value:reflection.texture}},
+      vertexShader:BEND_GLSL+`varying vec4 clip; varying vec3 world;
         void main(){world=(modelMatrix*vec4(position,1.)).xyz;
-        clip=projectionMatrix*viewMatrix*vec4(world,1.);gl_Position=clip;}`,
+        clip=projectionMatrix*viewMatrix*vec4(bend(world),1.);gl_Position=clip;}`,
       fragmentShader:`uniform float clock; uniform sampler2D reflection;
         varying vec4 clip; varying vec3 world;
         void main(){
@@ -139,24 +168,54 @@ export function createChannel(store) {
     return gate;
   });
   const hud=document.getElementById('channelScore');
-  let index, score, distance, x, velocity, feedback;
+  let index, score, distance, x, velocity, feedback, roll=0;
+  // Line the camera up with the tunnel at the current distance.
+  function follow(dt,calm){
+    BEND.amount.value=calm?.5:1;
+    BEND.here.value=distance;
+    const [bx,by]=track(distance), [sx,sy]=slope(distance);
+    BEND.base.value.set(bx,by,sx,sy);
+    roll+=((calm?0:-turn()*11)-roll)*(1-Math.exp(-4*dt));
+    structure.position.z=-Math.floor(distance/16)*16;
+    water.position.z=-distance-65;
+    camera.position.set(x,2.25,-distance);
+    mirror.position.set(x,-2.25,-distance);
+    camera.rotation.z=roll;
+    mirror.rotation.z=-roll;
+  }
+  // Sideways curvature: positive turns right.
+  const turn=()=>slope(distance+4)[0]/8-slope(distance-4)[0]/8;
+  function placeGate(gate,lane,flip){
+    const s=-gate.position.z, {x:bx,y:by,z:sx,w:sy}=BEND.base.value, [tx,ty]=track(s), d=s-distance;
+    gate.position.x=lane+tx-bx-sx*d;
+    gate.position.y=2.25+(ty-by-sy*d)*flip;
+    gate.rotation.y=-Math.atan(slope(s)[0]-sx);
+  }
   function reset(){
-    index=score=distance=x=velocity=0;
+    index=score=distance=x=velocity=roll=0;
     feedback='';
     gates.forEach((g,i)=>g.visible=i===0);
     hud.textContent='CHANNEL 02';
   }
-  function update(dt, steer, boost, brake){
+  // Hands-free ride for the drift camera: no rings, no score, no end.
+  function cruise(dt,calm){
+    index=gates.length;
+    gates.forEach(g=>g.visible=false);
+    clock.value+=dt;
+    distance+=dt*13;
+    x=1.6*Math.sin(distance*.021);
+    follow(dt,calm);
+  }
+  function update(dt, steer, boost, brake, calm){
     if(index===gates.length) return;
     clock.value+=dt;
     velocity+=(steer*10-velocity)*(1-Math.exp(-12*dt));
-    x=THREE.MathUtils.clamp(x+velocity*dt,-3.85,3.85);
-    distance+=dt*(brake?7:boost?42:23);
-    structure.position.z=-Math.floor(distance/16)*16;
-    water.position.z=-distance-65;
+    const speed=brake?7:boost?42:23;
+    // Bends push you to the outside, harder at speed.
+    x=THREE.MathUtils.clamp(x+(velocity-turn()*speed*8)*dt,-3.85,3.85);
+    distance+=dt*speed;
+    follow(dt,calm);
     gates[index].rotation.z=clock.value*.6;
-    camera.position.set(x,2.25,-distance);
-    mirror.position.set(x,-2.25,-distance);
     if(distance>=-gates[index].position.z){
       gates[index].visible=false;
       const hit=Math.abs(x-lanes[index])<1.3;
@@ -182,14 +241,20 @@ export function createChannel(store) {
     }
     const scale=Math.min(.66,1024/Math.max(target.width,target.height));
     reflection.setSize(Math.max(1,Math.round(target.width*scale)),Math.max(1,Math.round(target.height*scale)));
+    const gate=gates[index];
+    // Dips are mirrored in the reflection pass so the water stays level with the walls.
+    BEND.flip.value=-1;
+    if(gate) placeGate(gate,lanes[index],-1);
     water.visible=false;
     rd.setRenderTarget(reflection);
     rd.clear();
     rd.render(scene,mirror);
     water.visible=true;
+    BEND.flip.value=1;
+    if(gate) placeGate(gate,lanes[index],1);
     rd.setRenderTarget(target);
     rd.clear();
     rd.render(scene,camera);
   }
-  return {reset,update,draw};
+  return {reset,update,cruise,draw,position:()=>x};
 }

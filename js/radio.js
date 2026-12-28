@@ -1,18 +1,32 @@
-// Day and night rotations stay within each venue genre.
+// Day and night rotations stay within each venue genre, apart from guests in WERK 9 and SUMP.
 export const sets = {
-  city:   [['never','falling','ether','city','sunset','celestia','jargon'], ['tides','nightcity','midnight','sunset']],
-  wheel:  [['ether','celestia'], ['ether','celestia']],
+  city:   [['never','falling','ether','city','neon','sunset','celestia','jargon'], ['tides','nightcity','midnight','sunset']],
+  wheel:  [['ether','celestia','neon'], ['ether','celestia','neon']],
   ukg:    [['ukg','nightukg'], ['nightukg','ukg']],
   dnb:    [['jargon','dnb','activez'], ['nightdnb','activez','midnight']],
   trance: [['lift','trance','nighttrance'], ['lift','nighttrance','trance']],
-  techno: [['techno'], ['techno']],
-  house:  [['pool','house'], ['pool','house']],
-  chill:  [['chill'], ['chill']],
-  sump:   [['tides','orbit','quiet','gravity','activez','circuit','dnb'], ['quiet','gravity','tides','orbit','midnight','jargon','nightdnb']],
+  techno: [['techno','ai'], ['techno','ai']],
+  house:  [['pool','emptyroom','house','deepmidnight'], ['pool','deepmidnight','house','emptyroom']],
+  chill:  [['chill','stride','synth421'], ['chill','synth421','stride']],
+  sump:   [['tides','orbit','quiet','gravity','fragments','ai','activez','circuit','dnb'], ['quiet','gravity','tides','orbit','fragments','ai','midnight','jargon','nightdnb']],
   race:   [['circuit','dnb','activez'], ['jargon','circuit','nightdnb']]
 };
 
-const slot = 96, fade = 4;
+// Stations the player can pick outdoors. Every song belongs to exactly one, so skipping never changes genre.
+export const stations = {
+  liquid:    { name:'Liquid DnB',   list:['never','falling','liquid'] },
+  jungle:    { name:'Jungle / DnB', list:['jargon','sunset','midnight','activez','circuit','city','dnb','nightdnb'] },
+  synthwave: { name:'Synthwave',    list:['ether','celestia','neon'] },
+  techno:    { name:'Techno',       list:['tides','orbit','quiet','gravity','fragments','techno'] },
+  house:     { name:'House',        list:['pool','emptyroom','deepmidnight','ai','house'] },
+  trance:    { name:'Trance',       list:['lift','trance','nighttrance'] },
+  garage:    { name:'UK garage',    list:['ukg','nightukg'] },
+  chill:     { name:'Chill-out',    list:['chill','stride','synth421','nightcity'] }
+};
+export const stationOf = track => Object.keys(stations).find(id => stations[id].list.includes(track));
+
+export const slot = 96;
+const fade = 4;
 export function rotation(id, night, elapsed, live) {
   if (!sets[id]) return { current:id, next:id, blend:0 };
   const list = sets[id][Number(night)];

@@ -16,23 +16,43 @@
 
 [Pool](audio/kv-pool.mp3) by [KV](https://www.youtube.com/c/KVmusicprod) · Royalty Free Music by [free-stock-music.com](https://www.free-stock-music.com/kv-pool.html) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The original MP3 opens both PARALLELOGRAM lineups at 129 BPM. The game adjusts volume, filters and crossfades during playback.
 
+## Installed deep house
+
+[Empty Room](audio/empty-room.mp3) and [Midnight](audio/midnight.mp3) by Gwamm Music play in both PARALLELOGRAM lineups at an estimated 120 and 124 BPM. The original MP3s are unchanged. See [Gwamm Music terms](#gwamm-music-terms).
+
+## Installed chill-out
+
+Both tracks are [CC0](https://creativecommons.org/publicdomain/zero/1.0/) and play in both SOFT RESET lineups. Both files were renamed.
+
+- [Slow Stride](audio/slow-stride.ogg) by isaiah658, from [OpenGameArt](https://opengameart.org/content/slow-stride). A seamless loop at an estimated 110 BPM. The audio is unchanged.
+- [Synthwave 421k](audio/synthwave-421k.mp3) by The Cynic Project / cynicmusic.com / pixelsphere.org, from [OpenGameArt](https://opengameart.org/content/calm-relax-1-synthwave-421k). It has no clear beat, so its listed 60 BPM only paces the lights. Re-encoded from the original MP3 to 128 kbps to reduce the download size.
+
 ## Installed trance
 
 [The Lift](audio/the-lift.mp3) by [Kevin MacLeod (incompetech.com)](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500066) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The original MP3 opens both ORBITAL lineups at 133 BPM. The game adjusts volume, filters and crossfades during playback.
 
 ## Daytime city radio and Ferris wheel
 
-[Ether Trails](audio/ether-trails.mp3) and [Celestia](audio/celestia.mp3) by Gwamm Music appear on daytime radio and alternate throughout the Ferris wheel ride, day or night. The original MP3s are unchanged. See [Gwamm Music terms](#gwamm-music-terms).
+[Ether Trails](audio/ether-trails.mp3), [Celestia](audio/celestia.mp3) and [Neon Solitude](audio/neon-solitude.mp3) by Gwamm Music appear on daytime radio and rotate throughout the Ferris wheel ride, day or night. The original MP3s are unchanged. See [Gwamm Music terms](#gwamm-music-terms).
 
 [Never Let Go](audio/never-let-go.mp3) and [Falling Deeper](audio/falling-deeper.mp3) by Gwamm Music open the daytime city rotation. The supplied MP3s are unchanged. See [Gwamm Music terms](#gwamm-music-terms).
 
 ## Underground melodic techno
 
-Gwamm Music supplied via local MP3 files. All four tracks play in the SUMP rotation and are selectable for Channel 02. Estimated tempos are 123 BPM for Fading Orbit and Shape of Gravity and 125 BPM for the other two tracks. The files are unchanged. See [Gwamm Music terms](#gwamm-music-terms).
+Gwamm Music supplied via local MP3 files. All five Gwamm Music tracks play in the SUMP rotation and are selectable for Channel 02. Estimated tempos are 123 BPM for Fading Orbit, Shape of Gravity and Fragments of Light and 125 BPM for the other two tracks. The files are unchanged. See [Gwamm Music terms](#gwamm-music-terms).
 
 - [Tides of Existence](audio/tides-of-existence.mp3) also opens nighttime city radio.
-- [Fading Orbit](audio/fading-orbit.mp3) and [Shape of Gravity](audio/shape-of-gravity.mp3) play in both basement lineups.
+- [Fading Orbit](audio/fading-orbit.mp3), [Shape of Gravity](audio/shape-of-gravity.mp3) and [Fragments of Light](audio/fragments-of-light.mp3) play in both basement lineups.
 - [Quiet Singularity](audio/quiet-singularity.mp3) opens the nighttime basement set.
+
+## WERK 9 and underground future house
+
+[AI](audio/diomi-gocat-ai.mp3) by Diomi ft. Gocat plays in both WERK 9 and SUMP lineups and is selectable for Channel 02 at an estimated 127 BPM. The user-supplied MP3 is unchanged. Terms as supplied to this project in December 2026:
+
+- Free to use with credit, as background music in videos, livestreams, vlogs, podcasts and presentations
+- No reselling, re-uploading or claiming the track as your own work
+
+Re-uploading is understood here to mean posting the track as music on platforms such as YouTube or streaming services. The terms do not mention games. The source page has not been recorded or verified.
 
 ## Channel 02
 
@@ -40,7 +60,7 @@ Gwamm Music supplied via local MP3 files. All four tracks play in the SUMP rotat
 
 ## Gwamm Music terms
 
-Gwamm Music offers its tracks royalty-free under the artist's own terms, not a Creative Commons license. These terms cover all nine Gwamm Music tracks in the game. Summary of the terms as supplied to this project in December 2026:
+Gwamm Music offers its tracks royalty-free under the artist's own terms, not a Creative Commons license. These terms cover all 13 Gwamm Music tracks in the game. Summary of the terms as supplied to this project in December 2026:
 
 **Allowed**
 

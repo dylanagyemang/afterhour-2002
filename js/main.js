@@ -1,6 +1,6 @@
 import { B1, shafts, buildBasement, streetHatches, nearbyHatch } from './basement.js';
 import { createChannel } from './underground.js';
-import { sets, rotation, radioMix } from './radio.js';
+import { sets, slot, stations, stationOf, rotation, radioMix } from './radio.js';
 import { createRace } from './race.js';
 import * as THREE from 'three';
 import { G, clamp, col, lerp, v3, glows } from './core.js';
@@ -70,12 +70,12 @@ addEventListener('resize', size);
 const blit = (m, to) => { fsq.material = m; rd.setRenderTarget(to); rd.render(fsc, ocam); };
 const bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1), look = v3(), upv = v3(), RP = .08;
 function render() {
-  if (mode === 'channel') {
+  if (mode === 'channel' || drifting('sewer')) {
     rd.info.reset();
     channel.draw(rd,rt);
     return finishFrame();
   }
-  if (below && mode === 'play') {
+  if (inTunnels()) {
     rd.info.reset();
     hero.visible = heroVis;
     rd.setRenderTarget(rt);
@@ -119,7 +119,7 @@ const turn = (dx, dy) => { pl.yaw -= dx * .0023 * sens; pl.pitch = clamp(pl.pitc
 canvas.addEventListener('pointerdown', e => { if (isIdle(mode)) return setMode('play'); if (mode !== 'play') return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.focus(); if (e.pointerType === 'mouse' && !locked()) { try { canvas.requestPointerLock()?.catch?.(() => { }); } catch { } } try { canvas.setPointerCapture(e.pointerId); } catch { } });
 canvas.addEventListener('pointermove', e => { if (mode !== 'play') return; if (locked()) turn(clamp(e.movementX, -160, 160), clamp(e.movementY, -160, 160)); else if (drag?.id === e.pointerId) { const k = e.pointerType === 'mouse' ? 1.6 : 2.6; turn((e.clientX - drag.x) * k, (e.clientY - drag.y) * k); drag.x = e.clientX; drag.y = e.clientY; } });
 for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => drag = null); canvas.addEventListener('wheel', e => { cd = clamp(cd + e.deltaY * .004, 2.4, 14); }, { passive: true });
-const act = { KeyU: startChannel, KeyJ: toggleRace, Space() { if (pl.fly) return; if (pl.ground) { pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else setFly(true); }, KeyF() { setFly(!pl.fly); }, KeyV() { setFirstPerson(!first); }, KeyE() { use(); }, KeyR() { tune(1); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { nextSky(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyI() { setMode(mode === 'wheel' ? 'play' : 'wheel'); }, KeyP() { setMode(mode === 'drift' ? 'play' : 'drift'); } };
+const act = { KeyU: startChannel, KeyJ: toggleRace, Space() { if (pl.fly) return; if (pl.ground) { pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else setFly(true); }, KeyF() { setFly(!pl.fly); }, KeyV() { mode === 'drift' ? nextDrift() : setFirstPerson(!first); }, KeyE() { use(); }, KeyR() { tune(1); }, BracketLeft() { skip(-1); }, BracketRight() { skip(1); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { nextSky(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyI() { setMode(mode === 'wheel' ? 'play' : 'wheel'); }, KeyP() { mode === 'drift' ? setMode('play') : startDrift(); } };
 addEventListener('keydown', e => { if (mode === 'title' || e.ctrlKey || e.metaKey || e.altKey) return; const open = document.querySelector('.sheet:not([hidden])'); if (open) { if (e.target === $('playlistLink') && e.code !== 'Escape') return; if (e.code === 'Escape' || (e.code === 'KeyM' && open.id === 'mapS') || (e.code === 'KeyH' && open.id === 'menuS')) { closeSheets(); } return; } if (mode === 'channel') {
     if (!e.repeat && ['KeyU','Escape'].includes(e.code)) setMode('play');
     else if (!e.repeat && e.code === 'Enter') channel.reset();
@@ -128,16 +128,20 @@ addEventListener('keydown', e => { if (mode === 'title' || e.ctrlKey || e.metaKe
     if (/^(Arrow|Space|Enter)/.test(e.code)) e.preventDefault();
     return;
   }
-  if (isIdle(mode) && e.code !== 'KeyI' && e.code !== 'KeyP' && e.code !== 'KeyT' && e.code !== 'KeyR' && e.code !== 'KeyN' && e.code !== 'KeyG') { setMode('play'); return; } if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; if (/^(Space|Arrow)/.test(e.code)) e.preventDefault(); if (!e.repeat) act[e.code]?.(); keys[e.code] = true; });
+  if (e.target === $('station')) { if (e.code === 'Escape') canvas.focus(); return; }
+  if (isIdle(mode) && !(mode === 'drift' && e.code === 'KeyV') && !['KeyI','KeyP','KeyT','KeyR','KeyN','KeyG','BracketLeft','BracketRight'].includes(e.code)) { setMode('play'); return; } if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; if (/^(Space|Arrow)/.test(e.code)) e.preventDefault(); if (!e.repeat) act[e.code]?.(); keys[e.code] = true; });
 addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 function setFly(f) { if (!f && race.active) race.stop(); pl.fly = f; danceOn = false; if (f) { pl.v.y = Math.max(pl.v.y, 3.5); pl.ground = false; tip('fly', touch ? 'Flying. Look where you want to go and push the stick.' : 'Flying. W goes where you look, Space rises, C sinks, Shift boosts.'); } $('t-fly').classList.toggle('on', f); }
 let basement, below = false;
+const inTunnels = () => mode === 'play' ? below : drifting('underground');
+function openBasement() {
+  if (basement) return;
+  basement = buildBasement();
+  basement.club = {id:'sump', name:'SUMP / B1', env:basement.env, djSpot:v3(0,basement.y,-12)};
+}
 function changeLevel(down) {
   if (down === below) return;
-  if (down && !basement) {
-    basement = buildBasement();
-    basement.club = {id:'sump', name:'SUMP / B1', env:basement.env, djSpot:v3(0,basement.y,-12)};
-  }
+  if (down) openBasement();
   below = down;
   W = down ? basement.world : city.world;
   (down ? basement.scene : scene).add(hero,trail.m);
@@ -164,7 +168,7 @@ function go(p, yaw, name, down=false) { race.stop(); closeSheets(); flash(() => 
 const snapCam = () => { trail.pts[0].length = trail.pts[1].length = 0; camP.copy(pl.p); camSnap = true; }; let camSnap = true;
 
 /* ---------- interface ---------- */
-let hintT = 0; const seen = new Set(), hint = (s, d = 4) => { $('hint').textContent = s; $('hint').classList.remove('off'); hintT = d; }, tip = (k, s, d = 6) => { if (!seen.has(k)) { seen.add(k); hint(s, d); } };
+let channel, hintT = 0; const seen = new Set(), hint = (s, d = 4) => { $('hint').textContent = s; $('hint').classList.remove('off'); hintT = d; }, tip = (k, s, d = 6) => { if (!seen.has(k)) { seen.add(k); hint(s, d); } };
 const viewOption = $('firstPerson');
 function syncView() {
   viewOption.checked = first;
@@ -188,11 +192,11 @@ function toggleRace() {
   changeLevel(false);
   setFly(true);
   raceStart = snd.c?.currentTime || 0;
+  shift.race = 0;
   race.launch();
   snapCam();
 }
 $('raceStart').onclick = toggleRace;
-const ST = () => ['auto', 'city', ...CLUBS.map(c => c.id), ...(TRACKS.disc ? ['disc'] : [])];
 let playlist = '';
 function playlistTarget(raw) {
   let url;
@@ -240,15 +244,92 @@ function restoreMusic() {
   hint('Game music restored. Pause the playlist in its tab.', 4);
 }
 $('playlistBack').onclick = restoreMusic;
-function tune(d) { if (playlist) return restoreMusic(); const a = ST(); station = a[(a.indexOf(station) + d + a.length) % a.length]; hint(club ? 'Outside the club: ' + (station === 'auto' ? 'Auto' : TRACKS[station].genre) : station === 'auto' ? 'Station: whatever is playing nearby' : `Station: ${TRACKS[station].title}, ${TRACKS[station].genre}`, 2.4); }
+// Stations play whole songs of one genre. 'auto' is city radio plus whatever leaks out of the clubs.
+const spot = {}, shift = {}; // song index per station, seconds skipped per timed lineup
+let songTime = 0, songClock = 0;
+function listStations() {
+  $('station').replaceChildren(new Option('Auto / Nearby', 'auto'), ...Object.entries(stations).map(([id, s]) => new Option(s.name, id)));
+  $('station').value = station;
+}
+listStations();
+$('station').onchange = e => { const id = e.target.value; if (playlist) restoreMusic(); setStation(id); canvas.focus(); };
+function setStation(id) {
+  const now = activeTrack(heard());
+  station = id;
+  $('station').value = id;
+  songTime = 0;
+  const at = stations[id]?.list.indexOf(now);
+  if (at >= 0) spot[id] = at; // already hearing one of its songs: carry on
+  hint((club ? 'Outside the club: ' : 'Station: ') + (id === 'auto' ? 'whatever is playing nearby' : stations[id].name), 2.4);
+}
+function tune(d) {
+  if (playlist) return restoreMusic();
+  const ids = ['auto', ...Object.keys(stations)];
+  setStation(ids[(ids.indexOf(station) + d + ids.length) % ids.length]);
+}
+// Next loaded song in the list, or the same one if nothing else is ready.
+function nextSong(list, i, d) {
+  for (let n = 1; n < list.length; n++) { const k = (i + d * n + list.length * n) % list.length; if (snd.live[list[k]]) return k; }
+  return i;
+}
+function stationTrack() {
+  const { list } = stations[station], i = spot[station] || 0;
+  return list[snd.live[list[i]] ? i : nextSong(list, i, 1)];
+}
+function stepSong(d) {
+  const { list } = stations[station], i = list.indexOf(stationTrack()), k = nextSong(list, i, d);
+  spot[station] = k;
+  songTime = 0;
+  if (k !== i) restart(list[k]);
+  return k !== i;
+}
+function restart(track) { const m = snd.live[track]?.media; if (m) m.currentTime = 0; }
+// Clubs, SUMP, races and the wheel keep their own lineup. Only SUMP mixes breaks with techno and house, so skipping there keeps to one side.
+function skipLineup(id, d) {
+  const before = activeTrack(id), from = shift[id] || 0, length = sets[id][Number(skyI === 1)].length;
+  for (let n = 1; n < length; n++) {
+    const at = lineupTime(id);
+    shift[id] = (shift[id] || 0) + (Math.floor(at / slot) + d + (d < 0 ? length : 0)) * slot + .01 - at;
+    const now = activeTrack(id);
+    if (now !== before && (id !== 'sump' || (stationOf(now) === 'jungle') === (stationOf(before) === 'jungle'))) { restart(now); return true; }
+  }
+  shift[id] = from;
+  return false;
+}
+// What the player is listening to right now.
+function heard() {
+  if (mode === 'wheel') return 'wheel';
+  if (race.active) return 'race';
+  return club?.id ?? (station !== 'auto' ? 'station' : loud || (inTunnels() ? 'sump' : 'city'));
+}
+function skip(d) {
+  if (playlist) return restoreMusic();
+  if (drifting('sewer')) return; // the sewer plays its own chosen track
+  if (!snd.c) return hint('Sound is off', 2);
+  let id = heard();
+  if (id !== 'station' && !club && !race.active && mode !== 'wheel') {
+    setStation(stationOf(activeTrack(id))); // stay with the genre that was playing
+    id = 'station';
+  }
+  const moved = id === 'station' ? stepSong(d) : skipLineup(id, d), T = TRACKS[activeTrack(id)];
+  hint(moved ? T.title + ' / ' + T.genre : 'No other song ready in this genre', 2.4);
+}
+// Move on when a song ends. Synth loops have no end, so they get two slots.
+function playStation() {
+  const now = snd.c.currentTime, passed = now - songClock;
+  songClock = now;
+  if (passed < 1) songTime += passed;
+  const m = snd.live[stationTrack()]?.media;
+  if (m ? m.duration - m.currentTime < 1.5 : songTime > slot * 2) stepSong(1);
+}
 function selectSky(i, announce=true) { skyI=i; store.set('mergedSky', i); document.body.dataset.sky=i===1?'night':i===0?'blue':'day'; document.querySelectorAll('[data-sky-choice]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.skyChoice===i))); $('b-sky').title=SKY[i].n+' · T to cycle skies'; if(announce && mode!=='title') hint(SKY[i].n,2); }
-function nextSky() { selectSky((skyI+1)%4); }
+function nextSky() { skyBefore = null; selectSky((skyI+1)%4); }
 document.querySelectorAll('[data-sky-choice]').forEach(b=>b.onclick=()=>{selectSky(+b.dataset.skyChoice); if(mode==='play') canvas.focus();}); selectSky(skyI,false); function nextPic() { pic = (pic + 1) % PICS.length; scale = 1; frames = slow = fast = 0; store.set('quality', pic); size(); hint('Picture: ' + PICS[pic].name, 2); }
 function sheet(id) { closeSheets(); document.exitPointerLock?.(); $(id).hidden = false; $(id).querySelector('[data-close]').focus(); if (id === 'mapS') drawMap(); } function closeSheets() { document.querySelectorAll('.sheet').forEach(s => s.hidden = true); canvas.focus(); }
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheets); document.querySelectorAll('.sheet').forEach(s => s.addEventListener('pointerdown', e => e.target === s && closeSheets()));
-$('b-map').onclick = $('mini').onclick = () => sheet('mapS'); $('b-menu').onclick = () => sheet('menuS'); $('b-sky').onclick = nextSky; $('b-pic').onclick = nextPic; $('prev').onclick = () => tune(-1); $('next').onclick = () => tune(1); $('b-wheel').onclick = () => { closeSheets(); setMode('wheel'); }; $('b-drift').onclick = () => { closeSheets(); setMode('drift'); };
+$('b-map').onclick = $('mini').onclick = () => sheet('mapS'); $('b-menu').onclick = () => sheet('menuS'); $('b-sky').onclick = nextSky; $('b-pic').onclick = nextPic; $('prev').onclick = () => skip(-1); $('next').onclick = () => skip(1); $('b-wheel').onclick = () => { closeSheets(); setMode('wheel'); }; $('b-drift').onclick = () => { closeSheets(); startDrift(); };
 $('vol').value = store.get('vol', 80); snd.vol = $('vol').value / 100; $('vol').oninput = e => { snd.setVol(e.target.value / 100); store.set('vol', +e.target.value); }; $('sens').value = sens * 100; $('sens').oninput = e => { sens = e.target.value / 100; store.set('sens', sens); }; $('inv').checked = inv; $('inv').onchange = e => { inv = e.target.checked; store.set('inv', inv); }; $('calm').checked = calm; $('calm').onchange = e => { calm = e.target.checked; store.set('calm', calm); };
-$('disc').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('discn').textContent = 'Reading ' + f.name; try { if (!snd.c) startSound(); const b = await snd.c.decodeAudioData(await f.arrayBuffer()); snd.addDisc(b, f.name.replace(/\.[^.]+$/, '')); if (playlist) restoreMusic(); station = 'disc'; $('discn').textContent = 'Now playing ' + f.name; } catch { $('discn').textContent = 'That file could not be read as audio. Try an MP3 or WAV.'; } };
+$('disc').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('discn').textContent = 'Reading ' + f.name; try { if (!snd.c) startSound(); const b = await snd.c.decodeAudioData(await f.arrayBuffer()); snd.addDisc(b, f.name.replace(/\.[^.]+$/, '')); if (playlist) restoreMusic(); stations.disc = { name: 'Your track', list: ['disc'] }; listStations(); setStation('disc'); $('discn').textContent = 'Now playing ' + f.name; } catch { $('discn').textContent = 'That file could not be read as audio. Try an MP3 or WAV.'; } };
 const hold = (id, k, tap) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); keys[k] = true; tap?.(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => keys[k] = false); }; hold('t-up', 'Space', () => act.Space()); hold('t-down', 'KeyC'); hold('t-run', 'ShiftLeft'); $('t-fly').onclick = act.KeyF; $('t-act').onclick = act.KeyE; $('t-view').onclick = act.KeyV;
 { const s = $('stick'), n = s.firstElementChild; let id = null; const mv = e => { if (e.pointerId !== id) return; const r = s.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stick.x = x; stick.y = y; n.style.transform = `translate(${x * 40}px,${y * 40}px)`; }; s.addEventListener('pointerdown', e => { id = e.pointerId; s.setPointerCapture(id); mv(e); }); s.addEventListener('pointermove', mv); for (const k of ['pointerup', 'pointercancel']) s.addEventListener(k, () => { id = null; stick.x = stick.y = 0; n.style.transform = ''; }); }
 if (touch) $('touch').hidden = false;
@@ -285,15 +366,14 @@ function ui(dt) { if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.add('
       $('ng').textContent = 'External player / R to restore radio';
     }
   } else {
-    const headphones = !race.active && !club && station !== 'auto';
-    const source = race.active ? 'race' : club?.id ?? (headphones ? station : loud || 'city');
+    const source = heard();
     const now = activeTrack(source), T = TRACKS[now];
-    const status = now + source + headphones + !!snd.live[now];
+    const status = now + source + !!snd.live[now];
     if (status !== npLast) {
       npLast = status;
       $('np').textContent = T.artist ? T.title + ' / ' + T.artist : T.title;
       $('ng').textContent = !soundOK ? 'Sound is off' : !snd.live[now] ? 'Pressing the record' :
-        now === 'disc' ? T.genre : T.genre + ', ' + T.bpm + ' BPM' + (headphones ? ', on headphones' : '');
+        now === 'disc' ? T.genre : T.genre + ', ' + T.bpm + ' BPM';
     }
   }
   eqx.clearRect(0, 0, 360, 20); for (let i = 0; i < 40; i++) { const v = snd.bins[1 + (i ** 1.32 / 2.6 | 0)] / 255, h = Math.round(v * 6) * 3; eqx.fillStyle = i < 30 ? '#6fe4ff' : '#ff8a3a'; for (let y = 0; y < h; y += 3) eqx.fillRect(4 + i * 8.9, 18 - y - 2, 7, 2); }
@@ -303,9 +383,12 @@ function ui(dt) { if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.add('
 /* ---------- sound placement ---------- */
 let loud = null; const mix = {}, rel = v3();
 let raceStart = 0, wheelStart = 0;
+function lineupTime(id) {
+  return Math.max(0, (snd.c?.currentTime || 0) - (id === 'race' ? raceStart : id === 'wheel' ? wheelStart : 0) + (shift[id] || 0));
+}
 function schedule(id) {
-  const elapsed = Math.max(0, (snd.c?.currentTime || 0) - (id === 'race' ? raceStart : id === 'wheel' ? wheelStart : 0));
-  return rotation(id, skyI === 1, elapsed, snd.live);
+  if (id === 'station') { const song = stationTrack(); return { current: song, next: song, blend: 0 }; }
+  return rotation(id, skyI === 1, lineupTime(id), snd.live);
 }
 function activeTrack(id) {
   const {current,next,blend} = schedule(id);
@@ -318,15 +401,22 @@ for (const [id, programs] of Object.entries(sets)) {
   row.textContent = name + ' / Day: ' + titles(programs[0]) + ' / Night: ' + titles(programs[1]);
   $('radioCredits').append(row);
 }
+for (const { name, list } of Object.values(stations)) {
+  const row = document.createElement('p');
+  row.textContent = name + ' station: ' + list.map(k => TRACKS[k].title).join(' / ');
+  $('radioCredits').append(row);
+}
 function hear() { if (!snd.c) return;
   if (mode === 'wheel') {
     snd.update(playlist ? {} : radioMix({wheel:[.68,18000,0]},schedule));
     snd.windG.gain.setTargetAtTime(.035,snd.c.currentTime,.3);
     return;
   }
-  if (below && mode === 'play') {
-    const proximity = clamp(1-(Math.max(Math.abs(pl.p.x),Math.abs(pl.p.z))-17)/60,0,1);
-    const selected = !club && station !== 'auto' ? station : 'sump';
+  if (!club && !race.active && !playlist && station !== 'auto') playStation();
+  if (inTunnels()) {
+    const ear = mode === 'play' ? pl.p : cam.position;
+    const proximity = clamp(1-(Math.max(Math.abs(ear.x),Math.abs(ear.z))-17)/60,0,1);
+    const selected = !club && station !== 'auto' ? 'station' : 'sump';
     loud = selected;
     const amount = selected === 'sump' ? proximity : 1;
     snd.update(playlist ? {} : radioMix({[selected]:[.1+.86*amount,350+16650*amount**3,0]},schedule));
@@ -337,7 +427,7 @@ function hear() { if (!snd.c) return;
   if (club || station !== 'auto') {
     for (const id in mix) delete mix[id];
     if (club) mix[club.id] = [1, 16000, 0];
-    else mix[station] = [.9, 16000, 0];
+    else mix.station = [.9, 16000, 0];
   } else {
     mix.city = [.62 * (1 - clamp(near * 1.25, 0, .92)), 16000, 0];
   }
@@ -352,7 +442,7 @@ document.addEventListener('visibilitychange', () => { if (snd.c) document.hidden
 
 /* ---------- movement ---------- */
 const fwd = v3(), rgt = v3(), want = v3(), tgt = v3(), off = v3(), tmp = v3();
-function pads() { const g = navigator.getGamepads?.()[0]; if (!g) return null; const dz = v => Math.abs(v) < .16 ? 0 : v, B = i => g.buttons[i]?.pressed; pads.p ||= {}; const e = (i, f) => { if (B(i) && !pads.p[i]) f(); pads.p[i] = B(i); }; e(0, act.Space); e(3, act.KeyF); e(2, act.KeyE); e(1, act.KeyV); e(9, act.KeyM); e(5, act.KeyR); turn(dz(g.axes[2]) * 17, dz(g.axes[3]) * 13); return { x: dz(g.axes[0]), y: dz(g.axes[1]), up: B(0), dn: B(4) || B(6), run: B(7) }; }
+function pads() { const g = navigator.getGamepads?.()[0]; if (!g) return null; const dz = v => Math.abs(v) < .16 ? 0 : v, B = i => g.buttons[i]?.pressed; pads.p ||= {}; const e = (i, f) => { if (B(i) && !pads.p[i]) f(); pads.p[i] = B(i); }; e(0, act.Space); e(3, act.KeyF); e(2, act.KeyE); e(1, act.KeyV); e(9, act.KeyM); e(5, act.KeyR); e(14, act.BracketLeft); e(15, act.BracketRight); turn(dz(g.axes[2]) * 17, dz(g.axes[3]) * 13); return { x: dz(g.axes[0]), y: dz(g.axes[1]), up: B(0), dn: B(4) || B(6), run: B(7) }; }
 function move(dt) {
   const open = !!document.querySelector('.sheet:not([hidden])'), g = open ? null : pads(), K = c => !open && keys[c];
   let ix = (K('KeyD') || K('ArrowRight') ? 1 : 0) - (K('KeyA') || K('ArrowLeft') ? 1 : 0) + stick.x + (g?.x || 0), iz = (K('KeyS') || K('ArrowDown') ? 1 : 0) - (K('KeyW') || K('ArrowUp') ? 1 : 0) + stick.y + (g?.y || 0); const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; } const run = K('ShiftLeft') || K('ShiftRight') || g?.run, moving = l > .1; if (moving) danceOn = false;
@@ -367,7 +457,7 @@ function move(dt) {
   if (pl.fly) { const k = clamp(sp / 24, 0, 1), fl = Math.sin(t * 1.6) * .1; q[0] = lerp(-.25 + fl, .32, k); q[1] = lerp(.7, .26, k) + fl; q[2] = -.2; q[3] = lerp(-.25 - fl, sp > 40 ? -2.95 : .32, k); q[4] = lerp(-.7, -.26, k) - fl; q[5] = -.2; q[6] = lerp(-.35 + fl, .06, k); q[7] = lerp(.7, .12, k); q[8] = lerp(-.05 - fl, .1, k); q[9] = lerp(.35, .3, k); }
   else if (!pl.ground) { q[0] = -.8; q[1] = .7; q[3] = -.8; q[4] = -.7; q[2] = q[5] = -.5; q[6] = -.6; q[7] = 1; q[8] = .15; q[9] = .5; }
   else if (hs > .5) { const a = hs > 7 ? .95 : .58, s = Math.sin(wv), c = Math.cos(wv); q[6] = s * a; q[8] = -s * a; q[7] = Math.max(0, c) * a * 1.5 + .05; q[9] = Math.max(0, -c) * a * 1.5 + .05; q[0] = -s * a * .9; q[3] = s * a * .9; q[2] = q[5] = hs > 7 ? -1.5 : -.35; q[10] = Math.abs(c) * .05 - .03; q[11] = hs > 7 ? .22 : .05; }
-  else if (danceOn) { const id = club?.id || (station !== 'auto' ? station : loud) || 'city', b = snd.beat(activeTrack(id)) * (id === 'dnb' || (id === 'sump' && TRACKS[activeTrack(id)].bpm >= 150) || id === 'city' ? .5 : 1), s1 = Math.sin(Math.PI * b), pu = Math.abs(Math.cos(Math.PI * b)) ** 3, up = Math.floor(b / 8) % 3; if (up === 2) { q[0] = -2.6 + s1 * .3; q[3] = -2.6 - s1 * .3; q[1] = .3; q[4] = -.3; q[2] = q[5] = -.4 - pu * .4; } else { q[0] = -.55 + s1 * .7; q[3] = -.55 - s1 * .7; q[1] = .3; q[4] = -.3; q[2] = q[5] = -1.5; } q[6] = -.12 - pu * .16 + s1 * (up ? .4 : .16); q[8] = -.12 - pu * .16 - s1 * (up ? .4 : .16); q[7] = .2 + pu * .4 + Math.max(0, s1) * .5 * up; q[9] = .2 + pu * .4 + Math.max(0, -s1) * .5 * up; q[10] = -pu * .07; q[11] = .06; }
+  else if (danceOn) { const id = club?.id || (station !== 'auto' ? 'station' : loud) || 'city', b = snd.beat(activeTrack(id)) * (TRACKS[activeTrack(id)].bpm >= 150 ? .5 : 1), s1 = Math.sin(Math.PI * b), pu = Math.abs(Math.cos(Math.PI * b)) ** 3, up = Math.floor(b / 8) % 3; if (up === 2) { q[0] = -2.6 + s1 * .3; q[3] = -2.6 - s1 * .3; q[1] = .3; q[4] = -.3; q[2] = q[5] = -.4 - pu * .4; } else { q[0] = -.55 + s1 * .7; q[3] = -.55 - s1 * .7; q[1] = .3; q[4] = -.3; q[2] = q[5] = -1.5; } q[6] = -.12 - pu * .16 + s1 * (up ? .4 : .16); q[8] = -.12 - pu * .16 - s1 * (up ? .4 : .16); q[7] = .2 + pu * .4 + Math.max(0, s1) * .5 * up; q[9] = .2 + pu * .4 + Math.max(0, -s1) * .5 * up; q[10] = -pu * .07; q[11] = .06; }
   else { q[0] = Math.sin(t * 1.3) * .04 - .05; q[3] = -q[0] - .1; q[2] = q[5] = -.2; q[7] = q[9] = .04; }
   if (bump > 0) { q[10] -= bump; q[6] -= bump * 1.6; q[8] -= bump * 1.6; q[7] += bump * 3; q[9] += bump * 3; bump = Math.max(0, bump - dt * 1.6); } const kk = 1 - Math.exp(-dt * (danceOn || pl.ground ? 22 : 8)); for (let i = 0; i < 12; i++) pose[i] += (q[i] - pose[i]) * kk;
   const tl = pl.fly ? clamp(hs / 24, 0, 1) * 1.25 - clamp(v.y / 40, -1, 1) * .9 * clamp(hs / 10, 0, 1) : 0; pl.tilt += (tl - pl.tilt) * Math.min(1, dt * 4); pl.roll += ((pl.fly ? clamp(-da * 1.6, -.8, .8) : 0) - pl.roll) * Math.min(1, dt * 4);
@@ -382,8 +472,56 @@ function camera(dt) {
 }
 camera.d = 4; let driftT = .055; const path = [[-42, 34, 140, 0, 60, 0], [-42, 10, 62, -4, 20, -10], [-14, 7, 42, 4, 24, -10], [38, 8, 34, 10, 30, -60], [42, 9, -30, 0, 20, -150], [38, 24, -108, 0, 16, -168], [-20, 27, -126, -10, 16, -168], [-42, 22, -112, -70, 10, -84], [-42, 9, -50, -84, 12, -84], [-42, 8, 26, -66, 8, 84], [-42, 30, 100, -90, 40, 84], [-42, 112, 190, -168, 60, 344], [-110, 130, 262, -100, 50, 200], [0, 150, 275, 0, 70, 0], [-30, 100, 210, 0, 70, 0]];
 const cPos = new THREE.CatmullRomCurve3(path.map(a => v3(a[0], a[1], a[2])), true, 'centripetal'), cLook = new THREE.CatmullRomCurve3(path.map(a => v3(a[3], a[4], a[5])), true, 'centripetal');
+// Drift camera: hands-free tours of the city, the B1 tunnels and the sewer.
+const DRIFTS = { city: ['city'], day: ['city', 3], night: ['city', 1], underground: ['underground'], sewer: ['sewer'] };
+let driftId = store.get('drift', 'city'), skyBefore = null;
+if (!DRIFTS[driftId]) driftId = 'city';
+$('driftView').value = driftId;
+$('driftView').onchange = e => { driftId = e.target.value; store.set('drift', driftId); };
+function drifting(place) { return mode === 'drift' && DRIFTS[driftId][0] === place; }
+function restoreSky() { if (skyBefore !== null) selectSky(skyBefore, false); skyBefore = null; }
+function startDrift(id = driftId) {
+  if (fadeFn) return;
+  restoreSky();
+  driftId = id;
+  $('driftView').value = id;
+  store.set('drift', id);
+  const [place, sky] = DRIFTS[id];
+  if (place === 'underground') openBasement();
+  if (place === 'sewer') { channel ??= createChannel(store); channel.reset(); }
+  if (mode !== 'drift') setMode('drift');
+  if (sky !== undefined && sky !== skyI) {
+    const mine = skyI;
+    selectSky(sky, false);
+    store.set('mergedSky', mine); // only borrowed for the tour
+    skyBefore = mine;
+  }
+}
+function nextDrift() { const ids = Object.keys(DRIFTS); startDrift(ids[(ids.indexOf(driftId) + 1) % ids.length]); }
+// A loop through the tunnels that passes the dance floor once. Corner points sit 7 m either side of each turn.
+const tunnelStops = [[42,42],[4,42],[4,4],[-42,4],[-42,-42],[-126,-42],[-126,-126],[-42,-126],[42,-126],[126,-126],[126,-42],[126,42]];
+const tunnelPath = new THREE.CatmullRomCurve3(tunnelStops.flatMap(([x, z], i) => {
+  const n = tunnelStops.length;
+  return [tunnelStops[(i + n - 1) % n], tunnelStops[(i + 1) % n]].map(([a, b]) => {
+    const d = Math.hypot(a - x, b - z);
+    return v3(x + (a - x) / d * 7, B1 + 4.2, z + (b - z) / d * 7);
+  });
+}), true, 'centripetal');
+tunnelPath.arcLengthDivisions = 600;
+const tunnelLength = tunnelPath.getLength(), stage = v3(0, B1 + 2.6, -12);
+let tunnelT = .93;
+function driftTunnels(dt) {
+  tunnelT = (tunnelT + dt * 6 / tunnelLength) % 1;
+  tunnelPath.getPointAt(tunnelT, cam.position);
+  tunnelPath.getPointAt((tunnelT + 9 / tunnelLength) % 1, tmp);
+  const d = Math.hypot(cam.position.x, cam.position.z);
+  tmp.lerp(stage, THREE.MathUtils.smoothstep(34 - d, 0, 18)); // turn towards the DJ in SUMP
+  if (cam.fov !== 70) { cam.fov = 70; cam.updateProjectionMatrix(); }
+  cam.up.set(0, 1, 0);
+  cam.lookAt(tmp);
+  heroVis = false;
+}
 function drift(dt) { driftT = (driftT + dt / 150) % 1; cPos.getPoint(driftT, cam.position); cLook.getPoint(driftT, tmp); if (Math.abs(cam.fov - 58) > .01) { cam.fov = 58; cam.updateProjectionMatrix(); } cam.up.set(0, 1, 0); cam.lookAt(tmp); heroVis = false; for (let i = 0; i < 20 && city.world.solid(cam.position.x, cam.position.y, cam.position.z); i++) cam.position.y += 2; pl.yaw = Math.atan2(cam.position.x - tmp.x, cam.position.z - tmp.z); }
-let channel;
 const channelTrack = $('channelTrack');
 channelTrack.value = store.get('channelTrack','liquid');
 if (!channelTrack.value) channelTrack.value = 'liquid';
@@ -425,6 +563,7 @@ function isIdle(m) { return m === 'drift' || m === 'wheel'; }
 function setMode(m) {
   if (m !== 'play') race.stop();
   const was = mode;
+  if (was === 'drift' && m !== 'drift') restoreSky();
   $('channelHud').hidden = m !== 'channel';
   if (m === 'channel' || was === 'channel') {
     for (const k in keys) keys[k] = false;
@@ -441,6 +580,7 @@ function setMode(m) {
     if (m === 'wheel') {
       cabin = city.wheelRide.board(t);
       wheelStart = snd.c?.currentTime || 0;
+      shift.wheel = 0;
     }
   } else if (m === 'play') {
     if (isIdle(was)) pl.yaw = pl.keep;
@@ -451,9 +591,10 @@ function setMode(m) {
 /* ---------- loop ---------- */
 let last = 0, slow = 0, frames = 0, fast = 0, stop = false;
 function step(dt) {
-  if (mode === 'channel') {
+  if (mode === 'channel' || drifting('sewer')) {
     const steer = Number(!!(keys.KeyD || keys.ArrowRight))-Number(!!(keys.KeyA || keys.ArrowLeft));
-    channel.update(dt,steer,keys.KeyW || keys.ArrowUp || keys.ShiftLeft,keys.KeyS || keys.ArrowDown);
+    if (mode === 'drift') channel.cruise(dt,calm);
+    else channel.update(dt,steer,keys.KeyW || keys.ArrowUp || keys.ShiftLeft,keys.KeyS || keys.ArrowDown,calm);
     uFin.fade.value = 1;
     if (snd.c) {
       const source = playlist ? null : snd.channelMusic(channelTrack.value);
@@ -470,13 +611,13 @@ function step(dt) {
     const hatch = nearbyHatch(pl.p,below);
     $('hatchAction').hidden = !hatch || race.active;
     if (hatch) $('hatchAction').textContent = below ? 'E / Street' : 'E / Underground';
-    if (below) basement.update(t,snd.beat(activeTrack('sump')),calm);
-    const l = CLUBS.find(c => c.lift).lift; if (l.some(q => pl.p.distanceTo(q) < 3.2)) tip('lift' + (t / 12 | 0), touch ? 'Tap Dance to ride the lift' : 'Press E to ride the lift', 2.5); if (club) tip('in' + club.id, `${club.name}. ${touch ? 'Tap Dance' : 'Press E'} to dance.`, 4); } else { if (mode === 'wheel') wheelView(); else drift(dt); club = null; }
+    const l = CLUBS.find(c => c.lift).lift; if (l.some(q => pl.p.distanceTo(q) < 3.2)) tip('lift' + (t / 12 | 0), touch ? 'Tap Dance to ride the lift' : 'Press E to ride the lift', 2.5); if (club) tip('in' + club.id, `${club.name}. ${touch ? 'Tap Dance' : 'Press E'} to dance.`, 4); } else { if (mode === 'wheel') wheelView(); else if (inTunnels()) driftTunnels(dt); else drift(dt); club = null; }
+  if (inTunnels()) basement.update(t,snd.beat(activeTrack('sump')),calm);
   rain.visible = rainV > .02 && !(club && !club.roof); const lighting = below && mode === 'play' ? basement.club : club;
   heroMesh.material = lighting ? (lighting.heroM ||= heroMat(lighting.env, pose)) : matOut;
   if (fadeFn) { fadeT -= 0; uFin.fade.value = Math.max(0, uFin.fade.value - dt * 6); if (uFin.fade.value <= 0) { fadeFn(); fadeFn = null; } } else uFin.fade.value = Math.min(1, uFin.fade.value + dt * 1.8);
   const bt = snd.beat(activeTrack('city')); G.uBeat.value = bt % 4096;
-  if (!below || mode !== 'play') {
+  if (!inTunnels()) {
     city.update(t, dt, mode === 'play' ? pl.p : cam.position, cam.position);
     clubs.update(t, cam.position, {beat:id=>snd.beat(activeTrack(id)),section:id=>snd.section(activeTrack(id))}, calm);
   }

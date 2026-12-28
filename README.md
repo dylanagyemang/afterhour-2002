@@ -10,7 +10,11 @@ New visitors start in **Midnight Rain**. The game remembers your last sky choice
 
 ## Radio and soundtrack
 
-Entering a club automatically switches to its genre. Leaving restores your outdoor station. Inside a club, R selects what plays outside. External playlists keep game music muted. Midnight Rain selects the night lineup, opening city radio with *Tides of Existence* by Gwamm Music. Stations crossfade over the final four seconds of each 96-second slot. Open **Menu → Radio lineups and music credits** to see the schedules.
+Entering a club automatically switches to its genre. Leaving restores your outdoor station. Inside a club, R selects what plays outside.
+
+Pick a station from the player's menu or press **R** to cycle through them: Liquid DnB, Jungle / DnB, Synthwave, Techno, House, Trance, UK garage and Chill-out. The arrow buttons and **[** / **]** skip between songs in the same genre. **Auto / Nearby** plays mixed city radio and whatever you hear from the clubs. Skipping a song on Auto switches to that song's genre station. Stations you pick play whole songs.
+
+External playlists keep game music muted. Midnight Rain selects the night lineup, opening city radio with *Tides of Existence* by Gwamm Music. City radio and club lineups crossfade over the final four seconds of each 96-second slot. Open **Menu → Radio lineups and music credits** to see the schedules.
 
 City radio, SUB:LEVEL and Skyline feature five [jungle and drum & bass loops by elevchyt](MUSIC.md) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Browsers without Ogg Vorbis support fall back to the original soundtrack.
 
@@ -30,9 +34,9 @@ Use **E** at any cyan exit to emerge on the corresponding street. **Menu → Ret
 
 ## Channel 02 sewer run
 
-Choose **Menu → Sewer music** to switch between *By Your Side* by Gwamm Music (liquid DnB, cued at 1:02), *Spillway* (original atmospheric jungle), *Tides of Existence*, *Quiet Singularity*, *Fading Orbit* or *Shape of Gravity*. Retrying keeps the beat going. Leaving restores the city mix.
+Choose **Menu → Sewer music** to switch between *By Your Side* by Gwamm Music (liquid DnB, cued at 1:02), *Spillway* (original atmospheric jungle), *Tides of Existence*, *Quiet Singularity*, *Fading Orbit*, *Shape of Gravity*, *Fragments of Light* or *AI*. Retrying keeps the beat going. Leaving restores the city mix.
 
-Press **U** or choose **Menu → Sewer run** to fly through a 1.28 km flooded tunnel in first person. Forward movement is automatic. Steer through 20 cyan rings to beat your saved high score. A missed ring costs one point of the possible 20 and the run continues.
+Press **U** or choose **Menu → Sewer run** to fly through a 1.28 km flooded tunnel in first person. Forward movement is automatic. The tunnel twists, climbs and dips, and each bend pushes you towards the outside wall, harder when you boost. **Softer light shows** halves the bends and stops the camera tilting. Steer through 20 cyan rings to beat your saved high score. A missed ring costs one point of the possible 20 and the run continues.
 
 Use **A/D** to steer, **W** to boost and **S** to brake. The arrow keys and on-screen buttons work too. Press **Enter** to retry or **U** or **Esc** to return to your previous city location. On touchscreens, use **Retry** or **Exit**.
 
@@ -50,11 +54,11 @@ Day races open with *Short Circuit* and Midnight Rain races open with *Jungle Ja
 - F: fly, Space: rise, C: descend, Shift: boost
 - V or the touch View button toggles first-person and third-person views, including during jetpack races. You can also select **Menu → Sound and picture → First-person view**. The browser remembers your choice.
 - T: cycle blue hour, midnight rain, sunrise, and clear noon; direct Day/Night buttons select noon or midnight
-- P: drift camera (hands-off)
+- P: drift camera (hands-off). Choose the city in its current sky, by day or by night, the underground or the sewer in **Menu → Drift camera**, or press V while drifting to change place. Your own sky returns when you stop
 - I: ride the Ferris wheel in a hands-free skyline view, also available from **Menu → Ferris wheel view**. Press I again or tap the scene to return to your previous location.
 - M: map, quick-travel to venues and landmarks
 - E: dance or operate roof lift
-- R: radio station, N: mute, H: menu, G: picture quality
+- R: radio station, [ and ]: previous and next song, N: mute, H: menu, G: picture quality
 
 The music starts after you enter with sound. Day/night changes preserve your location and flight state. Adjust picture mode for slower devices.
 
