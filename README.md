@@ -1,20 +1,22 @@
-# AFTERHOUR / PS2 CITY
+# AFTERHOUR / 2002 — GitHub Pages edition
 
-A single static Three.js island with a daytime Y2K city and a rainy midnight counterpart. The original PS2 City flight mechanics, city geometry, traffic, sky, avatar and six walk-in/rooftop clubs are retained. AFTERHOUR adds blue neon midnight light, wet reflections, four original recorded music loops and a direct Day/Night switch. The original city score is available by day and as a fallback if a night recording cannot load.
+This is a complete static Three.js project. All application code, procedural city textures, Three.js, and four original instrumental music loops are included. No server, npm installation, API key, CDN, or build step is needed.
 
-## Run locally (Windows)
+## Publish with GitHub Pages
+1. Create a GitHub repository named `afterhour-2002`.
+2. Upload the contents of this ZIP (not the ZIP itself) to the repository's root. Keep the `assets` and `audio` folders intact.
+3. Commit the changes to `main`.
+4. In repository Settings → Pages, under Build and deployment set Source to Deploy from a branch.
+5. Select the main branch and /(root), then Save. GitHub displays the resulting URL after deployment.
 
-Extract all files first. In the ZIP's extracted folder, double-click RUN-LOCAL.bat if Python is installed, or open a terminal in that folder and run:
+The URL will typically look like https://YOUR-USERNAME.github.io/afterhour-2002/.
 
-    py -m http.server 8000
-
-Open http://localhost:8000 in Chrome or Edge. Keep the terminal open; Ctrl+C stops the server. Opening index.html directly via file:// won't work because JavaScript modules and audio fetches need HTTP. If port 8000 is busy, choose another port, e.g. 8001.
-
-macOS/Linux: use `python3 -m http.server 8000` from the extracted folder. A recent WebGL 2-capable browser and hardware acceleration are recommended.
-
-## GitHub Pages
-
-Create a public GitHub repository (such as afterhour-city), then upload all **extracted contents** at its root, including index.html, js/, vendor/, audio/, and .nojekyll. Do not upload the ZIP itself. In Settings → Pages, choose Deploy from a branch, main, /(root), and Save. The site is static; no npm install, environment variables, or build step are needed. Third-party font downloads are optional; system-font fallbacks work offline.
+## Run locally
+Inside the extracted folder:
+```sh
+python -m http.server 8000
+```
+Open http://localhost:8000. Opening index.html as a file may fail due to browser module restrictions.
 
 ## Controls
 
