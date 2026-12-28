@@ -20,6 +20,12 @@ Open **Menu (H)**, paste a Spotify, YouTube, or YouTube Music playlist link, and
 
 Control playlist playback and volume in the external tab. To switch back, pause the playlist there and press **R** in the city or select **Restore game music** in the menu. Closing the playlist tab alone leaves game music muted.
 
+## Channel 02 sewer run
+
+Press **U** or choose **Menu → Sewer run** to fly through a 1.28 km flooded tunnel in first person. Forward movement is automatic. Steer through 20 cyan rings to beat your saved high score. A missed ring costs one point of the possible 20 and the run continues.
+
+Use **A/D** to steer, **W** to boost and **S** to brake. The arrow keys and on-screen buttons work too. Press **Enter** to retry or **U** or **Esc** to return to your previous city location. On touchscreens, use **Retry** or **Exit**.
+
 ## Skyline jetpack race
 
 Press **J** or open **Menu → Jetpack race** to start a 20-gate time trial. After the three-second countdown, aim with the mouse and hold **W** to fly. **Shift** boosts, **Space** climbs, and **C** dives. On touchscreens, steer with the stick and drag to look.

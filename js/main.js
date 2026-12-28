@@ -1,3 +1,4 @@
+import { createChannel } from './underground.js';
 import { sets, rotation, radioMix } from './radio.js';
 import { createRace } from './race.js';
 import * as THREE from 'three';
@@ -68,10 +69,18 @@ addEventListener('resize', size);
 const blit = (m, to) => { fsq.material = m; rd.setRenderTarget(to); rd.render(fsc, ocam); };
 const bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1), look = v3(), upv = v3(), RP = .08;
 function render() {
+  if (mode === 'channel') {
+    rd.info.reset();
+    channel.draw(rd,rt);
+    return finishFrame();
+  }
   rd.info.reset(); cam.updateMatrixWorld(); const y = cam.position.y;
   if (y < 170) { cam.getWorldDirection(look); upv.set(0, 1, 0).applyQuaternion(cam.quaternion); mcam.position.set(cam.position.x, 2 * RP - y, cam.position.z); look.y *= -1; mcam.up.set(-upv.x, upv.y, -upv.z).normalize(); mcam.up.set(upv.x, -upv.y, upv.z).negate(); mcam.lookAt(look.add(mcam.position)); mcam.projectionMatrix.copy(cam.projectionMatrix); mcam.projectionMatrixInverse.copy(cam.projectionMatrixInverse); mcam.updateMatrixWorld(); mcam.matrixWorldInverse.copy(mcam.matrixWorld).invert();
     G.uReflMat.value.copy(bias).multiply(mcam.projectionMatrix).multiply(mcam.matrixWorldInverse); G.uRefl.value = null; hero.visible = heroVis; rd.setRenderTarget(refl); rd.clear(); rd.render(scene, mcam); G.uRefl.value = refl.texture; }
   hero.visible = heroVis; rd.setRenderTarget(rt); rd.clear(); rd.render(scene, cam);
+  finishFrame();
+}
+function finishFrame() {
   uBright.t.value = rt.texture; blit(mBright, b1); for (let i = 0; i < 2; i++) { uBlur.t.value = b1.texture; uBlur.d.value.set((1 + i) / b1.width, 0); blit(mBlur, b2); uBlur.t.value = b2.texture; uBlur.d.value.set(0, (1 + i) / b1.height); blit(mBlur, b1); }
   uFin.t.value = rt.texture; uFin.b.value = b1.texture; blit(mFin, null);
 }
@@ -101,8 +110,16 @@ const turn = (dx, dy) => { pl.yaw -= dx * .0023 * sens; pl.pitch = clamp(pl.pitc
 canvas.addEventListener('pointerdown', e => { if (isIdle(mode)) return setMode('play'); if (mode !== 'play') return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.focus(); if (e.pointerType === 'mouse' && !locked()) { try { canvas.requestPointerLock()?.catch?.(() => { }); } catch { } } try { canvas.setPointerCapture(e.pointerId); } catch { } });
 canvas.addEventListener('pointermove', e => { if (mode !== 'play') return; if (locked()) turn(clamp(e.movementX, -160, 160), clamp(e.movementY, -160, 160)); else if (drag?.id === e.pointerId) { const k = e.pointerType === 'mouse' ? 1.6 : 2.6; turn((e.clientX - drag.x) * k, (e.clientY - drag.y) * k); drag.x = e.clientX; drag.y = e.clientY; } });
 for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => drag = null); canvas.addEventListener('wheel', e => { cd = clamp(cd + e.deltaY * .004, 2.4, 14); }, { passive: true });
-const act = { KeyJ: toggleRace, Space() { if (pl.fly) return; if (pl.ground) { pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else setFly(true); }, KeyF() { setFly(!pl.fly); }, KeyV() { setFirstPerson(!first); }, KeyE() { use(); }, KeyR() { tune(1); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { nextSky(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyI() { setMode(mode === 'wheel' ? 'play' : 'wheel'); }, KeyP() { setMode(mode === 'drift' ? 'play' : 'drift'); } };
-addEventListener('keydown', e => { if (mode === 'title' || e.ctrlKey || e.metaKey || e.altKey) return; const open = document.querySelector('.sheet:not([hidden])'); if (open) { if (e.target === $('playlistLink') && e.code !== 'Escape') return; if (e.code === 'Escape' || (e.code === 'KeyM' && open.id === 'mapS') || (e.code === 'KeyH' && open.id === 'menuS')) { closeSheets(); } return; } if (isIdle(mode) && e.code !== 'KeyI' && e.code !== 'KeyP' && e.code !== 'KeyT' && e.code !== 'KeyR' && e.code !== 'KeyN' && e.code !== 'KeyG') { setMode('play'); return; } if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; if (/^(Space|Arrow)/.test(e.code)) e.preventDefault(); if (!e.repeat) act[e.code]?.(); keys[e.code] = true; });
+const act = { KeyU: startChannel, KeyJ: toggleRace, Space() { if (pl.fly) return; if (pl.ground) { pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else setFly(true); }, KeyF() { setFly(!pl.fly); }, KeyV() { setFirstPerson(!first); }, KeyE() { use(); }, KeyR() { tune(1); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { nextSky(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyI() { setMode(mode === 'wheel' ? 'play' : 'wheel'); }, KeyP() { setMode(mode === 'drift' ? 'play' : 'drift'); } };
+addEventListener('keydown', e => { if (mode === 'title' || e.ctrlKey || e.metaKey || e.altKey) return; const open = document.querySelector('.sheet:not([hidden])'); if (open) { if (e.target === $('playlistLink') && e.code !== 'Escape') return; if (e.code === 'Escape' || (e.code === 'KeyM' && open.id === 'mapS') || (e.code === 'KeyH' && open.id === 'menuS')) { closeSheets(); } return; } if (mode === 'channel') {
+    if (!e.repeat && ['KeyU','Escape'].includes(e.code)) setMode('play');
+    else if (!e.repeat && e.code === 'Enter') channel.reset();
+    else if (!e.repeat && e.code === 'KeyN') act.KeyN();
+    else keys[e.code] = true;
+    if (/^(Arrow|Space|Enter)/.test(e.code)) e.preventDefault();
+    return;
+  }
+  if (isIdle(mode) && e.code !== 'KeyI' && e.code !== 'KeyP' && e.code !== 'KeyT' && e.code !== 'KeyR' && e.code !== 'KeyN' && e.code !== 'KeyG') { setMode('play'); return; } if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; if (/^(Space|Arrow)/.test(e.code)) e.preventDefault(); if (!e.repeat) act[e.code]?.(); keys[e.code] = true; });
 addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 function setFly(f) { if (!f && race.active) race.stop(); pl.fly = f; danceOn = false; if (f) { pl.v.y = Math.max(pl.v.y, 3.5); pl.ground = false; tip('fly', touch ? 'Flying. Look where you want to go and push the stick.' : 'Flying. W goes where you look, Space rises, C sinks, Shift boosts.'); } $('t-fly').classList.toggle('on', f); }
 function use() { if (race.active) return; const c = CLUBS.find(c => c.lift); for (const i of [0, 1]) if (pl.p.distanceTo(c.lift[i]) < 3.2) { const to = c.lift[1 - i]; flash(() => { pl.p.copy(to); if (i) pl.p.z += 2.5; else pl.p.z -= 6; pl.v.set(0, 0, 0); pl.fly = false; pl.yaw = i ? Math.PI : 0; snapCam(); }); return; } danceOn = !danceOn; }
@@ -296,6 +313,27 @@ function camera(dt) {
 camera.d = 4; let driftT = .055; const path = [[-42, 34, 140, 0, 60, 0], [-42, 10, 62, -4, 20, -10], [-14, 7, 42, 4, 24, -10], [38, 8, 34, 10, 30, -60], [42, 9, -30, 0, 20, -150], [38, 24, -108, 0, 16, -168], [-20, 27, -126, -10, 16, -168], [-42, 22, -112, -70, 10, -84], [-42, 9, -50, -84, 12, -84], [-42, 8, 26, -66, 8, 84], [-42, 30, 100, -90, 40, 84], [-42, 112, 190, -168, 60, 344], [-110, 130, 262, -100, 50, 200], [0, 150, 275, 0, 70, 0], [-30, 100, 210, 0, 70, 0]];
 const cPos = new THREE.CatmullRomCurve3(path.map(a => v3(a[0], a[1], a[2])), true, 'centripetal'), cLook = new THREE.CatmullRomCurve3(path.map(a => v3(a[3], a[4], a[5])), true, 'centripetal');
 function drift(dt) { driftT = (driftT + dt / 150) % 1; cPos.getPoint(driftT, cam.position); cLook.getPoint(driftT, tmp); if (Math.abs(cam.fov - 58) > .01) { cam.fov = 58; cam.updateProjectionMatrix(); } cam.up.set(0, 1, 0); cam.lookAt(tmp); heroVis = false; for (let i = 0; i < 20 && W.solid(cam.position.x, cam.position.y, cam.position.z); i++) cam.position.y += 2; pl.yaw = Math.atan2(cam.position.x - tmp.x, cam.position.z - tmp.z); }
+let channel;
+function startChannel() {
+  if (mode !== 'play' || fadeFn) return;
+  closeSheets();
+  document.exitPointerLock?.();
+  drag = null;
+  channel ??= createChannel(store);
+  channel.reset();
+  setMode('channel');
+}
+$('channelStart').onclick = startChannel;
+$('channelExit').onclick = () => setMode('play');
+$('channelRetry').onclick = () => { channel.reset(); canvas.focus(); };
+for (const button of document.querySelectorAll('[data-steer]')) {
+  const key = button.dataset.steer;
+  button.onpointerdown = e => {
+    button.setPointerCapture(e.pointerId);
+    keys[key] = true;
+  };
+  button.onlostpointercapture = () => keys[key] = false;
+}
 let cabin = 0;
 function wheelView() {
   city.wheelRide.position(t, cabin, cam.position);
@@ -310,6 +348,11 @@ function isIdle(m) { return m === 'drift' || m === 'wheel'; }
 function setMode(m) {
   if (m !== 'play') race.stop();
   const was = mode;
+  $('channelHud').hidden = m !== 'channel';
+  if (m === 'channel' || was === 'channel') {
+    for (const k in keys) keys[k] = false;
+    canvas.focus();
+  }
   mode = m;
   $('hud').classList.toggle('on', m === 'play');
   $('hud').setAttribute('aria-hidden', m !== 'play');
@@ -328,6 +371,16 @@ function setMode(m) {
 /* ---------- loop ---------- */
 let last = 0, slow = 0, frames = 0, fast = 0, stop = false;
 function step(dt) {
+  if (mode === 'channel') {
+    const steer = Number(!!(keys.KeyD || keys.ArrowRight))-Number(!!(keys.KeyA || keys.ArrowLeft));
+    channel.update(dt,steer,keys.KeyW || keys.ArrowUp || keys.ShiftLeft,keys.KeyS || keys.ArrowDown);
+    uFin.fade.value = 1;
+    if (snd.c) {
+      snd.update(playlist ? {} : radioMix({dnb:[.82,18000,0]},schedule));
+      snd.windG.gain.setTargetAtTime(.06,snd.c.currentTime,.3);
+    }
+    return;
+  }
   t += dt; G.uTime.value = t; applySky(Math.min(1, dt * 1.4)); rain.material.uniforms.a.value = rainV; if (mode === 'play') { if (!race.waiting) move(dt); if (race.active) race.update(); camera(dt); club = CLUBS.find(c => c.inside(pl.p)) || null; const l = CLUBS.find(c => c.lift).lift; if (l.some(q => pl.p.distanceTo(q) < 3.2)) tip('lift' + (t / 12 | 0), touch ? 'Tap Dance to ride the lift' : 'Press E to ride the lift', 2.5); if (club) tip('in' + club.id, `${club.name}. ${touch ? 'Tap Dance' : 'Press E'} to dance.`, 4); } else { if (mode === 'wheel') wheelView(); else drift(dt); club = null; }
   rain.visible = rainV > .02 && !(club && !club.roof); heroMesh.material = club ? (club.heroM ||= heroMat(club.env, pose)) : matOut;
   if (fadeFn) { fadeT -= 0; uFin.fade.value = Math.max(0, uFin.fade.value - dt * 6); if (uFin.fade.value <= 0) { fadeFn(); fadeFn = null; } } else uFin.fade.value = Math.min(1, uFin.fade.value + dt * 1.8);
