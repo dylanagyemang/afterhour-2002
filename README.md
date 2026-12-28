@@ -22,6 +22,8 @@ Control playlist playback and volume in the external tab. To switch back, pause 
 
 ## Channel 02 sewer run
 
+Choose **Menu ? Sewer music** to switch between *By Your Side* by Gwamm Music (liquid DnB, cued at 1:02) and *Spillway* (original atmospheric jungle). Retrying keeps the beat going. Leaving restores the city mix.
+
 Press **U** or choose **Menu → Sewer run** to fly through a 1.28 km flooded tunnel in first person. Forward movement is automatic. Steer through 20 cyan rings to beat your saved high score. A missed ring costs one point of the possible 20 and the run continues.
 
 Use **A/D** to steer, **W** to boost and **S** to brake. The arrow keys and on-screen buttons work too. Press **Enter** to retry or **U** or **Esc** to return to your previous city location. On touchscreens, use **Retry** or **Exit**.

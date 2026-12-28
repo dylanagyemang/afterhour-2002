@@ -40,6 +40,58 @@ const jungle = (title, bpm, file) => ({
   title, bpm, file, genre: 'Jungle / DnB', artist: 'elevchyt', form: ['dbml'], stream: true
 });
 export const TRACKS = {
+  liquid: { title: 'By Your Side', artist: 'Gwamm Music', genre: 'Liquid DnB',
+    bpm: 174, form: ['dbml'], file: 'by-your-side.mp3', stream: true, cue: 62 },
+  // Channel 02. Four-bar sections let the breaks land early even on a boosted run.
+  channel: { title: 'Spillway', genre: 'Atmospheric jungle', bpm: 172, swing: .06,
+    sectionBeats: 16, form: ['m','dm','dbm','dbml','dbl','dbml','bm','dbml','dm','dbml','dbm','dbml'],
+    stems: {
+      d: [1, 8, .94, (K,at,S) => {
+        const kit = K.F('lowpass', 10300, .55, K.shape(1.25));
+        for (let b=0; b<8; b++) {
+          const half = b===6;
+          seq(['X.....x..o....x.','X..o......X..o..','X.....x....x....','X..x.....x...o..'][b%4],
+            (i,c)=>K.kick(at(b,i),{v:lvl(c),f0:174,f1:54,dec:.19,d:kit}));
+          seq(half ? '...o....X.....o.' : b%2 ? '....X.o..o..X..o' : '..o.X..o...oX...',
+            (i,c)=>K.snare(at(b,i),{v:lvl(c)*.84,tone:c==='X'?202:252,dec:c==='X'?.135:.057,d:kit}));
+          seq(half ? 'x...o.x...x...xo' : 'x.oxX.xox.oxX.xo',
+            (i,c)=>K.hat(at(b,i),{v:lvl(c)*.31,hp:6100,dec:i%4===2?.092:.025,d:kit}));
+          if (b%4===3) for (let j=0;j<5;j++)
+            K.snare(at(b,13)+j*S/2,{v:.14+j*.066,tone:276-j*19,dec:.045,d:kit});
+        }
+      }],
+      b: [1, 16, .93, (K,at,S) => {
+        const roots=[32,28,35,30,32,28,25,30];
+        roots.forEach((root,i)=>{
+          for (const [step,len,offset] of [[0,9,0],[10,5,7],[16,6,0],[23,4,12],[28,3,0]]) {
+            K.sub(at(i*2,step),S*len,root+offset,{slide:step===16?-4:1,lp:185});
+          }
+        });
+      }],
+      m: [2, 16, .9, (K,at,S) => {
+        const mist=K.verb(2.6,.68,4600);
+        const chords=[[56,59,63,70],[52,59,63,66],[54,59,61,66],[54,58,61,68],
+          [56,63,66,71],[52,56,63,71],[49,56,59,63],[54,61,64,70]];
+        chords.forEach((notes,i)=>{
+          K.saws(at(i*2,0),S*29,notes,{a:.38,r:1.1,lp:760,lp1:1830,v:.032,d:mist,det:[-9,0,9]});
+          K.keys(at(i*2,3),1.4,notes[3]+12,{v:.10,idx:.55,d:mist});
+          K.keys(at(i*2,21),.95,notes[2]+12,{v:.065,idx:.8,d:mist});
+        });
+        // Filtered air and small pitched droplets behind the pads.
+        K.N(0,S*256,K.F('bandpass',2600,.9,K.G(.008)),.72);
+        for (const step of [2,5,19,48,90,96,151,184,207,250])
+          K.keys(step*S,.23,88+step%9,{idx:.18,v:.045,d:mist});
+      }],
+      l: [2, 8, .52, (K,at,S) => {
+        const delay=K.echo(S*3,.38,.36);
+        for(const [b,i,n,len] of [[0,2,63,2],[0,7,66,1],[0,10,63,2],[1,3,59,4],
+          [2,6,61,2],[2,9,63,2],[4,0,66,3],[4,6,71,1],[5,2,68,4],[6,11,61,2],[7,5,58,3]]) {
+          K.vox(at(b,i),len*S,n,{from:'u',to:'e',bend:-2,v:.17});
+          K.vox(at(b,i),len*S,n,{from:'u',to:'e',bend:-2,v:.12,d:delay});
+        }
+      }]
+    }
+  },
   activez: jungle('Activez les plaisir', 160, 'activez-les-plaisir.ogg'),
   jargon: jungle('Jungle Jargon', 168, 'jungle-jargon.ogg'),
   midnight: jungle('Midnight Trial', 160, 'midnight-trial.ogg'),
@@ -169,15 +221,37 @@ export class Sound {
   }
   add(id, stems) {
     const c = this.c, T = TRACKS[id], out = c.createGain(), lp = c.createBiquadFilter(), pan = c.createStereoPanner(); out.gain.value = 0; lp.type = 'lowpass'; lp.frequency.value = 200; out.connect(lp); lp.connect(pan); pan.connect(this.master);
-    const L = this.live[id] = { out, lp, pan, g: {}, t0: c.currentTime + .08, sec: -1 };
-    for (const k in stems) { const s = c.createBufferSource(), g = c.createGain(); s.buffer = stems[k]; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(out); s.start(L.t0); L.g[k] = g; }
+    const L = this.live[id] = { out, lp, pan, sources: [], g: {}, t0: c.currentTime + .08, sec: -1 };
+    for (const k in stems) { const s = c.createBufferSource(), g = c.createGain(); s.buffer = stems[k]; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(out); s.start(L.t0); L.sources.push(s); L.g[k] = g; }
   }
   addDisc(buf, name) { const c = this.c; if (this.live.disc) this.live.disc.src.stop(); const out = c.createGain(), lp = c.createBiquadFilter(), pan = c.createStereoPanner(), s = c.createBufferSource(); lp.type = 'lowpass'; out.gain.value = 0; s.buffer = buf; s.loop = true; s.connect(out); out.connect(lp); lp.connect(pan); pan.connect(this.master); s.start(); TRACKS.disc = { title: name, genre: 'Your disc', bpm: 130, form: [] }; this.live.disc = { out, lp, pan, g: {}, t0: c.currentTime, src: s, sec: 0 }; }
   beat(id) { const T = TRACKS[id], L = this.live[id]; if (L?.media) return L.media.currentTime * T.bpm / 60; return L ? Math.max(0, this.c.currentTime - L.t0) * T.bpm / 60 : performance.now() / 1000 * T.bpm / 60; }
-  section(id) { const f = TRACKS[id].form; return f[Math.floor(this.beat(id) / 32) % f.length] || 'dbml'; }
+  section(id) { const {form,sectionBeats=32} = TRACKS[id]; return form[Math.floor(this.beat(id) / sectionBeats) % form.length] || 'dbml'; }
   // mix: { id: [gain, cutoff, pan] }
+  // Render once on the first descent. A retry keeps the groove running.
+  channelMusic(choice) {
+    if (choice === 'liquid' && this.live.liquid) return 'liquid';
+    if (!this.live.channel && !this.channelLoading && !this.channelFailed) {
+      if (this.channelBuffers) this.add('channel',this.channelBuffers);
+      else {
+        this.channelLoading = renderAll('channel').then(buffers => {
+          this.channelBuffers = buffers;
+        }).catch(error => {
+          this.channelFailed = true;
+          console.warn('Using DnB radio for Channel 02',error);
+        }).finally(() => { this.channelLoading = null; });
+      }
+    }
+    return this.channelFailed ? 'dnb' : 'channel';
+  }
   update(mix) {
     if (!this.c) return; const now = this.c.currentTime;
+    if (this.live.channel && !mix.channel) {
+      const loop = this.live.channel;
+      loop.out.gain.setTargetAtTime(0, now, .08);
+      for (const source of loop.sources) source.stop(now + .5);
+      delete this.live.channel;
+    }
     for (const id in this.live) { const L = this.live[id], m = mix[id] || [0, 200, 0];
       if (L.media) {
         if (m[0] > .001) {

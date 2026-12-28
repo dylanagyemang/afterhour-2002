@@ -20,6 +20,10 @@
 
 [The Lift](audio/the-lift.mp3) by [Kevin MacLeod (incompetech.com)](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500066) ? [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The original MP3 opens both ORBITAL lineups at 133 BPM. The game adjusts volume, filters and crossfades during playback.
 
+## Channel 02
+
+*By Your Side* by Gwamm Music is a user-supplied liquid DnB track. The original MP3 is unchanged. Playback starts at 1:02 on sewer entry. Public redistribution terms have not been verified.
+
 ## Additional candidates
 
 These recordings are recommendations based on catalog descriptions and published licenses. They are not bundled.

@@ -314,6 +314,9 @@ camera.d = 4; let driftT = .055; const path = [[-42, 34, 140, 0, 60, 0], [-42, 1
 const cPos = new THREE.CatmullRomCurve3(path.map(a => v3(a[0], a[1], a[2])), true, 'centripetal'), cLook = new THREE.CatmullRomCurve3(path.map(a => v3(a[3], a[4], a[5])), true, 'centripetal');
 function drift(dt) { driftT = (driftT + dt / 150) % 1; cPos.getPoint(driftT, cam.position); cLook.getPoint(driftT, tmp); if (Math.abs(cam.fov - 58) > .01) { cam.fov = 58; cam.updateProjectionMatrix(); } cam.up.set(0, 1, 0); cam.lookAt(tmp); heroVis = false; for (let i = 0; i < 20 && W.solid(cam.position.x, cam.position.y, cam.position.z); i++) cam.position.y += 2; pl.yaw = Math.atan2(cam.position.x - tmp.x, cam.position.z - tmp.z); }
 let channel;
+const channelTrack = $('channelTrack');
+channelTrack.value = store.get('channelTrack','liquid') === 'channel' ? 'channel' : 'liquid';
+channelTrack.onchange = () => store.set('channelTrack',channelTrack.value);
 function startChannel() {
   if (mode !== 'play' || fadeFn) return;
   closeSheets();
@@ -321,6 +324,9 @@ function startChannel() {
   drag = null;
   channel ??= createChannel(store);
   channel.reset();
+  if (!playlist && channelTrack.value === 'liquid' && snd.live.liquid) {
+    snd.live.liquid.media.currentTime = TRACKS.liquid.cue;
+  }
   setMode('channel');
 }
 $('channelStart').onclick = startChannel;
@@ -376,7 +382,8 @@ function step(dt) {
     channel.update(dt,steer,keys.KeyW || keys.ArrowUp || keys.ShiftLeft,keys.KeyS || keys.ArrowDown);
     uFin.fade.value = 1;
     if (snd.c) {
-      snd.update(playlist ? {} : radioMix({dnb:[.82,18000,0]},schedule));
+      const source = playlist ? null : snd.channelMusic(channelTrack.value);
+      snd.update(source ? radioMix({[source]:[.82,18000,0]},schedule) : {});
       snd.windG.gain.setTargetAtTime(.06,snd.c.currentTime,.3);
     }
     return;
