@@ -35,8 +35,6 @@ const lvl = ch => ch === 'X' ? 1 : ch === 'x' ? .7 : ch === 'o' ? .4 : .2;
 
 /* Each track: bpm, swing, stems [name, channels, bars, gain, write(kit, at)], where at(bar,step) gives seconds,
    and form: eight-bar sections naming which stems play. */
-// Skyline Sprint: eight bars of syncopated breaks over a rolling sub.
-const raceRoots = [30,30,26,26,33,33,28,29];
 // Elevchyt's seamless loops. Tempo estimates drive the light show.
 const jungle = (title, bpm, file) => ({
   title, bpm, file, genre: 'Jungle / DnB', artist: 'elevchyt', form: ['dbml'], stream: true
@@ -47,32 +45,6 @@ export const TRACKS = {
   midnight: jungle('Midnight Trial', 160, 'midnight-trial.ogg'),
   circuit: jungle('Short Circuit', 160, 'short-circuit.ogg'),
   sunset: jungle('Sunset Relay', 155, 'sunset-relay.ogg'),
-  race: { title: 'Slipstream 02', genre: 'Future breaks', bpm: 168, swing: .035,
-    form: ['dbml','dbm','dbml','dbl'], stems: {
-      d: [1, 8, .98, (K,at) => {
-        for(let b=0;b<8;b++){
-          seq(b%2 ? 'x.....x..x...x..' : 'x..o..x...x.....', (i,c)=>K.kick(at(b,i),{v:lvl(c),dec:.18,f1:55}));
-          seq(b===7 ? '....X..o..o.X.oo' : '....X....o..X...', (i,c)=>K.snare(at(b,i),{v:lvl(c)*.76,tone:204,dec:.13}));
-          seq('o.xoo.x.o.xoo.xo',(i,c)=>K.hat(at(b,i),{v:lvl(c)*.36,dec:i%4===2?.096:.025}));
-        }
-      }],
-      b: [1,8,.84,(K,at,S)=>raceRoots.forEach((root,b)=>{
-        for(const [i,n,len] of [[0,0,3],[3,12,2],[6,0,3],[10,7,2],[13,0,2],[15,12,1]])
-          K.sub(at(b,i),S*len*.94,root+n,{v:.78,slide:1,lp:430});
-      })],
-      m: [2,8,.94,(K,at,S)=>raceRoots.forEach((root,b)=>{
-        const notes=[root+24,root+31,root+38];
-        for(const i of [2,6,10,14]) K.saws(at(b,i),S*1.4,notes,{v:.048,a:.008,r:.09,lp:3200,lp1:750});
-      })],
-      l: [2,8,.96,(K,at,S)=>{
-        const delay=K.echo(S*3,.38,.36);
-        const phrases=[[78,85,83,81],[76,81,78,73],[81,88,85,83],[80,76,77,84]];
-        phrases.forEach((notes,j)=>notes.forEach((n,k)=>{
-          K.saws(at(j*2,[0,6,14,22][k]),S*[4,6,5,8][k],[n,n-12],{v:.065,a:.018,r:.19,lp:4800,lp1:1250,d:delay});
-        }));
-      }]
-    }
-  },
   nightcity:{title:'Afterhour Radio',genre:'Late-night atmospheric breaks',bpm:100,form:['dbml'],file:'street.mp3'},
   nightukg:{title:'Motion FM',genre:'UK garage / 2-step',bpm:132,form:['dbml'],file:'garage.mp3'},
   nightdnb:{title:'Sub:Level',genre:'Atmospheric drum & bass',bpm:174,form:['dbml'],file:'dnb.mp3'},
@@ -170,7 +142,7 @@ export class Sound {
       }
       fetch(new URL('../audio/'+T.file,import.meta.url)).then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer();}).then(b=>c.decodeAudioData(b)).then(buf=>{this.add(id,{m:buf});onTrack?.(id);}).catch(e=>console.warn('Night audio unavailable; using city score',id,e));
     }
-    for (const id of ['city', 'race', 'ukg', 'trance', 'dnb', 'house', 'techno', 'chill']) { try { this.add(id, await renderAll(id)); onTrack?.(id); } catch (e) { console.warn('track', id, e); } }
+    for (const id of ['city', 'ukg', 'trance', 'dnb', 'house', 'techno', 'chill']) { try { this.add(id, await renderAll(id)); onTrack?.(id); } catch (e) { console.warn('track', id, e); } }
   }
   addStream(id, track) {
     const media = new Audio();

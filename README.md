@@ -26,7 +26,7 @@ Press **J** or open **Menu → Jetpack race** to start a 20-gate time trial. Aft
 
 Fly through each cyan ring in order. Orange shows the following gate. The arrow points toward your target and the height cue tells you when to climb or dive. Your best time stays in this browser. Press **J** during a run to quit or after finishing to race again.
 
-Day races open with *Short Circuit* by elevchyt. Midnight Rain starts with *Slipstream 02*, an original 168 BPM breakbeat track. Your previous station returns when the race ends.
+Day races open with *Short Circuit* and Midnight Rain races open with *Jungle Jargon*, both by elevchyt. Your previous station returns when the race ends.
 
 ## Controls
 

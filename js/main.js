@@ -238,7 +238,7 @@ for (const [id, programs] of Object.entries(sets)) {
 }
 function hear() { if (!snd.c) return; let best = 0, near = 0; loud = null; for (const k in mix) delete mix[k]; const cp = mode === 'play' ? pl.p : cam.position; for (const c of CLUBS) { rel.copy(c.door).sub(cp); const d = rel.length(), ins = c === club; let g, lp, pn = 0; if (ins) { g = 1; lp = 16000; } else { g = Math.pow(clamp(1 - d / (c.roof ? 70 : 85), 0, 1), 1.7) * .9; const nd = c.inv ? rel.copy(cp).applyMatrix4(c.inv) : rel, front = c.roof ? .4 : clamp((nd.z - 18) / 14, 0, 1) * clamp(1 - Math.abs(nd.x) / 26, 0, 1); lp = 150 + 2600 * front * Math.pow(clamp(1 - d / 38, 0, 1), 1.5); rel.copy(c.door).sub(cam.position).normalize(); pn = clamp(rel.x * Math.cos(pl.yaw) - rel.z * Math.sin(pl.yaw), -.7, .7); } mix[c.id] = [g, lp, pn]; if (ins || g > best) { best = ins ? 2 : g; if (g > .32) loud = c.id; } if (!ins) near = Math.max(near, g); }
   mix.city = club ? [0, 400, 0] : [.62 * (1 - clamp(near * 1.25, 0, .92)), 16000, 0]; if (station !== 'auto') { for (const k in snd.live) mix[k] = [0, 200, 0]; mix[station] = [.9, 16000, 0]; }
-  if (race.active && snd.live.race) {
+  if (race.active && snd.live[activeTrack('race')]) {
     for (const id in mix) delete mix[id];
     mix.race = [.84, 19000, 0];
   }

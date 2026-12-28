@@ -7,7 +7,7 @@ export const sets = {
   techno: [['techno','trance','house'], ['techno','nighttrance','dnb']],
   house:  [['house','ukg','trance'], ['house','nightukg','nighttrance']],
   chill:  [['chill','nightcity','house'], ['chill','nightcity','nightukg']],
-  race:   [['circuit','race','activez'], ['race','circuit','jargon']]
+  race:   [['circuit','dnb','activez'], ['jargon','circuit','nightdnb']]
 };
 
 const slot = 96, fade = 4;
@@ -16,7 +16,7 @@ export function rotation(id, night, elapsed, live) {
   const list = sets[id][Number(night)];
   const index = Math.floor(elapsed / slot) % list.length;
   const current = list[index], next = list[(index+1)%list.length];
-  const fallback = live[id] ? id : list.find(key => live[key]) || id;
+  const fallback = live[id] ? id : list.find(key => live[key]) || (id === 'race' ? 'dnb' : id);
   const blend = Math.max(0, (elapsed % slot - slot + fade) / fade);
   return { current:live[current] ? current : fallback, next:live[next] ? next : fallback, blend };
 }
