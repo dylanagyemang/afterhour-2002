@@ -20,6 +20,12 @@
 
 [The Lift](audio/the-lift.mp3) by [Kevin MacLeod (incompetech.com)](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500066) ? [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The original MP3 opens both ORBITAL lineups at 133 BPM. The game adjusts volume, filters and crossfades during playback.
 
+## Daytime city radio and Ferris wheel
+
+[Ether Trails](audio/ether-trails.mp3) and [Celestia](audio/celestia.mp3) by Gwamm Music appear on daytime radio and alternate throughout the Ferris wheel ride, day or night. The original MP3s are unchanged. Public redistribution rights have not been verified.
+
+[Never Let Go](audio/never-let-go.mp3) and [Falling Deeper](audio/falling-deeper.mp3) by Gwamm Music open the daytime city rotation. The supplied MP3s are unchanged. Public redistribution rights have not been verified.
+
 ## Underground melodic techno
 
 Gwamm Music supplied via local MP3 files. All four tracks play in the SUMP rotation and are selectable for Channel 02. Estimated tempos are 123 BPM for Fading Orbit and Shape of Gravity and 125 BPM for the other two tracks. The files are unchanged and public redistribution rights have not been verified.

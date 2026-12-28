@@ -1,6 +1,7 @@
 // Day and night rotations stay within each venue genre.
 export const sets = {
-  city:   [['city','sunset','jargon'], ['tides','nightcity','midnight','sunset']],
+  city:   [['never','falling','ether','city','sunset','celestia','jargon'], ['tides','nightcity','midnight','sunset']],
+  wheel:  [['ether','celestia'], ['ether','celestia']],
   ukg:    [['ukg','nightukg'], ['nightukg','ukg']],
   dnb:    [['jargon','dnb','activez'], ['nightdnb','activez','midnight']],
   trance: [['lift','trance','nighttrance'], ['lift','nighttrance','trance']],
@@ -17,7 +18,7 @@ export function rotation(id, night, elapsed, live) {
   const list = sets[id][Number(night)];
   const index = Math.floor(elapsed / slot) % list.length;
   const current = list[index], next = list[(index+1)%list.length];
-  const fallback = live[id] ? id : list.find(key => live[key]) || (id === 'race' || id === 'sump' ? 'dnb' : id);
+  const fallback = live[id] ? id : list.find(key => live[key]) || (id === 'wheel' ? 'chill' : id === 'race' || id === 'sump' ? 'dnb' : id);
   const blend = Math.max(0, (elapsed % slot - slot + fade) / fade);
   return { current:live[current] ? current : fallback, next:live[next] ? next : fallback, blend };
 }

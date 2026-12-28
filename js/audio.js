@@ -40,6 +40,14 @@ const jungle = (title, bpm, file) => ({
   title, bpm, file, genre: 'Jungle / DnB', artist: 'elevchyt', form: ['dbml'], stream: true
 });
 export const TRACKS = {
+  ether: { title: 'Ether Trails', artist: 'Gwamm Music', genre: 'Synthwave',
+    bpm: 90, form: ['dbml'], file: 'ether-trails.mp3', stream: true },
+  celestia: { title: 'Celestia', artist: 'Gwamm Music', genre: 'Synthwave',
+    bpm: 90, form: ['dbml'], file: 'celestia.mp3', stream: true },
+  never: { title: 'Never Let Go', artist: 'Gwamm Music', genre: 'Liquid DnB',
+    bpm: 173, form: ['dbml'], file: 'never-let-go.mp3', stream: true },
+  falling: { title: 'Falling Deeper', artist: 'Gwamm Music', genre: 'Liquid DnB',
+    bpm: 169, form: ['dbml'], file: 'falling-deeper.mp3', stream: true },
   orbit: { title: 'Fading Orbit', artist: 'Gwamm Music', genre: 'Melodic techno',
     bpm: 123, form: ['dbml'], file: 'fading-orbit.mp3', stream: true },
   gravity: { title: 'Shape of Gravity', artist: 'Gwamm Music', genre: 'Melodic techno',

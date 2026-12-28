@@ -302,9 +302,9 @@ function ui(dt) { if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.add('
 
 /* ---------- sound placement ---------- */
 let loud = null; const mix = {}, rel = v3();
-let raceStart = 0;
+let raceStart = 0, wheelStart = 0;
 function schedule(id) {
-  const elapsed = Math.max(0, (snd.c?.currentTime || 0) - (id === 'race' ? raceStart : 0));
+  const elapsed = Math.max(0, (snd.c?.currentTime || 0) - (id === 'race' ? raceStart : id === 'wheel' ? wheelStart : 0));
   return rotation(id, skyI === 1, elapsed, snd.live);
 }
 function activeTrack(id) {
@@ -313,12 +313,17 @@ function activeTrack(id) {
 }
 for (const [id, programs] of Object.entries(sets)) {
   const row = document.createElement('p');
-  const name = CLUBS.find(c => c.id === id)?.name || (id === 'race' ? 'Skyline' : id === 'sump' ? 'SUMP / B1' : 'City radio');
+  const name = CLUBS.find(c => c.id === id)?.name || (id === 'race' ? 'Skyline' : id === 'sump' ? 'SUMP / B1' : id === 'wheel' ? 'Ferris wheel' : 'City radio');
   const titles = list => list.map(k => TRACKS[k].title).join(' / ');
   row.textContent = name + ' / Day: ' + titles(programs[0]) + ' / Night: ' + titles(programs[1]);
   $('radioCredits').append(row);
 }
 function hear() { if (!snd.c) return;
+  if (mode === 'wheel') {
+    snd.update(playlist ? {} : radioMix({wheel:[.68,18000,0]},schedule));
+    snd.windG.gain.setTargetAtTime(.035,snd.c.currentTime,.3);
+    return;
+  }
   if (below && mode === 'play') {
     const proximity = clamp(1-(Math.max(Math.abs(pl.p.x),Math.abs(pl.p.z))-17)/60,0,1);
     const selected = !club && station !== 'auto' ? station : 'sump';
@@ -433,7 +438,10 @@ function setMode(m) {
     drag = null;
     if (!isIdle(was)) pl.keep = pl.yaw;
     pl.v.set(0, 0, 0);
-    if (m === 'wheel') cabin = city.wheelRide.board(t);
+    if (m === 'wheel') {
+      cabin = city.wheelRide.board(t);
+      wheelStart = snd.c?.currentTime || 0;
+    }
   } else if (m === 'play') {
     if (isIdle(was)) pl.yaw = pl.keep;
     camSnap = true;
