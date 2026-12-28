@@ -200,14 +200,24 @@ export function buildCity(scene) {
      gl_FragColor=vec4(c,1.);}` })); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
 
   const buildLight = () => { const Z = 2048, [c, x] = cv(Z, Z), k = Z / LM_SIZE; x.fillStyle = '#000'; x.fillRect(0, 0, Z, Z); x.globalCompositeOperation = 'lighter'; for (const [a, b, r, h, i] of lights) { if (!r) continue; const X = (a + LM_SIZE / 2) * k, Y = (b + LM_SIZE / 2) * k, q = r * k, g = x.createRadialGradient(X, Y, 0, X, Y, q), t = col(h), s = v => `rgba(${t.r * 255 | 0},${t.g * 255 | 0},${t.b * 255 | 0},${v * i * .62})`; g.addColorStop(0, s(1)); g.addColorStop(.3, s(.55)); g.addColorStop(.65, s(.16)); g.addColorStop(1, s(0)); x.fillStyle = g; x.fillRect(X - q, Y - q, q * 2, q * 2); } const t = tex(c); t.flipY = false; G.uLM.value = t; };
-  const city = { world: w, addLight: L, glow, buildLight, rail, map: { shops: S }, ground, cars, tower, M, A, GP };
+  const wheelSpeed = .03, cabinSpacing = Math.PI * 2 / N;
+  function cabinPosition(time, index, out) {
+    const angle = time * wheelSpeed + index * cabinSpacing;
+    return out.set(px + Math.cos(angle) * (RW + 2.4), wy + Math.sin(angle) * (RW + 2.4), wz);
+  }
+  const wheelRide = {
+    // Board on the rising side with the skyline already in view.
+    board: time => Math.round((Math.PI / 4 - time * wheelSpeed) / cabinSpacing),
+    position: cabinPosition
+  };
+  const city = { wheelRide, world: w, addLight: L, glow, buildLight, rail, map: { shops: S }, ground, cars, tower, M, A, GP };
   const d = new THREE.Object3D(), o = {}, fv = v3(), hc = col('#fff2d0'), dn = v3();
   city.finishGlow = () => scene.add(glows(glow));
   city.update = (t, dt, pl, cam) => {
     rings.forEach((r, i) => { r.rotation.x = Math.PI / 2 + Math.sin(t * (.21 + i * .06) + i * 2) * .5; r.rotation.y = Math.sin(t * .17 + i) * .5; });
     blobs.forEach((b, i) => { b.position.y = b.userData.y + Math.sin(t * .9 + i * 1.7) * .5; const q = 1 + Math.sin(t * 1.7 + i) * .06; b.scale.set(q, 2 - q, q); });
     const op = orbPts.geometry.attributes.position; orbs.forEach(i => { const a = t * (.35 + i * .05) + i * .9, r = 9 + (i * 5 % 13); op.setXYZ(i, gx + Math.sin(a) * r, 10 + 7 * Math.sin(t * .4 + i) + i * 2, gz + Math.cos(a) * r); }); op.needsUpdate = true;
-    wheel.rotation.z = t * .03; for (let i = 0; i < N; i++) { const a = wheel.rotation.z + i / N * 6.283; d.position.set(px + Math.cos(a) * (RW + 2.4), wy + Math.sin(a) * (RW + 2.4), wz); d.rotation.set(0, 0, 0); d.scale.setScalar(1); d.updateMatrix(); cabs.setMatrixAt(i, d.matrix); } cabs.instanceMatrix.needsUpdate = true;
+    wheel.rotation.z = t * wheelSpeed; for (let i = 0; i < N; i++) { cabinPosition(t, i, d.position); d.rotation.set(0, 0, 0); d.scale.setScalar(1); d.updateMatrix(); cabs.setMatrixAt(i, d.matrix); } cabs.instanceMatrix.needsUpdate = true;
     const ts = t * 17; for (let i = 0; i < 10; i++) { rail.at(ts - (i % 5) * 15 + (i > 4 ? rail.len / 2 : 0), o); d.position.set(o.x, my + 1.4, o.z); d.rotation.set(0, o.a, 0); d.updateMatrix(); train.setMatrixAt(i, d.matrix); } train.instanceMatrix.needsUpdate = true;
     { const a = t * .022; blimp.position.set(Math.sin(a) * 190, 172 + Math.sin(t * .2) * 4, Math.cos(a) * 190); blimp.rotation.y = a + Math.PI / 2; }
     let n = 0; const lit = G.uLamp.value; for (const f of fleets) { f.l.forEach((c, i) => { let v = c.v; if (!c.y && pl.y < 2) { const dx = pl.x - c.x, dz = pl.z - c.z; if (dx * dx + dz * dz < 90) { const f2 = Math.sin(c.a) * dx + Math.cos(c.a) * dz, sd = Math.abs(Math.cos(c.a) * dx - Math.sin(c.a) * dz); if (f2 > 0 && sd < 1.8) v = 0; } } c.cv = lerp(c.cv ?? v, v, Math.min(1, dt * 4)); c.s += c.cv * dt; c.q.at(c.s, o); const ha = c.v < 0 ? o.a + Math.PI : o.a; c.x = o.x; c.z = o.z; c.a = ha; d.position.set(o.x, c.y + (c.y ? Math.sin(t + i) * .8 : 0), o.z); d.rotation.set(0, ha, 0); d.updateMatrix(); f.me.setMatrixAt(i, d.matrix); fv.set(Math.sin(ha), c.y ? 0 : -.05, Math.cos(ha)); if (c.y) { dn.copy(fv).multiplyScalar(-1); heads.set(n++, d.position.clone().addScaledVector(fv, -2.2), dn, 16, .5, .1, col('#ff7a30'), .5); } else heads.set(n++, d.position.clone().addScaledVector(fv, 2.1).setY(.62), fv, 13, .25, 1.7, hc, .16 * lit); }); f.me.instanceMatrix.needsUpdate = true; } heads.done();

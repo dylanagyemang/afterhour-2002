@@ -26,9 +26,10 @@ Enter the city with sound to hear *Slipstream 02*, an original 168 BPM breakbeat
 
 - WASD / mouse: walk and look
 - F: fly, Space: rise, C: descend, Shift: boost
-- V: toggle first/third person
+- V or the touch View button toggles first-person and third-person views, including during jetpack races. You can also select **Menu ? Sound and picture ? First-person view**. The browser remembers your choice.
 - T: cycle blue hour, midnight rain, sunrise, and clear noon; direct Day/Night buttons select noon or midnight
 - P: drift camera (hands-off)
+- I: ride the Ferris wheel in a hands-free skyline view, also available from **Menu ? Ferris wheel view**. Press I again or tap the scene to return to your previous location.
 - M: map, quick-travel to venues and landmarks
 - E: dance or operate roof lift
 - R: radio station, N: mute, H: menu, G: picture quality

@@ -97,7 +97,7 @@ uniform sampler2D uLM; uniform sampler2D uRefl;
 uniform sampler2D map;
 #endif
 #ifdef INTERIOR
-uniform vec3 uCA,uCF,uPL[4],uPC[4],uBall; uniform float uBallAmt,uCP; 
+uniform vec3 uCA,uCF,uPL[4],uAim[4],uPC[4],uBall; uniform float uBallAmt,uCP;
 #endif
 #ifdef GROUND
 uniform vec4 uTraffic[6];
@@ -117,7 +117,14 @@ void main(){
  vec3 L;
  #ifdef INTERIOR
   L=uCA*(.65+.35*N.y);
-  for(int i=0;i<4;i++){vec3 d=uPL[i]-vW;float r2=dot(d,d);L+=uPC[i]*(max(dot(N,d)*inversesqrt(r2),0.)*.8+.2)*(42./(42.+r2));}
+  for(int i=0;i<4;i++){
+    vec3 d=uPL[i]-vW;
+    float r2=max(.01,dot(d,d));
+    vec3 lightDir=d*inversesqrt(r2);
+    float cone=smoothstep(.974,.996,dot(-lightDir,uAim[i]));
+    float wash=dot(uAim[i],uAim[i])<.5 ? 1. : .29+2.8*cone;
+    L+=uPC[i]*wash*(max(dot(N,lightDir),0.)*.8+.2)*(42./(42.+r2));
+  }
   if(uBallAmt>.01){vec3 d=normalize(vW-uBall);float a=atan(d.x,d.z)/6.28318+uTime*.015,e=asin(clamp(d.y,-1.,1.))/3.14159;
    vec2 g=vec2(a*34.,e*17.);vec2 c=fract(g)-.5;float k=hash(floor(vec2(mod(g.x,34.),g.y)));
    L+=uBallAmt*smoothstep(.22,.1,length(c+(k-.5)*.4))*step(.45,k)*vec3(1.6,1.6,1.7)*max(dot(N,-d),0.);}
@@ -217,7 +224,7 @@ void main(){
   float rim=pow(1.-max(dot(N,V),0.),3.);
   #ifdef PERSON
    #ifdef INTERIOR
-   c+=rim*(uPC[0]+uPC[1])*.35;
+   c+=rim*(uPC[0]+uPC[1])*.26 + uCF*.14;
    #else
    c+=rim*uSkyHor*.3;
    #endif
@@ -321,8 +328,15 @@ export class Beams {
     this.a = {}; for (const [k, s] of [['iO', 3], ['iD', 3], ['iP', 3], ['iC', 3]]) { const b = new THREE.InstancedBufferAttribute(new Float32Array(n * s), s); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, b); this.a[k] = b; }
     g.instanceCount = n; this.n = n;
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uTime: G.uTime },
-      vertexShader: `attribute vec3 iO,iD,iP,iC;varying vec2 vU;varying vec3 vC,vW;varying float vL;void main(){vec3 c=iO+iD*iP.x*position.y;vec3 s=normalize(cross(iD,cameraPosition-c)+1e-5);c+=s*position.x*mix(iP.y,iP.z,position.y);vU=position.xy;vC=iC;vL=iP.z;vW=c;gl_Position=projectionMatrix*viewMatrix*vec4(c,1.);}`,
-      fragmentShader: `uniform float uTime;varying vec2 vU;varying vec3 vC,vW;varying float vL;void main(){float a=pow(1.-abs(vU.x),vL<.1?.6:1.7)*pow(1.-vU.y,vL<.1?.35:1.15);a*=.8+.2*sin(vW.x*1.3+uTime)*sin(vW.y*1.7-uTime*.7+vW.z);gl_FragColor=vec4(vC*a,1.);}` }));
+      vertexShader: `attribute vec3 iO,iD,iP,iC;varying vec2 vU;varying vec3 vC,vW;varying float vL;void main(){vec3 c=iO+iD*iP.x*position.y;vec3 s=normalize(cross(iD,cameraPosition-iO)+1e-5);c+=s*position.x*mix(iP.y,iP.z,position.y);vU=position.xy;vC=iC;vL=iP.z;vW=c;gl_Position=projectionMatrix*viewMatrix*vec4(c,1.);}`,
+      fragmentShader: `uniform float uTime;varying vec2 vU;varying vec3 vC,vW;varying float vL;void main(){
+        float x=clamp(abs(vU.x),0.,1.);
+        float y=clamp(vU.y,0.,1.);
+        float profile=vL<.1 ? .30*(1.-x)+.70*(1.-smoothstep(.0,.68,x)) : (1.-x)*(1.-x);
+        float fade=(1.-smoothstep(.68,1.,y))*mix(1.,.54,y);
+        float haze=.85+.15*sin(vW.x*1.3+uTime)*sin(vW.y*1.7-uTime*.7+vW.z);
+        float nearFade=smoothstep(.7,3.,distance(cameraPosition,vW));
+        gl_FragColor=vec4(clamp(vC,0.,1.)*profile*fade*haze*nearFade,1.);}` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
   }
   set(i, o, d, len, w0, w1, c, k = 1) { const { iO, iD, iP, iC } = this.a; iO.setXYZ(i, o.x, o.y, o.z); iD.setXYZ(i, d.x, d.y, d.z); iP.setXYZ(i, len, w0, w1); iC.setXYZ(i, c.r * k, c.g * k, c.b * k); }

@@ -9,8 +9,8 @@ const { F1, F2, F3 } = FONTS, W1 = [1, 1, 1], blk = rgb('#12181c'), dk = rgb('#2
 export const CLUBS = [
   { id: 'ukg', name: 'MOTION', bx: -1, bz: 1, rot: 1, wall: 'quilt', wc: '#72969c', floor: ['#24494c', 1], pal: ['#28e6d5', '#df5da7', '#cbfffc', '#45aaff'], amb: '#18363e', fog: '#164956', scr: [3, '#031f28', '#28e6d5', '#cdfffa'], dance: [1, 1, 1, 2], ball: 1.1, sign: ['#092a32', '#8bfff5', F3], ext: '#8ca7ac', trim: '#28e6d5', beam: '#58ffd9' },
   { id: 'dnb', name: 'SUB:LEVEL', bx: 2, bz: 0, rot: 3, wall: 'brick', wc: '#655668', floor: ['#252230', 0], pal: ['#ff347e', '#da174f', '#a9b3ff', '#ff4c97'], amb: '#2e1a3c', fog: '#421b49', scr: [4, '#16091f', '#ff347e', '#ffe0ff'], dance: [3, 3, 3, 2], ball: 0, sign: ['#170e24', '#ff679f', F2], ext: '#685365', trim: '#ff347e', beam: '#ff428f' },
-  { id: 'trance', name: 'ORBITAL', bx: 0, bz: -2, rot: 0, wall: 'panel', wc: '#d8ecf6', floor: ['#a9c4d2', 2], pal: ['#af75ff', '#eef2ff', '#5b7dff', '#6ee3ff'], amb: '#292750', fog: '#3b317b', scr: [1, '#140b32', '#a58aff', '#ffffff'], dance: [2, 2, 1, 2], ball: 0, sign: ['#1a123b', '#dbcaff', F1], ext: '#eef4f7', trim: '#a58aff', beam: '#c8aaff' },
-  { id: 'techno', name: 'WERK 9', bx: -2, bz: -1, rot: 1, wall: 'concrete', wc: '#a9acab', floor: ['#54585a', 0], pal: ['#ff1a1a', '#ff3a2a', '#ffffff', '#ff1a1a'], amb: '#2b2e33', fog: '#3a1010', scr: [4, '#050607', '#ffffff', '#ff1a1a'], dance: [3, 1, 3, 1], ball: 0, sign: ['#0c0e10', '#ff2a20', F2], ext: '#8e9290', trim: '#ff1a1a', beam: '#ff3a30' },
+  { id: 'trance', name: 'ORBITAL', bx: 0, bz: -2, rot: 0, wall: 'panel', wc: '#d8ecf6', floor: ['#a9c4d2', 2], pal: ['#00ffad', '#146bff', '#6845ff', '#00dcff'], amb: '#071426', fog: '#073448', scr: [1, '#041123', '#05afbd', '#1bffc3'], dance: [2, 2, 1, 2], ball: 0, sign: ['#1a123b', '#dbcaff', F1], ext: '#eef4f7', trim: '#a58aff', beam: '#c8aaff' },
+  { id: 'techno', name: 'WERK 9', bx: -2, bz: -1, rot: 1, wall: 'concrete', wc: '#a9acab', floor: ['#54585a', 0], pal: ['#ff0716', '#e51039', '#374eff', '#ff3811'], amb: '#2b2e33', fog: '#3a1010', scr: [4, '#050607', '#ffffff', '#ff1a1a'], dance: [3, 1, 3, 1], ball: 0, sign: ['#0c0e10', '#ff2a20', F2], ext: '#8e9290', trim: '#ff1a1a', beam: '#ff3a30' },
   { id: 'house', name: 'PARALLELOGRAM', bx: 1, bz: 2, rot: 2, wall: 'tile', wc: '#dbe9ee', floor: ['#ffffff', -1], pal: ['#ff4a3a', '#ffd21a', '#1fb4ff', '#6de84a'], amb: '#3a3f48', fog: '#33323c', scr: [2, '#1246c8', '#ffd21a', '#ff4a3a'], dance: [1, 2, 1, 1], ball: .9, sign: ['#1246c8', '#ffd84a', F3], ext: '#e4ecef', trim: '#ffd21a', beam: '#ffd84a' },
   { id: 'chill', name: 'SOFT RESET', bx: 1, bz: -1, rot: 0, roof: 88, pal: ['#38dcff', '#ff9a5a', '#c9f02e', '#38dcff'], amb: '#4a6a80', fog: '#2a6a84', dance: [4, 4, 1, 4], ball: 0, sign: ['#0b5f7c', '#e8fdff', F1], trim: '#38dcff', beam: '#7fe8ff' },
 ];
@@ -24,7 +24,7 @@ export function buildClubs(scene, city) {
     const g = c.group = new THREE.Group(); g.position.set(cx, top, cz); g.rotation.y = k * Math.PI / 2; g.updateMatrixWorld(true); const inn = c.inner = new THREE.Group(); g.add(inn);
     const W = (x, y, z, o = v3()) => o.set(x, y, z).applyMatrix4(g.matrixWorld), cb = (x, z, a, b, y0, y1) => { const q = W(x, 0, z, tmp); k % 2 ? w.box(q.x, q.z, b, a, y0 + top, y1 + top) : w.box(q.x, q.z, a, b, y0 + top, y1 + top); }, gl = (x, y, z, h, s, b) => { const q = W(x, y, z, tmp); city.glow.push([q.x, q.y, q.z, h, s, b]); }, li = (x, z, r, h, a) => { const q = W(x, 0, z, tmp); L(q.x, q.z, r, h, a); };
     c.W = W; c.beat = { value: 0 }; c.pc = c.pal.map(col); const lp = [[-9, 8, -6], [9, 8, -6], [-9, 8, 6], [9, 7, 8]].map(p => W(...p, v3()));
-    c.env = { uCA: { value: col(c.amb) }, uCF: { value: col(c.fog) }, uPL: { value: lp }, uPC: { value: [0, 1, 2, 3].map(() => new THREE.Color()) }, uBall: { value: W(0, 8.4, -2, v3()) }, uBallAmt: { value: c.ball || 0 }, uCP: { value: 0 }, uWet: { value: 1 }, uBeat: c.beat }; c.amb0 = col(c.amb); c.fog0 = col(c.fog);
+    c.env = { uCA: { value: col(c.amb) }, uCF: { value: col(c.fog) }, uPL: { value: lp }, uAim: { value: lp.map(() => v3()) }, uPC: { value: [0, 1, 2, 3].map(() => new THREE.Color()) }, uBall: { value: W(0, 8.4, -2, v3()) }, uBallAmt: { value: c.ball || 0 }, uCP: { value: 0 }, uWet: { value: 1 }, uBeat: c.beat }; c.amb0 = col(c.amb); c.fog0 = col(c.fog);
     const X = new GB(), XC = new GB(), XF = new GB(), N = new GB(), NW = new GB(), NC = new GB(), FL = new GB(), tc = rgb(c.trim), sg = c.sign, signT = clubSign(c.name, c.id === 'chill' ? 'rooftop  /  chill-out' : { ukg: 'UK garage', dnb: 'drum & bass', trance: 'uplifting trance', techno: 'warehouse techno', house: 'filter house' }[c.id], sg[0], sg[1], sg[2]);
     const signM = mat({ defs: ['MAP'], map: signT }), sign = (x, y, z, wd, ry = 0, par = g, env) => { const s = new GB(); s.at(x, y, z, ry).quad(v3(-wd / 2, 0, 0), v3(wd / 2, 0, 0), v3(wd / 2, wd / 4, 0), v3(-wd / 2, wd / 4, 0), v3(0, 0, 1), undefined, W1, .72); par.add(s.mesh(env ? mat({ defs: ['MAP'], map: signT, env }) : signM)); };
     NW.metres = 4; const spots = [], put = (x, y, z, a, s) => spots.push([x, y, z, a, s]), cones = []; c.cones = cones; c.solidZ = 0;
@@ -107,21 +107,45 @@ export function buildClubs(scene, city) {
     { const cg = new GB(); cg.mtx(new THREE.Matrix4().makeRotationX(Math.PI / 2)); cg.lathe([[0, -.12], [.35, -.16], [.4, -.14], [.86, .03], [.95, .06], [1, .02]], 18, [[.5, .56, .6], [.5, .56, .6], blk, rgb('#2f3a41'), stl, stl]); const m = c.coneM = new THREE.InstancedMesh(cg.geo(), mat({ env: c.env, side: THREE.DoubleSide }), cones.length); m.frustumCulled = false; inn.add(m); }
     const ins = spots.filter(s => s[4] < 40), cr = crowd(ins.length, { env: c.env, beat: c.beat, seed: c.bx * 7 + c.bz * 3 + 40 }), o = new THREE.Object3D(); ins.forEach((s, i) => { o.position.set(s[0], s[1], s[2]); o.rotation.set(0, s[3], 0); o.scale.setScalar(.92 + R() * .14); o.updateMatrix(); cr.setMatrixAt(i, o.matrix); cr.userData.iA.setY(i, s[4]); }); inn.add(cr); c.count = ins.length;
     spots.filter(s => s[4] === 40).forEach(s => { const q = W(s[0], s[1], s[2], v3()); queues.push([q.x, q.y, q.z, s[3] + k * Math.PI / 2]); });
-    c.nB = c.heads.length; c.nL = c.fans.length * 8; c.beams = new Beams(c.nB + c.nL + 1); inn.add(c.beams.mesh); scene.add(g);
+    c.nB = c.heads.length; c.nL = c.fans.length * 8; c.beams = new Beams(c.nB + c.nL * 2); inn.add(c.beams.mesh); scene.add(g);
   }
   const qc = crowd(queues.length, { seed: 77 }), o = new THREE.Object3D(); queues.forEach((s, i) => { o.position.set(s[0], s[1], s[2]); o.rotation.set(0, s[3], 0); o.updateMatrix(); qc.setMatrixAt(i, o.matrix); qc.userData.iA.setY(i, 4); }); scene.add(qc);
   // beam meshes hold world positions, so undo the parent transform
   CLUBS.forEach(c => { c.beams.mesh.matrixAutoUpdate = false; c.beams.mesh.matrix.copy(c.inv); });
 
-  const dir = v3(), org = v3(), d3 = new THREE.Object3D(), q3 = new THREE.Quaternion(), white = col('#ffffff'), tc = new THREE.Color(); CLUBS.forEach(c => { c.q = new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), c.rot * Math.PI / 2); });
+  const dir = v3(), org = v3(), d3 = new THREE.Object3D(), q3 = new THREE.Quaternion(), tc = new THREE.Color(); CLUBS.forEach(c => { c.q = new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), c.rot * Math.PI / 2); });
   function show(c, sec, t, calm) {
-    const b = c.beat.value, f = b % 1, bar = Math.floor(b / 4), ph = Math.floor(b / 16) % 4, dr = sec.includes('d') ? 1 : 0, pulse = Math.exp(-f * 5) * dr * (calm ? .4 : 1), soft = .5 + .5 * Math.sin(b * Math.PI / 4), e = c.env; e.uCP.value = pulse; if (c.scr) c.scr.uniforms.uAmt.value = lerp(.8, 1, dr) * (.8 + .35 * pulse); if (c.floorScr) c.floorScr.uniforms.uAmt.value = .55 + .45 * dr;
-    const T = c.id === 'techno', pw = T ? 3.4 : c.id === 'chill' ? 1.3 : 2.8;
+    const b = c.beat.value, f = b % 1, bar = Math.floor(b / 4), ph = Math.floor(b / 16) % 4, dr = sec.includes('d') ? 1 : 0, pulse = Math.exp(-f * 5) * dr * (calm ? .4 : 1), soft = .5 + .5 * Math.sin(b * Math.PI / 4), e = c.env; e.uCP.value = pulse; if (c.scr) c.scr.uniforms.uAmt.value = lerp(.45, .62, dr) * (.86 + .14 * pulse); if (c.floorScr) c.floorScr.uniforms.uAmt.value = .28 + .22 * dr;
+    const T = c.id === 'techno', pw = c.roof ? 1.3 : 1.65;
     for (let i = 0; i < 4; i++) { const on = T ? (i === bar % 4 ? 1 : .15) : .35 + .65 * (.5 + .5 * Math.sin(b * Math.PI / 2 + i * 1.57)); e.uPC.value[i].copy(c.pc[(i + (dr ? bar : 0)) % 4]).multiplyScalar(pw * (c.id === 'chill' ? .8 : on * (.45 + .75 * pulse + .35 * (1 - dr)))); }
-    if (T && ph === 3 && dr && !calm) e.uPC.value[2].copy(white).multiplyScalar(3 * pulse);
-    e.uCA.value.copy(c.amb0).multiplyScalar(1.35 + pulse * .35 + (1 - dr) * .35); if (c.roof) e.uCA.value.lerp(G.uAmbSky.value, .7); e.uCF.value.copy(c.fog0).multiplyScalar(.6 + .5 * pulse + .4 * (1 - dr) * soft); if (c.roof) e.uCF.value.copy(G.uSkyHor.value).multiplyScalar(.8); if (c.ball) e.uBallAmt.value = c.ball * (dr ? .7 : 1.5);
-    for (let i = 0; i < c.nB; i++) { const h = c.heads[i]; if (c.roof) { dir.set(Math.sin(t * .3 + i * 3) * .4, 1, Math.cos(t * .25 + i) * .4 - .2); } else { const m = ph % 2 ? b * .393 : b * .196, s = i % 2 ? 1 : -1; dir.set(Math.sin(m + i * (ph > 1 ? .8 : .2)) * .85 * (ph % 2 ? s : 1), -1, Math.cos(m * .7 + i * .5) * .7); } dir.normalize().applyQuaternion(c.q); c.W(h.x, h.y, h.z, org); tc.copy(c.pc[(i + bar) % 4]); const chase = dr ? (ph === 2 ? ((i + Math.floor(b)) % 3 === 0 ? 1 : .12) : .55 + .5 * pulse) : .55 + .3 * soft; c.beams.set(i, org, dir, c.roof ? 34 : 13, .12, 1.25, tc, .42 * chase); }
-    for (let i = 0; i < c.nL; i++) { const fan = i >> 3, j = i & 7, F = c.fans[fan], sw = Math.sin(b * .196 + fan * 2) * .5, sp = (ph === 1 ? .07 : ph === 2 ? .16 : .24) * (1 + .3 * Math.sin(b * .785)), up = c.id === 'trance' ? .22 : .12; dir.set(sw + (j - 3.5) * sp, -.22 + up * Math.sin(b * .393 + (ph === 3 ? j * .7 : fan)), 1).normalize().applyQuaternion(c.q); c.W(F.x, F.y, F.z, org); const on = { trance: 1, dnb: ph % 2 ? .9 : 0, techno: ph === 1 ? .8 : 0, house: ph === 2 ? .7 : 0, ukg: 0 }[c.id] * (dr ? .7 + .5 * pulse : .9); tc.copy(c.pc[c.id === 'trance' ? (fan === 2 ? 3 : 0) : 0]); c.beams.set(c.nB + i, org, dir, 40, .035, .05, tc, on); }
+    e.uCA.value.copy(c.amb0).multiplyScalar(.68 + pulse * .09 + (1 - dr) * .12); if (c.roof) e.uCA.value.lerp(G.uAmbSky.value, .7); e.uCF.value.copy(c.fog0).multiplyScalar(.44 + .12 * pulse + .14 * (1 - dr) * soft); if (c.roof) e.uCF.value.copy(G.uSkyHor.value).multiplyScalar(.8); if (c.ball) e.uBallAmt.value = c.ball * (dr ? .35 : .55);
+    for (let i = 0; i < c.nB; i++) { const h = c.heads[i]; if (c.roof) { dir.set(Math.sin(t * .3 + i * 3) * .4, 1, Math.cos(t * .25 + i) * .4 - .2); } else { const m = ph % 2 ? b * .393 : b * .196, s = i % 2 ? 1 : -1; dir.set(Math.sin(m + i * (ph > 1 ? .8 : .2)) * .85 * (ph % 2 ? s : 1), -1, Math.cos(m * .7 + i * .5) * .7); } dir.normalize().applyQuaternion(c.q); c.W(h.x, h.y, h.z, org); tc.copy(c.pc[(i + bar) % 4]); const chase = dr ? (ph === 2 ? ((i + Math.floor(b)) % 3 === 0 ? 1 : .12) : .55 + .5 * pulse) : .55 + .3 * soft;
+      if (!c.roof && i >= 8) {
+        const slot = i - 8;
+        e.uPL.value[slot].copy(org);
+        e.uAim.value[slot].copy(dir);
+        tc.copy(e.uPC.value[slot]);
+      }
+      c.beams.set(i, org, dir, c.roof ? 34 : 13, .085, c.roof ? 1.25 : 1.65, tc, .34 * chase);
+    }
+    // Three banks cross over the dancers. Each ray has a narrow core and a soft halo.
+    const phase = b * (calm ? .14 : .32);
+    for (let i = 0; i < c.nL; i++) {
+      const bank = i >> 3, lane = ((i & 7) - 3.5) / 3.5;
+      const side = bank === 0 ? 1 : bank === 1 ? -1 : 0;
+      const spread = .48 + .22 * Math.cos(phase * .5);
+      const sweep = side ? side * (.32 + .22 * Math.sin(phase)) : .35 * Math.cos(phase * .75);
+      const tilt = .085 * Math.sin(phase + bank * 2.1);
+      const wave = ph === 2 ? .055 * Math.sin(phase * 2 + lane * 4) : 0;
+      dir.set(sweep + lane * spread, -.175 + tilt + lane * side * .07 + wave, 1);
+      dir.normalize().applyQuaternion(c.q);
+      const source = c.fans[bank];
+      c.W(source.x, source.y, source.z, org);
+      const power = (calm ? .48 : .76 + .24 * pulse) * (bank === 2 && ph === 1 ? .22 : 1);
+      tc.copy(c.pc[bank === 2 ? 2 : bank === 1 ? 3 : 0]);
+      c.beams.set(c.nB + i, org, dir, 46, .066, .096, tc, power);
+      c.beams.set(c.nB + c.nL + i, org, dir, 46, .11, .58, tc, power * .18);
+    }
     c.beams.done(); if (c.rings) c.rings.forEach((r, i) => { r.rotation.x = Math.PI / 2 + Math.sin(b * .13 + i) * .5; r.rotation.y = Math.cos(b * .11 + i * 1.3) * .5; });
     c.cones.forEach((k, i) => { d3.position.set(k[0], k[1], k[2]); d3.rotation.set(0, k[3], 0); d3.scale.set(k[4], k[4], k[4] * (1 + pulse * .9)); d3.updateMatrix(); c.coneM.setMatrixAt(i, d3.matrix); }); c.coneM.instanceMatrix.needsUpdate = true;
   }
