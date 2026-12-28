@@ -2,6 +2,7 @@ import { B1, shafts, buildBasement, streetHatches, nearbyHatch } from './basemen
 import { createChannel } from './underground.js';
 import { sets, slot, stations, stationOf, rotation, radioMix } from './radio.js';
 import { createRace } from './race.js';
+import { createPad } from './gamepad.js';
 import * as THREE from 'three';
 import { G, clamp, col, lerp, v3, glows } from './core.js';
 import { buildCity, EDGE_X, P, PIER } from './city.js';
@@ -131,7 +132,7 @@ addEventListener('keydown', e => { if (mode === 'title' || e.ctrlKey || e.metaKe
   if (e.target === $('station')) { if (e.code === 'Escape') canvas.focus(); return; }
   if (isIdle(mode) && !(mode === 'drift' && e.code === 'KeyV') && !['KeyI','KeyP','KeyT','KeyR','KeyN','KeyG','BracketLeft','BracketRight'].includes(e.code)) { setMode('play'); return; } if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; if (/^(Space|Arrow)/.test(e.code)) e.preventDefault(); if (!e.repeat) act[e.code]?.(); keys[e.code] = true; });
 addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-function setFly(f) { if (!f && race.active) race.stop(); pl.fly = f; if (f) { pl.v.y = Math.max(pl.v.y, 3.5); pl.ground = false; tip('fly', touch ? 'Flying. Look where you want to go and push the stick.' : 'Flying. W goes where you look, Space rises, C sinks, Shift boosts, E dances.'); } $('t-fly').classList.toggle('on', f); }
+function setFly(f) { if (!f && race.active) race.stop(); pl.fly = f; if (f) { pl.v.y = Math.max(pl.v.y, 3.5); pl.ground = false; tip('fly', say3('Flying. Look where you want to go and push the stick.', 'Flying. W goes where you look, Space rises, C sinks, Shift boosts, E dances.', `Flying. Push forward to go where you look. ${pad.face(0)} rises, left trigger sinks, right trigger boosts, ${pad.face(2)} dances.`)); } $('t-fly').classList.toggle('on', f); }
 let basement, below = false;
 const inTunnels = () => mode === 'play' ? below : drifting('underground');
 function openBasement() {
@@ -443,7 +444,54 @@ document.addEventListener('visibilitychange', () => { if (snd.c) document.hidden
 
 /* ---------- movement ---------- */
 const fwd = v3(), rgt = v3(), want = v3(), tgt = v3(), off = v3(), tmp = v3();
-function pads() { const g = navigator.getGamepads?.()[0]; if (!g) return null; const dz = v => Math.abs(v) < .16 ? 0 : v, B = i => g.buttons[i]?.pressed; pads.p ||= {}; const e = (i, f) => { if (B(i) && !pads.p[i]) f(); pads.p[i] = B(i); }; e(0, act.Space); e(3, act.KeyF); e(2, act.KeyE); e(1, act.KeyV); e(9, act.KeyM); e(5, act.KeyR); e(14, act.BracketLeft); e(15, act.BracketRight); turn(dz(g.axes[2]) * 17, dz(g.axes[3]) * 13); return { x: dz(g.axes[0]), y: dz(g.axes[1]), up: B(0), dn: B(4) || B(6), run: B(7) }; }
+const pad = createPad({
+  onChange(on, name) {
+    $('padStatus').textContent = on ? name + ' connected.' : 'No controller found. Connect one, then press any button on it.';
+    if (mode === 'title') $('padTitle').textContent = on ? `${name} connected. Press ${pad.face(0)} to enter.` : '';
+    else hint(on ? `${name} connected. ${pad.face(4)} opens the menu and controls.` : `${name} disconnected.`, 5);
+    if (!on && mode === 'play' && race.active && !openSheet()) sheet('menuS'); // pauses the race
+  },
+  onUse(on) { document.body.classList.toggle('padnav', on); }
+});
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, e => { if (e.isTrusted) pad.release(); }, true);
+const openSheet = () => document.querySelector('.sheet:not([hidden])');
+const say3 = (tap, key, button) => touch && !pad.using ? tap : pad.using ? button : key;
+const padPlay = { 0: 'Space', 1: 'KeyV', 2: 'KeyE', 3: 'KeyF', 5: 'KeyR', 8: 'KeyM', 9: 'KeyH', 12: 'KeyT', 13: 'KeyP', 14: 'BracketLeft', 15: 'BracketRight' };
+const padIdle = { 3: 'KeyV', 5: 'KeyR', 12: 'KeyT', 14: 'BracketLeft', 15: 'BracketRight' };
+// Runs every frame in every mode, so a controller also works on the title screen and in menus.
+function padInput(now) {
+  pad.poll();
+  if (!pad.connected) return;
+  const hit = i => pad.pressed.has(i), sheetOpen = openSheet();
+  if (mode === 'title') {
+    if ((hit(0) || hit(9)) && !$('enter').disabled) {
+      $('enter').click();
+      setTimeout(() => { if (snd.c?.state === 'suspended') hint('Your browser is holding the sound back. Click or press any key once to hear it.', 10); }, 900);
+    }
+  } else if (sheetOpen) {
+    if (hit(1) || hit(8) || hit(9)) closeSheets();
+    else padMenu(sheetOpen, now, hit(0));
+  } else if (mode === 'channel') {
+    if (hit(3)) channel.reset();
+    else if (hit(1) || hit(9)) setMode('play');
+  } else if (isIdle(mode)) {
+    if (hit(0) || hit(1) || hit(9)) setMode('play');
+    else for (const i of pad.pressed) if (padIdle[i] && (i !== 3 || mode === 'drift')) act[padIdle[i]]();
+  } else for (const i of pad.pressed) if (padPlay[i]) { act[padPlay[i]](); if (openSheet() || mode !== 'play') break; }
+}
+function padMenu(box, now, click) {
+  const items = [...box.querySelectorAll('button,summary,select,input:not([type=text]):not([type=file])')].filter(e => !e.disabled && e.getClientRects().length);
+  const at = items.indexOf(document.activeElement), el = items[at];
+  const [x, y] = pad.step(now);
+  if (x && el?.matches('select,input[type=range]')) {
+    if (el.tagName === 'SELECT') el.selectedIndex = clamp(el.selectedIndex + x, 0, el.options.length - 1);
+    else for (let i = 0; i < 5; i++) x > 0 ? el.stepUp() : el.stepDown();
+    for (const type of ['input', 'change']) el.dispatchEvent(new Event(type, { bubbles: true }));
+  } else if (x || y) {
+    const next = items[at < 0 ? 0 : (at + (y || x) + items.length) % items.length];
+    next?.focus(); next?.scrollIntoView({ block: 'nearest' });
+  } else if (click) el?.click();
+}
 // Fills in a dance pose on the beat. In the air the legs kick free and every fourth phrase ends in a spin.
 function dancePose(q, air) {
   const id = club?.id || (station !== 'auto' ? 'station' : loud) || 'city', b = snd.beat(activeTrack(id)) * (TRACKS[activeTrack(id)].bpm >= 150 ? .5 : 1), s1 = Math.sin(Math.PI * b), pu = Math.abs(Math.cos(Math.PI * b)) ** 3, up = Math.floor(b / 8) % 3; if (up === 2) { q[0] = -2.6 + s1 * .3; q[3] = -2.6 - s1 * .3; q[1] = .3; q[4] = -.3; q[2] = q[5] = -.4 - pu * .4; } else { q[0] = -.55 + s1 * .7; q[3] = -.55 - s1 * .7; q[1] = .3; q[4] = -.3; q[2] = q[5] = -1.5; } q[6] = -.12 - pu * .16 + s1 * (up ? .4 : .16); q[8] = -.12 - pu * .16 - s1 * (up ? .4 : .16); q[7] = .2 + pu * .4 + Math.max(0, s1) * .5 * up; q[9] = .2 + pu * .4 + Math.max(0, -s1) * .5 * up; q[10] = -pu * .07; q[11] = .06;
@@ -456,7 +504,8 @@ function dancePose(q, air) {
   return calm || turn < 0 ? 0 : THREE.MathUtils.smootherstep(turn, 0, 1) * Math.PI * 2;
 }
 function move(dt) {
-  const open = !!document.querySelector('.sheet:not([hidden])'), g = open ? null : pads(), K = c => !open && keys[c];
+  const open = !!document.querySelector('.sheet:not([hidden])'), g = open || !pad.connected ? null : { x: pad.x, y: pad.y, up: pad.down(0), dn: pad.down(4) || pad.down(6), run: pad.down(7) }, K = c => !open && keys[c];
+  if (g) turn(pad.lookX * 1020 * dt, pad.lookY * 780 * dt);
   let ix = (K('KeyD') || K('ArrowRight') ? 1 : 0) - (K('KeyA') || K('ArrowLeft') ? 1 : 0) + stick.x + (g?.x || 0), iz = (K('KeyS') || K('ArrowDown') ? 1 : 0) - (K('KeyW') || K('ArrowUp') ? 1 : 0) + stick.y + (g?.y || 0); const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; } const run = K('ShiftLeft') || K('ShiftRight') || g?.run, moving = l > .1; if (moving && !pl.fly) danceOn = false;
   const sy = Math.sin(pl.yaw), cy = Math.cos(pl.yaw); rgt.set(cy, 0, -sy); const p = pl.p, v = pl.v;
   if (pl.fly) { const cp = Math.cos(pl.pitch); fwd.set(-sy * cp, Math.sin(pl.pitch), -cy * cp); const s = run ? 62 : club ? 7 : 21; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s * .7); if (K('Space') || g?.up) want.y += s * .55; if (K('KeyC') || K('ControlLeft') || g?.dn) want.y -= s * .55; v.lerp(want, 1 - Math.exp(-dt * (moving ? 2.3 : 1.5))); }
@@ -605,9 +654,9 @@ function setMode(m) {
 let last = 0, slow = 0, frames = 0, fast = 0, stop = false;
 function step(dt) {
   if (mode === 'channel' || drifting('sewer')) {
-    const steer = Number(!!(keys.KeyD || keys.ArrowRight))-Number(!!(keys.KeyA || keys.ArrowLeft));
+    const steer = clamp(Number(!!(keys.KeyD || keys.ArrowRight || pad.down(15)))-Number(!!(keys.KeyA || keys.ArrowLeft || pad.down(14))) + pad.x, -1, 1);
     if (mode === 'drift') channel.cruise(dt,calm);
-    else channel.update(dt,steer,keys.KeyW || keys.ArrowUp || keys.ShiftLeft,keys.KeyS || keys.ArrowDown,calm);
+    else channel.update(dt,steer,keys.KeyW || keys.ArrowUp || keys.ShiftLeft || pad.down(0) || pad.down(7),keys.KeyS || keys.ArrowDown || pad.down(6),calm);
     uFin.fade.value = 1;
     if (snd.c) {
       const source = playlist ? null : snd.channelMusic(channelTrack.value);
@@ -623,8 +672,8 @@ function step(dt) {
     camera(dt); club = below ? (basement.inside(pl.p) ? basement.club : null) : CLUBS.find(c => c.inside(pl.p)) || null;
     const hatch = nearbyHatch(pl.p,below);
     $('hatchAction').hidden = !hatch || race.active;
-    if (hatch) $('hatchAction').textContent = below ? 'E / Street' : 'E / Underground';
-    const l = CLUBS.find(c => c.lift).lift; if (l.some(q => pl.p.distanceTo(q) < 3.2)) tip('lift' + (t / 12 | 0), touch ? 'Tap Dance to ride the lift' : 'Press E to ride the lift', 2.5); if (club) tip('in' + club.id, `${club.name}. ${touch ? 'Tap Dance' : 'Press E'} to dance.`, 4); } else { if (mode === 'wheel') wheelView(); else if (inTunnels()) driftTunnels(dt); else drift(dt); club = null; }
+    if (hatch) $('hatchAction').textContent = (pad.using ? pad.face(2) : 'E') + (below ? ' / Street' : ' / Underground');
+    const l = CLUBS.find(c => c.lift).lift; if (l.some(q => pl.p.distanceTo(q) < 3.2)) tip('lift' + (t / 12 | 0), say3('Tap Dance to ride the lift', 'Press E to ride the lift', `Press ${pad.face(2)} to ride the lift`), 2.5); if (club) tip('in' + club.id, `${club.name}. ${say3('Tap Dance', 'Press E', 'Press ' + pad.face(2))} to dance.`, 4); } else { if (mode === 'wheel') wheelView(); else if (inTunnels()) driftTunnels(dt); else drift(dt); club = null; }
   if (inTunnels()) basement.update(t,snd.beat(activeTrack('sump')),calm);
   rain.visible = rainV > .02 && !(club && !club.roof); const lighting = below && mode === 'play' ? basement.club : club;
   heroMesh.material = lighting ? (lighting.heroM ||= heroMat(lighting.env, pose)) : matOut;
@@ -636,7 +685,7 @@ function step(dt) {
   }
   hear(); if (mode === 'play') ui(dt);
 }
-function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) { last = now; return; } const dt = Math.min(.05, (now - last) / 1000 || .016), raw = now - last; last = now; step(dt); render(); if (raw >= 400 || PICS[pic].mode) return;
+function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) { last = now; return; } const dt = Math.min(.05, (now - last) / 1000 || .016), raw = now - last; last = now; padInput(now); step(dt); render(); if (raw >= 400 || PICS[pic].mode) return;
   slow += raw;
   if (++frames < 90) return;
   const ms = slow / frames;
@@ -650,7 +699,7 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
 (async () => {
   window.__up = 1; const say = s => { $('load').textContent = s; }; size(); say('Loading lettering'); try { await Promise.race([Promise.all(['Michroma', 'Audiowide', 'Dela Gothic One', '700 20px Saira'].map(f => document.fonts.load(/px/.test(f) ? f : `20px "${f}"`, 'AZaz09')).concat(document.fonts.load('20px "Dela Gothic One"', 'レコードカラオケラーメンゲームクラブ音楽ホテル未来'))), new Promise(r => setTimeout(r, 3500))]); } catch { }
   say('Raising towers'); await wait(); await wait(); applySky(1); city = buildCity(scene); W = city.world; streetHatches(scene); $('hatchAction').onclick = use; say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose); heroMesh = new THREE.Mesh(bodyGeo(true), matOut); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
-  baseMap(); const enter = snds => { if (snds) startSound(); $('title').classList.add('gone'); setTimeout(() => $('title').hidden = true, 800); uFin.fade.value = 0; setMode('play'); canvas.focus(); hint(touch ? 'Stick to move, drag to look, Fly to take off.' : 'W A S D to move, mouse to look, F to fly. Switch Day / Night any time. Follow the music to MOTION.', 8); };
+  baseMap(); const enter = snds => { if (snds) startSound(); $('title').classList.add('gone'); setTimeout(() => $('title').hidden = true, 800); uFin.fade.value = 0; setMode('play'); canvas.focus(); hint(say3('Stick to move, drag to look, Fly to take off.', 'W A S D to move, mouse to look, F to fly. Switch Day / Night any time. Follow the music to MOTION.', `Left stick to move, right stick to look, ${pad.face(3)} to fly. ${pad.face(4)} opens the menu and controls.`), 8); };
   step(.016); say('Switching on the lights'); await wait(); render(); say(''); $('enter').textContent = 'Enter the city'; $('enter').disabled = false; $('silent').hidden = false; $('enter').onclick = () => enter(true); $('silent').onclick = () => enter(false);
   window.__city = { pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
   requestAnimationFrame(loop);

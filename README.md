@@ -60,6 +60,19 @@ Day races open with *Short Circuit* and Midnight Rain races open with *Jungle Ja
 - E: dance or operate roof lift. Dancing works in the air too, and you can keep flying while you do it
 - R: radio station, [ and ]: previous and next song, N: mute, H: menu, G: picture quality
 
+### Controller
+
+Connect an Xbox, PlayStation or similar controller by USB or Bluetooth and press any button. Browsers hide controllers until then. The game names the controller it found, and on-screen prompts switch to its buttons. If it disconnects mid-race, the race pauses.
+
+- Left stick: move, right stick: look
+- A / Cross: jump or rise, Y / Triangle: fly, RT / R2: boost, LT / L2: sink
+- X / Square: dance, lift or hatch, B / Circle: change view, or go back in menus
+- RB / R1: station, D-pad left and right: previous and next song, D-pad up: sky, D-pad down: drift camera
+- Menu / Options: menu, View / Create: map. In menus, the stick or D-pad moves, A / Cross selects
+- Sewer run: steer with the left stick or D-pad, A or RT boosts, LT brakes, Y / Triangle retries, B / Circle leaves
+
+If the browser holds the music back after you enter with a controller, click or press a key once.
+
 The music starts after you enter with sound. Day/night changes preserve your location and flight state. Adjust picture mode for slower devices.
 
 ## Picture quality
