@@ -1,22 +1,12 @@
-# AFTERHOUR / 2002 — GitHub Pages edition
+# AFTERHOUR / 2002
 
-This is a complete static Three.js project. All application code, procedural city textures, Three.js, and four original instrumental music loops are included. No server, npm installation, API key, CDN, or build step is needed.
+**[Play AFTERHOUR / 2002](https://dylanagyemang.github.io/afterhour-2002/)**
 
-## Publish with GitHub Pages
-1. Create a GitHub repository named `afterhour-2002`.
-2. Upload the contents of this ZIP (not the ZIP itself) to the repository's root. Keep the `assets` and `audio` folders intact.
-3. Commit the changes to `main`.
-4. In repository Settings → Pages, under Build and deployment set Source to Deploy from a branch.
-5. Select the main branch and /(root), then Save. GitHub displays the resulting URL after deployment.
+Explore a 63-block city on foot or fly above the skyline. Visit six clubs, ride the lift to the rooftop, or head to the south pier for a view of the city from the waterfront.
 
-The URL will typically look like https://YOUR-USERNAME.github.io/afterhour-2002/.
+The city now stretches seven blocks north to south and nine east to west. The 14 new blocks extend the east and west shores. Taller towers, cyan office windows, illuminated billboards, and blue fog give the streets a new look after dark.
 
-## Run locally
-Inside the extracted folder:
-```sh
-python -m http.server 8000
-```
-Open http://localhost:8000. Opening index.html as a file may fail due to browser module restrictions.
+New visitors start in **Midnight Rain**. The game remembers your last sky choice on this browser.
 
 ## Controls
 
@@ -30,3 +20,19 @@ Open http://localhost:8000. Opening index.html as a file may fail due to browser
 - R: radio station, N: mute, H: menu, G: picture quality
 
 The music starts after you enter with sound. Day/night changes preserve your location and flight state. Adjust picture mode for slower devices.
+
+## Run locally
+
+The project includes Three.js, procedural textures, and audio. No npm install or build step is required.
+
+On Windows, double-click `RUN-LOCAL.bat`. You can also start a local server from the repository root with Python.
+
+```sh
+python -m http.server 8000
+```
+
+Open [localhost:8000](http://localhost:8000/). Loading `index.html` directly from disk can prevent browser modules from loading.
+
+## Deploy with GitHub Pages
+
+Keep `index.html`, `.nojekyll`, and the `js/`, `vendor/`, and `audio/` directories at the repository root. In **Settings ? Pages**, choose **Deploy from a branch**, select **main** and **/(root)**, then save.

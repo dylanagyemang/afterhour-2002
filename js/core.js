@@ -8,7 +8,7 @@ export const col = h => new THREE.Color(h);
 export const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const lerp = (a, b, t) => a + (b - a) * t;
-export const LM_SIZE = 700; // metres covered by the street light map
+export const LM_SIZE = 800; // metres covered by the street light map
 
 const U = v => ({ value: v });
 export const G = {
@@ -128,9 +128,13 @@ void main(){
   vec2 cell=floor(vUv),f=fract(vUv);vec4 t=texture2D(map,vUv*.25);float m=t.a;
   float h=hash(cell*1.37+7.1),h2=hash(cell+3.3),fw=max(fwidth(vUv.x),fwidth(vUv.y));
   float on=h<uWin*(hash(vec2(cell.y,floor(cell.x/64.)))*.9+.5)?1.:0.; on=mix(on,uWin*.8,smoothstep(.35,1.1,fw));
+  // Adjacent offices share lighting, with occasional dark bays.
+  float suite=hash(vec2(floor(cell.x/4.),cell.y));
+  float occupied=step(suite,uWin)*step(.16,h);
+  on=mix(on,occupied,uNight*.82*(1.-smoothstep(.25,.95,fw)));
   vec3 lc=h2<.45?vec3(1.,.74,.42):h2<.78?vec3(.86,.95,1.):h2<.93?vec3(.35,.85,1.):vec3(.75,1.,.45);
-  lc=mix(lc,mix(vec3(.09,.62,1.15),vec3(.70,1.05,1.18),smoothstep(.15,.94,h2)),uNight);
-  vec3 room=lc*(.35+.65*f.y)*(.55+.6*h2)*(1.+uNight*.72); room*=1.-.55*step(.5,fract(h*31.))*step(f.x,.5)*step(fw,.3);
+  lc=mix(lc,mix(vec3(.025,.42,.94),vec3(.40,1.12,1.32),smoothstep(.15,.94,h2)),uNight);
+  vec3 room=lc*(.35+.65*f.y)*(.55+.6*h2)*(1.+uNight*.48); room*=1.-.55*step(.5,fract(h*31.))*step(f.x,.5)*step(fw,.3);
   float fr=.22+.6*pow(1.-max(dot(N,V),0.),3.);
   vec3 gl=skyCol(reflect(-V,N))*fr*mix(1.,.56,uNight)+t.rgb*L*.35;
   vec3 c=mix(base*t.rgb*L,gl+room*on,m);
