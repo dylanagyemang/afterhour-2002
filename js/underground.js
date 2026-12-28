@@ -25,150 +25,344 @@ function slope(s) {
   return [b[0]-a[0], b[1]-a[1]];
 }
 
-// Strip lights, damp panel seams and highlights on the curved pipe runs.
-function lining(color) {
-  const tint = new THREE.Color(color);
+// Each section of four barriers is washed in one colour. power scales the strip lights.
+const ZONES = [
+  { wash:[.84,.52,.72], lamp:[1,.72,1],    haze:[.30,.13,.36], thick:.00034, ambient:.08, power:1 },
+  { wash:[.74,.66,.30], lamp:[1,.92,.45],  haze:[.52,.45,.12], thick:.00140, ambient:.06, power:.9 },
+  { wash:[.36,.34,.72], lamp:[.70,.66,1],  haze:[.05,.045,.19],thick:.00050, ambient:.035, power:.22 },
+  { wash:[.88,.42,.40], lamp:[1,.76,.72],  haze:[.24,.075,.08],thick:.00038, ambient:.08, power:1 },
+  { wash:[.38,.66,.72], lamp:[.62,1,.97],  haze:[.04,.20,.27], thick:.00040, ambient:.08, power:1 }
+];
+const SECTION = 256;
+const look = {
+  wash:{value:new THREE.Vector3()}, lamp:{value:new THREE.Vector3()}, haze:{value:new THREE.Vector3()},
+  thick:{value:0}, ambient:{value:0}, power:{value:1}, pulse:{value:1}, clock:{value:0},
+  glow:{value:[new THREE.Vector3(0,2,1e4), new THREE.Vector3(0,2,1e4)]} // the next two barriers
+};
+const lookUniforms = { ...bendUniforms, ...look };
+
+const VERTEX = BEND_GLSL + `varying vec3 p,q,n;`;
+const LIGHT = `uniform vec3 wash,lamp,haze,glow[2]; uniform float thick,ambient,power,pulse,clock;
+  varying vec3 p,q,n;
+  float hash(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453);}
+  float noise(vec2 v){vec2 i=floor(v),f=fract(v);f*=f*(3.-2.*f);
+    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+  float bayOf(float z){return floor((z+8.)/16.);}
+  float alive(float bay){return hash(vec2(bay,3.))>.16?1.:.08;} // a few strips have failed
+  vec3 lit(vec3 at,vec3 N,vec3 E,float gloss,float reach){
+    float d2=dot(at,at),d=sqrt(d2);vec3 L=at/d;
+    float spec=pow(max(0.,dot(N,normalize(L+E))),28.)*gloss;
+    return lamp*(max(0.,dot(N,L)*.85+.15)+spec)/(1.+d2*reach);
+  }
+  vec3 surface(vec3 albedo,vec3 N,float gloss){
+    vec3 E=normalize(cameraPosition-q);
+    float bay=bayOf(p.z),z=p.z-bay*16.,on=alive(bay)*power;
+    float side=p.x<0.?-1.:1.;
+    vec3 sum=vec3(ambient);
+    float run=clamp(z,-5.,5.);
+    sum+=1.5*on*pulse*(lit(vec3(1.7,5.3,run)-vec3(p.xy,z),N,E,gloss,.10)+lit(vec3(-1.7,5.3,run)-vec3(p.xy,z),N,E,gloss,.10));
+    sum+=1.5*pulse*max(power,.5)*lit(vec3(side*5.3,clamp(p.y,1.5,3.5),-6.9)-vec3(p.xy,z),N,E,gloss,.8);
+    sum+=1.2*pulse*max(power,.6)*lit(vec3(side*4.8,4.3,2.5)-vec3(p.xy,z),N,E,gloss,1.1);
+    for(int i=0;i<2;i++) sum+=1.3*pulse*lit(glow[i]-q,N,E,gloss,.05);
+    vec3 c=albedo*wash*sum;
+    return c*1.15+albedo*max(sum-.75,0.)*.4; // bright metal bleaches towards white
+  }
+  vec3 air(vec3 c){
+    vec3 v=q-cameraPosition;float d2=dot(v,v),bright=0.;
+    for(int i=0;i<2;i++){vec3 g=glow[i]-cameraPosition;
+      bright+=pow(max(0.,dot(normalize(v),normalize(g))),60.)*exp(-length(g)*.012)*smoothstep(0.,14.,length(g));}
+    return mix(c,haze*(.62+.9*bright*pulse),1.-exp(-thick*d2));
+  }`;
+
+// Instanced fittings. pick keeps a fitting only in bays whose random number falls inside the range,
+// so crates and cables vary along the whole run while the geometry repeats every 16 metres.
+const METAL=0, HAZARD=1, LAMP=2;
+function fitting(kind, shade, pick) {
   return new THREE.ShaderMaterial({
-    uniforms:{...bendUniforms, tint:{value:tint}, lamp:{value:Math.max(tint.r,tint.g,tint.b)>.85}},
-    vertexShader:BEND_GLSL+`varying vec3 p,n;
+    side:THREE.DoubleSide,
+    uniforms:{...lookUniforms, shade:{value:shade}, kind:{value:kind}, pick:{value:new THREE.Vector2(...pick)}},
+    vertexShader:VERTEX+`uniform vec2 pick; varying vec3 l;
       void main(){
-        vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);
-        p=w.xyz;
-        n=normalize(mat3(modelMatrix*instanceMatrix)*normal);
-        gl_Position=projectionMatrix*viewMatrix*vec4(bend(p),1.);
+        mat4 m=modelMatrix*instanceMatrix;
+        vec4 w=m*vec4(position,1.);
+        float bay=floor((m[3].z+8.)/16.),r=fract(sin(bay*91.7+4.)*4375.5);
+        p=w.xyz; q=bend(p); l=position;
+        n=normalize(mat3(m)*(normal/vec3(dot(m[0].xyz,m[0].xyz),dot(m[1].xyz,m[1].xyz),dot(m[2].xyz,m[2].xyz))));
+        gl_Position=r>=pick.x&&r<pick.y?projectionMatrix*viewMatrix*vec4(q,1.):vec4(2.,2.,2.,1.);
       }`,
-    fragmentShader:`uniform vec3 tint; uniform bool lamp;
-      varying vec3 p,n;
+    fragmentShader:LIGHT+`uniform float shade; uniform int kind; varying vec3 l;
       void main(){
-        vec3 eye=cameraPosition-p;
-        float dist=length(eye);
-        float bay=mod(p.z+8.,16.)-8.;
-        vec3 c=tint*1.55;
-        if(!lamp){
-          float side=p.x<0.?-1.:1.;
-          vec3 l=vec3(side*4.5,5.6,-bay)-vec3(p.xy,0.);
-          vec3 L=normalize(l),N=normalize(n);
-          float spec=pow(max(0.,dot(N,normalize(L+normalize(eye)))),24.);
-          float seam=abs(mod(p.z,4.)-2.);
-          float grit=fract(sin(dot(floor(p*44.),vec3(13.37,58.7,41.3)))*4375.);
-          float variation=1.+(.18*grit-.09)*(1.-smoothstep(3.,18.,dist));
-          float rim=exp(-abs(abs(bay)-7.7)*1.8);
-          c=tint*(.28+1.2*max(0.,dot(N,L)))*variation;
-          c*=.55+.45*smoothstep(0.,.055,seam);
-          c+=vec3(.03,.49,.64)*(spec*.74+rim*.24+1.4/(1.+dot(l,l)));
-          vec3 warm=vec3(abs(p.x)-4.85,p.y-2.5,bay+4.);
-          c+=vec3(.55,.145,.026)/(1.+dot(warm,warm)*2.);
+        vec3 N=normalize(n);
+        if(kind==2){
+          bool strip=p.y>5.;
+          float on=strip?alive(bayOf(p.z))*max(power,.45):1.;
+          gl_FragColor=vec4(air(mix(lamp,vec3(1.),.6)*1.7*on*pulse),1.);
+          return;
         }
-        float fog=1.-exp(-.00042*dist*dist);
-        gl_FragColor=vec4(mix(c,vec3(.018,.14,.22),fog),1.);
+        float grime=.62+.38*noise(p.zy*3.+p.x*2.)+.16*(noise(p.zy*19.+p.x*23.)-.5)*(1.-smoothstep(4.,14.,distance(cameraPosition,q)));
+        vec3 c=vec3(shade)*grime;
+        if(kind==1){
+          float stripe=smoothstep(-.12,.12,sin((p.x+p.y+p.z)*13.));
+          c=mix(c,mix(vec3(.10),vec3(1.05,.55,.22),stripe)*grime,step(abs(l.y-.3),.09));
+          vec3 e=smoothstep(vec3(.40),vec3(.46),abs(l));
+          c*=.72+.6*max(e.x*e.y,max(e.y*e.z,e.x*e.z));
+        }
+        gl_FragColor=vec4(air(surface(c,N,.9)),1.);
       }`
   });
 }
 
-// Flood control channel: the architecture repeats every 16 metres.
+// Walls and ceiling: one octagonal shell. The plating is drawn in the shader.
+const PROFILE = [[5.2,0],[6.2,1],[6.2,3.6],[4.2,5.8],[-4.2,5.8],[-6.2,3.6],[-6.2,1],[-5.2,0]];
+function shell(length) {
+  const at=[], normal=[], uv=[], index=[], steps=length/2;
+  for(let f=0;f<PROFILE.length-1;f++){
+    const [ax,ay]=PROFILE[f], [bx,by]=PROFILE[f+1], w=Math.hypot(bx-ax,by-ay), start=at.length/3;
+    for(let i=0;i<=steps;i++) for(const k of [0,1]){
+      at.push(k?bx:ax,k?by:ay,24-i*2);
+      normal.push(-(by-ay)/w,(bx-ax)/w,0);
+      uv.push(k*w,f);
+    }
+    for(let i=0;i<steps;i++){const v=start+i*2;index.push(v,v+1,v+2,v+1,v+3,v+2);}
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(at,3));
+  g.setAttribute('normal',new THREE.Float32BufferAttribute(normal,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.setIndex(index);
+  return new THREE.Mesh(g,new THREE.ShaderMaterial({
+    side:THREE.DoubleSide, uniforms:lookUniforms,
+    vertexShader:VERTEX+`varying vec2 s;
+      void main(){p=(modelMatrix*vec4(position,1.)).xyz;q=bend(p);n=normal;s=uv;
+        gl_Position=projectionMatrix*viewMatrix*vec4(q,1.);}`,
+    fragmentShader:LIGHT+`varying vec2 s;
+      float cell; vec2 id;
+      // Height of the plating: random splits, grooves and ribbed plates.
+      float plate(vec2 u,float blur){
+        vec2 size=vec2(2.,1.3),g=u/size; id=floor(g); vec2 f=fract(g); cell=hash(id+floor(s.y+.5)*17.);
+        if(cell<.3){f.x=fract(f.x*2.);size.x*=.5;}
+        else if(cell<.5){f.y=fract(f.y*2.);size.y*=.5;}
+        else if(cell<.62){f=fract(f*2.);size*=.5;}
+        vec2 e=min(f,1.-f)*size; float d=min(e.x,e.y);
+        float h=smoothstep(.012,.05+blur,d)*.05+smoothstep(.13,.16+blur,d)*.018;
+        if(cell>.74) h+=.014*sin(u.y*44.)*step(.16,d)*(1.-smoothstep(.02,.05,blur));
+        return h;
+      }
+      void main(){
+        vec2 u=vec2(p.z,s.x);
+        float dist=distance(cameraPosition,q),blur=dist*.0022,face=floor(s.y+.5),e=.012+blur*.5;
+        vec3 N=normalize(n),along=vec3(0.,0.,1.),up=normalize(cross(N,along));
+        float hx=plate(u+vec2(e,0.),blur),hy=plate(u+vec2(0.,e),blur),h=plate(u,blur);
+        // The face runs up the right wall and down the left one, so take up from the shell's own direction.
+        up*=sign(dot(up,face<3.5?(face<.5?vec3(1.,1.,0.):vec3(-.1,1.,0.)):vec3(.1,-1.,0.))+.0001);
+        if(face==3.) up=vec3(-1.,0.,0.);
+        N=normalize(N-(along*(hx-h)+up*(hy-h))/e*.8);
+        float grime=.5+.5*noise(u*vec2(1.1,2.3)+face*9.),grit=mix(noise(u*31.),.5,smoothstep(3.,12.,dist));
+        vec3 c=vec3(.26+.26*cell)*(.3+.7*smoothstep(.0,.05,h))*grime*(.88+.24*grit);
+        float bay=bayOf(p.z),z=p.z-bay*16.,r=hash(vec2(bay,p.x<0.?7.:11.));
+        bool wall=face==1.||face==5.;
+        vec3 extra=vec3(0.);
+        if(wall){
+          // Hazard plates under the lamps.
+          float band=step(abs(p.y-1.5),.24)*step(.35,hash(vec2(id.x,face)))*step(.07,fract(p.z*.5))*step(fract(p.z*.5),.93);
+          float stripe=smoothstep(-.2,.2,sin((p.z+p.y)*15.));
+          c=mix(c,mix(vec3(.12,.07,.06),vec3(1.05,.42,.2),stripe)*(.45+.55*grime),band*.85);
+          // Extractor fan.
+          if(r<.6){
+            vec2 v=vec2(z-(r<.3?4.6:-2.6),p.y-2.75);float R=length(v);
+            if(R<.98){
+              float blade=smoothstep(-.25,.25,sin(atan(v.y,v.x)*7.+R*2.5+clock*2.2));
+              c=mix(vec3(.05),vec3(.42)*grime,blade*step(R,.84)*step(.2,R));
+              if(R>.84||R<.2) c=vec3(.62)*grime;
+              if(abs(fract(R*4.5)-.5)<.05) c=vec3(.5);
+              N=normalize(n);
+            }
+          }
+        }
+        // Small status lights scattered over the plating.
+        float w=hash(id*1.7+face*5.);
+        if(w>.84){
+          vec2 f=fract(u/vec2(2.,1.3))-vec2(.5,.5+.3*(hash(id+4.)-.5));
+          float bar=step(abs(f.x),.13)*step(abs(f.y),.012+blur*.35);
+          extra=mix(lamp,vec3(1.),.5)*bar*(.65+.35*pulse)*.95;
+        }
+        gl_FragColor=vec4(air(surface(c,N,.55)+extra),1.);
+      }`
+  }));
+}
+
+// Bulkhead: the notched inner profile is mirrored from its right half.
+function bulkhead(inner,depth,bevel) {
+  const outline=[[5.3,-.5],[6.6,.9],[6.6,3.8],[4.4,6.2]], both=h=>[...h,...h.slice().reverse().map(([x,y])=>[-x,y])];
+  const shape=new THREE.Shape(both(outline).map(v=>new THREE.Vector2(...v)));
+  shape.holes.push(new THREE.Path(both(inner).map(v=>new THREE.Vector2(...v))));
+  const g=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelSegments:1,curveSegments:1});
+  return g.translate(0,0,-depth/2);
+}
+
+// Scanline barrier across the whole tunnel, with a gap at the lane.
+const GAP = 1.4, EYE = 2.25;
+// Below zero inside the six-sided gap. The shader draws the same shape.
+const gapEdge = (dx,dy) => Math.max(Math.abs(dy)-1.15, .931*(Math.abs(dx)-GAP)+.364*Math.abs(dy));
+function barrier(lane,height) {
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(12.4,5.8).translate(0,.65,0),new THREE.ShaderMaterial({
+    transparent:true, depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending,
+    uniforms:{lamp:look.lamp, pulse:look.pulse, thick:look.thick, clock:look.clock, lane:{value:new THREE.Vector2(lane,height-EYE)}, near:{value:1}},
+    vertexShader:`varying vec2 v; varying float d;
+      void main(){v=position.xy;vec4 e=modelViewMatrix*vec4(position,1.);d=length(e.xyz);gl_Position=projectionMatrix*e;}`,
+    fragmentShader:`uniform vec3 lamp; uniform float pulse,thick,clock,near; uniform vec2 lane; varying vec2 v; varying float d;
+      float seg(vec2 p,vec2 a,vec2 b){p-=a;b-=a;return length(p-b*clamp(dot(p,b)/dot(b,b),0.,1.));}
+      void main(){
+        vec2 c=v-lane,a=abs(c);
+        // Six-sided gap: points left and right, ${GAP} m from its middle.
+        float gap=max(a.y-1.15,.931*(a.x-${GAP.toFixed(1)})+.364*a.y);
+        if(gap<0.) discard;
+        float px=d*.0018,line=1.-smoothstep(.04+px,.07+px*2.5,gap);
+        float scan=mix(.5+.5*sin((v.y+clock*.12)*62.),.5,smoothstep(.012,.04,px));
+        vec2 s=sign(c);
+        float ray=seg(v,lane+s*vec2(.95,1.15),vec2(s.x*(s.y>0.?4.2:5.2),s.y>0.?3.55:-2.25));
+        ray=1.-smoothstep(.012,.035+px,ray);
+        float edge=exp(-1.6*min(min(6.2-abs(v.x),3.55-v.y),v.y+2.25)); // glow where it meets the hull
+        float light=line*1.7+ray*.8+(.10+.75*exp(-gap*1.5)+.22*edge)*(.2+.8*scan);
+        light*=near*exp(-thick*d*d*.55)*(.35+.65*smoothstep(0.,5.,d));
+        gl_FragColor=vec4(mix(lamp,vec3(1.),line*.55)*light*pulse,1.);
+      }`
+  }));
+  mesh.frustumCulled=false;
+  return mesh;
+}
+
+// Armoured service tunnel: the architecture repeats every 16 metres.
 export function createChannel(store) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(78, 1, .08, 155);
   const mirror = camera.clone(), reflection = new THREE.WebGLRenderTarget(512, 256);
-  scene.background = new THREE.Color(0x031527);
-  scene.fog = new THREE.FogExp2(0x06334a, .019);
+  const back = scene.background = new THREE.Color();
   const structure = new THREE.Group();
   scene.add(structure);
-  const batches = new Map(), dummy = new THREE.Object3D();
-  const cube = new THREE.BoxGeometry(), pipe = new THREE.CylinderGeometry(1,1,1,20);
+  const batches = new Map(), dummy = new THREE.Object3D(), ALL=[0,2];
   // Long pieces need extra segments to follow the bends.
-  const longCube = new THREE.BoxGeometry(1,1,1,1,1,8), longPipe = new THREE.CylinderGeometry(1,1,1,20,8);
-  function part(geometry, color, x,y,z, w,h,d, rz=0, rx=0) {
-    if (geometry === cube && d > 4) geometry = longCube;
-    if (geometry === pipe && h > 4) geometry = longPipe;
-    const key = geometry.id + color;
-    if (!batches.has(key)) batches.set(key, {geometry,color,matrices:[]});
+  const cube = new THREE.BoxGeometry(), longCube = new THREE.BoxGeometry(1,1,1,1,1,8);
+  const drum = new THREE.CylinderGeometry(.5,.5,1,18), longPipe = new THREE.CylinderGeometry(.5,.5,1,10,8);
+  const cable = new THREE.TorusGeometry(1,.022,5,18,Math.PI), eyelet = new THREE.TorusGeometry(.17,.035,6,20,Math.PI*1.6);
+  const portal = bulkhead([[4.6,-.4],[4.6,.5],[5.1,1.1],[5.1,1.9],[4.75,2.3],[4.75,3.4],[5.15,3.8],[5.15,4],[3.6,5.2],[1.5,5.2],[1.2,4.95]],.9,.1);
+  const rib = bulkhead([[4.95,-.4],[5.85,.9],[5.85,3.5],[4,5.5],[2.4,5.5],[2.2,5.35]],.3,.05);
+  function part(geometry, kind, shade, x,y,z, w=1,h=1,d=1, rz=0, rx=0, pick=ALL) {
+    const key = [geometry.id,kind,shade,pick].join();
+    if (!batches.has(key)) batches.set(key, {geometry,kind,shade,pick,matrices:[]});
     dummy.position.set(x,y,z);
     dummy.scale.set(w,h,d);
     dummy.rotation.set(rx,0,rz);
     dummy.updateMatrix();
     batches.get(key).matrices.push(dummy.matrix.clone());
   }
-  // Polygonal concrete lining, steel ribs and recessed light strips.
   for (let bay=-1; bay<10; bay++) {
-    const z=-16*bay, cyan='#39ffeb', amber='#ff8637';
-    for(let i=-6;i<=6;i++){
-      const a=i*Math.PI/12, x=Math.sin(a), y=Math.cos(a);
-      const panel=(r,w,h,d,dz,color)=>part(cube,color,x*r,1+y*r,z+dz,w,h,d,-a);
-      panel(7.15,1.91,.3,16,0,i%2?'#102839':'#143346');
-      for(const dz of [-8,0]){
-        panel(6.9,1.84,.32,.55,dz,'#07131f');
-        panel(6.72,1.8,.08,.09,dz,'#28526a');
-      }
-      if(Math.abs(i)===3 || !i) {
-        panel(6.96,.48,.18,11,0,'#09121c');
-        panel(6.84,.17,.07,10,0, i ? cyan : '#98cfff');
-      }
-      if(Math.abs(i)<5) panel(6.69,1.79,.06,.12,-8,cyan);
-    }
+    const z=-16*bay;
+    part(portal,METAL,.34,0,0,z-7.99);
+    part(rib,METAL,.3,0,0,z);
+    // Ceiling: service duct between twin strip lights, cross beams and slack cables.
+    part(longCube,METAL,.3,0,5.62,z,1.7,.42,15);
+    for(const dz of [-5.4,-1.8,1.8,5.4]) part(cube,METAL,.42,0,5.4,z+dz,2.1,.14,.5);
+    part(cable,METAL,.12,1.1,5.6,z+3,1.5,1,1,Math.PI,0,[0,.45]);
+    part(cable,METAL,.12,-2.4,5.7,z-3.5,.9,1.1,1,Math.PI,0,[.3,.8]);
     for(const s of [-1,1]){
-      part(cube,'#163245',s*7,0,z,.3,2,16);
-      part(cube,'#122b37',s*5.8,.08,z,2.1,.48,16);
-      part(cube,'#417389',s*4.76,.31,z,.09,.08,16);
-      for(const height of [1.3,2.35,3.4]){
-        const x=s*(height>3?5.85:6.08);
-        part(pipe,'#254456',x,height,z,.41,16,.41,0,Math.PI/2);
-        part(cube,'#538799',x-s*.36,height+.2,z,.045,.044,16);
-        for(const dz of [-6,2]){
-          part(pipe,'#08141e',x,height,z+dz,.49,.44,.49,0,Math.PI/2);
-          part(pipe,'#467082',x,height,z+dz,.5,.12,.5,0,Math.PI/2);
-        }
-      }
-      for(let k=0;k<8;k++){
-        part(cube,'#0a1924',s*5.75,.34,z-7+k*2,1.8,.05,.08);
-        part(cube,k%2?amber:'#563225',s*4.93,.65,z-7+k*2,.12,.16,1.6);
-      }
-      part(cube,'#061723',s*5.1,2.45,z-4,.48,4.4,.62);
-      part(cube,amber,s*4.84,2.5,z-4,.09,2.2,.27);
-      part(cube,cyan,s*4.7,.16,z,.06,.09,12);
+      part(longCube,METAL,.12,s*1.7,5.66,z,.46,.2,10.8);
+      for(const dz of [-2.65,2.65]) part(longCube,LAMP,1,s*1.7,5.54,z+dz,.2,.08,4.7);
+      // Slanted lamp clusters where the wall meets the ceiling.
+      const tilt=s*Math.atan2(2,2.2);
+      part(cube,METAL,.16,s*5.08,4.62,z+2.5,.24,1.3,1.7,tilt);
+      for(const [dy,dz] of [[-.3,-.3],[.28,.3]])
+        part(cube,LAMP,1,s*4.92-s*dy*.65,4.5+dy*.7,z+2.5+dz,.08,.13,.95,tilt);
+      // Tubes and eyelets on the face of each bulkhead.
+      part(cube,METAL,.1,s*5.55,2.5,z-7.4,.3,2.5,.12);
+      part(cube,LAMP,1,s*5.55,2.5,z-7.3,.11,2.1,.1);
+      part(eyelet,LAMP,1,s*5.55,4.12,z-7.4,1,1,1,s*.6);
+      // Low pipe run and kerb.
+      part(longPipe,METAL,.5,s*5.95,1.02,z,.2,16,.2,0,Math.PI/2);
+      part(longPipe,METAL,.36,s*5.72,.72,z,.3,16,.3,0,Math.PI/2);
+      for(const dz of [-4,4]) part(cube,METAL,.24,s*5.78,.84,z+dz,.62,.62,.3);
     }
+    // Freight, clear of the flying line.
+    part(cube,HAZARD,.36,5.05,.65,z-3.6,1.3,1.3,1.3,0,0,[0,.42]);
+    part(cube,HAZARD,.3,5.1,1.8,z-3.7,1,1,1,0,0,[0,.2]);
+    part(cube,HAZARD,.34,4.98,.5,z-5.1,1,1,1.1,0,0,[.1,.42]);
+    part(drum,HAZARD,.4,-4.95,.62,z+4.2,.86,1.24,.86,0,0,[.25,.7]);
+    part(drum,HAZARD,.4,-5.05,.62,z+5.3,.86,1.24,.86,0,0,[.4,.7]);
+    part(cube,HAZARD,.34,-5.05,.6,z-4.5,1.2,1.2,1.5,0,0,[.7,1]);
+    part(drum,HAZARD,.4,4.95,.62,z+5,.86,1.24,.86,0,0,[.62,1]);
   }
-  for(const {geometry,color,matrices} of batches.values()){
-    const mesh=new THREE.InstancedMesh(geometry,lining(color),matrices.length);
+  for(const {geometry,kind,shade,pick,matrices} of batches.values()){
+    const mesh=new THREE.InstancedMesh(geometry,fitting(kind,shade,pick),matrices.length);
     matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));
+    mesh.frustumCulled=false;
     structure.add(mesh);
   }
-  const clock={value:0};
-  const water=new THREE.Mesh(new THREE.PlaneGeometry(14,200,1,100).rotateX(-Math.PI/2),
+  const walls=shell(176);
+  walls.frustumCulled=false;
+  structure.add(walls);
+  // Deck plates with dashed guide lights. Standing water reflects the tunnel.
+  const deck=new THREE.Mesh(new THREE.PlaneGeometry(10.4,176,1,88).rotateX(-Math.PI/2).translate(0,0,-64),
     new THREE.ShaderMaterial({
-      uniforms:{...bendUniforms, clock, reflection:{value:reflection.texture}},
-      vertexShader:BEND_GLSL+`varying vec4 clip; varying vec3 world;
-        void main(){world=(modelMatrix*vec4(position,1.)).xyz;
-        clip=projectionMatrix*viewMatrix*vec4(bend(world),1.);gl_Position=clip;}`,
-      fragmentShader:`uniform float clock; uniform sampler2D reflection;
-        varying vec4 clip; varying vec3 world;
+      uniforms:{...lookUniforms, reflection:{value:reflection.texture}},
+      vertexShader:VERTEX+`varying vec4 clip;
+        void main(){p=(modelMatrix*vec4(position,1.)).xyz;q=bend(p);n=vec3(0.,1.,0.);
+        clip=projectionMatrix*viewMatrix*vec4(q,1.);gl_Position=clip;}`,
+      fragmentShader:LIGHT+`uniform sampler2D reflection; varying vec4 clip;
+        float deckEdge(vec2 u,float blur){
+          vec2 size=vec2(2.7,4.),g=u/size+vec2(.5,0.),f=fract(g);
+          vec2 e=min(f,1.-f)*size;
+          float corner=(e.x+e.y-.42)*.707; // plates have cut corners
+          return smoothstep(.03,.075+blur,min(min(e.x,e.y),corner));
+        }
         void main(){
+          float dist=distance(cameraPosition,q),blur=dist*.004;
+          vec2 u=p.xz;
+          float edge=deckEdge(u,blur),e=.03+blur;
+          vec3 N=normalize(vec3(-(deckEdge(u+vec2(e,0.),blur)-edge),e*14.,-(deckEdge(u+vec2(0.,e),blur)-edge)));
+          float cell=hash(floor(u/vec2(2.7,4.)+vec2(.5,0.))),stain=noise(u*vec2(1.3,.6)),grit=mix(noise(u*27.),.5,smoothstep(4.,14.,dist));
+          vec3 c=vec3(.30+.14*cell)*(.3+.7*edge)*(.55+.6*stain)*(.8+.4*grit);
+          c=surface(c,N,.5);
+          float pool=smoothstep(.52,.68,noise(u*vec2(.55,.22)+7.)*.75+stain*.25+.22*(1.-edge));
+          float ripple=(noise(u*5.+clock*.7)-.5)*.02*(1.-smoothstep(10.,60.,dist));
           vec2 uv=clip.xy/clip.w*.5+.5;
-          vec2 p=world.xz;
-          float wave=sin(p.y*11.+clock*3.+sin(p.x*3.))+.5*sin(p.y*29.-clock*5.+p.x*5.);
-          float fade=1.-smoothstep(12.,70.,distance(world,cameraPosition));
-          uv+=vec2(.005,.009)*wave*fade;
-          vec3 c=texture2D(reflection,vec2(uv.x,1.-uv.y)).rgb;
-          gl_FragColor=vec4(c*vec3(.33,.58,.65)+vec3(.003,.035,.056),1.);
+          uv+=vec2(ripple+(grit-.5)*.012*(1.-pool),ripple*1.6);
+          vec3 image=texture2D(reflection,vec2(uv.x,1.-uv.y)).rgb;
+          float facing=1.-abs(normalize(cameraPosition-q).y);
+          c=mix(c*(1.-.45*pool),image,mix(.10,.72,pool)*(.35+.65*facing*facing));
+          // Guide lights: fine dots on the inner lines, slanted dashes on the outer pair.
+          float a=abs(u.x),inner=step(abs(a-1.35),.035+blur*.25)*step(fract(u.y*2.2),.5);
+          float outer=step(abs(a-4.05),.085+blur*.2)*step(fract(u.y*1.5+a*1.4),.6)*step(fract(u.y/16.),.72);
+          float far=1.-smoothstep(45.,90.,dist);
+          c+=mix(lamp,vec3(1.),.45)*(inner*.6+outer*.95)*far*(.55+.45*pulse);
+          gl_FragColor=vec4(air(c),1.);
         }`
     }));
-  scene.add(water);
+  deck.frustumCulled=false;
+  structure.add(deck);
 
   const lanes=[0,-2.8,0,2.8,2.8,0,-2.8,-2.8,0,2.8,0,-2.8,0,2.8,0,0,-2.8,0,2.8,0];
-  const rim=new THREE.TorusGeometry(1.36,.12,8,48);
-  const accent=new THREE.RingGeometry(1.57,1.78,16,1,0,Math.PI*.35);
+  const heights=[2.25,2.25,3.7,1.45,3.7,3.7,1.45,2.6,1.45,3.7,2.6,1.45,3.7,1.45,3.7,1.45,3.7,2.6,1.45,2.6];
   const gates=lanes.map((x,i)=>{
-    const gate=new THREE.Mesh(rim,new THREE.MeshBasicMaterial({color:0x54ffea,fog:false}));
-    for(let j=0;j<4;j++){
-      const arc=new THREE.Mesh(accent,gate.material);
-      arc.rotation.z=j*Math.PI/2;
-      gate.add(arc);
-    }
-    gate.position.set(x,2.25,-(i+1)*64);
+    const gate=barrier(x,heights[i]);
+    gate.position.set(0,EYE,-(i+1)*64);
     scene.add(gate);
     return gate;
   });
   const hud=document.getElementById('channelScore');
-  let index, score, distance, x, velocity, feedback, roll=0;
+  const panel=hud.parentElement;
+  let index, score, distance, x, y, velocity, climb, feedback, roll=0, kick=0;
+  // Blend to the section's colour over the first 14 metres.
+  function paint(){
+    const i=Math.floor(distance/SECTION), now=ZONES[i%ZONES.length], was=ZONES[Math.max(0,i-1)%ZONES.length];
+    const k=THREE.MathUtils.smoothstep(distance-i*SECTION,0,14);
+    for(const c of ['wash','lamp','haze']) look[c].value.fromArray(was[c].map((v,j)=>v+(now[c][j]-v)*k));
+    for(const c of ['thick','ambient','power']) look[c].value=was[c]+(now[c]-was[c])*k;
+    back.setRGB(...look.haze.value.toArray().map(v=>v*.62),THREE.LinearSRGBColorSpace);
+    panel.style.setProperty('--tint',`rgb(${look.lamp.value.toArray().map(v=>Math.round(v*255))})`);
+  }
+  // Lights and barriers swell softly on the beat.
+  function pulse(beat,calm){
+    look.pulse.value=calm||!Number.isFinite(beat)?1:.86+.34*Math.exp(-3.2*(beat-Math.floor(beat)));
+  }
   // Line the camera up with the tunnel at the current distance.
   function follow(dt,calm){
     BEND.amount.value=calm?.5:1;
@@ -177,59 +371,72 @@ export function createChannel(store) {
     BEND.base.value.set(bx,by,sx,sy);
     roll+=((calm?0:-turn()*11)-roll)*(1-Math.exp(-4*dt));
     structure.position.z=-Math.floor(distance/16)*16;
-    water.position.z=-distance-65;
-    camera.position.set(x,2.25,-distance);
-    mirror.position.set(x,-2.25,-distance);
-    camera.rotation.z=roll;
-    mirror.rotation.z=-roll;
+    camera.position.set(x,y,-distance);
+    mirror.position.set(x,-y,-distance);
+    camera.rotation.x=calm?0:climb*.009;
+    mirror.rotation.x=-camera.rotation.x;
+    paint();
+    camera.rotation.z=roll+kick*Math.sin(kick*22);
+    mirror.rotation.z=-camera.rotation.z;
   }
   // Sideways curvature: positive turns right.
   const turn=()=>slope(distance+4)[0]/8-slope(distance-4)[0]/8;
-  function placeGate(gate,lane,flip){
+  function placeGate(gate,flip){
     const s=-gate.position.z, {x:bx,y:by,z:sx,w:sy}=BEND.base.value, [tx,ty]=track(s), d=s-distance;
-    gate.position.x=lane+tx-bx-sx*d;
-    gate.position.y=2.25+(ty-by-sy*d)*flip;
+    gate.position.x=tx-bx-sx*d;
+    gate.position.y=EYE+(ty-by-sy*d)*flip;
     gate.rotation.y=-Math.atan(slope(s)[0]-sx);
   }
-  function reset(){
-    index=score=distance=x=velocity=roll=0;
-    feedback='';
-    gates.forEach((g,i)=>g.visible=i===0);
-    hud.textContent='CHANNEL 02';
+  // The next barrier is brightest. The two behind it show the way.
+  function showGates(){
+    gates.forEach((g,i)=>{g.visible=i>=index&&i<index+3; g.material.uniforms.near.value=i===index?1:.55;});
   }
-  // Hands-free ride for the drift camera: no rings, no score, no end.
+  function readout(big,small){ hud.innerHTML=`<b>${big}</b><span>${small}</span>`; }
+  function reset(){
+    index=score=distance=x=velocity=climb=roll=kick=0;
+    y=EYE;
+    feedback='';
+    showGates();
+    BEND.base.value.set(0,0,0,0);
+    follow(0,false);
+    readout(0,'CHANNEL 02');
+  }
+  // Hands-free ride for the drift camera: no barriers, no score, no end.
   function cruise(dt,calm){
     index=gates.length;
     gates.forEach(g=>g.visible=false);
-    clock.value+=dt;
+    look.clock.value+=dt;
     distance+=dt*13;
     x=1.6*Math.sin(distance*.021);
+    y=2.5+.8*Math.sin(distance*.013);
     follow(dt,calm);
   }
-  function update(dt, steer, boost, brake, calm){
+  function update(dt, steer, lift, boost, brake, calm){
     if(index===gates.length) return;
-    clock.value+=dt;
+    look.clock.value+=dt;
     velocity+=(steer*10-velocity)*(1-Math.exp(-12*dt));
+    climb+=(lift*8-climb)*(1-Math.exp(-12*dt));
+    y=THREE.MathUtils.clamp(y+climb*dt,.9,4.3);
     const speed=brake?7:boost?42:23;
     // Bends push you to the outside, harder at speed.
     x=THREE.MathUtils.clamp(x+(velocity-turn()*speed*8)*dt,-3.85,3.85);
     distance+=dt*speed;
     follow(dt,calm);
-    gates[index].rotation.z=clock.value*.6;
+    kick*=Math.exp(-5*dt);
     if(distance>=-gates[index].position.z){
-      gates[index].visible=false;
-      const hit=Math.abs(x-lanes[index])<1.3;
+      const hit=gapEdge(x-lanes[index],y-heights[index])<0;
       if(hit) score++;
-      feedback=hit?' +1':' MISS';
+      feedback=hit?'+1':'MISS';
+      if(!hit&&!calm) kick=.09;
       index++;
-      if(gates[index]) gates[index].visible=true;
+      showGates();
     }
     if(index===gates.length){
-      const best=Math.max(score,store.get('channelBest',0));
-      store.set('channelBest',best);
-      hud.textContent='FINISH   '+score+'/20   BEST '+best;
+      const best=Math.max(score,store.get('channelBest3D',0));
+      store.set('channelBest3D',best);
+      readout(score,`FINISH / BEST ${best} OF 20`);
     }else{
-      hud.textContent='CHANNEL 02   '+Math.floor(distance)+' m   '+score+'/20'+(distance%64<16?feedback:'');
+      readout(score,distance%64<16&&feedback?feedback:Math.floor(distance)+' M');
     }
   }
   function draw(rd,target){
@@ -241,20 +448,23 @@ export function createChannel(store) {
     }
     const scale=Math.min(.66,1024/Math.max(target.width,target.height));
     reflection.setSize(Math.max(1,Math.round(target.width*scale)),Math.max(1,Math.round(target.height*scale)));
-    const gate=gates[index];
-    // Dips are mirrored in the reflection pass so the water stays level with the walls.
+    const place=flip=>{
+      for(let i=index;i<Math.min(index+3,gates.length);i++) placeGate(gates[i],flip);
+      look.glow.value.forEach((g,i)=>gates[index+i]?g.copy(gates[index+i].position):g.set(0,2,1e4));
+    };
+    // Dips are mirrored in the reflection pass so the deck stays level with the walls.
     BEND.flip.value=-1;
-    if(gate) placeGate(gate,lanes[index],-1);
-    water.visible=false;
+    place(-1);
+    deck.visible=false;
     rd.setRenderTarget(reflection);
     rd.clear();
     rd.render(scene,mirror);
-    water.visible=true;
+    deck.visible=true;
     BEND.flip.value=1;
-    if(gate) placeGate(gate,lanes[index],1);
+    place(1);
     rd.setRenderTarget(target);
     rd.clear();
     rd.render(scene,camera);
   }
-  return {reset,update,cruise,draw,position:()=>x};
+  return {reset,update,cruise,draw,pulse,position:()=>[x,y,distance]};
 }

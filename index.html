@@ -25,9 +25,10 @@ button:focus-visible,input:focus-visible,.file:focus-within,.padnav .sheet :focu
 #radioCredits{margin:14px 0 22px;line-height:1.5}#radioCredits summary{cursor:pointer;font-weight:700}#radioCredits p{margin:8px 0;font-size:14px}
 
 #channelHud{position:fixed;inset:0;display:flex;align-items:center;flex-direction:column;justify-content:space-between;padding:4vh 10px;color:#dffff9;pointer-events:none;font:600 14px monospace;text-align:center}
-#channelHud button,#channelScore,#channelHud small{background:#02121ee8;border:1px solid #49ead5;border-radius:14px;padding:12px;color:inherit}
+#channelScore{display:grid;gap:6px;text-shadow:0 0 18px var(--tint,#fff);font-family:Michroma,sans-serif;letter-spacing:.12em;color:#fff}#channelScore b{font-size:34px;font-weight:400}#channelScore span{font-size:11px;opacity:.85}
+#channelHud button,#channelHud small{background:#0a0810d9;border:1px solid var(--tint,#49ead5);border-radius:14px;padding:12px;color:inherit}
 #channelHud button{pointer-events:auto;touch-action:none;min-width:48px}
-#channelHud button:active{background:#086958}
+#channelHud button:active{background:#5a5266}
 #channelHud small{display:block;margin-bottom:8px;padding:6px}
 #channelTrack{font:inherit;padding:8px;border-radius:12px;color:#102840;background:white;max-width:55%}
 #hatchAction{left:50%;top:62%;transform:translateX(-50%);border-radius:24px;background:#031321ea;color:#71fff5;border:1px solid #33e8da;padding:11px 18px;font-weight:700;white-space:nowrap}
@@ -89,11 +90,13 @@ body[data-sky="night"] .x{color:#09213c;background:#a5d8f4}
 </style>
 <div id="channelHud" hidden>
   <div id="channelScore"></div>
-  <div><small>Catch cyan rings · A/D steer · W boost · S brake</small>
+  <div><small>Fly through the gaps · W A S D or arrows to steer · Shift boost · Space brake</small>
   <button data-steer="ArrowLeft" aria-label="Left">&#9664;</button>
-  <button data-steer="ArrowDown">Brake</button>
-  <button data-steer="ArrowUp">Boost</button>
+  <button data-steer="ArrowUp" aria-label="Up">&#9650;</button>
+  <button data-steer="ArrowDown" aria-label="Down">&#9660;</button>
   <button data-steer="ArrowRight" aria-label="Right">&#9654;</button>
+  <button data-steer="Space">Brake</button>
+  <button data-steer="ShiftLeft">Boost</button>
   <button id="channelRetry">Retry</button>
   <button id="channelExit">Exit</button></div>
 </div>

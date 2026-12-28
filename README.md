@@ -55,15 +55,19 @@ The tunnels play the sewer run's music, chosen in **Menu → Sewer music**. The 
 
 **Contains flashing lights.** The strobe stays below three flashes a second. **Menu → Softer light shows** turns off the strobe, lamp flicker and beacon flashing.
 
+The lime line on the map is the metro tunnel. It loops like the bridges do: walk or fly through the glowing lime gate at either end and you come in at the other end.
+
 Use **E** at any cyan exit to emerge on the corresponding street. **Menu → Return to street** brings you back to Halo Plaza. You can also start Channel 02 from below and return to the tunnels after the run.
 
 ## Channel 02 sewer run
 
 Choose **Menu → Sewer music** to switch between *By Your Side* by Gwamm Music (liquid DnB, cued at 1:02), *Spillway* (original atmospheric jungle), *Tides of Existence*, *Quiet Singularity*, *Fading Orbit*, *Shape of Gravity*, *Fragments of Light* or *AI*. Retrying keeps the beat going. Leaving restores the city mix.
 
-Press **U** or choose **Menu → Sewer run** to fly through a 1.28 km flooded tunnel in first person. Forward movement is automatic. The tunnel twists, climbs and dips, and each bend pushes you towards the outside wall, harder when you boost. **Softer light shows** halves the bends and stops the camera tilting. Steer through 20 cyan rings to beat your saved high score. A missed ring costs one point of the possible 20 and the run continues.
+Press **U** or choose **Menu → Sewer run** to fly through a 1.28 km armoured service tunnel in first person. Its colour changes every 256 metres: violet, amber fog, a near-blackout in indigo, red, then teal. Lights and barriers swell on the beat. Forward movement is automatic. The tunnel twists, climbs and dips, and each bend pushes you towards the outside wall, harder when you boost. **Softer light shows** halves the bends, stops the camera tilting and holds the lights steady. Steer up, down and sideways through the gaps in 20 scanline barriers to beat your saved high score. The gaps sit at different heights. A missed gap costs one point of the possible 20 and the run continues.
 
-Use **A/D** to steer, **W** to boost and **S** to brake. The arrow keys and on-screen buttons work too. Press **Enter** to retry or **U** or **Esc** to return to your previous city location. On touchscreens, use **Retry** or **Exit**.
+Use **A/D** to steer sideways, **W/S** to climb and dive, **Shift** to boost and **Space** to brake. The arrow keys and on-screen buttons work too. Press **Enter** to retry or **U** or **Esc** to return to your previous city location. On touchscreens, use **Retry** or **Exit**.
+
+The look is inspired by [HelloRun](https://helloenjoy.itch.io/hellorun) by HelloEnjoy. All geometry and shaders here are original.
 
 ## Skyline jetpack race
 
@@ -94,7 +98,7 @@ Connect an Xbox, PlayStation or similar controller by USB or Bluetooth and press
 - X / Square: dance, lift or hatch, B / Circle: change view, or go back in menus
 - RB / R1: station, D-pad left and right: previous and next song, D-pad up: sky, D-pad down: drift camera
 - Menu / Options: menu, View / Create: map. In menus, the stick or D-pad moves, A / Cross selects
-- Sewer run: steer with the left stick or D-pad, A or RT boosts, LT brakes, Y / Triangle retries, B / Circle leaves
+- Sewer run: steer in all four directions with the left stick or D-pad, A or RT boosts, LT brakes, Y / Triangle retries, B / Circle leaves
 
 If the browser holds the music back after you enter with a controller, click or press a key once.
 

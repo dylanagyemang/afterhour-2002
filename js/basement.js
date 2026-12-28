@@ -42,6 +42,7 @@ vec3 lightAt(vec3 p,vec3 n){ // p.y is height above the floor
     c+=vec3(1.,.9,.66)*(.8+.35*mix(sin((p.x-metro.y)*.795),0.,soft))*1.15/(1.+dx*dx*.1+dz*dz*.14+(p.y-5.)*(p.y-5.)*.03);
     c+=vec3(1.2,1.12,.9)*step(0.,ahead)*exp(-ahead*.032)*(1.-smoothstep(3.,9.,abs(p.z-42.)))*.8;
   }
+  c+=vec3(.62,.95,.12)*exp(-abs(298.-abs(p.x))*.13)*(1.-smoothstep(3.,12.,abs(p.z-42.)))*.75; // loop gates
   float r=max(abs(p.x),abs(p.z));
   c+=(rave*(.55+.45*exp(-fract(beat)*4.))+vec3(1.4,1.5,1.7)*flash)*(1.-smoothstep(24.,58.,r))*(.55+.45*max(dot(n,normalize(vec3(-p.x,6.-p.y,-p.z)+.01)),0.));
   return c;
@@ -160,6 +161,11 @@ export function buildBasement() {
           vec2 id=alongX?vec2(floor(o.x/12.),floor(o.z/84.)*3.+100.):vec2(floor(o.z/12.),floor(o.x/84.)*3.+200.);
           c=tubeTint(id)*(.03+.95*tube(id));
         }else if(lamp>1.5&&lamp<2.5)c=tint*(.08+.75*step(.55,hash(floor((o.xz+1.3)/3.))));
+        else if(lamp>4.5){ // loop gate: the same drifting curtain as the bridges
+          float line=.5+.5*sin(p.y*9.-time*5.),wave=vnoise(vec2(p.z*.5,p.y*.7-time*1.3));
+          c=tint*(.42+.4*line*wave+.55*smoothstep(.5,.85,wave));
+          gl_FragColor=vec4(mix(foggy(c,p,eye),c,.6),1.);return;
+        }
         else if(lamp>3.5)c=tint*.9;
         else if(lamp>2.5)c=rave*(.35+1.1*exp(-fract(beat)*4.))+vec3(flash);
         else{
@@ -252,16 +258,18 @@ export function buildBasement() {
     const [x,z]=i%2?[along,lane+side]:[lane+side,along], s=.08+junk()**3*.5;
     if(walk(x,z) && Math.abs(x)<297 && Math.abs(z)<213) block(x,0,z,s*(1+junk()*2),s*.7,s*(1+junk()),junk()<.25?'#3b2417':'#1c2020');
   }
-  // Metro: hanging rail, black tunnel mouths and a platform on the far side.
+  // Metro: hanging rail, a loop gate at each end of the tunnel and a platform on the far side.
   block(0,7.62,METRO.z,596,.34,.7,'#2a3338');
   for(const s of [-1,1]){
-    block(s*298.9,2.9,METRO.z,.3,5.4,6,'#000000');
-    for(const k of [-1,1]) block(s*298.7,2.7,METRO.z+k*3.1,.4,5.8,.3,'#ff8144');
+    block(s*298.4,.05,METRO.z,.3,7.4,7.8,'#c9f02e');
+    for(const k of [-1,1]) block(s*298.2,0,METRO.z+k*4.2,.9,8,.6,'#10181c');
+    block(s*298.2,7.45,METRO.z,.9,.6,9,'#10181c');
+    label(root,s>0?'LOOP / WEST END':'LOOP / EAST END',s*292,6.9,METRO.z+2.6,3.6,'#c9f02e');
   }
   block(METRO.stop,3.05,45.9,46,.35,2.1,'#3a4448');block(METRO.stop,3.4,44.95,46,.06,.16,'#ffd23a');
   world.box(METRO.stop,45.9,46,2.1,Y+3.05,Y+3.4);
   for(let i=-2;i<=2;i++) block(METRO.stop+i*10.5,0,46.4,.4,3.1,.4,'#2a3338');
-  const LAMPS={'#49cdda':1,'#ff8144':2,'#bb237d':3,'#ffd23a':4,[pink]:3}; // tubes, wall markers, rave lights
+  const LAMPS={'#49cdda':1,'#ff8144':2,'#bb237d':3,'#ffd23a':4,'#c9f02e':5,[pink]:3}; // tubes, wall markers, rave lights, loop gates
   const cube=new THREE.BoxGeometry();
   for(const [color,matrices] of batches){
     const mesh=new THREE.InstancedMesh(cube,grime(color,LAMPS[color]||0),matrices.length);
@@ -310,6 +318,7 @@ export function buildBasement() {
   }
   hatch(root,METRO.px,0,METRO.pz,false,'METRO / B1','#c9f02e');
   map.fillStyle='#c9f02e';map.fillRect(-299,METRO.z-1.5,598,3);map.fillRect(METRO.px-7,METRO.pz-7,14,14);
+  for(const s of [-1,1]) map.fillRect(s*296-4,METRO.z-9,8,18);
   const cars=new THREE.InstancedMesh(shell().geo(),new THREE.ShaderMaterial({
     uniforms:{...G,...lit},
     vertexShader:`attribute vec3 aCol;attribute float aGlow;varying vec3 p,n,k;varying float g;

@@ -624,7 +624,7 @@ function move(dt) {
   else { fwd.set(-sy, 0, -cy); const s = run ? 11 : 4.6, vy = v.y; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s); v.lerp(want, 1 - Math.exp(-dt * (pl.ground ? 12 : 3))); v.y = vy - 15 * dt; if (v.y < -34) v.y = -34; }
   const n = Math.ceil(v.length() * dt / .3) || 1, h = dt / n; const w0 = W.base(p.x, p.z);
   for (let i = 0; i < n; i++) { const fl0 = W.floor(p.x, p.z, p.y); p.addScaledVector(v, h); W.push(p, .36, 1.75); const fl = W.floor(p.x, p.z, p.y + .05), ce = W.ceil(p.x, p.z, p.y + .9); if (p.y + 1.85 > ce) { p.y = Math.min(p.y, Math.max(fl, ce - 1.85)); if (v.y > 0) v.y = 0; } if (p.y <= fl) { p.y = fl; if (v.y < -9) bump = Math.min(.5, -v.y * .02); v.y = Math.max(0, v.y); if (!pl.fly) pl.ground = true; else if (K('KeyC') && !race.active && (below || fl > -1)) { setFly(false); pl.ground = true; } } else if (!pl.fly) { if (pl.ground && v.y <= 0 && p.y - fl < .5) p.y = Math.max(fl, p.y - 5 * h); else pl.ground = p.y - fl < .02; } }
-  if (!below && !pl.fly && p.y < -.6) { setFly(true); p.y = -1.1; } if (!below) edge(p); if (p.y > 330) { p.y = 330; v.y = Math.min(0, v.y); }
+  if (!below && !pl.fly && p.y < -.6) { setFly(true); p.y = -1.1; } if (!below) edge(p); else if (!ride) tunnelLoop(p); if (p.y > 330) { p.y = 330; v.y = Math.min(0, v.y); }
   // pose
   const hs = Math.hypot(v.x, v.z), sp = v.length(); let dF = pl.face; if (hs > .6) dF = Math.atan2(v.x, v.z); else if (danceOn && club?.djSpot) dF = Math.atan2(club.djSpot.x - p.x, club.djSpot.z - p.z); let da = ((dF - pl.face + Math.PI) % 6.28318 + 6.28318) % 6.28318 - Math.PI; pl.face += da * Math.min(1, dt * 9); pl.walk += hs * dt * (hs > 7 ? 1.75 : 2.9); const q = poseT; let spin = 0; q.fill(0); q[1] = .12; q[4] = -.12; const wv = pl.walk;
   if (pl.fly && danceOn) spin = dancePose(q, true);
@@ -655,6 +655,17 @@ function edge(p) {
     });
   }
   if (r > limit) { p.x *= limit / r; p.z *= limit / r; }
+}
+// The lime metro tunnel loops too: the gate at each end opens onto the other one.
+const atGate = p => Math.abs(p.x) > 296.6 && Math.abs(p.z - METRO.z) < 4.6;
+function tunnelLoop(p) {
+  if (!atGate(p) || fadeFn) return;
+  flash(() => {
+    if (!below || ride || !atGate(p)) return;
+    p.x = -Math.sign(p.x) * 292;
+    snapCam();
+    tip('tunnelLoop', 'Through the gate and in at the other end of the tunnel.', 4);
+  });
 }
 function camera(dt) {
   const p = pl.p, sp = pl.v.length(), cp = Math.cos(pl.pitch), hx = -Math.sin(pl.yaw) * cp, hy = Math.sin(pl.pitch), hz = -Math.cos(pl.yaw) * cp; const fov = 62 + (pl.fly ? clamp(sp / 62, 0, 1) * (calm ? 6 : 22) : 0) + (cam.aspect < .8 ? 10 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix(); }
@@ -786,12 +797,14 @@ let last = 0, slow = 0, frames = 0, fast = 0, stop = false;
 function step(dt) {
   if (mode === 'channel' || drifting('sewer')) {
     const steer = clamp(Number(!!(keys.KeyD || keys.ArrowRight || pad.down(15)))-Number(!!(keys.KeyA || keys.ArrowLeft || pad.down(14))) + pad.x, -1, 1);
+    const lift = clamp(Number(!!(keys.KeyW || keys.ArrowUp || pad.down(12))) - Number(!!(keys.KeyS || keys.ArrowDown || pad.down(13))) - pad.y, -1, 1);
     if (mode === 'drift') channel.cruise(dt,calm);
-    else channel.update(dt,steer,keys.KeyW || keys.ArrowUp || keys.ShiftLeft || pad.down(0) || pad.down(7),keys.KeyS || keys.ArrowDown || pad.down(6),calm);
+    else channel.update(dt,steer,lift,keys.ShiftLeft || keys.ShiftRight || pad.down(0) || pad.down(7),keys.Space || pad.down(6),calm);
     uFin.fade.value = 1;
     if (snd.c) {
       const source = playlist ? null : snd.channelMusic(channelTrack.value);
       snd.update(source ? radioMix({[source]:[.82,18000,0]},schedule) : {});
+      channel.pulse(snd.beat(source || channelTrack.value), calm);
       snd.windG.gain.setTargetAtTime(.06,snd.c.currentTime,.3);
     }
     return;
