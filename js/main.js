@@ -462,7 +462,11 @@ function step(dt) {
     }
     return;
   }
-  t += dt; G.uTime.value = t; applySky(Math.min(1, dt * 1.4)); rain.material.uniforms.a.value = rainV; if (mode === 'play') { if (!race.waiting) move(dt); if (race.active) race.update(); camera(dt); club = below ? (basement.inside(pl.p) ? basement.club : null) : CLUBS.find(c => c.inside(pl.p)) || null;
+  t += dt; G.uTime.value = t; applySky(Math.min(1, dt * 1.4)); rain.material.uniforms.a.value = rainV; if (mode === 'play') {
+    const held = race.active && !!document.querySelector('.sheet:not([hidden])'); // menu or map pauses the race
+    if (!race.waiting && !held) move(dt);
+    if (race.active && !held) race.update(dt);
+    camera(dt); club = below ? (basement.inside(pl.p) ? basement.club : null) : CLUBS.find(c => c.inside(pl.p)) || null;
     const hatch = nearbyHatch(pl.p,below);
     $('hatchAction').hidden = !hatch || race.active;
     if (hatch) $('hatchAction').textContent = below ? 'E / Street' : 'E / Underground';

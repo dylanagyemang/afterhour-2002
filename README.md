@@ -22,15 +22,15 @@ Control playlist playback and volume in the external tab. To switch back, pause 
 
 ## B1 underground and SUMP
 
-Look for cyan hatches around Halo Plaza and at four outer intersections. Press **M** and select a cyan dot to travel to a street hatch. Step inside the ring and press **E** or tap **Underground** to descend. **Menu ? Explore underground** takes you straight to the south entrance.
+Look for cyan hatches around Halo Plaza and at four outer intersections. Press **M** and select a cyan dot to travel to a street hatch. Step inside the ring and press **E** or tap **Underground** to descend. **Menu → Explore underground** takes you straight to the south entrance.
 
 Walk or fly through the tunnels 24 metres below the streets. The underground map shows eight cyan exits and the pink dance floor beneath Halo Plaza. Follow the pink strips into **SUMP**, where a DJ and crowd dance to a rotation of melodic techno, jungle and drum & bass. Press **E** to dance. The music gets louder and clearer as you approach.
 
-Use **E** at any cyan exit to emerge on the corresponding street. **Menu ? Return to street** brings you back to Halo Plaza. You can also start Channel 02 from below and return to the tunnels after the run.
+Use **E** at any cyan exit to emerge on the corresponding street. **Menu → Return to street** brings you back to Halo Plaza. You can also start Channel 02 from below and return to the tunnels after the run.
 
 ## Channel 02 sewer run
 
-Choose **Menu ? Sewer music** to switch between *By Your Side* by Gwamm Music (liquid DnB, cued at 1:02), *Spillway* (original atmospheric jungle), *Tides of Existence*, *Quiet Singularity*, *Fading Orbit* or *Shape of Gravity*. Retrying keeps the beat going. Leaving restores the city mix.
+Choose **Menu → Sewer music** to switch between *By Your Side* by Gwamm Music (liquid DnB, cued at 1:02), *Spillway* (original atmospheric jungle), *Tides of Existence*, *Quiet Singularity*, *Fading Orbit* or *Shape of Gravity*. Retrying keeps the beat going. Leaving restores the city mix.
 
 Press **U** or choose **Menu → Sewer run** to fly through a 1.28 km flooded tunnel in first person. Forward movement is automatic. Steer through 20 cyan rings to beat your saved high score. A missed ring costs one point of the possible 20 and the run continues.
 
@@ -40,7 +40,7 @@ Use **A/D** to steer, **W** to boost and **S** to brake. The arrow keys and on-s
 
 Press **J** or open **Menu → Jetpack race** to start a 20-gate time trial. After the three-second countdown, aim with the mouse and hold **W** to fly. **Shift** boosts, **Space** climbs, and **C** dives. On touchscreens, steer with the stick and drag to look.
 
-Fly through each cyan ring in order. Orange shows the following gate. The arrow points toward your target and the height cue tells you when to climb or dive. Your best time stays in this browser. Press **J** during a run to quit or after finishing to race again.
+Fly through each cyan ring in order. Orange shows the following gate. The arrow points toward your target and the height cue tells you when to climb or dive. Your best time stays in this browser. Opening the menu or map, or switching tabs, pauses the race. Press **J** during a run to quit or after finishing to race again.
 
 Day races open with *Short Circuit* and Midnight Rain races open with *Jungle Jargon*, both by elevchyt. Your previous station returns when the race ends.
 
@@ -48,10 +48,10 @@ Day races open with *Short Circuit* and Midnight Rain races open with *Jungle Ja
 
 - WASD / mouse: walk and look
 - F: fly, Space: rise, C: descend, Shift: boost
-- V or the touch View button toggles first-person and third-person views, including during jetpack races. You can also select **Menu ? Sound and picture ? First-person view**. The browser remembers your choice.
+- V or the touch View button toggles first-person and third-person views, including during jetpack races. You can also select **Menu → Sound and picture → First-person view**. The browser remembers your choice.
 - T: cycle blue hour, midnight rain, sunrise, and clear noon; direct Day/Night buttons select noon or midnight
 - P: drift camera (hands-off)
-- I: ride the Ferris wheel in a hands-free skyline view, also available from **Menu ? Ferris wheel view**. Press I again or tap the scene to return to your previous location.
+- I: ride the Ferris wheel in a hands-free skyline view, also available from **Menu → Ferris wheel view**. Press I again or tap the scene to return to your previous location.
 - M: map, quick-travel to venues and landmarks
 - E: dance or operate roof lift
 - R: radio station, N: mute, H: menu, G: picture quality
@@ -86,4 +86,4 @@ Open [localhost:8000](http://localhost:8000/). Loading `index.html` directly fro
 
 ## Deploy with GitHub Pages
 
-Keep `index.html`, `.nojekyll`, and the `js/`, `vendor/`, and `audio/` directories at the repository root. In **Settings ? Pages**, choose **Deploy from a branch**, select **main** and **/(root)**, then save.
+Keep `index.html`, `.nojekyll`, and the `js/`, `vendor/`, and `audio/` directories at the repository root. In **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/(root)**, then save.

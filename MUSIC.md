@@ -6,29 +6,29 @@
 
 | Track | File | Stations |
 | --- | --- | --- |
-| Activez les plaisir | [OGG](audio/activez-les-plaisir.ogg) | SUB:LEVEL, Skyline |
-| Jungle Jargon | [OGG](audio/jungle-jargon.ogg) | City, SUB:LEVEL, Skyline |
-| Midnight Trial | [OGG](audio/midnight-trial.ogg) | City, SUB:LEVEL |
-| Short Circuit | [OGG](audio/short-circuit.ogg) | Skyline |
+| Activez les plaisir | [OGG](audio/activez-les-plaisir.ogg) | SUB:LEVEL, Skyline, SUMP |
+| Jungle Jargon | [OGG](audio/jungle-jargon.ogg) | City, SUB:LEVEL, Skyline, SUMP |
+| Midnight Trial | [OGG](audio/midnight-trial.ogg) | City, SUB:LEVEL, SUMP |
+| Short Circuit | [OGG](audio/short-circuit.ogg) | Skyline, SUMP |
 | Sunset Relay | [OGG](audio/sunset-relay.ogg) | City |
 
 ## Installed French house
 
-[Pool](audio/kv-pool.mp3) by [KV](https://www.youtube.com/c/KVmusicprod) ? Royalty Free Music by [free-stock-music.com](https://www.free-stock-music.com/kv-pool.html) ? [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The original MP3 opens both PARALLELOGRAM lineups at 129 BPM. The game adjusts volume, filters and crossfades during playback.
+[Pool](audio/kv-pool.mp3) by [KV](https://www.youtube.com/c/KVmusicprod) · Royalty Free Music by [free-stock-music.com](https://www.free-stock-music.com/kv-pool.html) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The original MP3 opens both PARALLELOGRAM lineups at 129 BPM. The game adjusts volume, filters and crossfades during playback.
 
 ## Installed trance
 
-[The Lift](audio/the-lift.mp3) by [Kevin MacLeod (incompetech.com)](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500066) ? [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The original MP3 opens both ORBITAL lineups at 133 BPM. The game adjusts volume, filters and crossfades during playback.
+[The Lift](audio/the-lift.mp3) by [Kevin MacLeod (incompetech.com)](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500066) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The original MP3 opens both ORBITAL lineups at 133 BPM. The game adjusts volume, filters and crossfades during playback.
 
 ## Daytime city radio and Ferris wheel
 
-[Ether Trails](audio/ether-trails.mp3) and [Celestia](audio/celestia.mp3) by Gwamm Music appear on daytime radio and alternate throughout the Ferris wheel ride, day or night. The original MP3s are unchanged. Public redistribution rights have not been verified.
+[Ether Trails](audio/ether-trails.mp3) and [Celestia](audio/celestia.mp3) by Gwamm Music appear on daytime radio and alternate throughout the Ferris wheel ride, day or night. The original MP3s are unchanged. See [Gwamm Music terms](#gwamm-music-terms).
 
-[Never Let Go](audio/never-let-go.mp3) and [Falling Deeper](audio/falling-deeper.mp3) by Gwamm Music open the daytime city rotation. The supplied MP3s are unchanged. Public redistribution rights have not been verified.
+[Never Let Go](audio/never-let-go.mp3) and [Falling Deeper](audio/falling-deeper.mp3) by Gwamm Music open the daytime city rotation. The supplied MP3s are unchanged. See [Gwamm Music terms](#gwamm-music-terms).
 
 ## Underground melodic techno
 
-Gwamm Music supplied via local MP3 files. All four tracks play in the SUMP rotation and are selectable for Channel 02. Estimated tempos are 123 BPM for Fading Orbit and Shape of Gravity and 125 BPM for the other two tracks. The files are unchanged and public redistribution rights have not been verified.
+Gwamm Music supplied via local MP3 files. All four tracks play in the SUMP rotation and are selectable for Channel 02. Estimated tempos are 123 BPM for Fading Orbit and Shape of Gravity and 125 BPM for the other two tracks. The files are unchanged. See [Gwamm Music terms](#gwamm-music-terms).
 
 - [Tides of Existence](audio/tides-of-existence.mp3) also opens nighttime city radio.
 - [Fading Orbit](audio/fading-orbit.mp3) and [Shape of Gravity](audio/shape-of-gravity.mp3) play in both basement lineups.
@@ -36,7 +36,28 @@ Gwamm Music supplied via local MP3 files. All four tracks play in the SUMP rotat
 
 ## Channel 02
 
-*By Your Side* by Gwamm Music is a user-supplied liquid DnB track. The original MP3 is unchanged. Playback starts at 1:02 on sewer entry. Public redistribution terms have not been verified.
+*By Your Side* by Gwamm Music is a user-supplied liquid DnB track. The original MP3 is unchanged. Playback starts at 1:02 on sewer entry. See [Gwamm Music terms](#gwamm-music-terms).
+
+## Gwamm Music terms
+
+Gwamm Music offers its tracks royalty-free under the artist's own terms, not a Creative Commons license. These terms cover all nine Gwamm Music tracks in the game. Summary of the terms as supplied to this project in December 2026:
+
+**Allowed**
+
+- Background music in videos, livestreams and podcasts
+- Compilations and DJ mixes
+- Monetizing any of the above
+- Remixes uploaded to social platforms such as YouTube and TikTok
+
+**Not allowed**
+
+- Uploading the music as standalone videos
+- Selling the music or uploading it on any platform
+- Selling remixes on any platform
+- Use in adult or political content
+- Use in videos that support harassment or discrimination against anyone
+
+The terms do not mention games or hosting the audio files in a public repository. AFTERHOUR / 2002 uses the tracks as in-game background music and does not sell them or offer them as a music download. Do not reuse the files from this repository separately. Get them from Gwamm Music and follow the artist's terms.
 
 ## Additional candidates
 

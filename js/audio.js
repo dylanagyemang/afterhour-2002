@@ -1,4 +1,5 @@
-// All music is synthesised here: each track is rendered once into looping stems, then arranged live.
+// Track catalogue and mixer. Recordings load from audio/. Tracks with stems are synthesised here:
+// each is rendered once into looping stems, then arranged live.
 const SR = 32000, hz = m => 440 * 2 ** ((m - 69) / 12);
 
 function kit(c, bus) {
@@ -197,10 +198,26 @@ async function renderStem(tr, [ch, bars, trim, write], kind) {
 }
 export const renderAll = async id => { const o = {}; for (const k in TRACKS[id].stems) o[k] = await renderStem(TRACKS[id], TRACKS[id].stems[k], k); return o; };
 
+const RETRY = [2, 5, 15, 30, 60]; // seconds between attempts after a connection problem
+const pause = s => new Promise(r => setTimeout(r, s * 1000));
+async function download(file) {
+  for (let tries = 0; ; tries++) {
+    try {
+      const r = await fetch(new URL('../audio/' + file, import.meta.url));
+      if (!r.ok) throw Object.assign(Error('HTTP ' + r.status), { final: r.status < 500 });
+      return await r.arrayBuffer();
+    } catch (e) {
+      if (e.final || tries >= RETRY.length) throw e;
+      await pause(RETRY[tries]);
+    }
+  }
+}
+
 export class Sound {
   constructor() { this.ready = {}; this.live = {}; this.vol = .8; this.muted = false; this.bins = new Uint8Array(64); this.t0 = 0; }
   async start(onTrack) {
     const c = this.c = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' }); c.resume();
+    for (const type of ['pointerup', 'keydown']) addEventListener(type, () => this.unblock(), true);
     this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : this.vol; const cmp = c.createDynamicsCompressor(); cmp.threshold.value = -12; cmp.ratio.value = 4; cmp.attack.value = .004; cmp.release.value = .16;
     this.an = c.createAnalyser(); this.an.fftSize = 128; this.an.smoothingTimeConstant = .72; const clip = c.createWaveShaper(), cu = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 1.1; cu[i] = Math.abs(x) < .7 ? x : Math.sign(x) * (.7 + .27 * Math.tanh((Math.abs(x) - .7) / .27)); } clip.curve = cu; const trim = c.createGain(); trim.gain.value = .72; this.master.connect(cmp); cmp.connect(trim); trim.connect(clip); clip.connect(this.an); this.an.connect(c.destination);
     // sea and wind under everything
@@ -212,7 +229,7 @@ export class Sound {
         this.addStream(id, T);
         continue;
       }
-      fetch(new URL('../audio/'+T.file,import.meta.url)).then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer();}).then(b=>c.decodeAudioData(b)).then(buf=>{this.add(id,{m:buf});onTrack?.(id);}).catch(e=>console.warn('Night audio unavailable; using city score',id,e));
+      download(T.file).then(b=>c.decodeAudioData(b)).then(buf=>{this.add(id,{m:buf});onTrack?.(id);}).catch(e=>console.warn('Night audio unavailable; using city score',id,e));
     }
     for (const id of ['city', 'ukg', 'trance', 'dnb', 'house', 'techno', 'chill']) { try { this.add(id, await renderAll(id)); onTrack?.(id); } catch (e) { console.warn('track', id, e); } }
   }
@@ -231,9 +248,39 @@ export class Sound {
       delete this.live[id];
       console.warn('Unavailable playlist track', track.title);
     };
-    media.onerror = fail;
+    // A failed first request reports SRC_NOT_SUPPORTED, so only decode errors are final.
+    media.onerror = () => {
+      const L = this.live[id];
+      if (!L) return;
+      if (media.error?.code === 3 || L.tries >= RETRY.length) return fail();
+      // Leaving the live list lets the station fall back to another track meanwhile.
+      delete this.live[id];
+      out.gain.setTargetAtTime(0, c.currentTime, .1);
+      const at = media.currentTime;
+      setTimeout(() => {
+        media.load();
+        if (at) media.currentTime = at;
+        this.live[id] = L;
+      }, RETRY[L.tries++] * 1000);
+    };
+    media.onplaying = () => { if (this.live[id]) this.live[id].tries = 0; };
     media.src = new URL('../audio/'+track.file, import.meta.url).href;
-    this.live[id] = { media, out, lp, pan, g:{}, sec:-1, fail };
+    this.live[id] = { media, out, lp, pan, g:{}, sec:-1, tries:0, fail };
+  }
+  play(L) {
+    L.pending = L.media.play().catch(err => {
+      // Autoplay blocks are temporary: keep the track and wait for the next input.
+      if (err.name === 'NotAllowedError') L.blocked = true;
+      else if (err.name !== 'AbortError' && !L.media.error) L.fail(); // onerror handles load failures
+    }).finally(() => { L.pending = null; });
+  }
+  // Runs inside a tap or key press, when browsers allow playback to start.
+  unblock() {
+    for (const L of Object.values(this.live)) {
+      if (!L.blocked) continue;
+      L.blocked = false;
+      if (L.quietSince == null && !L.pending) this.play(L);
+    }
   }
   add(id, stems) {
     const c = this.c, T = TRACKS[id], out = c.createGain(), lp = c.createBiquadFilter(), pan = c.createStereoPanner(); out.gain.value = 0; lp.type = 'lowpass'; lp.frequency.value = 200; out.connect(lp); lp.connect(pan); pan.connect(this.master);
@@ -272,11 +319,7 @@ export class Sound {
       if (L.media) {
         if (m[0] > .001) {
           L.quietSince = null;
-          if (L.media.paused && !L.pending) {
-            L.pending = L.media.play().catch(err => {
-              if (err.name !== 'AbortError') L.fail();
-            }).finally(() => { L.pending = null; });
-          }
+          if (L.media.paused && !L.pending && !L.blocked) this.play(L);
         } else {
           L.quietSince ??= now;
           if (now - L.quietSince > .7 && !L.media.paused) L.media.pause();

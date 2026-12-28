@@ -32,7 +32,7 @@ export function createRace(scene, pl, store, hint) {
   });
   scene.add(rings);
   rings.visible = false;
-  let index, start, best = store.get('skylineBest', 0);
+  let index, elapsed = 0, best = store.get('skylineBest', 0);
   const delta = new THREE.Vector3();
   function mark() {
     gates.forEach((gate,i) => {
@@ -47,7 +47,7 @@ export function createRace(scene, pl, store, hint) {
   }
   function launch() {
     index = 0;
-    start = performance.now() + 3000;
+    elapsed = -3000;
     rings.visible = true;
     hud.hidden = false;
     button.textContent = 'Quit race  /  J';
@@ -58,8 +58,9 @@ export function createRace(scene, pl, store, hint) {
     mark();
     hint('Fly through cyan rings. Orange marks the next gate.', 4);
   }
-  function update() {
-    const elapsed = performance.now()-start;
+  // Counts game time, so the clock stops whenever the game does.
+  function update(dt) {
+    elapsed += dt * 1000;
     let gate = gates[index];
     if (elapsed >= 0 && pl.p.distanceTo(gate.position) <= 10) {
       if (++index === gates.length) {
@@ -80,5 +81,5 @@ export function createRace(scene, pl, store, hint) {
       : (index+1)+'/20  ·  '+time(elapsed)+'  ·  '+arrow+' '+Math.round(delta.length())+'m'+height;
   }
   return { launch, stop, update, get active(){return rings.visible;},
-    get waiting(){return rings.visible && performance.now()<start;} };
+    get waiting(){return rings.visible && elapsed < 0;} };
 }
