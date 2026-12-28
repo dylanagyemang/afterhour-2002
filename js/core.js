@@ -8,6 +8,7 @@ export const col = h => new THREE.Color(h);
 export const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const lerp = (a, b, t) => a + (b - a) * t;
+export const WARREN = { x: -294, z: 210, r: 70 }; // the walled city on the south-west corner: centre and half width
 export const LM_SIZE = 800; // metres covered by the street light map
 
 const U = v => ({ value: v });
@@ -93,7 +94,7 @@ void main(){
 const FRAG = /* glsl */`
 varying vec3 vW,vN,vC; varying vec2 vUv; varying float vG; varying vec4 vR;
 uniform sampler2D uLM; uniform sampler2D uRefl;
-#if defined(MAP)||defined(FACADE)
+#if defined(MAP)||defined(FACADE)||defined(FLATS)
 uniform sampler2D map;
 #endif
 #ifdef INTERIOR
@@ -129,10 +130,14 @@ void main(){
    vec2 g=vec2(a*34.,e*17.);vec2 c=fract(g)-.5;float k=hash(floor(vec2(mod(g.x,34.),g.y)));
    L+=uBallAmt*smoothstep(.22,.1,length(c+(k-.5)*.4))*step(.45,k)*vec3(1.6,1.6,1.7)*max(dot(N,-d),0.);}
  #else
-  L=mix(uAmbGnd,uAmbSky,N.y*.5+.5)+uKey*max(dot(N,uSunDir),0.);
+  // Little daylight reaches the bottom of the walled city, and its lamps burn all day.
+  vec2 kq=abs(vW.xz+N.xz*1.5-vec2(${WARREN.x.toFixed(1)},${WARREN.z.toFixed(1)}));
+  float kd=max(kq.x,kq.y),kin=1.-smoothstep(69.,71.5,kd);
+  float deep=kin*(1.-smoothstep(12.,46.,vW.y))*(.6+.4*smoothstep(9.,17.,kd));
+  L=(mix(uAmbGnd,uAmbSky,N.y*.5+.5)+uKey*max(dot(N,uSunDir),0.))*(1.-.78*deep);
   vec3 lm=texture2D(uLM,vW.xz/${LM_SIZE.toFixed(1)}+.5).rgb;
-  lm=mix(lm,vec3(lm.r*.24+lm.g*.08,lm.g*.7+lm.r*.32,max(lm.b,lm.r*.85)),uNight);
-  L+=(1.-exp(-lm*1.5))*uLamp*exp(-max(vW.y-.2,0.)*.13)*1.05;
+  lm=mix(lm,vec3(lm.r*.24+lm.g*.08,lm.g*.7+lm.r*.32,max(lm.b,lm.r*.85)),uNight*(1.-kin)); // the city turns blue at night, the walled city keeps its own lamps
+  L+=(1.-exp(-lm*1.5))*mix(uLamp,max(uLamp,.95),kin)*exp(-max(vW.y-.2,0.)*mix(.13,.055,kin))*1.05;
  #endif
  #ifdef FACADE
   vec2 cell=floor(vUv),f=fract(vUv);vec4 t=texture2D(map,vUv*.25);float m=t.a;
@@ -161,6 +166,15 @@ void main(){
   float fr=.22+.6*pow(1.-max(dot(N,V),0.),3.);
   vec3 gl=skyCol(reflect(-V,N))*fr*mix(1.,.56,uNight)+t.rgb*L*.35;
   vec3 c=mix(base*t.rgb*L,gl+room*on,m);
+ #elif defined(FLATS)
+  // Crowded flats: glass takes the colour of its own room. vG is brightness and picks the lamp.
+  vec4 t=texture2D(map,vUv);
+  float pickLamp=fract(vG*37.),flick=fract(vG*131.)>.95?.6+.4*step(.3,vnoise(vec2(uTime*7.,vG*90.))):1.;
+  vec3 room=pickLamp<.5?vec3(1.,.72,.38):pickLamp<.78?vec3(.72,1.,.8):pickLamp<.93?vec3(.62,.86,1.):vec3(1.,.42,.6);
+  vec2 wp=vec2(vW.x+vW.z,vW.y);
+  base*=(.72+.4*vnoise(wp*.7)+.16*vnoise(wp*5.))*mix(1.,.8+.4*vnoise(wp*38.),1.-smoothstep(3.,16.,dist));
+  vec3 c=base*t.rgb*L;
+  c=mix(c,t.rgb*L*.32+t.rgb*room*vG*flick*1.45*mix(clamp(uLamp+.25,0.,1.),1.,kin),t.a);
  #elif defined(CHROME)
   vec3 c=chromeCol(reflect(-V,N))*base+L*base*.12+glow*base;
   #ifdef INTERIOR
@@ -246,6 +260,9 @@ void main(){
     fg=clamp(fg*(1.+layer*.24*uNight),0.,1.);
   }
   c=mix(c,haze,fg);
+  vec2 ke=abs(cameraPosition.xz-vec2(${WARREN.x.toFixed(1)},${WARREN.z.toFixed(1)}));
+  float inside=(1.-smoothstep(66.,72.,max(ke.x,ke.y)))*(1.-smoothstep(28.,44.,cameraPosition.y))*kin;
+  c=mix(c,vec3(.045,.062,.05)+uSkyHor*.05,inside*(1.-exp(-dist*.017))); // cooking smoke and damp
  #endif
  gl_FragColor=vec4(c,alpha);
 }`;

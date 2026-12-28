@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { G, GB, Beams, COMMON, chunked, LM_SIZE, circPts, clamp, col, glows, lerp, mat, rectPts, rgb, rng, roundPts, v3 } from './core.js';
+import { G, GB, WARREN, Beams, COMMON, chunked, LM_SIZE, circPts, clamp, col, glows, lerp, mat, rectPts, rgb, rng, roundPts, v3 } from './core.js';
 import { SHOPS, adUV, ads, cv, facade, screen, shopUV, shops, tex } from './textures.js';
 import { crowd } from './people.js';
 import { buildHorizon } from './horizon.js';
@@ -8,22 +8,29 @@ import { buildTrain } from './train.js';
 export const P = 84, EDGE = 304; // block pitch, island half-size
 export const EDGE_X = EDGE + P;
 export const CLUB_BLOCKS = { '-1,1': 'ukg', '2,0': 'dnb', '0,-2': 'trance', '-2,-1': 'techno', '1,2': 'house', '1,-1': 'chill' };
+// Blocks under the walled city, with the random draws each one used. Spending them keeps the rest of the city as it was.
+const TAKEN = { '-3,2': 338, '-3,3': 392, '-4,2': 311, '-4,3': 331 };
 export const PIER = { x0: -196, x1: -140, z0: 300, z1: 372, y: .15 };
 
 export class World { // colliders in a coarse grid
   constructor() { this.g = new Map(); this.id = 0; }
   put(c, x0, x1, z0, z1) { for (let i = Math.floor(x0 / 16); i <= Math.floor(x1 / 16); i++) for (let j = Math.floor(z0 / 16); j <= Math.floor(z1 / 16); j++) { const k = i * 4096 + j; let a = this.g.get(k); a || this.g.set(k, a = []); a.push(c); } }
-  box(x, z, w, d, y0, y1) { this.put({ x, z, hx: w / 2, hz: d / 2, y0, y1 }, x - w / 2 - 1, x + w / 2 + 1, z - d / 2 - 1, z + d / 2 + 1); }
+  // buried: sides (e, w, s, n) that continue into another collider, so they never push
+  box(x, z, w, d, y0, y1, buried) { this.put({ x, z, hx: w / 2, hz: d / 2, y0, y1, buried }, x - w / 2 - 1, x + w / 2 + 1, z - d / 2 - 1, z + d / 2 + 1); }
   cyl(x, z, r, y0, y1) { this.put({ x, z, r, y0, y1 }, x - r - 1, x + r + 1, z - r - 1, z + r + 1); }
   near(x, z) { return this.g.get(Math.floor(x / 16) * 4096 + Math.floor(z / 16)) || []; }
-  base(x, z) { const a = Math.abs(x), b = Math.abs(z); if (a < EDGE_X && b < EDGE) { if (a > EDGE_X - 10 || b > 294) return .15; const q = Math.abs(((x + P * 3.5) % P + P) % P - P / 2), w = Math.abs(((z + P * 3.5) % P + P) % P - P / 2); return q < 32 && w < 32 ? .15 : 0; } if (x > PIER.x0 && x < PIER.x1 && z > 290 && z < PIER.z1) return .15; return -1.25; }
+  base(x, z) { if (Math.abs(x - WARREN.x) < 74 && Math.abs(z - WARREN.z) < 74) return .15; const a = Math.abs(x), b = Math.abs(z); if (a < EDGE_X && b < EDGE) { if (a > EDGE_X - 10 || b > 294) return .15; const q = Math.abs(((x + P * 3.5) % P + P) % P - P / 2), w = Math.abs(((z + P * 3.5) % P + P) % P - P / 2); return q < 32 && w < 32 ? .15 : 0; } if (x > PIER.x0 && x < PIER.x1 && z > 290 && z < PIER.z1) return .15; return -1.25; }
   floor(x, z, y, r = 0) { let f = this.base(x, z); for (const c of this.near(x, z)) if (c.y1 <= y + .5 && c.y1 > f && this.over(c, x, z, r)) f = c.y1; return f; }
   ceil(x, z, y) { let f = 1e9; for (const c of this.near(x, z)) if (c.y0 >= y && c.y0 < f && this.over(c, x, z, 0)) f = c.y0; return f; }
   over(c, x, z, r) { return c.r ? Math.hypot(x - c.x, z - c.z) < c.r + r : Math.abs(x - c.x) < c.hx + r && Math.abs(z - c.z) < c.hz + r; }
   solid(x, y, z) { for (const c of this.near(x, z)) if (y > c.y0 && y < c.y1 && this.over(c, x, z, .18)) return true; return false; }
+  free(p, c, b, r) { // out through the nearest side that is not buried
+    const side = [[b.e, 'x', c.x + c.hx + r], [b.w, 'x', c.x - c.hx - r], [b.s, 'z', c.z + c.hz + r], [b.n, 'z', c.z - c.hz - r]].filter(s => !s[0]).sort((m, n) => Math.abs(m[2] - p[m[1]]) - Math.abs(n[2] - p[n[1]]))[0];
+    if (side) p[side[1]] = side[2];
+  }
   push(p, r, h) { for (const c of this.near(p.x, p.z)) { if (p.y + .45 >= c.y1 || p.y + h <= c.y0) continue; const dx = p.x - c.x, dz = p.z - c.z;
     if (c.r) { const d = Math.hypot(dx, dz) || .01, o = c.r + r - d; if (o > 0) { p.x += dx / d * o; p.z += dz / d * o; } }
-    else { const ox = c.hx + r - Math.abs(dx), oz = c.hz + r - Math.abs(dz); if (ox > 0 && oz > 0) { if (ox < oz) p.x += Math.sign(dx || 1) * ox; else p.z += Math.sign(dz || 1) * oz; } } } }
+    else { const ox = c.hx + r - Math.abs(dx), oz = c.hz + r - Math.abs(dz); if (ox > 0 && oz > 0) { const b = c.buried; if (b) { this.free(p, c, b, r); continue; } if (ox < oz) p.x += Math.sign(dx || 1) * ox; else p.z += Math.sign(dz || 1) * oz; } } } }
 }
 
 // closed rounded-rectangle route: distance -> position and heading
@@ -48,7 +55,7 @@ function inst(geo, m, list) { // list: [x,y,z,ry,s,colour]
   list.forEach((l, i) => { d.position.set(l[0], l[1], l[2]); d.rotation.set(0, l[3] || 0, 0); d.scale.setScalar(l[4] || 1); d.updateMatrix(); me.setMatrixAt(i, d.matrix); c.set(rgb(l[5] || '#ffffff'), i * 3); });
   geo.setAttribute('iCol', new THREE.InstancedBufferAttribute(c, 3)); me.frustumCulled = false; return me;
 }
-function scatter(geo, m, list, cell = 150) { const b = {}; list.forEach(l => (b[Math.floor(l[0] / cell) + ',' + Math.floor(l[2] / cell)] ||= []).push(l)); return Object.values(b).map(l => { const me = inst(geo.clone(), m, l); me.frustumCulled = true; return me; }); }
+export function scatter(geo, m, list, cell = 150) { const b = {}; list.forEach(l => (b[Math.floor(l[0] / cell) + ',' + Math.floor(l[2] / cell)] ||= []).push(l)); return Object.values(b).map(l => { const me = inst(geo.clone(), m, l); me.frustumCulled = true; return me; }); }
 const PAINT = ['#b8c4ca', '#1d4fa8', '#c4221b', '#12212b', '#f2c200', '#3a8f8a', '#7d8a92', '#ff6a13', '#a9d63a', '#5fb8dc'];
 
 export function buildCity(scene) {
@@ -110,7 +117,8 @@ export function buildCity(scene) {
     else if (lay < .8) { tower(cx - 9.5, cz, 34, 53, H() * 1.15, 13, st()); for (const j of [-1, 1]) tower(cx + 18.5, cz + j * 14.2, 16, 24.6, H() * .7, (j > 0 ? 1 : 4) | 2, st()); }
     else { tower(cx, cz + 14.2, 53, 25, H() * .7, 11, st()); tower(cx - 14.2, cz - 14.2, 25, 25, H() * 1.2, 12, st()); for (const i of [6.4, 20]) tower(cx + i, cz - 14.2, 12.8, 25, H() * .5, i > 10 ? 6 : 4, 3); } };
   for (const ix of [-3, -2, -1, 0, 1, 2, 3, -4, 4]) for (let iz = -3; iz <= 3; iz++) {
-    const cx = ix * P, cz = iz * P, key = ix + ',' + iz, special = CLUB_BLOCKS[key], plaza = key === '0,0', garden = key === '-1,-1', park = key === '2,2' || key === '-3,-3', cent = Math.max(Math.abs(ix), Math.abs(iz)) <= 1;
+    const cx = ix * P, cz = iz * P, key = ix + ',' + iz; if (TAKEN[key]) { for (let n = TAKEN[key]; n--;) R(); continue; }
+    const special = CLUB_BLOCKS[key], plaza = key === '0,0', garden = key === '-1,-1', park = key === '2,2' || key === '-3,-3', cent = Math.max(Math.abs(ix), Math.abs(iz)) <= 1;
     const rp = roundPts(cx, cz, 64, 64, 5, 4); GR.walls(rp, 0, .15, { co: rgb('#c2c6c4'), uvx: 1, cap: null }); { const kd = plaza ? 2 : park ? 3 : 1, cc = plaza ? rgb('#cfdadd') : park ? rgb('#4f7a3a') : rgb(cent ? '#aab4b7' : '#94999a'), up = v3(0, 1, 0), k = rp.map(p => GR.vert(v3(p[0], .15, p[1]), up, [kd, 0], cc, 0)); for (let i = 1; i < k.length - 1; i++) GR.tri(k[0], k[i], k[i + 1]); }
     if (!special && !plaza && !garden && !park) small(ix, iz);
     if (park) { for (let i = 0; i < 34; i++) trees.push([cx + (R() - .5) * 54, .15, cz + (R() - .5) * 54, R() * 6, .9 + R() * .9]); C.at(cx, 1.6, cz).ball(0, 0, 0, 3.2, 20, [1, 1, 1]).home(); w.cyl(cx, cz, 3, 0, 4.8); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; M.at(cx + Math.sin(a) * 9, .15, cz + Math.cos(a) * 9, a).box(0, .35, 0, 2, .1, .5, white).box(-.8, 0, 0, .1, .4, .4, steel).box(.8, 0, 0, .1, .4, .4, steel).home(); L(cx + Math.sin(a) * 9, cz + Math.cos(a) * 9, 8, '#8fbdff', .65); } }
@@ -128,6 +136,7 @@ export function buildCity(scene) {
       { const [x, z] = at(-28.5, 28.5); M.at(x, .15, z, a).cyl(0, 0, 3.2, 0, .07, .07, 6, dark).box(0, 2.4, .12, .32, .95, .22, rgb('#151c20')); M.box(0, 3.02, .24, .18, .18, .03, [1, .12, .05], (ix + iz) & 1 ? 2 : .15).box(0, 2.76, .24, .18, .18, .03, [1, .65, .05], .15).box(0, 2.5, .24, .18, .18, .03, [.1, 1, .5], (ix + iz) & 1 ? .15 : 2).home(); }
     }
   }
+  GR.box(WARREN.x, 0, WARREN.z, 148, .15, 148, rgb('#6a665c'), 0, { uv: 1 });
   // promenade
   for (const s of [1, -1]) for (let t = -384; t <= 384; t += 3) for (const v of [0, 1]) { if (!v && Math.abs(t) > 303) continue; const x = v ? t : s * 387.6, z = v ? s * 303.6 : t; if (v && s > 0 && x > PIER.x0 && x < PIER.x1) continue; M.box(x, .15, z, .07, 1.05, .07, white); }
   for (const s of [1, -1]) { for (const y of [.65, 1.15]) { M.box(s * 387.6, y, 0, .06, .06, 607, white); if (s < 0) M.box(0, y, -303.6, 775, .06, .06, white); else { M.box((-EDGE_X + PIER.x0) / 2, y, 303.6, PIER.x0 + EDGE_X, .06, .06, white); M.box((EDGE_X + PIER.x1) / 2, y, 303.6, EDGE_X - PIER.x1, .06, .06, white); } }
@@ -164,19 +173,20 @@ export function buildCity(scene) {
   /* ---- traffic ---- */
   const cars = [], add = (n, k, fn) => { for (let i = 0; i < n; i++) cars.push({ k, ...fn(i) }); }, RL = [-210, -126, -42, 42, 126, 210];
   add(92, 0, i => { const a = R() * 5 | 0, b = a + 1 + (R() * (5 - a) | 0), c = R() * 5 | 0, d = c + 1 + (R() * (5 - c) | 0), cw = i % 2 ? 3.2 : -3.2; const q = route(RL[a] + cw, RL[c] + cw, RL[b] - cw, RL[d] - cw, 6); return { q, s: R() * q.len, v: (i % 2 ? 1 : -1) * (8 + R() * 6), c: pick(PAINT), y: 0 }; });
-  add(20, 1, i => { const q = route(-294 + 3.2, -210 + 3.2, 294 - 3.2, 210 - 3.2, 6); return { q, s: i * 99, v: 9, c: pick(PAINT), y: 0 }; });
+  add(20, 1, i => { const q = i % 2 ? route(-294 + 3.2, -210 + 3.2, 294 - 3.2, 126 - 3.2, 6) : route(-210 + 3.2, -210 + 3.2, 294 - 3.2, 210 - 3.2, 6); // both stay clear of the walled city
+    return { q, s: i * 99, v: 9, c: pick(PAINT), y: 0 }; });
   add(15, 2, i => { const g = i % 3, q = route([-42, -126, -210][g] - 3.2, [-126, -42, -210][g] - 3.2, [126, 210, 42][g] + 3.2, [42, 126, 210][g] + 3.2, 8); return { q, s: R() * q.len, v: -8, c: '#ffffff', y: 0 }; });
-  add(60, 3, i => { const e = 30 + i * 7 % 330, q = route(-e - 40, -e, e, e + 30, 26); return { q, s: R() * q.len, v: (i % 2 ? 1 : -1) * (18 + R() * 16), c: pick(PAINT), y: 46 + (i * 13 % 60) }; });
+  add(60, 3, i => { const e = 30 + i * 7 % 330, q = route(-e - 40, -e, e, e + 30, 26); return { q, s: R() * q.len, v: (i % 2 ? 1 : -1) * (18 + R() * 16), c: pick(PAINT), y: 46 + (i * 13 % 60) + (e > 95 && e < 335 ? 62 : 0) }; }); // well above the walled city
   const fleets = [0, 1, 2, 3].map(k => { const l = cars.filter(c => c.k === k), g = carGeo(k), cm = mat({ defs: ['TINT', 'GLOSS'] }), me = inst(g.clone(), cm, l.map(c => [0, 0, 0, 0, 1, c.c])); if (parked[k]) scene.add(...scatter(g, cm, parked[k])); scene.add(me); return { me, l }; });
   const heads = new Beams(cars.length); scene.add(heads.mesh);
 
   /* ---- walkers ---- */
-  const NW = 340, walk = crowd(NW, { seed: 4 }), wk = []; for (let i = 0; i < NW; i++) { const cb = i % 17 < 9 ? 1.5 : 3.4, ix = Math.round((R() - .5) * 2 * cb), iz = Math.round((R() - .5) * 2 * cb), r = 28.4 + R() * 1.6, q = route(ix * P - r, iz * P - r, ix * P + r, iz * P + r, 2); wk.push({ q, s: R() * q.len, v: (R() < .5 ? 1 : -1) * (1.1 + R() * .6), ph: R() * 6 }); walk.userData.iA.setY(i, 0); } scene.add(walk);
+  const NW = 340, walk = crowd(NW, { seed: 4 }), wk = []; for (let i = 0; i < NW; i++) { const cb = i % 17 < 9 ? 1.5 : 3.4, ix = Math.round((R() - .5) * 2 * cb), iz = Math.round((R() - .5) * 2 * cb) * (TAKEN[ix + ',' + 2] ? 0 : 1), r = 28.4 + R() * 1.6, q = route(ix * P - r, iz * P - r, ix * P + r, iz * P + r, 2); wk.push({ q, s: R() * q.len, v: (R() < .5 ? 1 : -1) * (1.1 + R() * .6), ph: R() * 6 }); walk.userData.iA.setY(i, 0); } scene.add(walk);
 
   // Walkers left far behind rejoin on a pavement near the camera, so the streets around you stay busy at no extra cost.
   const crowdAt = v3(1e6, 0, 0), spot = {};
   function rejoin(p, cam, jumped) {
-    const ix = clamp(Math.round(cam.x / P + (Math.random() - .5) * 3), -4, 4), iz = clamp(Math.round(cam.z / P + (Math.random() - .5) * 3), -3, 3), r = 28.4 + Math.random() * 1.6;
+    const ix = clamp(Math.round(cam.x / P + (Math.random() - .5) * 3), -4, 4), iz = clamp(Math.round(cam.z / P + (Math.random() - .5) * 3), -3, 3); if (TAKEN[ix + ',' + iz]) return; const r = 28.4 + Math.random() * 1.6;
     const q = route(ix * P - r, iz * P - r, ix * P + r, iz * P + r, 2), s = Math.random() * q.len; q.at(s, spot);
     const far = Math.hypot(spot.x - cam.x, spot.z - cam.z);
     if (far < 135 && far > (jumped ? 7 : 80)) { p.q = q; p.s = s; }

@@ -45,6 +45,15 @@ B1 has its own metro. It hangs from the tunnel roof beside SUMP and passes every
 
 On **Auto** the carriage follows the genre of the song that is playing. **E** dances, or gets off when you stand by the doors at the back. **F** gets you off anywhere: at the station if one is close, otherwise onto the street or bridge below.
 
+## The Warren
+
+A walled city fills the south-west corner: 53 fused blocks of flats, 10 to 14 storeys high, around an old hall in a courtyard. No cars get in. Alleys are 4 metres wide and mostly roofed over, so the lamps burn all day.
+
+- **On foot:** three stairwells climb from the main alleys to the roofs. Halfway up, 18 metres above the ground, walkways follow the main alleys and ring the courtyard. Planks join some of the roofs.
+- **Flying:** slip through the alleys, up the shafts between storeys and along passages cut straight through the buildings. Flight slows down between the walls and returns to full speed above the roofs.
+
+Walk in from any side, or press **M** and choose **The Warren**.
+
 ## B1 underground and SUMP
 
 Look for cyan hatches around Halo Plaza and at four outer intersections. Press **M** and select a cyan dot to travel to a street hatch. Step inside the ring and press **E** or tap **Underground** to descend. **Menu → Explore underground** takes you straight to the south entrance.
@@ -87,7 +96,9 @@ Day races open with *Short Circuit* and Midnight Rain races open with *Jungle Ja
 - I: ride the Ferris wheel in a hands-free skyline view, also available from **Menu → Ferris wheel view**. Press I again or tap the scene to return to your previous location.
 - M: map, quick-travel to venues and landmarks
 - E: dance or operate roof lift. Dancing works in the air too, and you can keep flying while you do it
-- R: radio station, [ and ]: previous and next song, N: mute, H: menu, G: picture quality
+- 1 to 9: pick a radio station by its number in the list (0 is Auto), Q and R: previous and next station
+- [ and ] or , and .: previous and next song in the genre, N: mute, H: menu, G: picture quality
+- O: hide or show the display. Prompts and race times still appear, and song changes are named briefly. Also in **Menu → Sound and picture → Show the display**
 
 ### Controller
 
