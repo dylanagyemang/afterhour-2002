@@ -10,7 +10,7 @@ New visitors start in **Midnight Rain**. The game remembers your last sky choice
 
 ## Radio and soundtrack
 
-Each venue, city radio and the jetpack race have three-track lineups using the bundled music. Midnight Rain selects the night lineup. Stations crossfade over the final four seconds of each 96-second slot. Open **Menu → Radio lineups and music credits** to see the schedules.
+Entering a club automatically switches to its genre. Leaving restores your outdoor station. Inside a club, R selects what plays outside. External playlists keep game music muted. Midnight Rain selects the night lineup. Stations crossfade over the final four seconds of each 96-second slot. Open **Menu → Radio lineups and music credits** to see the schedules.
 
 City radio, SUB:LEVEL and Skyline feature five [jungle and drum & bass loops by elevchyt](MUSIC.md) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Browsers without Ogg Vorbis support fall back to the original soundtrack.
 

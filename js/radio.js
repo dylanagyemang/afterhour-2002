@@ -1,12 +1,12 @@
-// Each row starts with the venue's signature track. The other two are guest selections.
+// Day and night rotations stay within each venue genre.
 export const sets = {
   city:   [['city','sunset','jargon'], ['nightcity','midnight','sunset']],
-  ukg:    [['ukg','nightukg','house'], ['nightukg','ukg','nightcity']],
+  ukg:    [['ukg','nightukg'], ['nightukg','ukg']],
   dnb:    [['jargon','dnb','activez'], ['nightdnb','activez','midnight']],
   trance: [['lift','trance','nighttrance'], ['lift','nighttrance','trance']],
-  techno: [['techno','trance','house'], ['techno','nighttrance','dnb']],
-  house:  [['pool','house','ukg'], ['pool','house','nightukg']],
-  chill:  [['chill','nightcity','house'], ['chill','nightcity','nightukg']],
+  techno: [['techno'], ['techno']],
+  house:  [['pool','house'], ['pool','house']],
+  chill:  [['chill'], ['chill']],
   race:   [['circuit','dnb','activez'], ['jargon','circuit','nightdnb']]
 };
 

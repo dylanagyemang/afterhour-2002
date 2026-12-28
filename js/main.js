@@ -186,7 +186,7 @@ function restoreMusic() {
   hint('Game music restored. Pause the playlist in its tab.', 4);
 }
 $('playlistBack').onclick = restoreMusic;
-function tune(d) { if (playlist) return restoreMusic(); const a = ST(); station = a[(a.indexOf(station) + d + a.length) % a.length]; hint(station === 'auto' ? 'Station: whatever is playing nearby' : `Station: ${TRACKS[station].title}, ${TRACKS[station].genre}`, 2.4); }
+function tune(d) { if (playlist) return restoreMusic(); const a = ST(); station = a[(a.indexOf(station) + d + a.length) % a.length]; hint(club ? 'Outside the club: ' + (station === 'auto' ? 'Auto' : TRACKS[station].genre) : station === 'auto' ? 'Station: whatever is playing nearby' : `Station: ${TRACKS[station].title}, ${TRACKS[station].genre}`, 2.4); }
 function selectSky(i, announce=true) { skyI=i; store.set('mergedSky', i); document.body.dataset.sky=i===1?'night':i===0?'blue':'day'; document.querySelectorAll('[data-sky-choice]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.skyChoice===i))); $('b-sky').title=SKY[i].n+' · T to cycle skies'; if(announce && mode!=='title') hint(SKY[i].n,2); }
 function nextSky() { selectSky((skyI+1)%4); }
 document.querySelectorAll('[data-sky-choice]').forEach(b=>b.onclick=()=>{selectSky(+b.dataset.skyChoice); if(mode==='play') canvas.focus();}); selectSky(skyI,false); function nextPic() { pic = (pic + 1) % PICS.length; scale = 1; frames = slow = fast = 0; store.set('quality', pic); size(); hint('Picture: ' + PICS[pic].name, 2); }
@@ -212,7 +212,16 @@ function ui(dt) { if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.add('
       $('ng').textContent = 'External player / R to restore radio';
     }
   } else {
-  const now = race.active ? activeTrack("race") : activeTrack(station === 'auto' ? (loud || 'city') : station), T = TRACKS[now], s = T.title + now + station + !!snd.live[now]; if (s !== npLast) { npLast = s; $('np').textContent = T.artist ? T.title + ' / ' + T.artist : T.title; $('ng').textContent = !soundOK ? 'Sound is off' : !snd.live[now] ? 'Pressing the record' : now === 'disc' ? T.genre : `${T.genre}, ${T.bpm} BPM${station === 'auto' ? '' : ', on headphones'}`; }
+    const headphones = !race.active && !club && station !== 'auto';
+    const source = race.active ? 'race' : club?.id ?? (headphones ? station : loud || 'city');
+    const now = activeTrack(source), T = TRACKS[now];
+    const status = now + source + headphones + !!snd.live[now];
+    if (status !== npLast) {
+      npLast = status;
+      $('np').textContent = T.artist ? T.title + ' / ' + T.artist : T.title;
+      $('ng').textContent = !soundOK ? 'Sound is off' : !snd.live[now] ? 'Pressing the record' :
+        now === 'disc' ? T.genre : T.genre + ', ' + T.bpm + ' BPM' + (headphones ? ', on headphones' : '');
+    }
   }
   eqx.clearRect(0, 0, 360, 20); for (let i = 0; i < 40; i++) { const v = snd.bins[1 + (i ** 1.32 / 2.6 | 0)] / 255, h = Math.round(v * 6) * 3; eqx.fillStyle = i < 30 ? '#6fe4ff' : '#ff8a3a'; for (let y = 0; y < h; y += 3) eqx.fillRect(4 + i * 8.9, 18 - y - 2, 7, 2); }
   const k = 900 / 820; if (!mapImg) baseMap(); mx.fillStyle = '#0a6f9c'; mx.fillRect(0, 0, 272, 272); mx.save(); mx.translate(136, 136); mx.rotate(pl.yaw); mx.scale(1.15, 1.15); mx.translate(-(pl.p.x + 410) * k, -(pl.p.z + 410) * k); mx.drawImage(mapImg, 0, 0); for (const c of CLUBS) { mx.fillStyle = c.trim; mx.strokeStyle = '#0b2230'; mx.lineWidth = 3; mx.beginPath(); mx.arc((c.x + 410) * k, (c.z + 410) * k, 13, 0, 7); mx.fill(); mx.stroke(); } mx.restore(); mx.save(); mx.translate(136, 136); mx.fillStyle = '#ff6410'; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.moveTo(0, -16); mx.lineTo(11, 12); mx.lineTo(0, 6); mx.lineTo(-11, 12); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
@@ -233,11 +242,18 @@ for (const [id, programs] of Object.entries(sets)) {
   const row = document.createElement('p');
   const name = CLUBS.find(c => c.id === id)?.name || (id === 'race' ? 'Skyline' : 'City radio');
   const titles = list => list.map(k => TRACKS[k].title).join(' / ');
-  row.textContent = name + '  ?  Day: ' + titles(programs[0]) + '  ?  Night: ' + titles(programs[1]);
+  row.textContent = name + ' / Day: ' + titles(programs[0]) + ' / Night: ' + titles(programs[1]);
   $('radioCredits').append(row);
 }
 function hear() { if (!snd.c) return; let best = 0, near = 0; loud = null; for (const k in mix) delete mix[k]; const cp = mode === 'play' ? pl.p : cam.position; for (const c of CLUBS) { rel.copy(c.door).sub(cp); const d = rel.length(), ins = c === club; let g, lp, pn = 0; if (ins) { g = 1; lp = 16000; } else { g = Math.pow(clamp(1 - d / (c.roof ? 70 : 85), 0, 1), 1.7) * .9; const nd = c.inv ? rel.copy(cp).applyMatrix4(c.inv) : rel, front = c.roof ? .4 : clamp((nd.z - 18) / 14, 0, 1) * clamp(1 - Math.abs(nd.x) / 26, 0, 1); lp = 150 + 2600 * front * Math.pow(clamp(1 - d / 38, 0, 1), 1.5); rel.copy(c.door).sub(cam.position).normalize(); pn = clamp(rel.x * Math.cos(pl.yaw) - rel.z * Math.sin(pl.yaw), -.7, .7); } mix[c.id] = [g, lp, pn]; if (ins || g > best) { best = ins ? 2 : g; if (g > .32) loud = c.id; } if (!ins) near = Math.max(near, g); }
-  mix.city = club ? [0, 400, 0] : [.62 * (1 - clamp(near * 1.25, 0, .92)), 16000, 0]; if (station !== 'auto') { for (const k in snd.live) mix[k] = [0, 200, 0]; mix[station] = [.9, 16000, 0]; }
+  // Keep the outdoor selection intact while the room takes over the mixer.
+  if (club || station !== 'auto') {
+    for (const id in mix) delete mix[id];
+    if (club) mix[club.id] = [1, 16000, 0];
+    else mix[station] = [.9, 16000, 0];
+  } else {
+    mix.city = [.62 * (1 - clamp(near * 1.25, 0, .92)), 16000, 0];
+  }
   if (race.active && snd.live[activeTrack('race')]) {
     for (const id in mix) delete mix[id];
     mix.race = [.84, 19000, 0];
