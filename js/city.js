@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { G, GB, Beams, COMMON, chunked, LM_SIZE, circPts, clamp, col, glows, lerp, mat, rectPts, rgb, rng, roundPts, v3 } from './core.js';
 import { SHOPS, adUV, ads, cv, facade, screen, shopUV, shops, tex } from './textures.js';
 import { crowd } from './people.js';
+import { buildHorizon } from './horizon.js';
 
 export const P = 84, EDGE = 304; // block pitch, island half-size
 export const EDGE_X = EDGE + P;
@@ -167,15 +168,24 @@ export function buildCity(scene) {
 
   /* ---- traffic ---- */
   const cars = [], add = (n, k, fn) => { for (let i = 0; i < n; i++) cars.push({ k, ...fn(i) }); }, RL = [-210, -126, -42, 42, 126, 210];
-  add(52, 0, i => { const a = R() * 5 | 0, b = a + 1 + (R() * (5 - a) | 0), c = R() * 5 | 0, d = c + 1 + (R() * (5 - c) | 0), cw = i % 2 ? 3.2 : -3.2; const q = route(RL[a] + cw, RL[c] + cw, RL[b] - cw, RL[d] - cw, 6); return { q, s: R() * q.len, v: (i % 2 ? 1 : -1) * (8 + R() * 6), c: pick(PAINT), y: 0 }; });
-  add(12, 1, i => { const q = route(-294 + 3.2, -210 + 3.2, 294 - 3.2, 210 - 3.2, 6); return { q, s: i * 131, v: 9, c: pick(PAINT), y: 0 }; });
-  add(9, 2, i => { const g = i % 3, q = route([-42, -126, -210][g] - 3.2, [-126, -42, -210][g] - 3.2, [126, 210, 42][g] + 3.2, [42, 126, 210][g] + 3.2, 8); return { q, s: R() * q.len, v: -8, c: '#ffffff', y: 0 }; });
-  add(34, 3, i => { const e = 30 + i * 7, q = route(-e - 40, -e, e, e + 30, 26); return { q, s: R() * q.len, v: (i % 2 ? 1 : -1) * (18 + R() * 16), c: pick(PAINT), y: 46 + (i * 13 % 60) }; });
+  add(92, 0, i => { const a = R() * 5 | 0, b = a + 1 + (R() * (5 - a) | 0), c = R() * 5 | 0, d = c + 1 + (R() * (5 - c) | 0), cw = i % 2 ? 3.2 : -3.2; const q = route(RL[a] + cw, RL[c] + cw, RL[b] - cw, RL[d] - cw, 6); return { q, s: R() * q.len, v: (i % 2 ? 1 : -1) * (8 + R() * 6), c: pick(PAINT), y: 0 }; });
+  add(20, 1, i => { const q = route(-294 + 3.2, -210 + 3.2, 294 - 3.2, 210 - 3.2, 6); return { q, s: i * 99, v: 9, c: pick(PAINT), y: 0 }; });
+  add(15, 2, i => { const g = i % 3, q = route([-42, -126, -210][g] - 3.2, [-126, -42, -210][g] - 3.2, [126, 210, 42][g] + 3.2, [42, 126, 210][g] + 3.2, 8); return { q, s: R() * q.len, v: -8, c: '#ffffff', y: 0 }; });
+  add(60, 3, i => { const e = 30 + i * 7 % 330, q = route(-e - 40, -e, e, e + 30, 26); return { q, s: R() * q.len, v: (i % 2 ? 1 : -1) * (18 + R() * 16), c: pick(PAINT), y: 46 + (i * 13 % 60) }; });
   const fleets = [0, 1, 2, 3].map(k => { const l = cars.filter(c => c.k === k), g = carGeo(k), cm = mat({ defs: ['TINT', 'GLOSS'] }), me = inst(g.clone(), cm, l.map(c => [0, 0, 0, 0, 1, c.c])); if (parked[k]) scene.add(...scatter(g, cm, parked[k])); scene.add(me); return { me, l }; });
   const heads = new Beams(cars.length); scene.add(heads.mesh);
 
   /* ---- walkers ---- */
-  const NW = 170, walk = crowd(NW, { seed: 4 }), wk = []; for (let i = 0; i < NW; i++) { const cb = i < 90 ? 1.5 : 3.4, ix = Math.round((R() - .5) * 2 * cb), iz = Math.round((R() - .5) * 2 * cb), r = 28.4 + R() * 1.6, q = route(ix * P - r, iz * P - r, ix * P + r, iz * P + r, 2); wk.push({ q, s: R() * q.len, v: (R() < .5 ? 1 : -1) * (1.1 + R() * .6), ph: R() * 6 }); walk.userData.iA.setY(i, 0); } scene.add(walk);
+  const NW = 340, walk = crowd(NW, { seed: 4 }), wk = []; for (let i = 0; i < NW; i++) { const cb = i % 17 < 9 ? 1.5 : 3.4, ix = Math.round((R() - .5) * 2 * cb), iz = Math.round((R() - .5) * 2 * cb), r = 28.4 + R() * 1.6, q = route(ix * P - r, iz * P - r, ix * P + r, iz * P + r, 2); wk.push({ q, s: R() * q.len, v: (R() < .5 ? 1 : -1) * (1.1 + R() * .6), ph: R() * 6 }); walk.userData.iA.setY(i, 0); } scene.add(walk);
+
+  // Walkers left far behind rejoin on a pavement near the camera, so the streets around you stay busy at no extra cost.
+  const crowdAt = v3(1e6, 0, 0), spot = {};
+  function rejoin(p, cam, jumped) {
+    const ix = clamp(Math.round(cam.x / P + (Math.random() - .5) * 3), -4, 4), iz = clamp(Math.round(cam.z / P + (Math.random() - .5) * 3), -3, 3), r = 28.4 + Math.random() * 1.6;
+    const q = route(ix * P - r, iz * P - r, ix * P + r, iz * P + r, 2), s = Math.random() * q.len; q.at(s, spot);
+    const far = Math.hypot(spot.x - cam.x, spot.z - cam.z);
+    if (far < 135 && far > (jumped ? 7 : 80)) { p.q = q; p.s = s; }
+  }
 
   /* ---- landscape instances ---- */
   const lg = new GB(); lg.cyl(0, 0, .5, 0, .16, .12, 8, dark); lg.cyl(0, .5, 5.8, 0, .08, .06, 8, white); for (let i = 0; i < 6; i++) { const a = i / 6 * 1.4, b = (i + 1) / 6 * 1.4, y = 5.8 + Math.sin(a) * 1.0, z = (1 - Math.cos(a)) * 1.4; lg.mtx(new THREE.Matrix4().makeRotationX((a + b) / 2).setPosition(0, y, z)).cyl(0, 0, .3, 0, .06, .055, 6, white).home(); } lg.mtx(new THREE.Matrix4().makeTranslation(0, 6.78, 1.9)).lathe([[0, 0], [.42, .0], [.5, .06], [.2, .2], [0, .22]], 14, white); lg.lathe([[0, -.03], [.38, -.02], [.4, 0]], 14, [1, .93, .8], 2.2); lg.home(); scatter(lg.geo(), mat({ side: THREE.DoubleSide }), lamps).forEach(m => { m.layers.set(1); scene.add(m); });
@@ -200,6 +210,7 @@ export function buildCity(scene) {
      gl_FragColor=vec4(c,1.);}` })); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
 
   const buildLight = () => { const Z = 2048, [c, x] = cv(Z, Z), k = Z / LM_SIZE; x.fillStyle = '#000'; x.fillRect(0, 0, Z, Z); x.globalCompositeOperation = 'lighter'; for (const [a, b, r, h, i] of lights) { if (!r) continue; const X = (a + LM_SIZE / 2) * k, Y = (b + LM_SIZE / 2) * k, q = r * k, g = x.createRadialGradient(X, Y, 0, X, Y, q), t = col(h), s = v => `rgba(${t.r * 255 | 0},${t.g * 255 | 0},${t.b * 255 | 0},${v * i * .62})`; g.addColorStop(0, s(1)); g.addColorStop(.3, s(.55)); g.addColorStop(.65, s(.16)); g.addColorStop(1, s(0)); x.fillStyle = g; x.fillRect(X - q, Y - q, q * 2, q * 2); } const t = tex(c); t.flipY = false; G.uLM.value = t; };
+  const updateHorizon = buildHorizon(scene, w, glow);
   const wheelSpeed = .03, cabinSpacing = Math.PI * 2 / N;
   function cabinPosition(time, index, out) {
     const angle = time * wheelSpeed + index * cabinSpacing;
@@ -218,6 +229,8 @@ export function buildCity(scene) {
     blobs.forEach((b, i) => { b.position.y = b.userData.y + Math.sin(t * .9 + i * 1.7) * .5; const q = 1 + Math.sin(t * 1.7 + i) * .06; b.scale.set(q, 2 - q, q); });
     const op = orbPts.geometry.attributes.position; orbs.forEach(i => { const a = t * (.35 + i * .05) + i * .9, r = 9 + (i * 5 % 13); op.setXYZ(i, gx + Math.sin(a) * r, 10 + 7 * Math.sin(t * .4 + i) + i * 2, gz + Math.cos(a) * r); }); op.needsUpdate = true;
     wheel.rotation.z = t * wheelSpeed; for (let i = 0; i < N; i++) { cabinPosition(t, i, d.position); d.rotation.set(0, 0, 0); d.scale.setScalar(1); d.updateMatrix(); cabs.setMatrixAt(i, d.matrix); } cabs.instanceMatrix.needsUpdate = true;
+    updateHorizon(t);
+    walk.count = G.uDetail.value ? NW : NW / 2; // lighter crowds on Balanced and the retro modes
     const ts = t * 17; for (let i = 0; i < 10; i++) { rail.at(ts - (i % 5) * 15 + (i > 4 ? rail.len / 2 : 0), o); d.position.set(o.x, my + 1.4, o.z); d.rotation.set(0, o.a, 0); d.updateMatrix(); train.setMatrixAt(i, d.matrix); } train.instanceMatrix.needsUpdate = true;
     { const a = t * .022; blimp.position.set(Math.sin(a) * 190, 172 + Math.sin(t * .2) * 4, Math.cos(a) * 190); blimp.rotation.y = a + Math.PI / 2; }
     let n = 0; const lit = G.uLamp.value; for (const f of fleets) { f.l.forEach((c, i) => { let v = c.v; if (!c.y && pl.y < 2) { const dx = pl.x - c.x, dz = pl.z - c.z; if (dx * dx + dz * dz < 90) { const f2 = Math.sin(c.a) * dx + Math.cos(c.a) * dz, sd = Math.abs(Math.cos(c.a) * dx - Math.sin(c.a) * dz); if (f2 > 0 && sd < 1.8) v = 0; } } c.cv = lerp(c.cv ?? v, v, Math.min(1, dt * 4)); c.s += c.cv * dt; c.q.at(c.s, o); const ha = c.v < 0 ? o.a + Math.PI : o.a; c.x = o.x; c.z = o.z; c.a = ha; d.position.set(o.x, c.y + (c.y ? Math.sin(t + i) * .8 : 0), o.z); d.rotation.set(0, ha, 0); d.updateMatrix(); f.me.setMatrixAt(i, d.matrix); fv.set(Math.sin(ha), c.y ? 0 : -.05, Math.cos(ha)); if (c.y) { dn.copy(fv).multiplyScalar(-1); heads.set(n++, d.position.clone().addScaledVector(fv, -2.2), dn, 16, .5, .1, col('#ff7a30'), .5); } else heads.set(n++, d.position.clone().addScaledVector(fv, 2.1).setY(.62), fv, 13, .25, 1.7, hc, .16 * lit); }); f.me.instanceMatrix.needsUpdate = true; } heads.done();
@@ -229,7 +242,7 @@ export function buildCity(scene) {
         entry.set(car.x, car.z, Math.sin(car.a), Math.cos(car.a));
       });
     }
-    const ia = walk.userData.iA; wk.forEach((p, i) => { p.s += p.v * dt; p.q.at(p.s, o); if ((o.x - cam.x) ** 2 + (o.z - cam.z) ** 2 > 40000) return; d.position.set(o.x, .15, o.z); d.rotation.set(0, p.v < 0 ? o.a + Math.PI : o.a, 0); d.scale.setScalar(.94 + (i % 7) * .02); d.updateMatrix(); walk.setMatrixAt(i, d.matrix); ia.setX(i, p.ph + p.s * Math.sign(p.v) * 4.4); }); d.scale.setScalar(1); walk.instanceMatrix.needsUpdate = true; ia.needsUpdate = true;
+    const ia = walk.userData.iA; const jumped = crowdAt.distanceToSquared(cam) > 1600; crowdAt.copy(cam); wk.forEach((p, i) => { p.s += p.v * dt; p.q.at(p.s, o); for (let k = jumped ? 6 : 1; k && cam.y < 90 && (o.x - cam.x) ** 2 + (o.z - cam.z) ** 2 > 21000; k--) { rejoin(p, cam, jumped); p.q.at(p.s, o); } if ((o.x - cam.x) ** 2 + (o.z - cam.z) ** 2 > 40000) return; d.position.set(o.x, .15, o.z); d.rotation.set(0, p.v < 0 ? o.a + Math.PI : o.a, 0); d.scale.setScalar(.94 + (i % 7) * .02); d.updateMatrix(); walk.setMatrixAt(i, d.matrix); ia.setX(i, p.ph + p.s * Math.sign(p.v) * 4.4); }); d.scale.setScalar(1); walk.instanceMatrix.needsUpdate = true; ia.needsUpdate = true;
   };
   return city;
 }

@@ -131,7 +131,7 @@ addEventListener('keydown', e => { if (mode === 'title' || e.ctrlKey || e.metaKe
   if (e.target === $('station')) { if (e.code === 'Escape') canvas.focus(); return; }
   if (isIdle(mode) && !(mode === 'drift' && e.code === 'KeyV') && !['KeyI','KeyP','KeyT','KeyR','KeyN','KeyG','BracketLeft','BracketRight'].includes(e.code)) { setMode('play'); return; } if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; if (/^(Space|Arrow)/.test(e.code)) e.preventDefault(); if (!e.repeat) act[e.code]?.(); keys[e.code] = true; });
 addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-function setFly(f) { if (!f && race.active) race.stop(); pl.fly = f; danceOn = false; if (f) { pl.v.y = Math.max(pl.v.y, 3.5); pl.ground = false; tip('fly', touch ? 'Flying. Look where you want to go and push the stick.' : 'Flying. W goes where you look, Space rises, C sinks, Shift boosts.'); } $('t-fly').classList.toggle('on', f); }
+function setFly(f) { if (!f && race.active) race.stop(); pl.fly = f; if (f) { pl.v.y = Math.max(pl.v.y, 3.5); pl.ground = false; tip('fly', touch ? 'Flying. Look where you want to go and push the stick.' : 'Flying. W goes where you look, Space rises, C sinks, Shift boosts, E dances.'); } $('t-fly').classList.toggle('on', f); }
 let basement, below = false;
 const inTunnels = () => mode === 'play' ? below : drifting('underground');
 function openBasement() {
@@ -191,6 +191,7 @@ function toggleRace() {
   if (fadeFn || mode !== 'play') return;
   changeLevel(false);
   setFly(true);
+  danceOn = false;
   raceStart = snd.c?.currentTime || 0;
   shift.race = 0;
   race.launch();
@@ -443,9 +444,20 @@ document.addEventListener('visibilitychange', () => { if (snd.c) document.hidden
 /* ---------- movement ---------- */
 const fwd = v3(), rgt = v3(), want = v3(), tgt = v3(), off = v3(), tmp = v3();
 function pads() { const g = navigator.getGamepads?.()[0]; if (!g) return null; const dz = v => Math.abs(v) < .16 ? 0 : v, B = i => g.buttons[i]?.pressed; pads.p ||= {}; const e = (i, f) => { if (B(i) && !pads.p[i]) f(); pads.p[i] = B(i); }; e(0, act.Space); e(3, act.KeyF); e(2, act.KeyE); e(1, act.KeyV); e(9, act.KeyM); e(5, act.KeyR); e(14, act.BracketLeft); e(15, act.BracketRight); turn(dz(g.axes[2]) * 17, dz(g.axes[3]) * 13); return { x: dz(g.axes[0]), y: dz(g.axes[1]), up: B(0), dn: B(4) || B(6), run: B(7) }; }
+// Fills in a dance pose on the beat. In the air the legs kick free and every fourth phrase ends in a spin.
+function dancePose(q, air) {
+  const id = club?.id || (station !== 'auto' ? 'station' : loud) || 'city', b = snd.beat(activeTrack(id)) * (TRACKS[activeTrack(id)].bpm >= 150 ? .5 : 1), s1 = Math.sin(Math.PI * b), pu = Math.abs(Math.cos(Math.PI * b)) ** 3, up = Math.floor(b / 8) % 3; if (up === 2) { q[0] = -2.6 + s1 * .3; q[3] = -2.6 - s1 * .3; q[1] = .3; q[4] = -.3; q[2] = q[5] = -.4 - pu * .4; } else { q[0] = -.55 + s1 * .7; q[3] = -.55 - s1 * .7; q[1] = .3; q[4] = -.3; q[2] = q[5] = -1.5; } q[6] = -.12 - pu * .16 + s1 * (up ? .4 : .16); q[8] = -.12 - pu * .16 - s1 * (up ? .4 : .16); q[7] = .2 + pu * .4 + Math.max(0, s1) * .5 * up; q[9] = .2 + pu * .4 + Math.max(0, -s1) * .5 * up; q[10] = -pu * .07; q[11] = .06;
+  if (!air) return 0;
+  const kick = up === 1 ? .95 : .55, float = Math.sin(t * 1.6) * .08;
+  q[6] = -.3 + s1 * kick + float; q[8] = -.3 - s1 * kick - float;
+  q[7] = .35 + pu * .5 + Math.max(0, -s1) * .7; q[9] = .35 + pu * .5 + Math.max(0, s1) * .7;
+  q[1] += .35; q[4] -= .35; q[10] = -pu * .16; q[11] = .06 + s1 * .06;
+  const turn = (b % 32 - 28) / 4;
+  return calm || turn < 0 ? 0 : THREE.MathUtils.smootherstep(turn, 0, 1) * Math.PI * 2;
+}
 function move(dt) {
   const open = !!document.querySelector('.sheet:not([hidden])'), g = open ? null : pads(), K = c => !open && keys[c];
-  let ix = (K('KeyD') || K('ArrowRight') ? 1 : 0) - (K('KeyA') || K('ArrowLeft') ? 1 : 0) + stick.x + (g?.x || 0), iz = (K('KeyS') || K('ArrowDown') ? 1 : 0) - (K('KeyW') || K('ArrowUp') ? 1 : 0) + stick.y + (g?.y || 0); const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; } const run = K('ShiftLeft') || K('ShiftRight') || g?.run, moving = l > .1; if (moving) danceOn = false;
+  let ix = (K('KeyD') || K('ArrowRight') ? 1 : 0) - (K('KeyA') || K('ArrowLeft') ? 1 : 0) + stick.x + (g?.x || 0), iz = (K('KeyS') || K('ArrowDown') ? 1 : 0) - (K('KeyW') || K('ArrowUp') ? 1 : 0) + stick.y + (g?.y || 0); const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; } const run = K('ShiftLeft') || K('ShiftRight') || g?.run, moving = l > .1; if (moving && !pl.fly) danceOn = false;
   const sy = Math.sin(pl.yaw), cy = Math.cos(pl.yaw); rgt.set(cy, 0, -sy); const p = pl.p, v = pl.v;
   if (pl.fly) { const cp = Math.cos(pl.pitch); fwd.set(-sy * cp, Math.sin(pl.pitch), -cy * cp); const s = run ? 62 : club ? 7 : 21; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s * .7); if (K('Space') || g?.up) want.y += s * .55; if (K('KeyC') || K('ControlLeft') || g?.dn) want.y -= s * .55; v.lerp(want, 1 - Math.exp(-dt * (moving ? 2.3 : 1.5))); }
   else { fwd.set(-sy, 0, -cy); const s = run ? 11 : 4.6, vy = v.y; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s); v.lerp(want, 1 - Math.exp(-dt * (pl.ground ? 12 : 3))); v.y = vy - 15 * dt; if (v.y < -34) v.y = -34; }
@@ -453,15 +465,16 @@ function move(dt) {
   for (let i = 0; i < n; i++) { const fl0 = W.floor(p.x, p.z, p.y); p.addScaledVector(v, h); W.push(p, .36, 1.75); const fl = W.floor(p.x, p.z, p.y + .05), ce = W.ceil(p.x, p.z, p.y + .9); if (p.y + 1.85 > ce) { p.y = Math.min(p.y, Math.max(fl, ce - 1.85)); if (v.y > 0) v.y = 0; } if (p.y <= fl) { p.y = fl; if (v.y < -9) bump = Math.min(.5, -v.y * .02); v.y = Math.max(0, v.y); if (!pl.fly) pl.ground = true; else if (K('KeyC') && !race.active && (below || fl > -1)) { setFly(false); pl.ground = true; } } else if (!pl.fly) { if (pl.ground && v.y <= 0 && p.y - fl < .5) p.y = Math.max(fl, p.y - 5 * h); else pl.ground = p.y - fl < .02; } }
   if (!below && !pl.fly && p.y < -.6) { setFly(true); p.y = -1.1; } const r = Math.hypot(p.x, p.z); if (r > 760) { p.x *= 760 / r; p.z *= 760 / r; } if (p.y > 330) { p.y = 330; v.y = Math.min(0, v.y); }
   // pose
-  const hs = Math.hypot(v.x, v.z), sp = v.length(); let dF = pl.face; if (hs > .6) dF = Math.atan2(v.x, v.z); else if (danceOn && club?.djSpot) dF = Math.atan2(club.djSpot.x - p.x, club.djSpot.z - p.z); let da = ((dF - pl.face + Math.PI) % 6.28318 + 6.28318) % 6.28318 - Math.PI; pl.face += da * Math.min(1, dt * 9); pl.walk += hs * dt * (hs > 7 ? 1.75 : 2.9); const q = poseT; q.fill(0); q[1] = .12; q[4] = -.12; const wv = pl.walk;
-  if (pl.fly) { const k = clamp(sp / 24, 0, 1), fl = Math.sin(t * 1.6) * .1; q[0] = lerp(-.25 + fl, .32, k); q[1] = lerp(.7, .26, k) + fl; q[2] = -.2; q[3] = lerp(-.25 - fl, sp > 40 ? -2.95 : .32, k); q[4] = lerp(-.7, -.26, k) - fl; q[5] = -.2; q[6] = lerp(-.35 + fl, .06, k); q[7] = lerp(.7, .12, k); q[8] = lerp(-.05 - fl, .1, k); q[9] = lerp(.35, .3, k); }
+  const hs = Math.hypot(v.x, v.z), sp = v.length(); let dF = pl.face; if (hs > .6) dF = Math.atan2(v.x, v.z); else if (danceOn && club?.djSpot) dF = Math.atan2(club.djSpot.x - p.x, club.djSpot.z - p.z); let da = ((dF - pl.face + Math.PI) % 6.28318 + 6.28318) % 6.28318 - Math.PI; pl.face += da * Math.min(1, dt * 9); pl.walk += hs * dt * (hs > 7 ? 1.75 : 2.9); const q = poseT; let spin = 0; q.fill(0); q[1] = .12; q[4] = -.12; const wv = pl.walk;
+  if (pl.fly && danceOn) spin = dancePose(q, true);
+  else if (pl.fly) { const k = clamp(sp / 24, 0, 1), fl = Math.sin(t * 1.6) * .1; q[0] = lerp(-.25 + fl, .32, k); q[1] = lerp(.7, .26, k) + fl; q[2] = -.2; q[3] = lerp(-.25 - fl, sp > 40 ? -2.95 : .32, k); q[4] = lerp(-.7, -.26, k) - fl; q[5] = -.2; q[6] = lerp(-.35 + fl, .06, k); q[7] = lerp(.7, .12, k); q[8] = lerp(-.05 - fl, .1, k); q[9] = lerp(.35, .3, k); }
   else if (!pl.ground) { q[0] = -.8; q[1] = .7; q[3] = -.8; q[4] = -.7; q[2] = q[5] = -.5; q[6] = -.6; q[7] = 1; q[8] = .15; q[9] = .5; }
-  else if (hs > .5) { const a = hs > 7 ? .95 : .58, s = Math.sin(wv), c = Math.cos(wv); q[6] = s * a; q[8] = -s * a; q[7] = Math.max(0, c) * a * 1.5 + .05; q[9] = Math.max(0, -c) * a * 1.5 + .05; q[0] = -s * a * .9; q[3] = s * a * .9; q[2] = q[5] = hs > 7 ? -1.5 : -.35; q[10] = Math.abs(c) * .05 - .03; q[11] = hs > 7 ? .22 : .05; }
-  else if (danceOn) { const id = club?.id || (station !== 'auto' ? 'station' : loud) || 'city', b = snd.beat(activeTrack(id)) * (TRACKS[activeTrack(id)].bpm >= 150 ? .5 : 1), s1 = Math.sin(Math.PI * b), pu = Math.abs(Math.cos(Math.PI * b)) ** 3, up = Math.floor(b / 8) % 3; if (up === 2) { q[0] = -2.6 + s1 * .3; q[3] = -2.6 - s1 * .3; q[1] = .3; q[4] = -.3; q[2] = q[5] = -.4 - pu * .4; } else { q[0] = -.55 + s1 * .7; q[3] = -.55 - s1 * .7; q[1] = .3; q[4] = -.3; q[2] = q[5] = -1.5; } q[6] = -.12 - pu * .16 + s1 * (up ? .4 : .16); q[8] = -.12 - pu * .16 - s1 * (up ? .4 : .16); q[7] = .2 + pu * .4 + Math.max(0, s1) * .5 * up; q[9] = .2 + pu * .4 + Math.max(0, -s1) * .5 * up; q[10] = -pu * .07; q[11] = .06; }
+  else if (hs > .5) { const a = hs > 7 ? .95 : .58, s = Math.sin(wv), c = Math.cos(wv); /* positive hip angles swing back; each knee bends as its leg comes forward */ q[6] = -s * a; q[8] = s * a; q[7] = Math.max(0, c) * a * 1.5 + .05; q[9] = Math.max(0, -c) * a * 1.5 + .05; q[0] = s * a * .9; q[3] = -s * a * .9; q[2] = q[5] = hs > 7 ? -1.5 : -.35; q[10] = Math.abs(c) * .05 - .03; q[11] = hs > 7 ? .22 : .05; }
+  else if (danceOn) dancePose(q, false);
   else { q[0] = Math.sin(t * 1.3) * .04 - .05; q[3] = -q[0] - .1; q[2] = q[5] = -.2; q[7] = q[9] = .04; }
   if (bump > 0) { q[10] -= bump; q[6] -= bump * 1.6; q[8] -= bump * 1.6; q[7] += bump * 3; q[9] += bump * 3; bump = Math.max(0, bump - dt * 1.6); } const kk = 1 - Math.exp(-dt * (danceOn || pl.ground ? 22 : 8)); for (let i = 0; i < 12; i++) pose[i] += (q[i] - pose[i]) * kk;
-  const tl = pl.fly ? clamp(hs / 24, 0, 1) * 1.25 - clamp(v.y / 40, -1, 1) * .9 * clamp(hs / 10, 0, 1) : 0; pl.tilt += (tl - pl.tilt) * Math.min(1, dt * 4); pl.roll += ((pl.fly ? clamp(-da * 1.6, -.8, .8) : 0) - pl.roll) * Math.min(1, dt * 4);
-  hero.position.copy(p); if (pl.fly) hero.position.y += Math.sin(t * 1.7) * .06; heroMesh.position.y = -.95; hero.position.y += .95; hero.rotation.set(0, 0, 0); hero.rotation.order = 'YXZ'; hero.rotation.y = pl.face; hero.rotation.x = pl.tilt; hero.rotation.z = pl.roll;
+  const tl = pl.fly ? clamp(hs / 24, 0, 1) * 1.25 - clamp(v.y / 40, -1, 1) * .9 * clamp(hs / 10, 0, 1) : 0; pl.tilt += (tl * (danceOn ? .3 : 1) - pl.tilt) * Math.min(1, dt * 4); pl.roll += ((pl.fly ? clamp(-da * 1.6, -.8, .8) : 0) - pl.roll) * Math.min(1, dt * 4);
+  hero.position.copy(p); if (pl.fly) hero.position.y += Math.sin(t * 1.7) * .06; heroMesh.position.y = -.95; hero.position.y += .95; hero.rotation.set(0, 0, 0); hero.rotation.order = 'YXZ'; hero.rotation.y = pl.face + spin; hero.rotation.x = pl.tilt; hero.rotation.z = pl.roll;
   // light trails from the float pack
   hero.updateMatrixWorld(); const pa = trail.m.geometry.attributes.position, tk = trail.m.material.uniforms.k; tk.value = lerp(tk.value, pl.fly ? clamp((sp - 5) / 30, 0, 1) * .9 : 0, Math.min(1, dt * 3)); for (let s = 0; s < 2; s++) { tmp.set(s ? .1 : -.1, .05, -.2).applyMatrix4(hero.matrixWorld); const a = trail.pts[s]; if (!a.length || a[0].distanceTo(tmp) > .5) { a.unshift(tmp.clone()); if (a.length > trailN) a.pop(); } for (let i = 0; i < trailN; i++) { const q2 = i ? a[Math.min(i, a.length - 1)] : tmp, w = .055 * (1 - i / trailN), b = (i * 2 + s * trailN * 2); pa.setXYZ(b, q2.x, q2.y + w, q2.z); pa.setXYZ(b + 1, q2.x, q2.y - w, q2.z); } } pa.needsUpdate = true; trail.m.visible = tk.value > .01;
 }

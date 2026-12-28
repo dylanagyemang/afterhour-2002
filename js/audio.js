@@ -128,6 +128,8 @@ export const TRACKS = {
   // No clear beat: the tempo only paces the lights and dancing.
   synth421: { title: 'Synthwave 421k', artist: 'The Cynic Project', genre: 'Ambient', bpm: 60,
     file: 'synthwave-421k.mp3', stream: true, form: ['dbml'] },
+  feelings: { title: 'techno feelings', artist: 'madmakingmistery', genre: 'Techno', bpm: 110,
+    file: 'techno-feelings.mp3', stream: true, form: ['dbml'] },
   emptyroom: { title: 'Empty Room', artist: 'Gwamm Music', genre: 'Deep house', bpm: 120,
     file: 'empty-room.mp3', stream: true, form: ['dbml'] },
   deepmidnight: { title: 'Midnight', artist: 'Gwamm Music', genre: 'Deep house', bpm: 124,

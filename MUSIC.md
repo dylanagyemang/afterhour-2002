@@ -45,6 +45,10 @@ Gwamm Music supplied via local MP3 files. All five Gwamm Music tracks play in th
 - [Fading Orbit](audio/fading-orbit.mp3), [Shape of Gravity](audio/shape-of-gravity.mp3) and [Fragments of Light](audio/fragments-of-light.mp3) play in both basement lineups.
 - [Quiet Singularity](audio/quiet-singularity.mp3) opens the nighttime basement set.
 
+## Installed techno
+
+[techno feelings](audio/techno-feelings.mp3) by madmakingmistery, from [itch.io](https://madmakingmistery.itch.io/techno-feelings), licensed [CC0](https://creativecommons.org/publicdomain/zero/1.0/). It plays second in both WERK 9 lineups at 110 BPM. Converted from the original 96 kHz WAV to a 192 kbps MP3.
+
 ## WERK 9 and underground future house
 
 [AI](audio/diomi-gocat-ai.mp3) by Diomi ft. Gocat plays in both WERK 9 and SUMP lineups and is selectable for Channel 02 at an estimated 127 BPM. The user-supplied MP3 is unchanged. Terms as supplied to this project in December 2026:
@@ -87,7 +91,7 @@ These recordings are recommendations based on catalog descriptions and published
 | --- | --- | --- |
 | MOTION | [Warm Garage Shuffle](https://budgetpixel.com/background-music/warm-garage-shuffle-0db54fd4) and [Crisp Uk Garage Bounce](https://budgetpixel.com/background-music/crisp-uk-garage-bounce-724ed0a3) by BudgetPixel AI, CC BY 4.0 | Two-step selections alongside the existing Late Licence. Both are AI-generated. |
 | ORBITAL | [Cut Trance](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100273) and [Blippy Trance](https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1900055) by Kevin MacLeod, CC BY 4.0 | Start with a gradual build and move into sharper trance rhythms. |
-| WERK 9 | [techno feelings](https://madmakingmistery.itch.io/techno-feelings) by madmakingmistery, CC0. [Warehouse Hypno Drive](https://budgetpixel.com/background-music/warehouse-hypno-drive-6c47d888) and [Dark Warehouse Techno Drive](https://budgetpixel.com/background-music/dark-warehouse-techno-drive-a3ae348a) by BudgetPixel AI, CC BY 4.0 | Try the two AI-generated warehouse tracks during the red laser sequences. |
+| WERK 9 | [Warehouse Hypno Drive](https://budgetpixel.com/background-music/warehouse-hypno-drive-6c47d888) and [Dark Warehouse Techno Drive](https://budgetpixel.com/background-music/dark-warehouse-techno-drive-a3ae348a) by BudgetPixel AI, CC BY 4.0 | Try the two AI-generated warehouse tracks during the red laser sequences. |
 | PARALLELOGRAM | [Breath](https://www.free-stock-music.com/kv-breath.html) and [Designed](https://www.free-stock-music.com/kv-designed.html) by KV, CC BY 4.0 | French house, electro and disco for the illuminated dance floor. |
 | SOFT RESET and the wheel | [Chill](https://www.incompetech.com/music/royalty-free/index.html?isrc=USUAN1100375), [Chill Wave](https://www.incompetech.com/music/royalty-free/index.html?isrc=USUAN1600048) and [Hypnothis](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100634) by Kevin MacLeod, CC BY 4.0 | Test laid-back synths against the skyline and rooftop ambience. |
 

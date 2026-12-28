@@ -4,7 +4,7 @@
 
 Explore a 63-block city on foot or fly above the skyline. Visit six surface venues and a basement rave, ride the lift to the rooftop, or head to the south pier for a view of the city from the waterfront.
 
-The city now stretches seven blocks north to south and nine east to west. The 14 new blocks extend the east and west shores. Taller towers, cyan office windows, illuminated billboards, and blue fog give the streets a new look after dark.
+The city now stretches seven blocks north to south and nine east to west. The 14 new blocks extend the east and west shores. Across the water, a far skyline rings the island, with ferries circling the water and two cable-stayed bridges carrying traffic that you can fly to and land on. It is scenery drawn by code, so it adds no downloads. Taller towers, cyan office windows, illuminated billboards, and blue fog give the streets a new look after dark.
 
 New visitors start in **Midnight Rain**. The game remembers your last sky choice on this browser.
 
@@ -57,7 +57,7 @@ Day races open with *Short Circuit* and Midnight Rain races open with *Jungle Ja
 - P: drift camera (hands-off). Choose the city in its current sky, by day or by night, the underground or the sewer in **Menu → Drift camera**, or press V while drifting to change place. Your own sky returns when you stop
 - I: ride the Ferris wheel in a hands-free skyline view, also available from **Menu → Ferris wheel view**. Press I again or tap the scene to return to your previous location.
 - M: map, quick-travel to venues and landmarks
-- E: dance or operate roof lift
+- E: dance or operate roof lift. Dancing works in the air too, and you can keep flying while you do it
 - R: radio station, [ and ]: previous and next song, N: mute, H: menu, G: picture quality
 
 The music starts after you enter with sound. Day/night changes preserve your location and flight state. Adjust picture mode for slower devices.
