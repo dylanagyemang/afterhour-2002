@@ -28,7 +28,11 @@ Control playlist playback and volume in the external tab. To switch back, pause 
 
 Look for cyan hatches around Halo Plaza and at four outer intersections. Press **M** and select a cyan dot to travel to a street hatch. Step inside the ring and press **E** or tap **Underground** to descend. **Menu → Explore underground** takes you straight to the south entrance.
 
-Walk or fly through the tunnels 24 metres below the streets. The underground map shows eight cyan exits and the pink dance floor beneath Halo Plaza. Follow the pink strips into **SUMP**, where a DJ and crowd dance to a rotation of melodic techno, jungle and drum & bass. Press **E** to dance. The music gets louder and clearer as you approach.
+Walk or fly through the tunnels 24 metres below the streets. The underground map shows eight cyan exits and the pink dance floor beneath Halo Plaza. The tunnels are dim and foggy, with failing ceiling lamps, turning red beacons, rust, rubble and spray paint. Follow the lasers and coloured strips into **SUMP**, where a DJ and crowd dance to a rotation of melodic techno, jungle and drum & bass under a full laser show and a strobe. Press **E** to dance.
+
+The tunnels play the sewer run's music, chosen in **Menu → Sewer music**. The song buttons switch between tracks of the same style. SUMP bleeds in, muffled at first, as you get close and takes over on the dance floor. A station you picked on the street returns when you go back up.
+
+**Contains flashing lights.** The strobe stays below three flashes a second. **Menu → Softer light shows** turns off the strobe, lamp flicker and beacon flashing.
 
 Use **E** at any cyan exit to emerge on the corresponding street. **Menu → Return to street** brings you back to Halo Plaza. You can also start Channel 02 from below and return to the tunnels after the run.
 

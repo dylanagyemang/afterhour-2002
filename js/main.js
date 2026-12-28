@@ -144,6 +144,7 @@ function changeLevel(down) {
   if (down === below) return;
   if (down) openBasement();
   below = down;
+  if (down) cueSewer();
   W = down ? basement.world : city.world;
   (down ? basement.scene : scene).add(hero,trail.m);
   club = null;
@@ -262,7 +263,7 @@ function setStation(id) {
   songTime = 0;
   const at = stations[id]?.list.indexOf(now);
   if (at >= 0) spot[id] = at; // already hearing one of its songs: carry on
-  hint((club ? 'Outside the club: ' : 'Station: ') + (id === 'auto' ? 'whatever is playing nearby' : stations[id].name), 2.4);
+  hint((inTunnels() ? 'Back on the street: ' : club ? 'Outside the club: ' : 'Station: ') + (id === 'auto' ? 'whatever is playing nearby' : stations[id].name), 2.4);
 }
 function tune(d) {
   if (playlist) return restoreMusic();
@@ -302,19 +303,33 @@ function skipLineup(id, d) {
 function heard() {
   if (mode === 'wheel') return 'wheel';
   if (race.active) return 'race';
-  return club?.id ?? (station !== 'auto' ? 'station' : loud || (inTunnels() ? 'sump' : 'city'));
+  if (inTunnels()) return club?.id ?? (loud === 'sump' ? 'sump' : 'tunnel');
+  return club?.id ?? (station !== 'auto' ? 'station' : loud || 'city');
 }
 function skip(d) {
   if (playlist) return restoreMusic();
   if (drifting('sewer')) return; // the sewer plays its own chosen track
   if (!snd.c) return hint('Sound is off', 2);
   let id = heard();
-  if (id !== 'station' && !club && !race.active && mode !== 'wheel') {
+  if (id === 'tunnel') return skipTunnel(d);
+  if (id !== 'sump' && id !== 'station' && !club && !race.active && mode !== 'wheel') {
     setStation(stationOf(activeTrack(id))); // stay with the genre that was playing
     id = 'station';
   }
   const moved = id === 'station' ? stepSong(d) : skipLineup(id, d), T = TRACKS[activeTrack(id)];
   hint(moved ? T.title + ' / ' + T.genre : 'No other song ready in this genre', 2.4);
+}
+// The tunnels share the sewer run's music. Skipping keeps to drum & bass or to techno and house.
+function tunnelTrack() { return snd.c ? snd.channelMusic(channelTrack.value) : channelTrack.value; }
+function skipTunnel(d) {
+  const fast = k => TRACKS[k].bpm > 150, all = [...channelTrack.options].map(o => o.value).filter(k => fast(k) === fast(channelTrack.value) && (k === 'channel' || snd.live[k]));
+  const next = all[(all.indexOf(channelTrack.value) + d + all.length) % all.length];
+  if (!next || next === channelTrack.value) return hint('No other song ready in this genre', 2.4);
+  channelTrack.value = next;
+  channelTrack.onchange();
+  restart(next);
+  cueSewer();
+  hint(TRACKS[next].title + ' / ' + TRACKS[next].genre, 2.4);
 }
 // Move on when a song ends. Synth loops have no end, so they get two slots.
 function playStation() {
@@ -389,7 +404,7 @@ function lineupTime(id) {
   return Math.max(0, (snd.c?.currentTime || 0) - (id === 'race' ? raceStart : id === 'wheel' ? wheelStart : 0) + (shift[id] || 0));
 }
 function schedule(id) {
-  if (id === 'station') { const song = stationTrack(); return { current: song, next: song, blend: 0 }; }
+  if (id === 'station' || id === 'tunnel') { const song = id === 'tunnel' ? tunnelTrack() : stationTrack(); return { current: song, next: song, blend: 0 }; }
   return rotation(id, skyI === 1, lineupTime(id), snd.live);
 }
 function activeTrack(id) {
@@ -414,15 +429,17 @@ function hear() { if (!snd.c) return;
     snd.windG.gain.setTargetAtTime(.035,snd.c.currentTime,.3);
     return;
   }
-  if (!club && !race.active && !playlist && station !== 'auto') playStation();
+  if (!club && !inTunnels() && !race.active && !playlist && station !== 'auto') playStation();
   if (inTunnels()) {
     const ear = mode === 'play' ? pl.p : cam.position;
-    const proximity = clamp(1-(Math.max(Math.abs(ear.x),Math.abs(ear.z))-17)/60,0,1);
-    const selected = !club && station !== 'auto' ? 'station' : 'sump';
-    loud = selected;
-    const amount = selected === 'sump' ? proximity : 1;
-    snd.update(playlist ? {} : radioMix({[selected]:[.1+.86*amount,350+16650*amount**3,0]},schedule));
-    snd.windG.gain.setTargetAtTime(.04*(1-proximity),snd.c.currentTime,.25);
+    // Sewer music out in the tunnels. SUMP bleeds in, muffled at first, over the last 28 metres.
+    const proximity = club ? 1 : clamp(1-(Math.max(Math.abs(ear.x),Math.abs(ear.z))-17)/28,0,1), a = proximity*Math.PI/2;
+    loud = proximity > .5 ? 'sump' : 'tunnel';
+    snd.update(playlist ? {} : radioMix({
+      tunnel:[.8*Math.cos(a),700+17300*(1-proximity)**2,0],
+      sump:[.96*Math.sin(a),250+16750*proximity**3,0]
+    },schedule));
+    snd.windG.gain.setTargetAtTime(.05*(1-proximity),snd.c.currentTime,.25);
     return;
   } let best = 0, near = 0; loud = null; for (const k in mix) delete mix[k]; const cp = mode === 'play' ? pl.p : cam.position; for (const c of CLUBS) { rel.copy(c.door).sub(cp); const d = rel.length(), ins = c === club; let g, lp, pn = 0; if (ins) { g = 1; lp = 16000; } else { g = Math.pow(clamp(1 - d / (c.roof ? 70 : 85), 0, 1), 1.7) * .9; const nd = c.inv ? rel.copy(cp).applyMatrix4(c.inv) : rel, front = c.roof ? .4 : clamp((nd.z - 18) / 14, 0, 1) * clamp(1 - Math.abs(nd.x) / 26, 0, 1); lp = 150 + 2600 * front * Math.pow(clamp(1 - d / 38, 0, 1), 1.5); rel.copy(c.door).sub(cam.position).normalize(); pn = clamp(rel.x * Math.cos(pl.yaw) - rel.z * Math.sin(pl.yaw), -.7, .7); } mix[c.id] = [g, lp, pn]; if (ins || g > best) { best = ins ? 2 : g; if (g > .32) loud = c.id; } if (!ins) near = Math.max(near, g); }
   // Keep the outdoor selection intact while the room takes over the mixer.
@@ -494,7 +511,7 @@ function padMenu(box, now, click) {
 }
 // Fills in a dance pose on the beat. In the air the legs kick free and every fourth phrase ends in a spin.
 function dancePose(q, air) {
-  const id = club?.id || (station !== 'auto' ? 'station' : loud) || 'city', b = snd.beat(activeTrack(id)) * (TRACKS[activeTrack(id)].bpm >= 150 ? .5 : 1), s1 = Math.sin(Math.PI * b), pu = Math.abs(Math.cos(Math.PI * b)) ** 3, up = Math.floor(b / 8) % 3; if (up === 2) { q[0] = -2.6 + s1 * .3; q[3] = -2.6 - s1 * .3; q[1] = .3; q[4] = -.3; q[2] = q[5] = -.4 - pu * .4; } else { q[0] = -.55 + s1 * .7; q[3] = -.55 - s1 * .7; q[1] = .3; q[4] = -.3; q[2] = q[5] = -1.5; } q[6] = -.12 - pu * .16 + s1 * (up ? .4 : .16); q[8] = -.12 - pu * .16 - s1 * (up ? .4 : .16); q[7] = .2 + pu * .4 + Math.max(0, s1) * .5 * up; q[9] = .2 + pu * .4 + Math.max(0, -s1) * .5 * up; q[10] = -pu * .07; q[11] = .06;
+  const id = heard(), b = snd.beat(activeTrack(id)) * (TRACKS[activeTrack(id)].bpm >= 150 ? .5 : 1), s1 = Math.sin(Math.PI * b), pu = Math.abs(Math.cos(Math.PI * b)) ** 3, up = Math.floor(b / 8) % 3; if (up === 2) { q[0] = -2.6 + s1 * .3; q[3] = -2.6 - s1 * .3; q[1] = .3; q[4] = -.3; q[2] = q[5] = -.4 - pu * .4; } else { q[0] = -.55 + s1 * .7; q[3] = -.55 - s1 * .7; q[1] = .3; q[4] = -.3; q[2] = q[5] = -1.5; } q[6] = -.12 - pu * .16 + s1 * (up ? .4 : .16); q[8] = -.12 - pu * .16 - s1 * (up ? .4 : .16); q[7] = .2 + pu * .4 + Math.max(0, s1) * .5 * up; q[9] = .2 + pu * .4 + Math.max(0, -s1) * .5 * up; q[10] = -pu * .07; q[11] = .06;
   if (!air) return 0;
   const kick = up === 1 ? .95 : .55, float = Math.sin(t * 1.6) * .08;
   q[6] = -.3 + s1 * kick + float; q[8] = -.3 - s1 * kick - float;
@@ -588,6 +605,9 @@ const channelTrack = $('channelTrack');
 channelTrack.value = store.get('channelTrack','liquid');
 if (!channelTrack.value) channelTrack.value = 'liquid';
 channelTrack.onchange = () => store.set('channelTrack',channelTrack.value);
+function cueSewer() { // By Your Side opens quietly, so start where the drums come in
+  if (!playlist && channelTrack.value === 'liquid' && snd.live.liquid) snd.live.liquid.media.currentTime = TRACKS.liquid.cue;
+}
 function startChannel() {
   if (mode !== 'play' || fadeFn) return;
   closeSheets();
@@ -595,9 +615,7 @@ function startChannel() {
   drag = null;
   channel ??= createChannel(store);
   channel.reset();
-  if (!playlist && channelTrack.value === 'liquid' && snd.live.liquid) {
-    snd.live.liquid.media.currentTime = TRACKS.liquid.cue;
-  }
+  cueSewer();
   setMode('channel');
 }
 $('channelStart').onclick = startChannel;
@@ -674,7 +692,7 @@ function step(dt) {
     $('hatchAction').hidden = !hatch || race.active;
     if (hatch) $('hatchAction').textContent = (pad.using ? pad.face(2) : 'E') + (below ? ' / Street' : ' / Underground');
     const l = CLUBS.find(c => c.lift).lift; if (l.some(q => pl.p.distanceTo(q) < 3.2)) tip('lift' + (t / 12 | 0), say3('Tap Dance to ride the lift', 'Press E to ride the lift', `Press ${pad.face(2)} to ride the lift`), 2.5); if (club) tip('in' + club.id, `${club.name}. ${say3('Tap Dance', 'Press E', 'Press ' + pad.face(2))} to dance.`, 4); } else { if (mode === 'wheel') wheelView(); else if (inTunnels()) driftTunnels(dt); else drift(dt); club = null; }
-  if (inTunnels()) basement.update(t,snd.beat(activeTrack('sump')),calm);
+  if (inTunnels()) basement.update(t,snd.beat(activeTrack('sump')),calm,cam.position);
   rain.visible = rainV > .02 && !(club && !club.roof); const lighting = below && mode === 'play' ? basement.club : club;
   heroMesh.material = lighting ? (lighting.heroM ||= heroMat(lighting.env, pose)) : matOut;
   if (fadeFn) { fadeT -= 0; uFin.fade.value = Math.max(0, uFin.fade.value - dt * 6); if (uFin.fade.value <= 0) { fadeFn(); fadeFn = null; } } else uFin.fade.value = Math.min(1, uFin.fade.value + dt * 1.8);

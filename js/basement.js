@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { World, P } from './city.js';
-import { Beams, col, v3, rng } from './core.js';
+import { Beams, COMMON, G, col, glows, v3, rng } from './core.js';
 import { crowd } from './people.js';
 
 export const B1 = -24;
@@ -8,6 +8,47 @@ const Y = B1;
 export const shafts = [[0,30,0,32],[0,-30,0,-32],[30,0,32,0],[-30,0,-32,0]];
 for (const s of [-1,1]) for (const d of [-1,1])
   shafts.push([s*198,d*198,s*210,d*210]);
+
+// Shared by walls, floor and mist. Tunnels run along x or z = 42 (mod 84), with a ceiling tube every 12 metres.
+// Many tubes are dead or failing. Red beacons turn at every junction and SUMP lights up the middle.
+const LIGHT = COMMON + `
+uniform float time,beat,flash,soft; uniform vec3 rave;
+float tube(vec2 id){
+  float h=hash(id+.37);
+  if(h<.46)return 0.;
+  if(h<.66)return mix(step(.42,hash(vec2(floor(time*4.),h*91.)))*step(.3,vnoise(vec2(time*.45,h*37.)))*1.7,.8,soft);
+  return .95+.9*h;
+}
+float beacon(vec2 id){return mix(pow(.5+.5*sin(time*4.2+hash(id)*6.28),5.),.3,soft);}
+vec3 tubeTint(vec2 id){return mix(vec3(.42,.78,.62),vec3(.9,.72,.36),step(.7,hash(id+5.1)));}
+vec3 row(vec2 q,float y,float side,vec3 n,vec2 ax){ // q: along the tunnel, offset from its centre
+  float k=floor(q.x/12.);vec3 sum=vec3(0.);
+  for(int i=-1;i<=1;i++){
+    vec2 id=vec2(k+float(i),side);
+    vec3 d=vec3((k+float(i))*12.+6.-q.x,8.2-y,-q.y);
+    vec3 w=vec3(d.x*ax.x+d.z*ax.y,d.y,d.x*ax.y+d.z*ax.x);
+    float r2=dot(d,d);
+    sum+=tube(id)*tubeTint(id)*(.25+.75*max(dot(n,w)/sqrt(r2+.01),0.))/(1.+r2*.085);
+  }
+  return sum*(1.-smoothstep(6.,11.,abs(q.y)));
+}
+vec3 lightAt(vec3 p,vec3 n){ // p.y is height above the floor
+  vec2 cell=floor(p.xz/84.),off=mod(p.xz,84.)-42.;
+  vec3 c=row(vec2(p.x,off.y),p.y,cell.y*3.+100.,n,vec2(1.,0.))+row(vec2(p.z,off.x),p.y,cell.x*3.+200.,n,vec2(0.,1.));
+  c+=vec3(1.7,.1,.03)*beacon(cell)/(1.+dot(off,off)*.022);
+  float r=max(abs(p.x),abs(p.z));
+  c+=(rave*(.55+.45*exp(-fract(beat)*4.))+vec3(1.4,1.5,1.7)*flash)*(1.-smoothstep(24.,58.,r))*(.55+.45*max(dot(n,normalize(vec3(-p.x,6.-p.y,-p.z)+.01)),0.));
+  return c;
+}
+vec3 foggy(vec3 c,vec3 p,vec3 eye){
+  float d=length(p-eye);
+  float drift=.72+.56*vnoise(p.xz*.13+vec2(time*.22,-time*.13));
+  float low=1.+1.1*exp(-max(p.y,0.)*.55);
+  float f=1.-exp(-pow(d*.034*drift,1.25)*low);
+  vec3 mid=mix(eye,p,.6);
+  return mix(c,vec3(.042,.064,.06)+lightAt(mid,vec3(0.,1.,0.))*.27,f);
+}
+`;
 
 function label(scene, text, x,y,z, width, color) {
   const canvas=document.createElement('canvas');
@@ -41,11 +82,58 @@ export function nearbyHatch(p,below) {
     Math.hypot(p.x-(below?u:x),p.z-(below?v:z))<3.6);
 }
 
+// Soft drifting patches that wrap around the camera, so a few hundred cover the whole level.
+function fogBank(lit) {
+  const n=170,r=rng(77),pos=new Float32Array(n*3),geo=new THREE.BufferGeometry();
+  for(let i=0;i<n*3;i++) pos[i]=r();
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  const m=new THREE.Points(geo,new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,uniforms:{...G,...lit,eye:{value:v3()},uH:glows.h},
+    vertexShader:LIGHT+`uniform vec3 eye;uniform float uH;varying vec3 c;varying float a;
+      void main(){
+        vec3 w=position*vec3(64.,1.,64.)+vec3(time*.5,0.,time*.32);
+        w.xz=mod(w.xz-eye.xz,64.)-32.+eye.xz;
+        w.y=.3+position.y*position.y*6.5+.3*sin(time*.4+position.x*40.);
+        c=vec3(.085,.12,.112)+lightAt(w,vec3(0.,1.,0.))*.42;
+        vec4 v=viewMatrix*vec4(w+vec3(0.,${Y.toFixed(1)},0.),1.);
+        float d=-v.z;
+        a=smoothstep(2.,8.,d)*(1.-smoothstep(22.,31.,length(w.xz-eye.xz)))*(.35+.65*position.x)*.24;
+        gl_Position=projectionMatrix*v;gl_PointSize=min((3.5+position.z*3.5)*uH/max(d,.1),uH*.9);
+      }`,
+    fragmentShader:`varying vec3 c;varying float a;
+      void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(c,a*pow(max(1.-r,0.),1.6));}`}));
+  m.frustumCulled=false;m.renderOrder=4;
+  return m;
+}
+
+// Spray paint between the pillars. One small canvas per tag, reused around the tunnels.
+function graffiti(root) {
+  const tags=[['SUMP','#ff3d8b'],['174 BPM','#b7ff3c'],['NO SIGNAL','#e8e4d8'],['AFTERHOUR','#37d6ff'],['STAY LOW','#ff8a2b'],['2002','#c98bff']],r=rng(311),o=new THREE.Object3D();
+  tags.forEach(([text,color],k)=>{
+    const c=document.createElement('canvas');c.width=512;c.height=192;
+    const x=c.getContext('2d');x.translate(256,100);x.rotate((r()-.5)*.14);x.textAlign='center';x.textBaseline='middle';
+    x.font='900 italic 96px "Dela Gothic One",Impact,sans-serif';x.lineJoin='round';
+    x.shadowColor=color;x.shadowBlur=16;x.strokeStyle='#050707';x.lineWidth=16;x.strokeText(text,0,0,470);x.shadowBlur=5;x.fillStyle=color;x.fillText(text,0,0,470);
+    x.fillRect(-150+r()*60,30,4,30+r()*28);x.fillRect(30+r()*110,30,5,25+r()*32); // paint runs
+    x.globalCompositeOperation='destination-out';for(let i=0;i<900;i++) x.fillRect(r()*512-256,r()*192-100,1+r()*4,1+r()*3);
+    const map=new THREE.CanvasTexture(c),mesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(5.6,2.1),new THREE.MeshBasicMaterial({map,transparent:true,opacity:.34,depthWrite:false}),10);
+    for(let i=0;i<10;i++){
+      let bx,bz;do{bx=Math.floor(r()*7)-3;bz=Math.floor(r()*5)-2;}while(!bx&&!bz);
+      const face=Math.floor(r()*4),along=(Math.floor(r()*5)-2)*12,out=37.14;
+      o.rotation.y=face*Math.PI/2;
+      o.position.set(bx*P+Math.sin(o.rotation.y)*out+Math.cos(o.rotation.y)*along,2.3+r()*.5,bz*P+Math.cos(o.rotation.y)*out-Math.sin(o.rotation.y)*along);
+      o.updateMatrix();mesh.setMatrixAt(i,o.matrix);
+    }
+    mesh.renderOrder=1;root.add(mesh);
+  });
+}
+
 export function buildBasement() {
   const scene=new THREE.Scene(), world=new World(), root=new THREE.Group();
   scene.add(root); root.position.y=Y;
-  scene.background=new THREE.Color('#031023');
-  scene.fog=new THREE.FogExp2('#04182b',.023);
+  scene.background=new THREE.Color('#0a1110');
+  scene.fog=new THREE.FogExp2('#101a19',.026);
+  const lit={time:{value:0},beat:{value:0},flash:{value:0},soft:{value:0},rave:{value:col('#ff2479')}};
   world.base=()=>Y;
   world.box(0,0,780,610,Y+9,Y+11);
   const layout=document.createElement('canvas');
@@ -54,6 +142,39 @@ export function buildBasement() {
   map.fillStyle='#051023'; map.fillRect(0,0,900,900);
   map.translate(450,450); map.scale(900/820,900/820);
   map.fillStyle='#35788b'; map.fillRect(-299,-215,598,430);
+  const grime=(color,lamp)=>new THREE.ShaderMaterial({
+    uniforms:{...G,...lit,tint:{value:new THREE.Color(color)},lamp:{value:lamp}},
+    vertexShader:`varying vec3 p,n,o;
+      void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);p=w.xyz-vec3(0.,${Y.toFixed(1)},0.);n=normal;
+        o=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader:LIGHT+`uniform vec3 tint;uniform float lamp;varying vec3 p,n,o;
+      void main(){
+        vec3 eye=cameraPosition-vec3(0.,${Y.toFixed(1)},0.),c;
+        if(lamp>.5&&lamp<1.5){
+          vec2 off=abs(mod(o.xz,84.)-42.);bool alongX=abs(off.y-3.)<.1;
+          vec2 id=alongX?vec2(floor(o.x/12.),floor(o.z/84.)*3.+100.):vec2(floor(o.z/12.),floor(o.x/84.)*3.+200.);
+          c=tubeTint(id)*(.03+.95*tube(id));
+        }else if(lamp>1.5&&lamp<2.5)c=tint*(.08+.75*step(.55,hash(floor((o.xz+1.3)/3.))));
+        else if(lamp>2.5)c=rave*(.35+1.1*exp(-fract(beat)*4.))+vec3(flash);
+        else{
+          vec2 uv=abs(n.y)>.5?p.xz:vec2(abs(n.x)>.5?p.z:p.x,p.y);
+          float stain=vnoise(uv*.35)*.6+vnoise(uv*1.7)*.4;
+          float drip=smoothstep(.52,.86,vnoise(vec2(uv.x*2.3,uv.y*.16+7.)))*step(abs(n.y),.5);
+          float rust=smoothstep(.62,.8,vnoise(uv*vec2(.9,.4)+31.));
+          float grain=hash(floor(uv*34.));
+          vec2 course=vec2(uv.x/1.6+.5*floor(uv.y/.8),uv.y/.8);vec2 seam=abs(fract(course)-.5);
+          float far=smoothstep(8.,34.,length(p-eye));
+          float joint=smoothstep(.44,.49,max(seam.x,seam.y))*(1.-far)*step(abs(n.y),.5);
+          vec3 base=mix(vec3(dot(tint,vec3(.33))),tint,.4)*vec3(1.5,1.42,1.25);
+          base*=(.45+.9*stain)*(.82+.36*grain*(1.-far))*(1.-.55*drip)*(1.-.5*joint);
+          base=mix(base,vec3(.15,.062,.022)*(.5+stain),rust*.65);
+          base*=.45+.55*smoothstep(0.,1.8,p.y); // tide mark
+          c=base*(vec3(.13,.17,.165)+lightAt(p,n)*2.6);
+          float wet=pow(max(0.,1.-abs(dot(normalize(eye-p),n))),3.)*(.3+.7*drip);
+          c+=lightAt(p,vec3(0.,1.,0.))*wet*.09;
+        }
+        gl_FragColor=vec4(foggy(c,p,eye),1.);
+      }`});
   const batches=new Map(), obj=new THREE.Object3D();
   function block(x,y,z,w,h,d,color){
     if(!batches.has(color)) batches.set(color,[]);
@@ -118,37 +239,51 @@ export function buildBasement() {
     world.box(s*7.5,-12,2.4,2,Y,Y+5);
     for(let i=0;i<5;i++) block(s*7.5,.4+i,-10.95,2,.07,.1,'#bb237d');
   }
+  // Rubble and litter gathers along the foot of the walls.
+  const junk=rng(905), walk=(a,b)=>Math.max(Math.abs(a),Math.abs(b))>48;
+  for(let i=0;i<520;i++){
+    const along=(junk()-.5)*(i%2?590:425), lane=(Math.floor(junk()*(i%2?6:8))-(i%2?2.5:3.5))*P, side=(junk()<.5?-1:1)*(3.7+junk()*1.1);
+    const [x,z]=i%2?[along,lane+side]:[lane+side,along], s=.08+junk()**3*.5;
+    if(walk(x,z) && Math.abs(x)<297 && Math.abs(z)<213) block(x,0,z,s*(1+junk()*2),s*.7,s*(1+junk()),junk()<.25?'#3b2417':'#1c2020');
+  }
+  const LAMPS={'#49cdda':1,'#ff8144':2,'#bb237d':3,[pink]:3}; // tubes, wall markers, rave lights
   const cube=new THREE.BoxGeometry();
   for(const [color,matrices] of batches){
-    const mesh=new THREE.InstancedMesh(cube,new THREE.MeshBasicMaterial({color}),matrices.length);
+    const mesh=new THREE.InstancedMesh(cube,grime(color,LAMPS[color]||0),matrices.length);
     matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));
     root.add(mesh);
   }
-  const beat={value:0}, clock={value:0};
+  const beat=lit.beat, clock=lit.time;
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(610,440).rotateX(-Math.PI/2),
     new THREE.ShaderMaterial({
-      uniforms:{beat,clock},
+      uniforms:{...G,...lit},
       vertexShader:`varying vec2 p;
         void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader:`uniform float beat,clock;varying vec2 p;
+      fragmentShader:LIGHT+`varying vec2 p;
         void main(){
+          vec3 at=vec3(p.x,0.,p.y),eye=cameraPosition-vec3(0.,${Y.toFixed(1)},0.),view=normalize(eye-at);
           vec2 road=abs(mod(p,84.)-42.);
-          float channel=min(road.x,road.y);
-          float wave=sin(p.x*7.+clock*2.)*sin(p.y*8.-clock*3.);
-          float dist=length(cameraPosition.xz-p);
-          float glow=exp(-abs(channel-3.+wave*.16)*2.8);
-          float grit=fract(sin(dot(floor(p*30.),vec2(22.7,73.4)))*4375.);
-          vec3 c=vec3(.023,.061,.097)*(.65+.45*grit)+vec3(.03,.32,.42)*glow;
-          float flow=sin(p.x*15.+wave+clock*2.)+cos(p.y*17.+wave-clock*3.);
-          c+=vec3(.03,.105,.16)*(.64+.25*flow)*(1.-smoothstep(1.6,1.68,channel));
+          float channel=min(road.x,road.y),d=length(eye-at),far=smoothstep(8.,40.,d);
+          float stain=vnoise(p*.3)*.6+vnoise(p*1.9)*.4,grain=hash(floor(p*30.));
+          float wave=sin(p.x*7.+time*2.)*sin(p.y*8.-time*3.);
+          vec3 lamps=lightAt(at,vec3(0.,1.,0.));
+          vec3 base=vec3(.105,.1,.085)*(.4+stain)*(.8+.4*grain*(1.-far));
+          vec3 c=base*(vec3(.13,.17,.165)+lamps*2.2);
+          // Murky water down the middle and puddles either side pick up whatever light is working.
+          float gutter=1.-smoothstep(1.55,1.75,channel+.1*wave),water=max(gutter,smoothstep(.56,.7,vnoise(p*.42+9.)));
+          float ripple=.75+.25*sin(p.x*15.+wave+time*2.)*cos(p.y*17.+wave-time*3.)*(1.-far);
+          float shine=.1+.9*pow(1.-max(view.y,0.),3.);
+          c=mix(c,vec3(.008,.017,.013)+lamps*shine*ripple*.85,water*.85);
+          float scum=smoothstep(.1,.0,abs(channel-1.72+.1*wave))*(.4+.6*stain);
+          c+=vec3(.07,.08,.035)*scum*(.3+lamps);
           float guide=exp(-abs(min(abs(p.x),abs(p.y))-5.+wave*.23)*1.5);
-          c+=vec3(.45,.02,.14)*guide*(1.-smoothstep(40.,46.,max(abs(p.x),abs(p.y))));
+          c+=rave*.4*guide*(1.-smoothstep(40.,46.,max(abs(p.x),abs(p.y))));
           if(max(abs(p.x),abs(p.y))<17.){
             float sweep=.5+.5*sin(length(p)*1.5-beat*1.57);
             float tile=min(abs(fract(p.x*.5)-.5),abs(fract(p.y*.5)-.5));
-            c=vec3(.045,.012,.08)+vec3(.48,.04,.32)*sweep*(.17+.7*exp(-tile*55.));
+            c=vec3(.02,.008,.03)+rave*sweep*(.1+.7*exp(-tile*55.))+vec3(.35)*flash;
           }
-          gl_FragColor=vec4(mix(c,vec3(.016,.094,.17),smoothstep(12.,72.,dist)),1.);
+          gl_FragColor=vec4(foggy(c,at,eye),1.);
         }`
     }));
   root.add(floor);
@@ -172,22 +307,46 @@ export function buildBasement() {
     people.setMatrixAt(i,obj.matrix);people.userData.iA.setY(i,1+i%3);
   }
   root.add(people);
-  const lasers=new Beams(32);
+  graffiti(root);
+  const mist=fogBank(lit);
+  scene.add(mist);
+  // 32 stage lasers, 24 that run out into the tunnels and 8 turning beacon beams near the camera.
+  const lasers=new Beams(64);
   scene.add(lasers.mesh);
-  const origin=v3(),dir=v3();
-  function update(t,b,calm){
-    beat.value=b;clock.value=t;
+  const origin=v3(),dir=v3(),red=col('#ff2a12'),hues=[pink,'#18caff','#7dff3a','#7a41ff','#ff5a1c'].map(col),tone=lit.rave.value;
+  function update(t,b,calm,eye){
+    beat.value=b;clock.value=t;lit.soft.value=calm?1:0;
+    const bar=Math.floor(b/4),f=b%1;
+    tone.copy(hues[bar%hues.length]).lerp(hues[(bar+1)%hues.length],Math.max(0,b/4%1*4-3));
+    // White strobe on the beat for the last bar of every eight, never more than three flashes a second.
+    lit.flash.value=calm||bar%8!==7?0:Math.exp(-f*9)*.9;
+    const gate=calm?.38:bar%8===7?(f<.5?1:.12):.62+.38*Math.exp(-f*4);
     for(let i=0;i<4;i++){
       const a=b*.32+i*Math.PI/2;
       env.uPL.value[i].set(8*Math.cos(a),Y+5,8*Math.sin(a));
     }
     for(let i=0;i<32;i++){
       const side=i<16?-1:1, lane=(i%16-7.5)/8;
+      const fan=bar%4<2?1:.45+.55*Math.sin(b*.785);
       origin.set(side*7.5,Y+5.1,-11);
-      dir.set(-side*.36+lane*.57+.18*Math.sin(b*.29),-.1+.075*Math.sin(b*.33+lane*2+side),1).normalize();
-      lasers.set(i,origin,dir,30,.045,.095,env.uPC.value[side<0?0:1],calm?.38:.84);
+      dir.set(-side*.36+lane*.57*fan+.18*Math.sin(b*.29),-.1+.13*Math.sin(b*.33+lane*(bar%8<4?2:5)+side),1).normalize();
+      lasers.set(i,origin,dir,42,.045,.095,(i+bar)%2?tone:hues[(bar+(side<0?1:3))%hues.length],gate);
+    }
+    for(let i=0;i<24;i++){
+      const sx=i&1?1:-1,sz=i&2?1:-1,k=(i>>3)-1,sweep=.035*Math.sin(b*.39+i)+k*.045;
+      origin.set(sx*42,Y+7.4,sz*42);
+      if(i&4) dir.set(sx,-.045+.03*Math.sin(b*.26+k*2),sweep); else dir.set(sweep,-.045+.03*Math.sin(b*.26+k*2),sz);
+      lasers.set(32+i,origin,dir.normalize(),110,.035,.07,hues[(bar+(i&7))%hues.length],calm?.3:.25+.6*Math.max(0,Math.cos(Math.PI*(b*.5+(i&3)/2))));
+    }
+    // Red beacons at the four junctions around the camera.
+    const jx=Math.floor((eye?.x||0)/P-.5),jz=Math.floor((eye?.z||0)/P-.5);
+    for(let i=0;i<8;i++){
+      const x=(jx+(i&1))*P+P/2,z=(jz+(i>>1&1))*P+P/2,on=Math.abs(x)<298&&Math.abs(z)<214,a=t*(calm?.5:2.1)+x+z+(i>>2)*Math.PI;
+      origin.set(x,Y+7.7,z);dir.set(Math.sin(a),-.16,Math.cos(a)).normalize();
+      lasers.set(56+i,origin,dir,15,.12,2.3,red,on?.3:0);
     }
     lasers.done();
+    if(eye) mist.material.uniforms.eye.value.set(eye.x,eye.y-Y,eye.z);
   }
   return {scene,world,layout,env,update,y:Y,inside:p=>Math.max(Math.abs(p.x),Math.abs(p.z))<17};
 }
