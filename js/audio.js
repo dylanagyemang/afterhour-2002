@@ -37,7 +37,16 @@ const lvl = ch => ch === 'X' ? 1 : ch === 'x' ? .7 : ch === 'o' ? .4 : .2;
    and form: eight-bar sections naming which stems play. */
 // Skyline Sprint: eight bars of syncopated breaks over a rolling sub.
 const raceRoots = [30,30,26,26,33,33,28,29];
+// Elevchyt's seamless loops. Tempo estimates drive the light show.
+const jungle = (title, bpm, file) => ({
+  title, bpm, file, genre: 'Jungle / DnB', artist: 'elevchyt', form: ['dbml'], stream: true
+});
 export const TRACKS = {
+  activez: jungle('Activez les plaisir', 160, 'activez-les-plaisir.ogg'),
+  jargon: jungle('Jungle Jargon', 168, 'jungle-jargon.ogg'),
+  midnight: jungle('Midnight Trial', 160, 'midnight-trial.ogg'),
+  circuit: jungle('Short Circuit', 160, 'short-circuit.ogg'),
+  sunset: jungle('Sunset Relay', 155, 'sunset-relay.ogg'),
   race: { title: 'Slipstream 02', genre: 'Future breaks', bpm: 168, swing: .035,
     form: ['dbml','dbm','dbml','dbl'], stems: {
       d: [1, 8, .98, (K,at) => {
@@ -155,9 +164,32 @@ export class Sound {
     const s = c.createBufferSource(); s.buffer = n; s.loop = true; this.windF = c.createBiquadFilter(); this.windF.type = 'lowpass'; this.windF.frequency.value = 400; this.windG = c.createGain(); this.windG.gain.value = .03; s.connect(this.windF); this.windF.connect(this.windG); this.windG.connect(this.master); s.start();
     // Load the original AFTERHOUR recordings in parallel with the supplied daytime score.
     for(const [id,T] of Object.entries(TRACKS)) if(T.file) {
+      if (T.stream) {
+        this.addStream(id, T);
+        continue;
+      }
       fetch(new URL('../audio/'+T.file,import.meta.url)).then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer();}).then(b=>c.decodeAudioData(b)).then(buf=>{this.add(id,{m:buf});onTrack?.(id);}).catch(e=>console.warn('Night audio unavailable; using city score',id,e));
     }
     for (const id of ['city', 'race', 'ukg', 'trance', 'dnb', 'house', 'techno', 'chill']) { try { this.add(id, await renderAll(id)); onTrack?.(id); } catch (e) { console.warn('track', id, e); } }
+  }
+  addStream(id, track) {
+    const media = new Audio();
+    if (!media.canPlayType('audio/ogg; codecs="vorbis"')) return;
+    media.preload = 'none';
+    media.loop = true;
+    const c = this.c, out = c.createGain(), lp = c.createBiquadFilter(), pan = c.createStereoPanner();
+    out.gain.value = 0;
+    const source = c.createMediaElementSource(media);
+    source.connect(out).connect(lp).connect(pan).connect(this.master);
+    const fail = () => {
+      media.pause();
+      source.disconnect();
+      delete this.live[id];
+      console.warn('Unavailable playlist track', track.title);
+    };
+    media.onerror = fail;
+    media.src = new URL('../audio/'+track.file, import.meta.url).href;
+    this.live[id] = { media, out, lp, pan, g:{}, sec:-1, fail };
   }
   add(id, stems) {
     const c = this.c, T = TRACKS[id], out = c.createGain(), lp = c.createBiquadFilter(), pan = c.createStereoPanner(); out.gain.value = 0; lp.type = 'lowpass'; lp.frequency.value = 200; out.connect(lp); lp.connect(pan); pan.connect(this.master);
@@ -165,12 +197,26 @@ export class Sound {
     for (const k in stems) { const s = c.createBufferSource(), g = c.createGain(); s.buffer = stems[k]; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(out); s.start(L.t0); L.g[k] = g; }
   }
   addDisc(buf, name) { const c = this.c; if (this.live.disc) this.live.disc.src.stop(); const out = c.createGain(), lp = c.createBiquadFilter(), pan = c.createStereoPanner(), s = c.createBufferSource(); lp.type = 'lowpass'; out.gain.value = 0; s.buffer = buf; s.loop = true; s.connect(out); out.connect(lp); lp.connect(pan); pan.connect(this.master); s.start(); TRACKS.disc = { title: name, genre: 'Your disc', bpm: 130, form: [] }; this.live.disc = { out, lp, pan, g: {}, t0: c.currentTime, src: s, sec: 0 }; }
-  beat(id) { const T = TRACKS[id], L = this.live[id]; return L ? Math.max(0, this.c.currentTime - L.t0) * T.bpm / 60 : performance.now() / 1000 * T.bpm / 60; }
+  beat(id) { const T = TRACKS[id], L = this.live[id]; if (L?.media) return L.media.currentTime * T.bpm / 60; return L ? Math.max(0, this.c.currentTime - L.t0) * T.bpm / 60 : performance.now() / 1000 * T.bpm / 60; }
   section(id) { const f = TRACKS[id].form; return f[Math.floor(this.beat(id) / 32) % f.length] || 'dbml'; }
   // mix: { id: [gain, cutoff, pan] }
   update(mix) {
     if (!this.c) return; const now = this.c.currentTime;
-    for (const id in this.live) { const L = this.live[id], m = mix[id] || [0, 200, 0]; L.out.gain.setTargetAtTime(m[0], now, .12); L.lp.frequency.setTargetAtTime(m[1], now, .1); L.pan.pan.setTargetAtTime(m[2], now, .1);
+    for (const id in this.live) { const L = this.live[id], m = mix[id] || [0, 200, 0];
+      if (L.media) {
+        if (m[0] > .001) {
+          L.quietSince = null;
+          if (L.media.paused && !L.pending) {
+            L.pending = L.media.play().catch(err => {
+              if (err.name !== 'AbortError') L.fail();
+            }).finally(() => { L.pending = null; });
+          }
+        } else {
+          L.quietSince ??= now;
+          if (now - L.quietSince > .7 && !L.media.paused) L.media.pause();
+        }
+      }
+      L.out.gain.setTargetAtTime(m[0], now, .12); L.lp.frequency.setTargetAtTime(m[1], now, .1); L.pan.pan.setTargetAtTime(m[2], now, .1);
       const sc = this.section(id); if (sc !== L.sec && id !== 'disc') { for (const k in L.g) L.g[k].gain.setTargetAtTime(sc.includes(k) ? 1 : 0, now, L.sec === -1 ? .3 : sc.includes('d') ? .01 : .25); L.sec = sc; } }
     this.an.getByteFrequencyData(this.bins);
   }

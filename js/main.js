@@ -1,3 +1,4 @@
+import { sets, rotation, radioMix } from './radio.js';
 import { createRace } from './race.js';
 import * as THREE from 'three';
 import { G, clamp, col, lerp, v3, glows } from './core.js';
@@ -132,6 +133,7 @@ function toggleRace() {
   if (race.active) { race.stop(); hint('Race ended', 2); return; }
   if (fadeFn || mode !== 'play') return;
   setFly(true);
+  raceStart = snd.c?.currentTime || 0;
   race.launch();
   snapCam();
 }
@@ -210,7 +212,7 @@ function ui(dt) { if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.add('
       $('ng').textContent = 'External player / R to restore radio';
     }
   } else {
-  const now = race.active ? "race" : activeTrack(station === 'auto' ? (loud || 'city') : station), T = TRACKS[now], s = T.title + now + station + !!snd.live[now]; if (s !== npLast) { npLast = s; $('np').textContent = T.title; $('ng').textContent = !soundOK ? 'Sound is off' : !snd.live[now] ? 'Pressing the record' : now === 'disc' ? T.genre : `${T.genre}, ${T.bpm} BPM${station === 'auto' ? '' : ', on headphones'}`; }
+  const now = race.active ? activeTrack("race") : activeTrack(station === 'auto' ? (loud || 'city') : station), T = TRACKS[now], s = T.title + now + station + !!snd.live[now]; if (s !== npLast) { npLast = s; $('np').textContent = T.artist ? T.title + ' / ' + T.artist : T.title; $('ng').textContent = !soundOK ? 'Sound is off' : !snd.live[now] ? 'Pressing the record' : now === 'disc' ? T.genre : `${T.genre}, ${T.bpm} BPM${station === 'auto' ? '' : ', on headphones'}`; }
   }
   eqx.clearRect(0, 0, 360, 20); for (let i = 0; i < 40; i++) { const v = snd.bins[1 + (i ** 1.32 / 2.6 | 0)] / 255, h = Math.round(v * 6) * 3; eqx.fillStyle = i < 30 ? '#6fe4ff' : '#ff8a3a'; for (let y = 0; y < h; y += 3) eqx.fillRect(4 + i * 8.9, 18 - y - 2, 7, 2); }
   const k = 900 / 820; if (!mapImg) baseMap(); mx.fillStyle = '#0a6f9c'; mx.fillRect(0, 0, 272, 272); mx.save(); mx.translate(136, 136); mx.rotate(pl.yaw); mx.scale(1.15, 1.15); mx.translate(-(pl.p.x + 410) * k, -(pl.p.z + 410) * k); mx.drawImage(mapImg, 0, 0); for (const c of CLUBS) { mx.fillStyle = c.trim; mx.strokeStyle = '#0b2230'; mx.lineWidth = 3; mx.beginPath(); mx.arc((c.x + 410) * k, (c.z + 410) * k, 13, 0, 7); mx.fill(); mx.stroke(); } mx.restore(); mx.save(); mx.translate(136, 136); mx.fillStyle = '#ff6410'; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.moveTo(0, -16); mx.lineTo(11, 12); mx.lineTo(0, 6); mx.lineTo(-11, 12); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
@@ -218,17 +220,30 @@ function ui(dt) { if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.add('
 
 /* ---------- sound placement ---------- */
 let loud = null; const mix = {}, rel = v3();
-const nightTracks={city:'nightcity',ukg:'nightukg',dnb:'nightdnb',trance:'nighttrance'};
-function activeTrack(id){return skyI===1 && nightTracks[id] && snd.live[nightTracks[id]] ? nightTracks[id] : id;}
+let raceStart = 0;
+function schedule(id) {
+  const elapsed = Math.max(0, (snd.c?.currentTime || 0) - (id === 'race' ? raceStart : 0));
+  return rotation(id, skyI === 1, elapsed, snd.live);
+}
+function activeTrack(id) {
+  const {current,next,blend} = schedule(id);
+  return blend >= .5 ? next : current;
+}
+for (const [id, programs] of Object.entries(sets)) {
+  const row = document.createElement('p');
+  const name = CLUBS.find(c => c.id === id)?.name || (id === 'race' ? 'Skyline' : 'City radio');
+  const titles = list => list.map(k => TRACKS[k].title).join(' / ');
+  row.textContent = name + '  ?  Day: ' + titles(programs[0]) + '  ?  Night: ' + titles(programs[1]);
+  $('radioCredits').append(row);
+}
 function hear() { if (!snd.c) return; let best = 0, near = 0; loud = null; for (const k in mix) delete mix[k]; const cp = mode === 'play' ? pl.p : cam.position; for (const c of CLUBS) { rel.copy(c.door).sub(cp); const d = rel.length(), ins = c === club; let g, lp, pn = 0; if (ins) { g = 1; lp = 16000; } else { g = Math.pow(clamp(1 - d / (c.roof ? 70 : 85), 0, 1), 1.7) * .9; const nd = c.inv ? rel.copy(cp).applyMatrix4(c.inv) : rel, front = c.roof ? .4 : clamp((nd.z - 18) / 14, 0, 1) * clamp(1 - Math.abs(nd.x) / 26, 0, 1); lp = 150 + 2600 * front * Math.pow(clamp(1 - d / 38, 0, 1), 1.5); rel.copy(c.door).sub(cam.position).normalize(); pn = clamp(rel.x * Math.cos(pl.yaw) - rel.z * Math.sin(pl.yaw), -.7, .7); } mix[c.id] = [g, lp, pn]; if (ins || g > best) { best = ins ? 2 : g; if (g > .32) loud = c.id; } if (!ins) near = Math.max(near, g); }
   mix.city = club ? [0, 400, 0] : [.62 * (1 - clamp(near * 1.25, 0, .92)), 16000, 0]; if (station !== 'auto') { for (const k in snd.live) mix[k] = [0, 200, 0]; mix[station] = [.9, 16000, 0]; }
-  for(const id of Object.keys(mix)){const v=activeTrack(id); if(v!==id && mix[id][0]>0){mix[v]=mix[id]; mix[id]=[0,200,0];}}
   if (race.active && snd.live.race) {
     for (const id in mix) delete mix[id];
     mix.race = [.84, 19000, 0];
   }
   if (playlist) for (const id in mix) delete mix[id];
-  snd.update(mix); const sp = pl.v.length(); snd.windG.gain.setTargetAtTime(club ? 0 : .02 + Math.min(.2, (pl.fly ? sp / 60 : 0) * .22 + pl.p.y * .0002), snd.c.currentTime, .3); snd.windF.frequency.setTargetAtTime(300 + sp * 22, snd.c.currentTime, .3); }
+  snd.update(radioMix(mix, schedule)); const sp = pl.v.length(); snd.windG.gain.setTargetAtTime(club ? 0 : .02 + Math.min(.2, (pl.fly ? sp / 60 : 0) * .22 + pl.p.y * .0002), snd.c.currentTime, .3); snd.windF.frequency.setTargetAtTime(300 + sp * 22, snd.c.currentTime, .3); }
 function startSound() { soundOK = true; npLast = ''; snd.start(() => { npLast = ''; }); }
 document.addEventListener('visibilitychange', () => { if (snd.c) document.hidden ? snd.c.suspend() : snd.c.resume(); });
 

@@ -1,0 +1,31 @@
+# AFTERHOUR / 2002 music
+
+## Installed jungle and drum & bass pack
+
+[PS1-Era Inspired Jungle/Drum & Bass Music Pack](https://elevchyt.itch.io/ps1-era-inspired-jungledrum-bass-music-pack-free) by **elevchyt**, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). These five recordings are the supplied seamless loop versions. Only the filenames changed. The game adjusts levels, filters and crossfades during playback. The BPM values are estimates for the light shows.
+
+| Track | File | Stations |
+| --- | --- | --- |
+| Activez les plaisir | [OGG](audio/activez-les-plaisir.ogg) | SUB:LEVEL, Skyline |
+| Jungle Jargon | [OGG](audio/jungle-jargon.ogg) | City, SUB:LEVEL, Skyline |
+| Midnight Trial | [OGG](audio/midnight-trial.ogg) | City, SUB:LEVEL |
+| Short Circuit | [OGG](audio/short-circuit.ogg) | Skyline |
+| Sunset Relay | [OGG](audio/sunset-relay.ogg) | City |
+
+## Additional candidates
+
+These recordings are recommendations based on catalog descriptions and published licenses. They are not bundled.
+
+| Destination | Sources | Suggested use |
+| --- | --- | --- |
+| MOTION | [Warm Garage Shuffle](https://budgetpixel.com/background-music/warm-garage-shuffle-0db54fd4) and [Crisp Uk Garage Bounce](https://budgetpixel.com/background-music/crisp-uk-garage-bounce-724ed0a3) by BudgetPixel AI, CC BY 4.0 | Two-step selections alongside the existing Late Licence. Both are AI-generated. |
+| ORBITAL | [The Lift](https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1500066), [Cut Trance](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100273) and [Blippy Trance](https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1900055) by Kevin MacLeod, CC BY 4.0 | Start with a gradual build and move into sharper trance rhythms. |
+| WERK 9 | [techno feelings](https://madmakingmistery.itch.io/techno-feelings) by madmakingmistery, CC0. [Warehouse Hypno Drive](https://budgetpixel.com/background-music/warehouse-hypno-drive-6c47d888) and [Dark Warehouse Techno Drive](https://budgetpixel.com/background-music/dark-warehouse-techno-drive-a3ae348a) by BudgetPixel AI, CC BY 4.0 | Try the two AI-generated warehouse tracks during the red laser sequences. |
+| PARALLELOGRAM | [Breath](https://www.free-stock-music.com/kv-breath.html), [Designed](https://www.free-stock-music.com/kv-designed.html) and [Pool](https://www.free-stock-music.com/kv-pool.html) by KV, CC BY 4.0 | French house, electro and disco for the illuminated dance floor. |
+| SOFT RESET and the wheel | [Chill](https://www.incompetech.com/music/royalty-free/index.html?isrc=USUAN1100375), [Chill Wave](https://www.incompetech.com/music/royalty-free/index.html?isrc=USUAN1600048) and [Hypnothis](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100634) by Kevin MacLeod, CC BY 4.0 | Test laid-back synths against the skyline and rooftop ambience. |
+
+## Before publishing new recordings
+
+Check the license supplied with each chosen file against its source page. For [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), retain the supplied credits and notices, link the source and license, and describe edits such as trimming or looping. Include this information alongside the files and in the game's credits. [CC0](https://creativecommons.org/publicdomain/zero/1.0/) does not require attribution, but keeping the creator and source makes the catalog easier to maintain.
+
+Use **Menu → Play your own track** to audition a local file in the city. This plays it for the current session without uploading it or adding it to the repository.

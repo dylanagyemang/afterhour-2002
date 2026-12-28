@@ -8,6 +8,12 @@ The city now stretches seven blocks north to south and nine east to west. The 14
 
 New visitors start in **Midnight Rain**. The game remembers your last sky choice on this browser.
 
+## Radio and soundtrack
+
+Each venue, city radio and the jetpack race have three-track lineups using the bundled music. Midnight Rain selects the night lineup. Stations crossfade over the final four seconds of each 96-second slot. Open **Menu → Radio lineups and music credits** to see the schedules.
+
+City radio, SUB:LEVEL and Skyline feature five [jungle and drum & bass loops by elevchyt](MUSIC.md) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Browsers without Ogg Vorbis support fall back to the original soundtrack.
+
 ## Spotify and YouTube playlists
 
 Open **Menu (H)**, paste a Spotify, YouTube, or YouTube Music playlist link, and select **Open in Spotify** or **Open in YouTube**. Press Play in the new tab and return to the game. The city ambience stays on if you entered with sound. The radio, club music, and race soundtrack fade out.
@@ -20,7 +26,7 @@ Press **J** or open **Menu → Jetpack race** to start a 20-gate time trial. Aft
 
 Fly through each cyan ring in order. Orange shows the following gate. The arrow points toward your target and the height cue tells you when to climb or dive. Your best time stays in this browser. Press **J** during a run to quit or after finishing to race again.
 
-Enter the city with sound to hear *Slipstream 02*, an original 168 BPM breakbeat track. The game synthesizes it locally and brings back your previous station when the race ends.
+Day races open with *Short Circuit* by elevchyt. Midnight Rain starts with *Slipstream 02*, an original 168 BPM breakbeat track. Your previous station returns when the race ends.
 
 ## Controls
 
