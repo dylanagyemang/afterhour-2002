@@ -8,6 +8,14 @@ The city now stretches seven blocks north to south and nine east to west. The 14
 
 New visitors start in **Midnight Rain**. The game remembers your last sky choice on this browser.
 
+## Skyline jetpack race
+
+Press **J** or open **Menu → Jetpack race** to start a 20-gate time trial. After the three-second countdown, aim with the mouse and hold **W** to fly. **Shift** boosts, **Space** climbs, and **C** dives. On touchscreens, steer with the stick and drag to look.
+
+Fly through each cyan ring in order. Orange shows the following gate. The arrow points toward your target and the height cue tells you when to climb or dive. Your best time stays in this browser. Press **J** during a run to quit or after finishing to race again.
+
+Enter the city with sound to hear *Slipstream 02*, an original 168 BPM breakbeat track. The game synthesizes it locally and brings back your previous station when the race ends.
+
 ## Controls
 
 - WASD / mouse: walk and look
@@ -20,6 +28,20 @@ New visitors start in **Midnight Rain**. The game remembers your last sky choice
 - R: radio station, N: mute, H: menu, G: picture quality
 
 The music starts after you enter with sound. Day/night changes preserve your location and flight state. Adjust picture mode for slower devices.
+
+## Picture quality
+
+Press **G** or select **Picture** to cycle through five presets. The browser saves your choice.
+
+| Preset | Maximum render height | Best for |
+| --- | ---: | --- |
+| Balanced | 1080p | Laptops and touch devices |
+| High | 1440p | Detailed windows, wet streets, and sharper reflections |
+| Ultra | 2160p | Large displays, finer asphalt detail, and higher-resolution reflections |
+| Retro | 480p | Pixelated console graphics |
+| Interlaced | 448p | Scanlines and a vintage TV effect |
+
+High and Ultra add moving headlight pools, vehicle contact shadows, rain ripples, and layered haze. They use HDR rendering when supported. Actual resolution depends on the display and window size. The first three presets lower resolution when frames slow down and raise it again when performance recovers.
 
 ## Run locally
 

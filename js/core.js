@@ -12,14 +12,14 @@ export const LM_SIZE = 800; // metres covered by the street light map
 
 const U = v => ({ value: v });
 export const G = {
-  uTime: U(0), uSkyTop: U(col('#04122e')), uSkyMid: U(col('#0d4a78')), uSkyHor: U(col('#5fb4c4')),
+  uDetail: U(0), uTime: U(0), uSkyTop: U(col('#04122e')), uSkyMid: U(col('#0d4a78')), uSkyHor: U(col('#5fb4c4')),
   uSunDir: U(v3(-.5, .12, -.85).normalize()), uSunCol: U(col('#ff9a4a')), uAmbSky: U(col('#456')), uAmbGnd: U(col('#234')),
   uKey: U(col('#000')), uNight: U(0), uLamp: U(1), uWin: U(.4), uFog: U(.0023), uStars: U(1), uCloud: U(.5), uWet: U(1),
   uLM: U(null), uRefl: U(null), uReflMat: U(new THREE.Matrix4()), uBeat: U(0), uPulse: U(0),
 };
 
 export const COMMON = /* glsl */`
-uniform float uTime,uLamp,uWin,uFog,uWet,uStars,uCloud,uBeat,uPulse,uNight;
+uniform float uDetail,uTime,uLamp,uWin,uFog,uWet,uStars,uCloud,uBeat,uPulse,uNight;
 uniform vec3 uSkyTop,uSkyMid,uSkyHor,uSunDir,uSunCol,uAmbSky,uAmbGnd,uKey;
 float hash(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -99,6 +99,9 @@ uniform sampler2D map;
 #ifdef INTERIOR
 uniform vec3 uCA,uCF,uPL[4],uPC[4],uBall; uniform float uBallAmt,uCP; 
 #endif
+#ifdef GROUND
+uniform vec4 uTraffic[6];
+#endif
 #ifdef ALPHA
 uniform float uAlpha;
 #endif
@@ -135,6 +138,19 @@ void main(){
   vec3 lc=h2<.45?vec3(1.,.74,.42):h2<.78?vec3(.86,.95,1.):h2<.93?vec3(.35,.85,1.):vec3(.75,1.,.45);
   lc=mix(lc,mix(vec3(.025,.42,.94),vec3(.40,1.12,1.32),smoothstep(.15,.94,h2)),uNight);
   vec3 room=lc*(.35+.65*f.y)*(.55+.6*h2)*(1.+uNight*.48); room*=1.-.55*step(.5,fract(h*31.))*step(f.x,.5)*step(fw,.3);
+  // Offset the back wall behind the glass as the viewer moves.
+  if(uDetail>0. && fw<.16){
+    vec2 ray=vec2(dot(V,vec3(N.z,0.,-N.x)),V.y)/max(.32,dot(N,V));
+    vec2 back=f-ray*.19;
+    vec2 edge=min(back,1.-back);
+    float wall=smoothstep(-.02,.025,min(edge.x,edge.y));
+    float strip=(1.-smoothstep(.014,.027+fw,abs(back.y-.74)))*step(.16,back.x)*step(back.x,.84);
+    float divider=1.-smoothstep(.01,.025+fw,abs(back.x-.28-.4*h));
+    float frame=1.-smoothstep(.009,.018+fw,abs(f.x-.5));
+    float detail=1.-smoothstep(.025,.16,fw);
+    room=mix(room,room*(.35+.65*wall)*(1.-.54*divider)+lc*strip*.7,detail);
+    m*=1.-frame*detail*.92;
+  }
   float fr=.22+.6*pow(1.-max(dot(N,V),0.),3.);
   vec3 gl=skyCol(reflect(-V,N))*fr*mix(1.,.56,uNight)+t.rgb*L*.35;
   vec3 c=mix(base*t.rgb*L,gl+room*on,m);
@@ -153,7 +169,37 @@ void main(){
   vec3 c=base*L+glow*base;
   float fr=clamp(mix(.1,.8,pow(1.-max(V.y,0.),4.))*mix(.3,1.,pud)*uWet*(kind>2.5?.15:1.),0.,.94);
   vec2 r=vR.xy/vR.w; float j=(n-.5)*.02*(1.-pud*.8); vec3 rf=vec3(0.); float sp=mix(.02,.006,pud);
-  for(int i=0;i<5;i++)rf+=texture2D(uRefl,r+vec2(j,(float(i)-1.5)*sp+j)).rgb; c=mix(c,rf*.2*(.75+base*.6),fr);
+  if(uDetail>0. && kind<2.5){
+    float nearWet=(1.-smoothstep(8.,42.,dist))*pud;
+    sp*=1.-.78*nearWet;
+    fr=min(.95,fr+nearWet*.14*uNight);
+    vec2 tile=g*1.65;
+    float seed=hash(floor(tile));
+    float age=fract(uTime*1.8+seed*17.);
+    vec2 drop=fract(tile)-.35-.3*vec2(seed,fract(seed*23.));
+    float radius=length(drop);
+    float ring=(1.-smoothstep(.006,.03,abs(radius-age*.32)))*(1.-age);
+    r+=drop*ring*.045*nearWet*uNight;
+    c+=vec3(.14,.35,.55)*ring*nearWet*uNight*.24;
+    if(uDetail>1. && kind<.5){
+      float grit=hash(floor(g*94.))-.5;
+      c*=1.+grit*.26*(1.-smoothstep(2.,13.,dist));
+    }
+  }
+  for(int i=0;i<5;i++)rf+=texture2D(uRefl,r+vec2(j,(float(i)-2.)*sp+j)).rgb; c=mix(c,rf*.2*(.75+base*.6),fr);
+  if(uDetail>0. && dist<55.){
+    for(int i=0;i<6;i++){
+      vec4 car=uTraffic[i];
+      vec2 delta=g-car.xy;
+      float along=dot(delta,car.zw);
+      float side=abs(dot(delta,vec2(car.w,-car.z)));
+      float shadow=length(vec2(along*.43,side*.88));
+      c*=.45+.55*smoothstep(.65,1.2,shadow);
+      float beam=smoothstep(1.7,2.7,along)*(1.-smoothstep(3.,13.,along));
+      beam*=1.-smoothstep(.3,1.+max(0.,along)*.22,abs(side-.68));
+      c+=vec3(.32,.54,.78)*beam*uLamp*(.23+pud*.35);
+    }
+  }
  #elif defined(SEA)
   vec2 q=vW.xz;float t1=uTime*.6;
   vec2 dn=vec2(sin(q.x*.35+t1+sin(q.y*.2+t1)*1.3)+sin(q.x*.9-q.y*.7+t1*1.7)*.6,cos(q.y*.42-t1*.9+sin(q.x*.15)*2.)+cos(q.y*1.1+q.x*.5+t1*1.4)*.6)*.035/(1.+dist*.01);
@@ -186,7 +232,13 @@ void main(){
  #ifdef INTERIOR
   float fg=1.-exp(-dist*.011); c=mix(c,uCF,fg);
  #else
-  vec3 fd=-V; fd.y=max(fd.y,.0)*.6; float fg=1.-exp(-pow(dist*uFog,1.35)*mix(1.,.55,smoothstep(0.,140.,vW.y))); c=mix(c,skyCol(normalize(fd)),fg);
+  vec3 fd=-V; fd.y=max(fd.y,.0)*.6; float fg=1.-exp(-pow(dist*uFog,1.35)*mix(1.,.55,smoothstep(0.,140.,vW.y))); vec3 haze=skyCol(normalize(fd));
+  if(uDetail>0.){
+    float layer=exp(-abs(vW.y-14.)*.033);
+    haze+=vec3(.015,.067,.17)*layer*uNight;
+    fg=clamp(fg*(1.+layer*.24*uNight),0.,1.);
+  }
+  c=mix(c,haze,fg);
  #endif
  gl_FragColor=vec4(c,alpha);
 }`;

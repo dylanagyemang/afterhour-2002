@@ -1,3 +1,4 @@
+import { createRace } from './race.js';
 import * as THREE from 'three';
 import { G, clamp, col, lerp, v3, glows } from './core.js';
 import { buildCity, EDGE_X, P, PIER } from './city.js';
@@ -12,21 +13,55 @@ const canvas = $('view'); let rd;
 try { rd = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); } catch (e) { $('enter').hidden = true; $('load').textContent = 'This needs WebGL 2. Turn on graphics acceleration in your browser, then reload.'; throw e; }
 rd.outputColorSpace = THREE.LinearSRGBColorSpace; rd.toneMapping = THREE.NoToneMapping; rd.autoClear = false; rd.info.autoReset = false;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .12, 2600), mcam = new THREE.PerspectiveCamera(); cam.layers.enable(1);
-const PICS = [['Sharp', 1080, 4], ['Console', 480, 0], ['Interlaced', 448, 0]]; let pic = clamp(store.get('pic', 0), 0, 2), scale = 1, rt, b1, b2;
+const PICS = [
+  { name: 'Balanced', height: 1080, ratio: 1.5, samples: 2, reflection: 768 },
+  { name: 'High', height: 1440, ratio: 2, samples: 4, reflection: 1280 },
+  { name: 'Ultra', height: 2160, ratio: 2, samples: 2, reflection: 1920 },
+  { name: 'Retro', height: 480, ratio: 1, samples: 0, reflection: 480, mode: 1 },
+  { name: 'Interlaced', height: 448, ratio: 1, samples: 0, reflection: 448, mode: 2 }
+];
+const legacyPic = [0, 3, 4][store.get('pic', -1)];
+let pic = store.get('quality', legacyPic ?? (touch ? 0 : 1)), scale = 1, rt, b1, b2;
+if (!PICS[pic]) pic = 0;
+const hdr = rd.extensions.has('EXT_color_buffer_float') && rd.extensions.has('EXT_float_blend');
 const refl = new THREE.WebGLRenderTarget(512, 288); G.uRefl.value = refl.texture;
 const fsq = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), fsc = new THREE.Scene(), ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); fsq.frustumCulled = false; fsc.add(fsq);
 const pass = (u, fs) => new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 vUv;' + fs });
-const uBright = { t: { value: null } }, uBlur = { t: { value: null }, d: { value: new THREE.Vector2() } }, uFin = { t: { value: null }, b: { value: null }, res: { value: new THREE.Vector2() }, mode: { value: 0 }, uTime: G.uTime, fade: { value: 0 } };
+const uBright = { t: { value: null } }, uBlur = { t: { value: null }, d: { value: new THREE.Vector2() } }, uFin = { t: { value: null }, b: { value: null }, res: { value: new THREE.Vector2() }, detail: G.uDetail, mode: { value: 0 }, uTime: G.uTime, fade: { value: 0 } };
 const mBright = pass(uBright, 'uniform sampler2D t;void main(){vec3 c=texture2D(t,vUv).rgb;float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.62,1.,l),1.);}');
 const mBlur = pass(uBlur, 'uniform sampler2D t;uniform vec2 d;void main(){vec3 c=texture2D(t,vUv).rgb*.227;c+=(texture2D(t,vUv+d*1.38).rgb+texture2D(t,vUv-d*1.38).rgb)*.316;c+=(texture2D(t,vUv+d*3.23).rgb+texture2D(t,vUv-d*3.23).rgb)*.0703;gl_FragColor=vec4(c,1.);}');
-const mFin = pass(uFin, `uniform sampler2D t,b;uniform vec2 res;uniform float mode,uTime,fade;
+const mFin = pass(uFin, `uniform sampler2D t,b;uniform vec2 res;uniform float mode,uTime,fade,detail;
  float bay(vec2 p){p=mod(floor(p),4.);float x=p.x,y=p.y;return (mod(x*2.+y*3.,4.)*4.+mod(x*3.+y,4.))/16.-.47;}
- void main(){vec2 u=vUv;if(mode>1.5){float ln=floor(u.y*res.y);u.x+=(mod(ln+floor(uTime*30.),2.)-.5)*.0009;}vec3 c=texture2D(t,u).rgb;vec3 g=texture2D(b,u).rgb;c=c+g*.62;c=1.-(1.-min(c,1.4)/1.4)*(1.-min(c,1.4)/1.4);c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.08);
+ void main(){vec2 u=vUv;if(mode>1.5){float ln=floor(u.y*res.y);u.x+=(mod(ln+floor(uTime*30.),2.)-.5)*.0009;}vec3 c=texture2D(t,u).rgb;vec3 g=texture2D(b,u).rgb;if(detail>0.){
+   vec2 px=1./res;
+   vec3 avg=(texture2D(t,u+vec2(px.x,0.)).rgb+texture2D(t,u-vec2(px.x,0.)).rgb+
+             texture2D(t,u+vec2(0.,px.y)).rgb+texture2D(t,u-vec2(0.,px.y)).rgb)*.25;
+   c=max(vec3(0.),c+clamp((c-avg)*.28,-.035,.045));
+   c+=g*.36;
+   c=c*(1.+c*.18)/(1.+c*.72);
+ }else c+=g*.62;c=1.-(1.-min(c,1.4)/1.4)*(1.-min(c,1.4)/1.4);c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.08);
  if(mode>.5){c+=bay(u*res)/26.;c=floor(c*31.+.5)/31.;}if(mode>1.5)c*=.9+.1*step(.5,fract(u.y*res.y*.5));gl_FragColor=vec4(c*fade,1.);}`);
 function size() {
-  const w = innerWidth, h = innerHeight; rd.setPixelRatio(Math.min(devicePixelRatio, pic ? 1 : 1.5)); rd.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
-  const p = PICS[pic], H = Math.round(Math.min(p[1], h * Math.min(devicePixelRatio, 1.5)) * (pic ? 1 : scale)), W = Math.round(H * w / h); [rt, b1, b2].forEach(r => r?.dispose());
-  rt = new THREE.WebGLRenderTarget(W, H, { samples: touch && !pic ? 2 : p[2] }); rt.texture.magFilter = pic ? THREE.NearestFilter : THREE.LinearFilter; if (pic) rt.texture.minFilter = THREE.NearestFilter; b1 = new THREE.WebGLRenderTarget(W >> 2, H >> 2); b2 = b1.clone(); uFin.res.value.set(W, H); uFin.mode.value = pic; glows.h.value = H * .95; refl.setSize(Math.min(768, W >> 1), Math.min(768, W >> 1) * h / w | 0);
+  const p = PICS[pic], w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+  const ratio = Math.min(devicePixelRatio, p.ratio, p.height / h, p.height * 16 / (9 * w));
+  const H = Math.max(4, Math.round(h * ratio * scale)), W = Math.max(4, Math.round(w * ratio * scale));
+  rd.setPixelRatio(p.mode ? 1 : ratio);
+  rd.setSize(w, h, false);
+  cam.aspect = w / h;
+  cam.updateProjectionMatrix();
+  [rt, b1, b2].forEach(r => r?.dispose());
+  G.uDetail.value = pic === 1 || pic === 2 ? pic : 0;
+  const type = hdr && G.uDetail.value ? THREE.HalfFloatType : THREE.UnsignedByteType;
+  rt = new THREE.WebGLRenderTarget(W, H, { type, samples: Math.min(p.samples, rd.capabilities.maxSamples) });
+  if (p.mode) rt.texture.magFilter = rt.texture.minFilter = THREE.NearestFilter;
+  b1 = new THREE.WebGLRenderTarget(W >> 2, H >> 2, { type, depthBuffer: false });
+  b2 = b1.clone();
+  uFin.res.value.set(W, H);
+  uFin.mode.value = p.mode || 0;
+  glows.h.value = H * .95;
+  const factor = Math.min(.75, p.reflection / Math.max(W, H));
+  refl.setSize(Math.max(1, Math.round(W * factor)), Math.max(1, Math.round(H * factor)));
+  $('b-pic').title = 'Picture quality: ' + p.name;
 }
 addEventListener('resize', size);
 const blit = (m, to) => { fsq.material = m; rd.setRenderTarget(to); rd.render(fsc, ocam); };
@@ -65,22 +100,32 @@ const turn = (dx, dy) => { pl.yaw -= dx * .0023 * sens; pl.pitch = clamp(pl.pitc
 canvas.addEventListener('pointerdown', e => { if (mode === 'drift') return setMode('play'); if (mode !== 'play') return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.focus(); if (e.pointerType === 'mouse' && !locked()) { try { canvas.requestPointerLock()?.catch?.(() => { }); } catch { } } try { canvas.setPointerCapture(e.pointerId); } catch { } });
 canvas.addEventListener('pointermove', e => { if (mode !== 'play') return; if (locked()) turn(clamp(e.movementX, -160, 160), clamp(e.movementY, -160, 160)); else if (drag?.id === e.pointerId) { const k = e.pointerType === 'mouse' ? 1.6 : 2.6; turn((e.clientX - drag.x) * k, (e.clientY - drag.y) * k); drag.x = e.clientX; drag.y = e.clientY; } });
 for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => drag = null); canvas.addEventListener('wheel', e => { cd = clamp(cd + e.deltaY * .004, 2.4, 14); }, { passive: true });
-const act = { Space() { if (pl.fly) return; if (pl.ground) { pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else setFly(true); }, KeyF() { setFly(!pl.fly); }, KeyV() { first = !first; }, KeyE() { use(); }, KeyR() { tune(1); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { nextSky(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyP() { setMode(mode === 'drift' ? 'play' : 'drift'); } };
+const act = { KeyJ: toggleRace, Space() { if (pl.fly) return; if (pl.ground) { pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else setFly(true); }, KeyF() { setFly(!pl.fly); }, KeyV() { first = !first; }, KeyE() { use(); }, KeyR() { tune(1); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { nextSky(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyP() { setMode(mode === 'drift' ? 'play' : 'drift'); } };
 addEventListener('keydown', e => { if (mode === 'title' || e.ctrlKey || e.metaKey || e.altKey) return; const open = document.querySelector('.sheet:not([hidden])'); if (open) { if (e.code === 'Escape' || (e.code === 'KeyM' && open.id === 'mapS') || (e.code === 'KeyH' && open.id === 'menuS')) { closeSheets(); } return; } if (mode === 'drift' && e.code !== 'KeyP' && e.code !== 'KeyT' && e.code !== 'KeyR' && e.code !== 'KeyN' && e.code !== 'KeyG') { setMode('play'); return; } if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; if (/^(Space|Arrow)/.test(e.code)) e.preventDefault(); if (!e.repeat) act[e.code]?.(); keys[e.code] = true; });
 addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-function setFly(f) { pl.fly = f; danceOn = false; if (f) { pl.v.y = Math.max(pl.v.y, 3.5); pl.ground = false; tip('fly', touch ? 'Flying. Look where you want to go and push the stick.' : 'Flying. W goes where you look, Space rises, C sinks, Shift boosts.'); } $('t-fly').classList.toggle('on', f); }
-function use() { const c = CLUBS.find(c => c.lift); for (const i of [0, 1]) if (pl.p.distanceTo(c.lift[i]) < 3.2) { const to = c.lift[1 - i]; flash(() => { pl.p.copy(to); if (i) pl.p.z += 2.5; else pl.p.z -= 6; pl.v.set(0, 0, 0); pl.fly = false; pl.yaw = i ? Math.PI : 0; snapCam(); }); return; } danceOn = !danceOn; }
+function setFly(f) { if (!f && race.active) race.stop(); pl.fly = f; danceOn = false; if (f) { pl.v.y = Math.max(pl.v.y, 3.5); pl.ground = false; tip('fly', touch ? 'Flying. Look where you want to go and push the stick.' : 'Flying. W goes where you look, Space rises, C sinks, Shift boosts.'); } $('t-fly').classList.toggle('on', f); }
+function use() { if (race.active) return; const c = CLUBS.find(c => c.lift); for (const i of [0, 1]) if (pl.p.distanceTo(c.lift[i]) < 3.2) { const to = c.lift[1 - i]; flash(() => { pl.p.copy(to); if (i) pl.p.z += 2.5; else pl.p.z -= 6; pl.v.set(0, 0, 0); pl.fly = false; pl.yaw = i ? Math.PI : 0; snapCam(); }); return; } danceOn = !danceOn; }
 let fadeT = 1, fadeFn = null; const flash = f => { fadeT = 0; fadeFn = f; };
-function go(p, yaw, name) { closeSheets(); flash(() => { pl.p.set(...p); pl.v.set(0, 0, 0); pl.fly = false; danceOn = false; pl.yaw = yaw; pl.pitch = -.02; pl.face = yaw + Math.PI; snapCam(); }); }
+function go(p, yaw, name) { race.stop(); closeSheets(); flash(() => { pl.p.set(...p); pl.v.set(0, 0, 0); pl.fly = false; danceOn = false; pl.yaw = yaw; pl.pitch = -.02; pl.face = yaw + Math.PI; snapCam(); }); }
 const snapCam = () => { trail.pts[0].length = trail.pts[1].length = 0; camP.copy(pl.p); camSnap = true; }; let camSnap = true;
 
 /* ---------- interface ---------- */
 let hintT = 0; const seen = new Set(), hint = (s, d = 4) => { $('hint').textContent = s; $('hint').classList.remove('off'); hintT = d; }, tip = (k, s, d = 6) => { if (!seen.has(k)) { seen.add(k); hint(s, d); } };
+const race = createRace(scene, pl, store, hint);
+function toggleRace() {
+  closeSheets();
+  if (race.active) { race.stop(); hint('Race ended', 2); return; }
+  if (fadeFn || mode !== 'play') return;
+  setFly(true);
+  race.launch();
+  snapCam();
+}
+$('raceStart').onclick = toggleRace;
 const ST = () => ['auto', 'city', ...CLUBS.map(c => c.id), ...(TRACKS.disc ? ['disc'] : [])];
 function tune(d) { const a = ST(); station = a[(a.indexOf(station) + d + a.length) % a.length]; hint(station === 'auto' ? 'Station: whatever is playing nearby' : `Station: ${TRACKS[station].title}, ${TRACKS[station].genre}`, 2.4); }
 function selectSky(i, announce=true) { skyI=i; store.set('mergedSky', i); document.body.dataset.sky=i===1?'night':i===0?'blue':'day'; document.querySelectorAll('[data-sky-choice]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.skyChoice===i))); $('b-sky').title=SKY[i].n+' · T to cycle skies'; if(announce && mode!=='title') hint(SKY[i].n,2); }
 function nextSky() { selectSky((skyI+1)%4); }
-document.querySelectorAll('[data-sky-choice]').forEach(b=>b.onclick=()=>{selectSky(+b.dataset.skyChoice); if(mode==='play') canvas.focus();}); selectSky(skyI,false); function nextPic() { pic = (pic + 1) % 3; store.set('pic', pic); size(); hint('Picture: ' + PICS[pic][0], 2); }
+document.querySelectorAll('[data-sky-choice]').forEach(b=>b.onclick=()=>{selectSky(+b.dataset.skyChoice); if(mode==='play') canvas.focus();}); selectSky(skyI,false); function nextPic() { pic = (pic + 1) % PICS.length; scale = 1; frames = slow = fast = 0; store.set('quality', pic); size(); hint('Picture: ' + PICS[pic].name, 2); }
 function sheet(id) { closeSheets(); document.exitPointerLock?.(); $(id).hidden = false; $(id).querySelector('[data-close]').focus(); if (id === 'mapS') drawMap(); } function closeSheets() { document.querySelectorAll('.sheet').forEach(s => s.hidden = true); canvas.focus(); }
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheets); document.querySelectorAll('.sheet').forEach(s => s.addEventListener('pointerdown', e => e.target === s && closeSheets()));
 $('b-map').onclick = $('mini').onclick = () => sheet('mapS'); $('b-menu').onclick = () => sheet('menuS'); $('b-sky').onclick = nextSky; $('b-pic').onclick = nextPic; $('prev').onclick = () => tune(-1); $('next').onclick = () => tune(1); $('b-drift').onclick = () => { closeSheets(); setMode('drift'); };
@@ -96,7 +141,7 @@ function drawMap() { const c = $('big'), x = c.getContext('2d'), k = 900 / 820, 
 const arrow = (x, a, b, s) => { x.save(); x.translate(a, b); x.rotate(-pl.yaw); x.fillStyle = '#ff6410'; x.strokeStyle = '#fff'; x.lineWidth = s * .2; x.beginPath(); x.moveTo(0, -s); x.lineTo(s * .7, s * .8); x.lineTo(0, s * .4); x.lineTo(-s * .7, s * .8); x.closePath(); x.fill(); x.stroke(); x.restore(); };
 $('big').onclick = e => { const r = $('big').getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 820 - 410, z = (e.clientY - r.top) / r.height * 820 - 410, c = CLUBS.find(c => Math.hypot(c.x - x, c.z - z) < 30); if (c) return go([c.spawn.x, c.spawn.y, c.spawn.z], c.rot * Math.PI / 2); let y = W.floor(x, z, 900) + .05; go([x, y, z], pl.yaw); };
 let uiT = 0; const eqx = $('eq').getContext('2d'), mx = $('mini').querySelector('canvas').getContext('2d'); let npLast = '';
-function ui(dt) { if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.add('off'); if ((uiT += dt) < .05) return; uiT = 0; const now = activeTrack(station === 'auto' ? (loud || 'city') : station), T = TRACKS[now], s = T.title + now + station + !!snd.live[now]; if (s !== npLast) { npLast = s; $('np').textContent = T.title; $('ng').textContent = !soundOK ? 'Sound is off' : !snd.live[now] ? 'Pressing the record' : now === 'disc' ? T.genre : `${T.genre}, ${T.bpm} BPM${station === 'auto' ? '' : ', on headphones'}`; }
+function ui(dt) { if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.add('off'); if ((uiT += dt) < .05) return; uiT = 0; const now = race.active ? "race" : activeTrack(station === 'auto' ? (loud || 'city') : station), T = TRACKS[now], s = T.title + now + station + !!snd.live[now]; if (s !== npLast) { npLast = s; $('np').textContent = T.title; $('ng').textContent = !soundOK ? 'Sound is off' : !snd.live[now] ? 'Pressing the record' : now === 'disc' ? T.genre : `${T.genre}, ${T.bpm} BPM${station === 'auto' ? '' : ', on headphones'}`; }
   eqx.clearRect(0, 0, 360, 20); for (let i = 0; i < 40; i++) { const v = snd.bins[1 + (i ** 1.32 / 2.6 | 0)] / 255, h = Math.round(v * 6) * 3; eqx.fillStyle = i < 30 ? '#6fe4ff' : '#ff8a3a'; for (let y = 0; y < h; y += 3) eqx.fillRect(4 + i * 8.9, 18 - y - 2, 7, 2); }
   const k = 900 / 820; if (!mapImg) baseMap(); mx.fillStyle = '#0a6f9c'; mx.fillRect(0, 0, 272, 272); mx.save(); mx.translate(136, 136); mx.rotate(pl.yaw); mx.scale(1.15, 1.15); mx.translate(-(pl.p.x + 410) * k, -(pl.p.z + 410) * k); mx.drawImage(mapImg, 0, 0); for (const c of CLUBS) { mx.fillStyle = c.trim; mx.strokeStyle = '#0b2230'; mx.lineWidth = 3; mx.beginPath(); mx.arc((c.x + 410) * k, (c.z + 410) * k, 13, 0, 7); mx.fill(); mx.stroke(); } mx.restore(); mx.save(); mx.translate(136, 136); mx.fillStyle = '#ff6410'; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.moveTo(0, -16); mx.lineTo(11, 12); mx.lineTo(0, 6); mx.lineTo(-11, 12); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
   const x = pl.p.x, z = pl.p.z, ax = Math.round(x / P), az = Math.round(z / P); let nm = club ? club.name : Math.abs(x) > EDGE_X || Math.abs(z) > 304 ? (z > 290 && x > PIER.x0 && x < PIER.x1 ? 'The pier' : 'Open water') : ax === 0 && az === 0 ? 'Halo Plaza' : ax === -1 && az === -1 ? 'Glass Garden' : ax === 2 && az === 2 ? 'Mirrorball Park' : ax === -3 && az === -3 ? 'Blue Hour Park' : z > 180 ? 'Southbank' : z < -180 ? 'North Quay' : x > 180 ? 'East Dock' : x < -180 ? 'West Yards' : 'Midtown'; const sub = club ? TRACKS[club.id].genre : pl.p.y > 6 ? `${Math.round(pl.p.y)} m up` : SKY[skyI].n; $('place').firstChild.textContent = nm; $('place').lastChild.textContent = sub; }
@@ -108,6 +153,10 @@ function activeTrack(id){return skyI===1 && nightTracks[id] && snd.live[nightTra
 function hear() { if (!snd.c) return; let best = 0, near = 0; loud = null; for (const k in mix) delete mix[k]; const cp = mode === 'play' ? pl.p : cam.position; for (const c of CLUBS) { rel.copy(c.door).sub(cp); const d = rel.length(), ins = c === club; let g, lp, pn = 0; if (ins) { g = 1; lp = 16000; } else { g = Math.pow(clamp(1 - d / (c.roof ? 70 : 85), 0, 1), 1.7) * .9; const nd = c.inv ? rel.copy(cp).applyMatrix4(c.inv) : rel, front = c.roof ? .4 : clamp((nd.z - 18) / 14, 0, 1) * clamp(1 - Math.abs(nd.x) / 26, 0, 1); lp = 150 + 2600 * front * Math.pow(clamp(1 - d / 38, 0, 1), 1.5); rel.copy(c.door).sub(cam.position).normalize(); pn = clamp(rel.x * Math.cos(pl.yaw) - rel.z * Math.sin(pl.yaw), -.7, .7); } mix[c.id] = [g, lp, pn]; if (ins || g > best) { best = ins ? 2 : g; if (g > .32) loud = c.id; } if (!ins) near = Math.max(near, g); }
   mix.city = club ? [0, 400, 0] : [.62 * (1 - clamp(near * 1.25, 0, .92)), 16000, 0]; if (station !== 'auto') { for (const k in snd.live) mix[k] = [0, 200, 0]; mix[station] = [.9, 16000, 0]; }
   for(const id of Object.keys(mix)){const v=activeTrack(id); if(v!==id && mix[id][0]>0){mix[v]=mix[id]; mix[id]=[0,200,0];}}
+  if (race.active && snd.live.race) {
+    for (const id in mix) delete mix[id];
+    mix.race = [.84, 19000, 0];
+  }
   snd.update(mix); const sp = pl.v.length(); snd.windG.gain.setTargetAtTime(club ? 0 : .02 + Math.min(.2, (pl.fly ? sp / 60 : 0) * .22 + pl.p.y * .0002), snd.c.currentTime, .3); snd.windF.frequency.setTargetAtTime(300 + sp * 22, snd.c.currentTime, .3); }
 function startSound() { soundOK = true; npLast = ''; snd.start(() => { npLast = ''; }); }
 document.addEventListener('visibilitychange', () => { if (snd.c) document.hidden ? snd.c.suspend() : snd.c.resume(); });
@@ -122,7 +171,7 @@ function move(dt) {
   if (pl.fly) { const cp = Math.cos(pl.pitch); fwd.set(-sy * cp, Math.sin(pl.pitch), -cy * cp); const s = run ? 62 : club ? 7 : 21; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s * .7); if (K('Space') || g?.up) want.y += s * .55; if (K('KeyC') || K('ControlLeft') || g?.dn) want.y -= s * .55; v.lerp(want, 1 - Math.exp(-dt * (moving ? 2.3 : 1.5))); }
   else { fwd.set(-sy, 0, -cy); const s = run ? 11 : 4.6, vy = v.y; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s); v.lerp(want, 1 - Math.exp(-dt * (pl.ground ? 12 : 3))); v.y = vy - 15 * dt; if (v.y < -34) v.y = -34; }
   const n = Math.ceil(v.length() * dt / .3) || 1, h = dt / n; const w0 = W.base(p.x, p.z);
-  for (let i = 0; i < n; i++) { const fl0 = W.floor(p.x, p.z, p.y); p.addScaledVector(v, h); W.push(p, .36, 1.75); const fl = W.floor(p.x, p.z, p.y + .05), ce = W.ceil(p.x, p.z, p.y + .9); if (p.y + 1.85 > ce) { p.y = Math.min(p.y, Math.max(fl, ce - 1.85)); if (v.y > 0) v.y = 0; } if (p.y <= fl) { p.y = fl; if (v.y < -9) bump = Math.min(.5, -v.y * .02); v.y = Math.max(0, v.y); if (!pl.fly) pl.ground = true; else if (K('KeyC') && fl > -1) { setFly(false); pl.ground = true; } } else if (!pl.fly) { if (pl.ground && v.y <= 0 && p.y - fl < .5) p.y = Math.max(fl, p.y - 5 * h); else pl.ground = p.y - fl < .02; } }
+  for (let i = 0; i < n; i++) { const fl0 = W.floor(p.x, p.z, p.y); p.addScaledVector(v, h); W.push(p, .36, 1.75); const fl = W.floor(p.x, p.z, p.y + .05), ce = W.ceil(p.x, p.z, p.y + .9); if (p.y + 1.85 > ce) { p.y = Math.min(p.y, Math.max(fl, ce - 1.85)); if (v.y > 0) v.y = 0; } if (p.y <= fl) { p.y = fl; if (v.y < -9) bump = Math.min(.5, -v.y * .02); v.y = Math.max(0, v.y); if (!pl.fly) pl.ground = true; else if (K('KeyC') && !race.active && fl > -1) { setFly(false); pl.ground = true; } } else if (!pl.fly) { if (pl.ground && v.y <= 0 && p.y - fl < .5) p.y = Math.max(fl, p.y - 5 * h); else pl.ground = p.y - fl < .02; } }
   if (!pl.fly && p.y < -.6) { setFly(true); p.y = -1.1; } const r = Math.hypot(p.x, p.z); if (r > 760) { p.x *= 760 / r; p.z *= 760 / r; } if (p.y > 330) { p.y = 330; v.y = Math.min(0, v.y); }
   // pose
   const hs = Math.hypot(v.x, v.z), sp = v.length(); let dF = pl.face; if (hs > .6) dF = Math.atan2(v.x, v.z); else if (danceOn && club?.djSpot) dF = Math.atan2(club.djSpot.x - p.x, club.djSpot.z - p.z); let da = ((dF - pl.face + Math.PI) % 6.28318 + 6.28318) % 6.28318 - Math.PI; pl.face += da * Math.min(1, dt * 9); pl.walk += hs * dt * (hs > 7 ? 1.75 : 2.9); const q = poseT; q.fill(0); q[1] = .12; q[4] = -.12; const wv = pl.walk;
@@ -145,17 +194,25 @@ function camera(dt) {
 camera.d = 4; let driftT = .055; const path = [[-42, 34, 140, 0, 60, 0], [-42, 10, 62, -4, 20, -10], [-14, 7, 42, 4, 24, -10], [38, 8, 34, 10, 30, -60], [42, 9, -30, 0, 20, -150], [38, 24, -108, 0, 16, -168], [-20, 27, -126, -10, 16, -168], [-42, 22, -112, -70, 10, -84], [-42, 9, -50, -84, 12, -84], [-42, 8, 26, -66, 8, 84], [-42, 30, 100, -90, 40, 84], [-42, 112, 190, -168, 60, 344], [-110, 130, 262, -100, 50, 200], [0, 150, 275, 0, 70, 0], [-30, 100, 210, 0, 70, 0]];
 const cPos = new THREE.CatmullRomCurve3(path.map(a => v3(a[0], a[1], a[2])), true, 'centripetal'), cLook = new THREE.CatmullRomCurve3(path.map(a => v3(a[3], a[4], a[5])), true, 'centripetal');
 function drift(dt) { driftT = (driftT + dt / 150) % 1; cPos.getPoint(driftT, cam.position); cLook.getPoint(driftT, tmp); if (Math.abs(cam.fov - 58) > .01) { cam.fov = 58; cam.updateProjectionMatrix(); } cam.up.set(0, 1, 0); cam.lookAt(tmp); heroVis = false; for (let i = 0; i < 20 && W.solid(cam.position.x, cam.position.y, cam.position.z); i++) cam.position.y += 2; pl.yaw = Math.atan2(cam.position.x - tmp.x, cam.position.z - tmp.z); }
-function setMode(m) { const was = mode; mode = m; $('hud').classList.toggle('on', m === 'play'); $('hud').setAttribute('aria-hidden', m !== 'play'); if (m === 'drift') { document.exitPointerLock?.(); pl.keep = pl.yaw; pl.v.set(0, 0, 0); } if (m === 'play') { if (was === 'drift') pl.yaw = pl.keep; camSnap = true; } }
+function setMode(m) { if (m !== "play") race.stop(); const was = mode; mode = m; $('hud').classList.toggle('on', m === 'play'); $('hud').setAttribute('aria-hidden', m !== 'play'); if (m === 'drift') { document.exitPointerLock?.(); pl.keep = pl.yaw; pl.v.set(0, 0, 0); } if (m === 'play') { if (was === 'drift') pl.yaw = pl.keep; camSnap = true; } }
 
 /* ---------- loop ---------- */
-let last = 0, slow = 0, frames = 0, stop = false;
+let last = 0, slow = 0, frames = 0, fast = 0, stop = false;
 function step(dt) {
-  t += dt; G.uTime.value = t; applySky(Math.min(1, dt * 1.4)); rain.material.uniforms.a.value = rainV; if (mode === 'play') { move(dt); camera(dt); club = CLUBS.find(c => c.inside(pl.p)) || null; const l = CLUBS.find(c => c.lift).lift; if (l.some(q => pl.p.distanceTo(q) < 3.2)) tip('lift' + (t / 12 | 0), touch ? 'Tap Dance to ride the lift' : 'Press E to ride the lift', 2.5); if (club) tip('in' + club.id, `${club.name}. ${touch ? 'Tap Dance' : 'Press E'} to dance.`, 4); } else { drift(dt); club = null; }
+  t += dt; G.uTime.value = t; applySky(Math.min(1, dt * 1.4)); rain.material.uniforms.a.value = rainV; if (mode === 'play') { if (!race.waiting) move(dt); if (race.active) race.update(); camera(dt); club = CLUBS.find(c => c.inside(pl.p)) || null; const l = CLUBS.find(c => c.lift).lift; if (l.some(q => pl.p.distanceTo(q) < 3.2)) tip('lift' + (t / 12 | 0), touch ? 'Tap Dance to ride the lift' : 'Press E to ride the lift', 2.5); if (club) tip('in' + club.id, `${club.name}. ${touch ? 'Tap Dance' : 'Press E'} to dance.`, 4); } else { drift(dt); club = null; }
   rain.visible = rainV > .02 && !(club && !club.roof); heroMesh.material = club ? (club.heroM ||= heroMat(club.env, pose)) : matOut;
   if (fadeFn) { fadeT -= 0; uFin.fade.value = Math.max(0, uFin.fade.value - dt * 6); if (uFin.fade.value <= 0) { fadeFn(); fadeFn = null; } } else uFin.fade.value = Math.min(1, uFin.fade.value + dt * 1.8);
   const bt = snd.beat(activeTrack('city')); G.uBeat.value = bt % 4096; city.update(t, dt, mode === 'play' ? pl.p : cam.position, cam.position); clubs.update(t, cam.position, {beat:id=>snd.beat(activeTrack(id)),section:id=>snd.section(activeTrack(id))}, calm); hear(); if (mode === 'play') ui(dt);
 }
-function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) { last = now; return; } const dt = Math.min(.05, (now - last) / 1000 || .016), raw = now - last; last = now; step(dt); render(); if (raw < 400) { slow += raw; if (++frames === 70) { const ms = slow / 70; if (!pic && ms > 27 && scale > .5) { scale = Math.max(.5, scale * .8); size(); } frames = slow = 0; } } }
+function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) { last = now; return; } const dt = Math.min(.05, (now - last) / 1000 || .016), raw = now - last; last = now; step(dt); render(); if (raw >= 400 || PICS[pic].mode) return;
+  slow += raw;
+  if (++frames < 90) return;
+  const ms = slow / frames;
+  frames = slow = 0;
+  fast = ms < 19 ? fast + 1 : 0;
+  const next = ms > 29 ? Math.max(.55, scale * .85) : fast >= 3 ? Math.min(1, scale + .1) : scale;
+  if (next !== scale) { scale = next; fast = 0; size(); }
+}
 
 /* ---------- boot ---------- */
 (async () => {
@@ -163,6 +220,6 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
   say('Raising towers'); await wait(); await wait(); applySky(1); city = buildCity(scene); W = city.world; say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose); heroMesh = new THREE.Mesh(bodyGeo(true), matOut); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
   baseMap(); const enter = snds => { if (snds) startSound(); $('title').classList.add('gone'); setTimeout(() => $('title').hidden = true, 800); uFin.fade.value = 0; setMode('play'); canvas.focus(); hint(touch ? 'Stick to move, drag to look, Fly to take off.' : 'W A S D to move, mouse to look, F to fly. Switch Day / Night any time. Follow the music to MOTION.', 8); };
   step(.016); say('Switching on the lights'); await wait(); render(); say(''); $('enter').textContent = 'Enter the city'; $('enter').disabled = false; $('silent').hidden = false; $('enter').onclick = () => enter(true); $('silent').onclick = () => enter(false);
-  window.__city = { pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; size(); }, set first(v) { first = v; }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
+  window.__city = { pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, set first(v) { first = v; }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
   requestAnimationFrame(loop);
 })().catch(e => { console.error(e); $('load').textContent = 'Something failed while building the city: ' + e.message; });

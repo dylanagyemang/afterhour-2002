@@ -79,7 +79,8 @@ export function buildCity(scene) {
       const mx = x + dx * (a + b) / 2, mz = z + dz * (a + b) / 2; L(mx + nx * 3, mz + nz * 3, 8, k % 3 === 1 ? '#ffc98a' : '#a8e4f2', .55); L(mx + nx * 1.5, mz + nz * 1.5, 5, SHOPS[k][1], .4);
       if (R() < .4) { A.at(mx + nx * .9, 0, mz + nz * .9, dir); const c = rgb(SHOPS[k][1]); M.at(mx, 0, mz, dir).walls(rectPts(0, .75, len / n * .9, 1.5), y1 - 1.45, y1 - 1.35, { co: c, cap: c }); M.home(); A.home(); }
       if (R() < .33) { const v = R() * 16 | 0, h = 3 + R() * 5, ax = x + dx * a, az = z + dz * a; A.at(ax, 0, az, dir); for (const s of [1, -1]) A.quad(v3(s * .12, y1 + .4, s > 0 ? 1.9 : .3), v3(s * .12, y1 + .4, s > 0 ? .3 : 1.9), v3(s * .12, y1 + .4 + h, s > 0 ? .3 : 1.9), v3(s * .12, y1 + .4 + h, s > 0 ? 1.9 : .3), v3(s, 0, 0), adUV(v, 'v'), [1, 1, 1], .95); A.home(); M.at(ax, 0, az, dir).box(0, y1 + .35, 1.1, .2, h + .1, 1.66, dark).home(); L(ax + nx * 2, az + nz * 2, 7, ['#ff5a4a', '#8fc8ff', '#d8ff6a', '#5aa0ff', '#ff9a4a', '#5fe4ff', '#ffdc5a', '#5fe0ee'][v % 8], .4); } } };
-  const billboard = (x, y, z, a, wd, i, sq) => { const h = sq ? wd : wd / 2; A.at(x, y, z, a).quad(v3(-wd / 2, 0, .2), v3(wd / 2, 0, .2), v3(wd / 2, h, .2), v3(-wd / 2, h, .2), v3(0, 0, 1), adUV(i, sq ? 's' : 'h'), [1, 1, 1], .95).home(); M.at(x, y, z, a).box(0, -.25, 0, wd + .5, h + .5, .3, dark, 0, { skip: 'B' }).home(); };
+  const billboard = (x, y, z, a, wd, i, sq) => { const h = sq ? wd : wd / 2;
+    L(x + Math.sin(a)*3, z + Math.cos(a)*3, wd*1.2, i%3 ? '#36bcff' : '#ee559a', .65/(1+y*.045)); A.at(x, y, z, a).quad(v3(-wd / 2, 0, .2), v3(wd / 2, 0, .2), v3(wd / 2, h, .2), v3(-wd / 2, h, .2), v3(0, 0, 1), adUV(i, sq ? 's' : 'h'), [1, 1, 1], .95).home(); M.at(x, y, z, a).box(0, -.25, 0, wd + .5, h + .5, .3, dark, 0, { skip: 'B' }).home(); };
   const roof = (x, z, wd, d, y) => { M.walls(rectPts(x, z, wd, d), y, y + .9, { co: conc }); M.walls(rectPts(x, z, wd - .6, d - .6), y, y + .9, { co: conc }); for (let i = 0; i < 2 + R() * 4; i++) { const a = x + (R() - .5) * (wd - 5), b = z + (R() - .5) * (d - 5), t = R(); if (t < .5) { M.box(a, y, b, 1.6 + R() * 2, 1.2 + R(), 1.6 + R(), steel); } else if (t < .7) { M.cyl(a, y + 1, y + 3.4, b, 1.2, 1.2, 10, conc); for (const s of [1, -1]) M.box(a + s * .8, y, b, .15, 1, .15, dark); } else if (t < .88) { M.cyl(a, y, y + 1.4, b, .07, .07, 5, steel); M.mtx(new THREE.Matrix4().makeRotationX(-.9).setPosition(a, y + 1.7, b)).lathe([[0, 0], [.6, .1], [1.05, .4]], 10, white).lathe([[1.05, .4], [.6, .08], [0, -.02]], 10, steel).home(); } else { const h = 5 + R() * 9; M.cyl(a, y, y + h, b, .12, .03, 5, steel); glow.push([a, y + h, b, '#ff3020', 3, 1 + R()]); } } };
 
   /* ---- one building ---- */
@@ -185,7 +186,9 @@ export function buildCity(scene) {
 
   /* ---- meshes ---- */
   gF.forEach((g, i) => scene.add(...chunked(g.geo(), mat({ defs: ['FACADE'], map: facade(i) })))); const ms = [[M, { side: THREE.DoubleSide }], [GP, { defs: ['GLOSS'], side: THREE.DoubleSide }], [C, { defs: ['CHROME'] }], [S, { defs: ['MAP'], map: shopT }], [A, { defs: ['MAP'], map: adT }]].flatMap(([g, o]) => chunked(g.geo(), mat(o))); scene.add(...ms);
-  const ground = GR.mesh(mat({ defs: ['GROUND'] })), marks = MK.mesh(mat({ defs: ['GROUND'] })); marks.material.polygonOffset = true; marks.material.polygonOffsetFactor = -2; marks.material.polygonOffsetUnits = -4; ground.layers.set(1); marks.layers.set(1);
+  const traffic = Array.from({length: 6}, () => new THREE.Vector4(9999, 9999, 0, 1));
+  const streetMaterial = () => mat({ defs: ['GROUND'], uniforms: { uTraffic: { value: traffic } } });
+  const ground = GR.mesh(streetMaterial()), marks = MK.mesh(streetMaterial()); marks.material.polygonOffset = true; marks.material.polygonOffsetFactor = -2; marks.material.polygonOffsetUnits = -4; ground.layers.set(1); marks.layers.set(1);
   const sg = new THREE.PlaneGeometry(6000, 6000, 1, 1).rotateX(-Math.PI / 2); sg.setAttribute('aCol', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3)); sg.setAttribute('aGlow', new THREE.Float32BufferAttribute(new Float32Array(4), 1)); const sea = new THREE.Mesh(sg, mat({ defs: ['SEA'] })); sea.position.y = -1.3; sea.layers.set(1); scene.add(ground, marks, sea);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: { ...G }, vertexShader: `varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}`,
     fragmentShader: COMMON + `varying vec3 d;void main(){vec3 n=normalize(d);vec3 c=skyCol(n);float a=atan(n.x,n.z)*50.;
@@ -208,6 +211,14 @@ export function buildCity(scene) {
     const ts = t * 17; for (let i = 0; i < 10; i++) { rail.at(ts - (i % 5) * 15 + (i > 4 ? rail.len / 2 : 0), o); d.position.set(o.x, my + 1.4, o.z); d.rotation.set(0, o.a, 0); d.updateMatrix(); train.setMatrixAt(i, d.matrix); } train.instanceMatrix.needsUpdate = true;
     { const a = t * .022; blimp.position.set(Math.sin(a) * 190, 172 + Math.sin(t * .2) * 4, Math.cos(a) * 190); blimp.rotation.y = a + Math.PI / 2; }
     let n = 0; const lit = G.uLamp.value; for (const f of fleets) { f.l.forEach((c, i) => { let v = c.v; if (!c.y && pl.y < 2) { const dx = pl.x - c.x, dz = pl.z - c.z; if (dx * dx + dz * dz < 90) { const f2 = Math.sin(c.a) * dx + Math.cos(c.a) * dz, sd = Math.abs(Math.cos(c.a) * dx - Math.sin(c.a) * dz); if (f2 > 0 && sd < 1.8) v = 0; } } c.cv = lerp(c.cv ?? v, v, Math.min(1, dt * 4)); c.s += c.cv * dt; c.q.at(c.s, o); const ha = c.v < 0 ? o.a + Math.PI : o.a; c.x = o.x; c.z = o.z; c.a = ha; d.position.set(o.x, c.y + (c.y ? Math.sin(t + i) * .8 : 0), o.z); d.rotation.set(0, ha, 0); d.updateMatrix(); f.me.setMatrixAt(i, d.matrix); fv.set(Math.sin(ha), c.y ? 0 : -.05, Math.cos(ha)); if (c.y) { dn.copy(fv).multiplyScalar(-1); heads.set(n++, d.position.clone().addScaledVector(fv, -2.2), dn, 16, .5, .1, col('#ff7a30'), .5); } else heads.set(n++, d.position.clone().addScaledVector(fv, 2.1).setY(.62), fv, 13, .25, 1.7, hc, .16 * lit); }); f.me.instanceMatrix.needsUpdate = true; } heads.done();
+    if (G.uDetail.value) {
+      const distance = c => (c.x-cam.x)**2 + (c.z-cam.z)**2;
+      const nearby = cars.filter(c => !c.y).sort((a,b) => distance(a)-distance(b));
+      traffic.forEach((entry,i) => {
+        const car = nearby[i];
+        entry.set(car.x, car.z, Math.sin(car.a), Math.cos(car.a));
+      });
+    }
     const ia = walk.userData.iA; wk.forEach((p, i) => { p.s += p.v * dt; p.q.at(p.s, o); if ((o.x - cam.x) ** 2 + (o.z - cam.z) ** 2 > 40000) return; d.position.set(o.x, .15, o.z); d.rotation.set(0, p.v < 0 ? o.a + Math.PI : o.a, 0); d.scale.setScalar(.94 + (i % 7) * .02); d.updateMatrix(); walk.setMatrixAt(i, d.matrix); ia.setX(i, p.ph + p.s * Math.sign(p.v) * 4.4); }); d.scale.setScalar(1); walk.instanceMatrix.needsUpdate = true; ia.needsUpdate = true;
   };
   return city;
