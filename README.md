@@ -2,7 +2,7 @@
 
 **[Play AFTERHOUR / 2002](https://dylanagyemang.github.io/afterhour-2002/)**
 
-Explore a 63-block city on foot or fly above the skyline. Visit six clubs, ride the lift to the rooftop, or head to the south pier for a view of the city from the waterfront.
+Explore a 63-block city on foot or fly above the skyline. Visit six surface venues and a basement rave, ride the lift to the rooftop, or head to the south pier for a view of the city from the waterfront.
 
 The city now stretches seven blocks north to south and nine east to west. The 14 new blocks extend the east and west shores. Taller towers, cyan office windows, illuminated billboards, and blue fog give the streets a new look after dark.
 
@@ -10,7 +10,7 @@ New visitors start in **Midnight Rain**. The game remembers your last sky choice
 
 ## Radio and soundtrack
 
-Entering a club automatically switches to its genre. Leaving restores your outdoor station. Inside a club, R selects what plays outside. External playlists keep game music muted. Midnight Rain selects the night lineup. Stations crossfade over the final four seconds of each 96-second slot. Open **Menu → Radio lineups and music credits** to see the schedules.
+Entering a club automatically switches to its genre. Leaving restores your outdoor station. Inside a club, R selects what plays outside. External playlists keep game music muted. Midnight Rain selects the night lineup, opening city radio with *Tides of Existence* by Gwamm Music. Stations crossfade over the final four seconds of each 96-second slot. Open **Menu → Radio lineups and music credits** to see the schedules.
 
 City radio, SUB:LEVEL and Skyline feature five [jungle and drum & bass loops by elevchyt](MUSIC.md) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Browsers without Ogg Vorbis support fall back to the original soundtrack.
 
@@ -20,9 +20,17 @@ Open **Menu (H)**, paste a Spotify, YouTube, or YouTube Music playlist link, and
 
 Control playlist playback and volume in the external tab. To switch back, pause the playlist there and press **R** in the city or select **Restore game music** in the menu. Closing the playlist tab alone leaves game music muted.
 
+## B1 underground and SUMP
+
+Look for cyan hatches around Halo Plaza and at four outer intersections. Press **M** and select a cyan dot to travel to a street hatch. Step inside the ring and press **E** or tap **Underground** to descend. **Menu ? Explore underground** takes you straight to the south entrance.
+
+Walk or fly through the tunnels 24 metres below the streets. The underground map shows eight cyan exits and the pink dance floor beneath Halo Plaza. Follow the pink strips into **SUMP**, where a DJ and crowd dance to a rotation of melodic techno, jungle and drum & bass. Press **E** to dance. The music gets louder and clearer as you approach.
+
+Use **E** at any cyan exit to emerge on the corresponding street. **Menu ? Return to street** brings you back to Halo Plaza. You can also start Channel 02 from below and return to the tunnels after the run.
+
 ## Channel 02 sewer run
 
-Choose **Menu ? Sewer music** to switch between *By Your Side* by Gwamm Music (liquid DnB, cued at 1:02) and *Spillway* (original atmospheric jungle). Retrying keeps the beat going. Leaving restores the city mix.
+Choose **Menu ? Sewer music** to switch between *By Your Side* by Gwamm Music (liquid DnB, cued at 1:02), *Spillway* (original atmospheric jungle), *Tides of Existence*, *Quiet Singularity*, *Fading Orbit* or *Shape of Gravity*. Retrying keeps the beat going. Leaving restores the city mix.
 
 Press **U** or choose **Menu → Sewer run** to fly through a 1.28 km flooded tunnel in first person. Forward movement is automatic. Steer through 20 cyan rings to beat your saved high score. A missed ring costs one point of the possible 20 and the run continues.
 

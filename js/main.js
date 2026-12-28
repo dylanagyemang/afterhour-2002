@@ -1,3 +1,4 @@
+import { B1, shafts, buildBasement, streetHatches, nearbyHatch } from './basement.js';
 import { createChannel } from './underground.js';
 import { sets, rotation, radioMix } from './radio.js';
 import { createRace } from './race.js';
@@ -74,6 +75,14 @@ function render() {
     channel.draw(rd,rt);
     return finishFrame();
   }
+  if (below && mode === 'play') {
+    rd.info.reset();
+    hero.visible = heroVis;
+    rd.setRenderTarget(rt);
+    rd.clear();
+    rd.render(basement.scene,cam);
+    return finishFrame();
+  }
   rd.info.reset(); cam.updateMatrixWorld(); const y = cam.position.y;
   if (y < 170) { cam.getWorldDirection(look); upv.set(0, 1, 0).applyQuaternion(cam.quaternion); mcam.position.set(cam.position.x, 2 * RP - y, cam.position.z); look.y *= -1; mcam.up.set(-upv.x, upv.y, -upv.z).normalize(); mcam.up.set(upv.x, -upv.y, upv.z).negate(); mcam.lookAt(look.add(mcam.position)); mcam.projectionMatrix.copy(cam.projectionMatrix); mcam.projectionMatrixInverse.copy(cam.projectionMatrixInverse); mcam.updateMatrixWorld(); mcam.matrixWorldInverse.copy(mcam.matrixWorld).invert();
     G.uReflMat.value.copy(bias).multiply(mcam.projectionMatrix).multiply(mcam.matrixWorldInverse); G.uRefl.value = null; hero.visible = heroVis; rd.setRenderTarget(refl); rd.clear(); rd.render(scene, mcam); G.uRefl.value = refl.texture; }
@@ -122,9 +131,36 @@ addEventListener('keydown', e => { if (mode === 'title' || e.ctrlKey || e.metaKe
   if (isIdle(mode) && e.code !== 'KeyI' && e.code !== 'KeyP' && e.code !== 'KeyT' && e.code !== 'KeyR' && e.code !== 'KeyN' && e.code !== 'KeyG') { setMode('play'); return; } if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; if (/^(Space|Arrow)/.test(e.code)) e.preventDefault(); if (!e.repeat) act[e.code]?.(); keys[e.code] = true; });
 addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 function setFly(f) { if (!f && race.active) race.stop(); pl.fly = f; danceOn = false; if (f) { pl.v.y = Math.max(pl.v.y, 3.5); pl.ground = false; tip('fly', touch ? 'Flying. Look where you want to go and push the stick.' : 'Flying. W goes where you look, Space rises, C sinks, Shift boosts.'); } $('t-fly').classList.toggle('on', f); }
-function use() { if (race.active) return; const c = CLUBS.find(c => c.lift); for (const i of [0, 1]) if (pl.p.distanceTo(c.lift[i]) < 3.2) { const to = c.lift[1 - i]; flash(() => { pl.p.copy(to); if (i) pl.p.z += 2.5; else pl.p.z -= 6; pl.v.set(0, 0, 0); pl.fly = false; pl.yaw = i ? Math.PI : 0; snapCam(); }); return; } danceOn = !danceOn; }
+let basement, below = false;
+function changeLevel(down) {
+  if (down === below) return;
+  if (down && !basement) {
+    basement = buildBasement();
+    basement.club = {id:'sump', name:'SUMP / B1', env:basement.env, djSpot:v3(0,basement.y,-12)};
+  }
+  below = down;
+  W = down ? basement.world : city.world;
+  (down ? basement.scene : scene).add(hero,trail.m);
+  club = null;
+  $('basementButton').textContent = down ? 'Return to street' : 'Explore underground';
+}
+function useHatch(hatch) {
+  const [x,z,u,v] = hatch;
+  if (below) go([x,.15,z],Math.atan2(x,z));
+  else go([u,B1,v],Math.atan2(u,v),'B1',true);
+}
+$('basementButton').onclick = () => {
+  if (below) return go([0,.15,30],0);
+  go([0,B1,32],0,'B1',true);
+};
+function use() {
+  if (race.active || fadeFn) return;
+  const hatch = nearbyHatch(pl.p,below);
+  if (hatch) return useHatch(hatch);
+  if (below) { danceOn = !danceOn; return; }
+  const c = CLUBS.find(c => c.lift); for (const i of [0, 1]) if (pl.p.distanceTo(c.lift[i]) < 3.2) { const to = c.lift[1 - i]; flash(() => { pl.p.copy(to); if (i) pl.p.z += 2.5; else pl.p.z -= 6; pl.v.set(0, 0, 0); pl.fly = false; pl.yaw = i ? Math.PI : 0; snapCam(); }); return; } danceOn = !danceOn; }
 let fadeT = 1, fadeFn = null; const flash = f => { fadeT = 0; fadeFn = f; };
-function go(p, yaw, name) { race.stop(); closeSheets(); flash(() => { pl.p.set(...p); pl.v.set(0, 0, 0); pl.fly = false; danceOn = false; pl.yaw = yaw; pl.pitch = -.02; pl.face = yaw + Math.PI; snapCam(); }); }
+function go(p, yaw, name, down=false) { race.stop(); closeSheets(); flash(() => { changeLevel(down); $('t-fly').classList.remove('on'); pl.p.set(...p); pl.v.set(0, 0, 0); pl.fly = false; danceOn = false; pl.yaw = yaw; pl.pitch = -.02; pl.face = yaw + Math.PI; snapCam(); }); }
 const snapCam = () => { trail.pts[0].length = trail.pts[1].length = 0; camP.copy(pl.p); camSnap = true; }; let camSnap = true;
 
 /* ---------- interface ---------- */
@@ -149,6 +185,7 @@ function toggleRace() {
   closeSheets();
   if (race.active) { race.stop(); hint('Race ended', 2); return; }
   if (fadeFn || mode !== 'play') return;
+  changeLevel(false);
   setFly(true);
   raceStart = snd.c?.currentTime || 0;
   race.launch();
@@ -217,10 +254,29 @@ const hold = (id, k, tap) => { const b = $(id); b.addEventListener('pointerdown'
 if (touch) $('touch').hidden = false;
 $('places').innerHTML = [...CLUBS.map((c, i) => `<button data-c="${i}"><i style="background:${c.trim}"></i><span><b>${c.name}</b><small>${TRACKS[c.id].genre}${c.roof ? ', on a roof' : ''}</small></span><small>${TRACKS[c.id].bpm} BPM</small></button>`), ...PLACES.map((p, i) => `<button data-p="${i}"><i style="background:${p.c};box-shadow:0 0 0 1px #0b2230"></i><span><b>${p.n}</b><small>${p.d}</small></span></button>`)].join('');
 $('places').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.c) { const c = CLUBS[b.dataset.c]; go([c.spawn.x, c.spawn.y, c.spawn.z], c.rot * Math.PI / 2, c.name); } else { const p = PLACES[b.dataset.p]; go(p.p, p.y); } };
-let mapImg; function baseMap() { const Z = 900, c = document.createElement('canvas'); c.width = c.height = Z; const x = c.getContext('2d'), k = Z / 820, T = v => (v + 410) * k; x.fillStyle = '#0a6f9c'; x.fillRect(0, 0, Z, Z); x.strokeStyle = 'rgba(255,255,255,.14)'; for (let i = 0; i < 18; i++) { x.beginPath(); x.arc(Z / 2, Z / 2, 410 + i * 14, 0, 7); x.stroke(); } x.fillStyle = '#29404d'; x.fillRect(T(-EDGE_X), T(-304), 2 * EDGE_X * k, 608 * k); x.fillStyle = '#c9a97e'; x.fillRect(T(PIER.x0), T(304), 56 * k, 68 * k); for (let i = -4; i <= 4; i++) for (let j = -3; j <= 3; j++) { x.fillStyle = (i === 2 && j === 2) || (i === -3 && j === -3) ? '#86b95c' : i === 0 && j === 0 ? '#f4fbfd' : i === -1 && j === -1 ? '#5aa8f0' : '#b9ced7'; x.beginPath(); x.roundRect(T(i * P - 32), T(j * P - 32), 64 * k, 64 * k, 8); x.fill(); } x.strokeStyle = '#fff'; x.lineWidth = 6; x.beginPath(); x.roundRect(T(-126), T(-126), 252 * k, 252 * k, 18); x.stroke(); x.fillStyle = '#17303e'; x.beginPath(); x.arc(T(0), T(0), 14, 0, 7); x.fill(); x.lineWidth = 5; x.strokeStyle = '#17303e'; x.beginPath(); x.arc(T(-168), T(344), 22, 0, 7); x.stroke(); mapImg = c; return c; }
-function drawMap() { const c = $('big'), x = c.getContext('2d'), k = 900 / 820, T = v => (v + 410) * k; x.drawImage(mapImg || baseMap(), 0, 0); x.textAlign = 'center'; for (const q of CLUBS) { x.fillStyle = q.trim; x.strokeStyle = '#0b2230'; x.lineWidth = 4; x.beginPath(); x.arc(T(q.x), T(q.z), 19, 0, 7); x.fill(); x.stroke(); x.font = '700 21px Saira, sans-serif'; x.lineWidth = 6; x.strokeStyle = '#eef8fb'; x.lineJoin = 'round'; x.strokeText(q.name, T(q.x), T(q.z) + 44); x.fillStyle = '#0b2230'; x.fillText(q.name, T(q.x), T(q.z) + 44); } arrow(x, T(pl.p.x), T(pl.p.z), 20); }
+let mapImg; function baseMap() { const Z = 900, c = document.createElement('canvas'); c.width = c.height = Z; const x = c.getContext('2d'), k = Z / 820, T = v => (v + 410) * k; x.fillStyle = '#0a6f9c'; x.fillRect(0, 0, Z, Z); x.strokeStyle = 'rgba(255,255,255,.14)'; for (let i = 0; i < 18; i++) { x.beginPath(); x.arc(Z / 2, Z / 2, 410 + i * 14, 0, 7); x.stroke(); } x.fillStyle = '#29404d'; x.fillRect(T(-EDGE_X), T(-304), 2 * EDGE_X * k, 608 * k); x.fillStyle = '#c9a97e'; x.fillRect(T(PIER.x0), T(304), 56 * k, 68 * k); for (let i = -4; i <= 4; i++) for (let j = -3; j <= 3; j++) { x.fillStyle = (i === 2 && j === 2) || (i === -3 && j === -3) ? '#86b95c' : i === 0 && j === 0 ? '#f4fbfd' : i === -1 && j === -1 ? '#5aa8f0' : '#b9ced7'; x.beginPath(); x.roundRect(T(i * P - 32), T(j * P - 32), 64 * k, 64 * k, 8); x.fill(); } x.strokeStyle = '#fff'; x.lineWidth = 6; x.beginPath(); x.roundRect(T(-126), T(-126), 252 * k, 252 * k, 18); x.stroke(); x.fillStyle = '#17303e'; x.beginPath(); x.arc(T(0), T(0), 14, 0, 7); x.fill(); x.lineWidth = 5; x.strokeStyle = '#17303e'; x.beginPath(); x.arc(T(-168), T(344), 22, 0, 7); x.stroke();
+  for (const [sx,sz] of shafts) {
+    x.beginPath(); x.arc(T(sx),T(sz),8,0,Math.PI*2);
+    x.fillStyle='#33ffeb'; x.fill(); x.lineWidth=3; x.strokeStyle='#051023'; x.stroke();
+  }
+  mapImg = c; return c; }
+function drawMap() { const c = $('big'), x = c.getContext('2d'), k = 900 / 820, T = v => (v + 410) * k; if (below) {
+    x.drawImage(basement.layout,0,0);
+    x.textAlign='center'; x.font='bold 21px sans-serif'; x.fillStyle='#fff';
+    x.fillText('B1   /   CYAN EXITS     +     PINK RAVE',450,90);
+    x.fillText('Select a surface destination to leave',450,820);
+    arrow(x,T(pl.p.x),T(pl.p.z),16);
+    return;
+  }
+  x.drawImage(mapImg || baseMap(), 0, 0);
+  x.font='bold 21px sans-serif'; x.fillStyle='#fff'; x.textAlign='center';
+  x.fillText('CYAN DOTS / B1 STREET HATCHES',450,65);
+  x.textAlign = 'center'; for (const q of CLUBS) { x.fillStyle = q.trim; x.strokeStyle = '#0b2230'; x.lineWidth = 4; x.beginPath(); x.arc(T(q.x), T(q.z), 19, 0, 7); x.fill(); x.stroke(); x.font = '700 21px Saira, sans-serif'; x.lineWidth = 6; x.strokeStyle = '#eef8fb'; x.lineJoin = 'round'; x.strokeText(q.name, T(q.x), T(q.z) + 44); x.fillStyle = '#0b2230'; x.fillText(q.name, T(q.x), T(q.z) + 44); } arrow(x, T(pl.p.x), T(pl.p.z), 20); }
 const arrow = (x, a, b, s) => { x.save(); x.translate(a, b); x.rotate(-pl.yaw); x.fillStyle = '#ff6410'; x.strokeStyle = '#fff'; x.lineWidth = s * .2; x.beginPath(); x.moveTo(0, -s); x.lineTo(s * .7, s * .8); x.lineTo(0, s * .4); x.lineTo(-s * .7, s * .8); x.closePath(); x.fill(); x.stroke(); x.restore(); };
-$('big').onclick = e => { const r = $('big').getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 820 - 410, z = (e.clientY - r.top) / r.height * 820 - 410, c = CLUBS.find(c => Math.hypot(c.x - x, c.z - z) < 30); if (c) return go([c.spawn.x, c.spawn.y, c.spawn.z], c.rot * Math.PI / 2); let y = W.floor(x, z, 900) + .05; go([x, y, z], pl.yaw); };
+$('big').onclick = e => { if (below) return; const r = $('big').getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 820 - 410, z = (e.clientY - r.top) / r.height * 820 - 410;
+  const shaft = shafts.find(([a,b]) => Math.hypot(a-x,b-z)<12);
+  if (shaft) return go([shaft[0],.15,shaft[1]],Math.atan2(shaft[0],shaft[1]));
+  const c = CLUBS.find(c => Math.hypot(c.x - x, c.z - z) < 30); if (c) return go([c.spawn.x, c.spawn.y, c.spawn.z], c.rot * Math.PI / 2); let y = city.world.floor(x, z, 900) + .05; go([x, y, z], pl.yaw); };
 let uiT = 0; const eqx = $('eq').getContext('2d'), mx = $('mini').querySelector('canvas').getContext('2d'); let npLast = '';
 function ui(dt) { if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.add('off'); if ((uiT += dt) < .05) return; uiT = 0; if (playlist) {
     if (npLast !== playlist) {
@@ -241,8 +297,8 @@ function ui(dt) { if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.add('
     }
   }
   eqx.clearRect(0, 0, 360, 20); for (let i = 0; i < 40; i++) { const v = snd.bins[1 + (i ** 1.32 / 2.6 | 0)] / 255, h = Math.round(v * 6) * 3; eqx.fillStyle = i < 30 ? '#6fe4ff' : '#ff8a3a'; for (let y = 0; y < h; y += 3) eqx.fillRect(4 + i * 8.9, 18 - y - 2, 7, 2); }
-  const k = 900 / 820; if (!mapImg) baseMap(); mx.fillStyle = '#0a6f9c'; mx.fillRect(0, 0, 272, 272); mx.save(); mx.translate(136, 136); mx.rotate(pl.yaw); mx.scale(1.15, 1.15); mx.translate(-(pl.p.x + 410) * k, -(pl.p.z + 410) * k); mx.drawImage(mapImg, 0, 0); for (const c of CLUBS) { mx.fillStyle = c.trim; mx.strokeStyle = '#0b2230'; mx.lineWidth = 3; mx.beginPath(); mx.arc((c.x + 410) * k, (c.z + 410) * k, 13, 0, 7); mx.fill(); mx.stroke(); } mx.restore(); mx.save(); mx.translate(136, 136); mx.fillStyle = '#ff6410'; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.moveTo(0, -16); mx.lineTo(11, 12); mx.lineTo(0, 6); mx.lineTo(-11, 12); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
-  const x = pl.p.x, z = pl.p.z, ax = Math.round(x / P), az = Math.round(z / P); let nm = club ? club.name : Math.abs(x) > EDGE_X || Math.abs(z) > 304 ? (z > 290 && x > PIER.x0 && x < PIER.x1 ? 'The pier' : 'Open water') : ax === 0 && az === 0 ? 'Halo Plaza' : ax === -1 && az === -1 ? 'Glass Garden' : ax === 2 && az === 2 ? 'Mirrorball Park' : ax === -3 && az === -3 ? 'Blue Hour Park' : z > 180 ? 'Southbank' : z < -180 ? 'North Quay' : x > 180 ? 'East Dock' : x < -180 ? 'West Yards' : 'Midtown'; const sub = club ? TRACKS[club.id].genre : pl.p.y > 6 ? `${Math.round(pl.p.y)} m up` : SKY[skyI].n; $('place').firstChild.textContent = nm; $('place').lastChild.textContent = sub; }
+  const k = 900 / 820; if (!mapImg) baseMap(); mx.fillStyle = '#0a6f9c'; mx.fillRect(0, 0, 272, 272); mx.save(); mx.translate(136, 136); mx.rotate(pl.yaw); mx.scale(1.15, 1.15); mx.translate(-(pl.p.x + 410) * k, -(pl.p.z + 410) * k); mx.drawImage(below ? basement.layout : mapImg, 0, 0); if (!below) for (const c of CLUBS) { mx.fillStyle = c.trim; mx.strokeStyle = '#0b2230'; mx.lineWidth = 3; mx.beginPath(); mx.arc((c.x + 410) * k, (c.z + 410) * k, 13, 0, 7); mx.fill(); mx.stroke(); } mx.restore(); mx.save(); mx.translate(136, 136); mx.fillStyle = '#ff6410'; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.moveTo(0, -16); mx.lineTo(11, 12); mx.lineTo(0, 6); mx.lineTo(-11, 12); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
+  const x = pl.p.x, z = pl.p.z, ax = Math.round(x / P), az = Math.round(z / P); let nm = club ? club.name : below ? 'B1 / Storm drains' : Math.abs(x) > EDGE_X || Math.abs(z) > 304 ? (z > 290 && x > PIER.x0 && x < PIER.x1 ? 'The pier' : 'Open water') : ax === 0 && az === 0 ? 'Halo Plaza' : ax === -1 && az === -1 ? 'Glass Garden' : ax === 2 && az === 2 ? 'Mirrorball Park' : ax === -3 && az === -3 ? 'Blue Hour Park' : z > 180 ? 'Southbank' : z < -180 ? 'North Quay' : x > 180 ? 'East Dock' : x < -180 ? 'West Yards' : 'Midtown'; const sub = club ? (below ? TRACKS[activeTrack('sump')].genre : TRACKS[club.id].genre) : below ? 'Cyan exits / Pink rave' : pl.p.y > 6 ? `${Math.round(pl.p.y)} m up` : SKY[skyI].n; $('place').firstChild.textContent = nm; $('place').lastChild.textContent = sub; }
 
 /* ---------- sound placement ---------- */
 let loud = null; const mix = {}, rel = v3();
@@ -257,12 +313,21 @@ function activeTrack(id) {
 }
 for (const [id, programs] of Object.entries(sets)) {
   const row = document.createElement('p');
-  const name = CLUBS.find(c => c.id === id)?.name || (id === 'race' ? 'Skyline' : 'City radio');
+  const name = CLUBS.find(c => c.id === id)?.name || (id === 'race' ? 'Skyline' : id === 'sump' ? 'SUMP / B1' : 'City radio');
   const titles = list => list.map(k => TRACKS[k].title).join(' / ');
   row.textContent = name + ' / Day: ' + titles(programs[0]) + ' / Night: ' + titles(programs[1]);
   $('radioCredits').append(row);
 }
-function hear() { if (!snd.c) return; let best = 0, near = 0; loud = null; for (const k in mix) delete mix[k]; const cp = mode === 'play' ? pl.p : cam.position; for (const c of CLUBS) { rel.copy(c.door).sub(cp); const d = rel.length(), ins = c === club; let g, lp, pn = 0; if (ins) { g = 1; lp = 16000; } else { g = Math.pow(clamp(1 - d / (c.roof ? 70 : 85), 0, 1), 1.7) * .9; const nd = c.inv ? rel.copy(cp).applyMatrix4(c.inv) : rel, front = c.roof ? .4 : clamp((nd.z - 18) / 14, 0, 1) * clamp(1 - Math.abs(nd.x) / 26, 0, 1); lp = 150 + 2600 * front * Math.pow(clamp(1 - d / 38, 0, 1), 1.5); rel.copy(c.door).sub(cam.position).normalize(); pn = clamp(rel.x * Math.cos(pl.yaw) - rel.z * Math.sin(pl.yaw), -.7, .7); } mix[c.id] = [g, lp, pn]; if (ins || g > best) { best = ins ? 2 : g; if (g > .32) loud = c.id; } if (!ins) near = Math.max(near, g); }
+function hear() { if (!snd.c) return;
+  if (below && mode === 'play') {
+    const proximity = clamp(1-(Math.max(Math.abs(pl.p.x),Math.abs(pl.p.z))-17)/60,0,1);
+    const selected = !club && station !== 'auto' ? station : 'sump';
+    loud = selected;
+    const amount = selected === 'sump' ? proximity : 1;
+    snd.update(playlist ? {} : radioMix({[selected]:[.1+.86*amount,350+16650*amount**3,0]},schedule));
+    snd.windG.gain.setTargetAtTime(.04*(1-proximity),snd.c.currentTime,.25);
+    return;
+  } let best = 0, near = 0; loud = null; for (const k in mix) delete mix[k]; const cp = mode === 'play' ? pl.p : cam.position; for (const c of CLUBS) { rel.copy(c.door).sub(cp); const d = rel.length(), ins = c === club; let g, lp, pn = 0; if (ins) { g = 1; lp = 16000; } else { g = Math.pow(clamp(1 - d / (c.roof ? 70 : 85), 0, 1), 1.7) * .9; const nd = c.inv ? rel.copy(cp).applyMatrix4(c.inv) : rel, front = c.roof ? .4 : clamp((nd.z - 18) / 14, 0, 1) * clamp(1 - Math.abs(nd.x) / 26, 0, 1); lp = 150 + 2600 * front * Math.pow(clamp(1 - d / 38, 0, 1), 1.5); rel.copy(c.door).sub(cam.position).normalize(); pn = clamp(rel.x * Math.cos(pl.yaw) - rel.z * Math.sin(pl.yaw), -.7, .7); } mix[c.id] = [g, lp, pn]; if (ins || g > best) { best = ins ? 2 : g; if (g > .32) loud = c.id; } if (!ins) near = Math.max(near, g); }
   // Keep the outdoor selection intact while the room takes over the mixer.
   if (club || station !== 'auto') {
     for (const id in mix) delete mix[id];
@@ -290,14 +355,14 @@ function move(dt) {
   if (pl.fly) { const cp = Math.cos(pl.pitch); fwd.set(-sy * cp, Math.sin(pl.pitch), -cy * cp); const s = run ? 62 : club ? 7 : 21; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s * .7); if (K('Space') || g?.up) want.y += s * .55; if (K('KeyC') || K('ControlLeft') || g?.dn) want.y -= s * .55; v.lerp(want, 1 - Math.exp(-dt * (moving ? 2.3 : 1.5))); }
   else { fwd.set(-sy, 0, -cy); const s = run ? 11 : 4.6, vy = v.y; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s); v.lerp(want, 1 - Math.exp(-dt * (pl.ground ? 12 : 3))); v.y = vy - 15 * dt; if (v.y < -34) v.y = -34; }
   const n = Math.ceil(v.length() * dt / .3) || 1, h = dt / n; const w0 = W.base(p.x, p.z);
-  for (let i = 0; i < n; i++) { const fl0 = W.floor(p.x, p.z, p.y); p.addScaledVector(v, h); W.push(p, .36, 1.75); const fl = W.floor(p.x, p.z, p.y + .05), ce = W.ceil(p.x, p.z, p.y + .9); if (p.y + 1.85 > ce) { p.y = Math.min(p.y, Math.max(fl, ce - 1.85)); if (v.y > 0) v.y = 0; } if (p.y <= fl) { p.y = fl; if (v.y < -9) bump = Math.min(.5, -v.y * .02); v.y = Math.max(0, v.y); if (!pl.fly) pl.ground = true; else if (K('KeyC') && !race.active && fl > -1) { setFly(false); pl.ground = true; } } else if (!pl.fly) { if (pl.ground && v.y <= 0 && p.y - fl < .5) p.y = Math.max(fl, p.y - 5 * h); else pl.ground = p.y - fl < .02; } }
-  if (!pl.fly && p.y < -.6) { setFly(true); p.y = -1.1; } const r = Math.hypot(p.x, p.z); if (r > 760) { p.x *= 760 / r; p.z *= 760 / r; } if (p.y > 330) { p.y = 330; v.y = Math.min(0, v.y); }
+  for (let i = 0; i < n; i++) { const fl0 = W.floor(p.x, p.z, p.y); p.addScaledVector(v, h); W.push(p, .36, 1.75); const fl = W.floor(p.x, p.z, p.y + .05), ce = W.ceil(p.x, p.z, p.y + .9); if (p.y + 1.85 > ce) { p.y = Math.min(p.y, Math.max(fl, ce - 1.85)); if (v.y > 0) v.y = 0; } if (p.y <= fl) { p.y = fl; if (v.y < -9) bump = Math.min(.5, -v.y * .02); v.y = Math.max(0, v.y); if (!pl.fly) pl.ground = true; else if (K('KeyC') && !race.active && (below || fl > -1)) { setFly(false); pl.ground = true; } } else if (!pl.fly) { if (pl.ground && v.y <= 0 && p.y - fl < .5) p.y = Math.max(fl, p.y - 5 * h); else pl.ground = p.y - fl < .02; } }
+  if (!below && !pl.fly && p.y < -.6) { setFly(true); p.y = -1.1; } const r = Math.hypot(p.x, p.z); if (r > 760) { p.x *= 760 / r; p.z *= 760 / r; } if (p.y > 330) { p.y = 330; v.y = Math.min(0, v.y); }
   // pose
   const hs = Math.hypot(v.x, v.z), sp = v.length(); let dF = pl.face; if (hs > .6) dF = Math.atan2(v.x, v.z); else if (danceOn && club?.djSpot) dF = Math.atan2(club.djSpot.x - p.x, club.djSpot.z - p.z); let da = ((dF - pl.face + Math.PI) % 6.28318 + 6.28318) % 6.28318 - Math.PI; pl.face += da * Math.min(1, dt * 9); pl.walk += hs * dt * (hs > 7 ? 1.75 : 2.9); const q = poseT; q.fill(0); q[1] = .12; q[4] = -.12; const wv = pl.walk;
   if (pl.fly) { const k = clamp(sp / 24, 0, 1), fl = Math.sin(t * 1.6) * .1; q[0] = lerp(-.25 + fl, .32, k); q[1] = lerp(.7, .26, k) + fl; q[2] = -.2; q[3] = lerp(-.25 - fl, sp > 40 ? -2.95 : .32, k); q[4] = lerp(-.7, -.26, k) - fl; q[5] = -.2; q[6] = lerp(-.35 + fl, .06, k); q[7] = lerp(.7, .12, k); q[8] = lerp(-.05 - fl, .1, k); q[9] = lerp(.35, .3, k); }
   else if (!pl.ground) { q[0] = -.8; q[1] = .7; q[3] = -.8; q[4] = -.7; q[2] = q[5] = -.5; q[6] = -.6; q[7] = 1; q[8] = .15; q[9] = .5; }
   else if (hs > .5) { const a = hs > 7 ? .95 : .58, s = Math.sin(wv), c = Math.cos(wv); q[6] = s * a; q[8] = -s * a; q[7] = Math.max(0, c) * a * 1.5 + .05; q[9] = Math.max(0, -c) * a * 1.5 + .05; q[0] = -s * a * .9; q[3] = s * a * .9; q[2] = q[5] = hs > 7 ? -1.5 : -.35; q[10] = Math.abs(c) * .05 - .03; q[11] = hs > 7 ? .22 : .05; }
-  else if (danceOn) { const id = club?.id || (station !== 'auto' ? station : loud) || 'city', b = snd.beat(activeTrack(id)) * (id === 'dnb' || id === 'city' ? .5 : 1), s1 = Math.sin(Math.PI * b), pu = Math.abs(Math.cos(Math.PI * b)) ** 3, up = Math.floor(b / 8) % 3; if (up === 2) { q[0] = -2.6 + s1 * .3; q[3] = -2.6 - s1 * .3; q[1] = .3; q[4] = -.3; q[2] = q[5] = -.4 - pu * .4; } else { q[0] = -.55 + s1 * .7; q[3] = -.55 - s1 * .7; q[1] = .3; q[4] = -.3; q[2] = q[5] = -1.5; } q[6] = -.12 - pu * .16 + s1 * (up ? .4 : .16); q[8] = -.12 - pu * .16 - s1 * (up ? .4 : .16); q[7] = .2 + pu * .4 + Math.max(0, s1) * .5 * up; q[9] = .2 + pu * .4 + Math.max(0, -s1) * .5 * up; q[10] = -pu * .07; q[11] = .06; }
+  else if (danceOn) { const id = club?.id || (station !== 'auto' ? station : loud) || 'city', b = snd.beat(activeTrack(id)) * (id === 'dnb' || (id === 'sump' && TRACKS[activeTrack(id)].bpm >= 150) || id === 'city' ? .5 : 1), s1 = Math.sin(Math.PI * b), pu = Math.abs(Math.cos(Math.PI * b)) ** 3, up = Math.floor(b / 8) % 3; if (up === 2) { q[0] = -2.6 + s1 * .3; q[3] = -2.6 - s1 * .3; q[1] = .3; q[4] = -.3; q[2] = q[5] = -.4 - pu * .4; } else { q[0] = -.55 + s1 * .7; q[3] = -.55 - s1 * .7; q[1] = .3; q[4] = -.3; q[2] = q[5] = -1.5; } q[6] = -.12 - pu * .16 + s1 * (up ? .4 : .16); q[8] = -.12 - pu * .16 - s1 * (up ? .4 : .16); q[7] = .2 + pu * .4 + Math.max(0, s1) * .5 * up; q[9] = .2 + pu * .4 + Math.max(0, -s1) * .5 * up; q[10] = -pu * .07; q[11] = .06; }
   else { q[0] = Math.sin(t * 1.3) * .04 - .05; q[3] = -q[0] - .1; q[2] = q[5] = -.2; q[7] = q[9] = .04; }
   if (bump > 0) { q[10] -= bump; q[6] -= bump * 1.6; q[8] -= bump * 1.6; q[7] += bump * 3; q[9] += bump * 3; bump = Math.max(0, bump - dt * 1.6); } const kk = 1 - Math.exp(-dt * (danceOn || pl.ground ? 22 : 8)); for (let i = 0; i < 12; i++) pose[i] += (q[i] - pose[i]) * kk;
   const tl = pl.fly ? clamp(hs / 24, 0, 1) * 1.25 - clamp(v.y / 40, -1, 1) * .9 * clamp(hs / 10, 0, 1) : 0; pl.tilt += (tl - pl.tilt) * Math.min(1, dt * 4); pl.roll += ((pl.fly ? clamp(-da * 1.6, -.8, .8) : 0) - pl.roll) * Math.min(1, dt * 4);
@@ -312,10 +377,11 @@ function camera(dt) {
 }
 camera.d = 4; let driftT = .055; const path = [[-42, 34, 140, 0, 60, 0], [-42, 10, 62, -4, 20, -10], [-14, 7, 42, 4, 24, -10], [38, 8, 34, 10, 30, -60], [42, 9, -30, 0, 20, -150], [38, 24, -108, 0, 16, -168], [-20, 27, -126, -10, 16, -168], [-42, 22, -112, -70, 10, -84], [-42, 9, -50, -84, 12, -84], [-42, 8, 26, -66, 8, 84], [-42, 30, 100, -90, 40, 84], [-42, 112, 190, -168, 60, 344], [-110, 130, 262, -100, 50, 200], [0, 150, 275, 0, 70, 0], [-30, 100, 210, 0, 70, 0]];
 const cPos = new THREE.CatmullRomCurve3(path.map(a => v3(a[0], a[1], a[2])), true, 'centripetal'), cLook = new THREE.CatmullRomCurve3(path.map(a => v3(a[3], a[4], a[5])), true, 'centripetal');
-function drift(dt) { driftT = (driftT + dt / 150) % 1; cPos.getPoint(driftT, cam.position); cLook.getPoint(driftT, tmp); if (Math.abs(cam.fov - 58) > .01) { cam.fov = 58; cam.updateProjectionMatrix(); } cam.up.set(0, 1, 0); cam.lookAt(tmp); heroVis = false; for (let i = 0; i < 20 && W.solid(cam.position.x, cam.position.y, cam.position.z); i++) cam.position.y += 2; pl.yaw = Math.atan2(cam.position.x - tmp.x, cam.position.z - tmp.z); }
+function drift(dt) { driftT = (driftT + dt / 150) % 1; cPos.getPoint(driftT, cam.position); cLook.getPoint(driftT, tmp); if (Math.abs(cam.fov - 58) > .01) { cam.fov = 58; cam.updateProjectionMatrix(); } cam.up.set(0, 1, 0); cam.lookAt(tmp); heroVis = false; for (let i = 0; i < 20 && city.world.solid(cam.position.x, cam.position.y, cam.position.z); i++) cam.position.y += 2; pl.yaw = Math.atan2(cam.position.x - tmp.x, cam.position.z - tmp.z); }
 let channel;
 const channelTrack = $('channelTrack');
-channelTrack.value = store.get('channelTrack','liquid') === 'channel' ? 'channel' : 'liquid';
+channelTrack.value = store.get('channelTrack','liquid');
+if (!channelTrack.value) channelTrack.value = 'liquid';
 channelTrack.onchange = () => store.set('channelTrack',channelTrack.value);
 function startChannel() {
   if (mode !== 'play' || fadeFn) return;
@@ -388,10 +454,21 @@ function step(dt) {
     }
     return;
   }
-  t += dt; G.uTime.value = t; applySky(Math.min(1, dt * 1.4)); rain.material.uniforms.a.value = rainV; if (mode === 'play') { if (!race.waiting) move(dt); if (race.active) race.update(); camera(dt); club = CLUBS.find(c => c.inside(pl.p)) || null; const l = CLUBS.find(c => c.lift).lift; if (l.some(q => pl.p.distanceTo(q) < 3.2)) tip('lift' + (t / 12 | 0), touch ? 'Tap Dance to ride the lift' : 'Press E to ride the lift', 2.5); if (club) tip('in' + club.id, `${club.name}. ${touch ? 'Tap Dance' : 'Press E'} to dance.`, 4); } else { if (mode === 'wheel') wheelView(); else drift(dt); club = null; }
-  rain.visible = rainV > .02 && !(club && !club.roof); heroMesh.material = club ? (club.heroM ||= heroMat(club.env, pose)) : matOut;
+  t += dt; G.uTime.value = t; applySky(Math.min(1, dt * 1.4)); rain.material.uniforms.a.value = rainV; if (mode === 'play') { if (!race.waiting) move(dt); if (race.active) race.update(); camera(dt); club = below ? (basement.inside(pl.p) ? basement.club : null) : CLUBS.find(c => c.inside(pl.p)) || null;
+    const hatch = nearbyHatch(pl.p,below);
+    $('hatchAction').hidden = !hatch || race.active;
+    if (hatch) $('hatchAction').textContent = below ? 'E / Street' : 'E / Underground';
+    if (below) basement.update(t,snd.beat(activeTrack('sump')),calm);
+    const l = CLUBS.find(c => c.lift).lift; if (l.some(q => pl.p.distanceTo(q) < 3.2)) tip('lift' + (t / 12 | 0), touch ? 'Tap Dance to ride the lift' : 'Press E to ride the lift', 2.5); if (club) tip('in' + club.id, `${club.name}. ${touch ? 'Tap Dance' : 'Press E'} to dance.`, 4); } else { if (mode === 'wheel') wheelView(); else drift(dt); club = null; }
+  rain.visible = rainV > .02 && !(club && !club.roof); const lighting = below && mode === 'play' ? basement.club : club;
+  heroMesh.material = lighting ? (lighting.heroM ||= heroMat(lighting.env, pose)) : matOut;
   if (fadeFn) { fadeT -= 0; uFin.fade.value = Math.max(0, uFin.fade.value - dt * 6); if (uFin.fade.value <= 0) { fadeFn(); fadeFn = null; } } else uFin.fade.value = Math.min(1, uFin.fade.value + dt * 1.8);
-  const bt = snd.beat(activeTrack('city')); G.uBeat.value = bt % 4096; city.update(t, dt, mode === 'play' ? pl.p : cam.position, cam.position); clubs.update(t, cam.position, {beat:id=>snd.beat(activeTrack(id)),section:id=>snd.section(activeTrack(id))}, calm); hear(); if (mode === 'play') ui(dt);
+  const bt = snd.beat(activeTrack('city')); G.uBeat.value = bt % 4096;
+  if (!below || mode !== 'play') {
+    city.update(t, dt, mode === 'play' ? pl.p : cam.position, cam.position);
+    clubs.update(t, cam.position, {beat:id=>snd.beat(activeTrack(id)),section:id=>snd.section(activeTrack(id))}, calm);
+  }
+  hear(); if (mode === 'play') ui(dt);
 }
 function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) { last = now; return; } const dt = Math.min(.05, (now - last) / 1000 || .016), raw = now - last; last = now; step(dt); render(); if (raw >= 400 || PICS[pic].mode) return;
   slow += raw;
@@ -406,9 +483,9 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
 /* ---------- boot ---------- */
 (async () => {
   window.__up = 1; const say = s => { $('load').textContent = s; }; size(); say('Loading lettering'); try { await Promise.race([Promise.all(['Michroma', 'Audiowide', 'Dela Gothic One', '700 20px Saira'].map(f => document.fonts.load(/px/.test(f) ? f : `20px "${f}"`, 'AZaz09')).concat(document.fonts.load('20px "Dela Gothic One"', 'レコードカラオケラーメンゲームクラブ音楽ホテル未来'))), new Promise(r => setTimeout(r, 3500))]); } catch { }
-  say('Raising towers'); await wait(); await wait(); applySky(1); city = buildCity(scene); W = city.world; say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose); heroMesh = new THREE.Mesh(bodyGeo(true), matOut); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
+  say('Raising towers'); await wait(); await wait(); applySky(1); city = buildCity(scene); W = city.world; streetHatches(scene); $('hatchAction').onclick = use; say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose); heroMesh = new THREE.Mesh(bodyGeo(true), matOut); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
   baseMap(); const enter = snds => { if (snds) startSound(); $('title').classList.add('gone'); setTimeout(() => $('title').hidden = true, 800); uFin.fade.value = 0; setMode('play'); canvas.focus(); hint(touch ? 'Stick to move, drag to look, Fly to take off.' : 'W A S D to move, mouse to look, F to fly. Switch Day / Night any time. Follow the music to MOTION.', 8); };
   step(.016); say('Switching on the lights'); await wait(); render(); say(''); $('enter').textContent = 'Enter the city'; $('enter').disabled = false; $('silent').hidden = false; $('enter').onclick = () => enter(true); $('silent').onclick = () => enter(false);
-  window.__city = { pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
+  window.__city = { pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
   requestAnimationFrame(loop);
 })().catch(e => { console.error(e); $('load').textContent = 'Something failed while building the city: ' + e.message; });

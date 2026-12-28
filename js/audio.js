@@ -40,6 +40,14 @@ const jungle = (title, bpm, file) => ({
   title, bpm, file, genre: 'Jungle / DnB', artist: 'elevchyt', form: ['dbml'], stream: true
 });
 export const TRACKS = {
+  orbit: { title: 'Fading Orbit', artist: 'Gwamm Music', genre: 'Melodic techno',
+    bpm: 123, form: ['dbml'], file: 'fading-orbit.mp3', stream: true },
+  gravity: { title: 'Shape of Gravity', artist: 'Gwamm Music', genre: 'Melodic techno',
+    bpm: 123, form: ['dbml'], file: 'shape-of-gravity.mp3', stream: true },
+  tides: { title: 'Tides of Existence', artist: 'Gwamm Music', genre: 'Melodic techno',
+    bpm: 125, form: ['dbml'], file: 'tides-of-existence.mp3', stream: true },
+  quiet: { title: 'Quiet Singularity', artist: 'Gwamm Music', genre: 'Melodic techno',
+    bpm: 125, form: ['dbml'], file: 'quiet-singularity.mp3', stream: true },
   liquid: { title: 'By Your Side', artist: 'Gwamm Music', genre: 'Liquid DnB',
     bpm: 174, form: ['dbml'], file: 'by-your-side.mp3', stream: true, cue: 62 },
   // Channel 02. Four-bar sections let the breaks land early even on a boosted run.
@@ -230,7 +238,7 @@ export class Sound {
   // mix: { id: [gain, cutoff, pan] }
   // Render once on the first descent. A retry keeps the groove running.
   channelMusic(choice) {
-    if (choice === 'liquid' && this.live.liquid) return 'liquid';
+    if (this.live[choice]?.media) return choice;
     if (!this.live.channel && !this.channelLoading && !this.channelFailed) {
       if (this.channelBuffers) this.add('channel',this.channelBuffers);
       else {

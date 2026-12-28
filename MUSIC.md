@@ -20,6 +20,14 @@
 
 [The Lift](audio/the-lift.mp3) by [Kevin MacLeod (incompetech.com)](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500066) ? [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The original MP3 opens both ORBITAL lineups at 133 BPM. The game adjusts volume, filters and crossfades during playback.
 
+## Underground melodic techno
+
+Gwamm Music supplied via local MP3 files. All four tracks play in the SUMP rotation and are selectable for Channel 02. Estimated tempos are 123 BPM for Fading Orbit and Shape of Gravity and 125 BPM for the other two tracks. The files are unchanged and public redistribution rights have not been verified.
+
+- [Tides of Existence](audio/tides-of-existence.mp3) also opens nighttime city radio.
+- [Fading Orbit](audio/fading-orbit.mp3) and [Shape of Gravity](audio/shape-of-gravity.mp3) play in both basement lineups.
+- [Quiet Singularity](audio/quiet-singularity.mp3) opens the nighttime basement set.
+
 ## Channel 02
 
 *By Your Side* by Gwamm Music is a user-supplied liquid DnB track. The original MP3 is unchanged. Playback starts at 1:02 on sewer entry. Public redistribution terms have not been verified.
