@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { G, GB, WARREN, Beams, COMMON, chunked, LM_SIZE, circPts, clamp, col, glows, lerp, mat, rectPts, rgb, rng, roundPts, v3 } from './core.js';
 import { SHOPS, adUV, ads, cv, facade, screen, shopUV, shops, tex } from './textures.js';
 import { crowd } from './people.js';
+import { buildOldLine } from './oldline.js';
 import { buildHorizon } from './horizon.js';
 import { buildTrain } from './train.js';
 
@@ -141,7 +142,7 @@ export function buildCity(scene) {
   // promenade
   for (const s of [1, -1]) for (let t = -384; t <= 384; t += 3) for (const v of [0, 1]) { if (!v && Math.abs(t) > 303) continue; const x = v ? t : s * 387.6, z = v ? s * 303.6 : t; if (v && s > 0 && x > PIER.x0 && x < PIER.x1) continue; M.box(x, .15, z, .07, 1.05, .07, white); }
   for (const s of [1, -1]) { for (const y of [.65, 1.15]) { M.box(s * 387.6, y, 0, .06, .06, 607, white); if (s < 0) M.box(0, y, -303.6, 775, .06, .06, white); else { M.box((-EDGE_X + PIER.x0) / 2, y, 303.6, PIER.x0 + EDGE_X, .06, .06, white); M.box((EDGE_X + PIER.x1) / 2, y, 303.6, EDGE_X - PIER.x1, .06, .06, white); } }
-    for (let t = -285; t <= 285; t += 19) { lamp(s * 380, t, s * Math.PI / 2, '#c8f0ff');  if (t % 2) trees.push([s * 382.5, .15, t + 9, R() * 6, .8]); } }
+    for (let t = -285; t <= 285; t += 19) { lamp(s * 380, t, s * Math.PI / 2, '#c8f0ff');  if (t % 2) { const turn = R() * 6; trees.push(s > 0 && t > 190 ? [s * 382.5, .15, t + 9, turn, .8] : [s * 378.7, .15, t + 9, turn, .6]); /* the old line runs over the rest */ } } }
 
   for (const s of [1, -1]) for (let t = -380; t <= 380; t += 19)
     lamp(t, s * 296, s > 0 ? 0 : Math.PI, '#c8f0ff');
@@ -216,7 +217,7 @@ export function buildCity(scene) {
      gl_FragColor=vec4(c,1.);}` })); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
 
   const buildLight = () => { const Z = 2048, [c, x] = cv(Z, Z), k = Z / LM_SIZE; x.fillStyle = '#000'; x.fillRect(0, 0, Z, Z); x.globalCompositeOperation = 'lighter'; for (const [a, b, r, h, i] of lights) { if (!r) continue; const X = (a + LM_SIZE / 2) * k, Y = (b + LM_SIZE / 2) * k, q = r * k, g = x.createRadialGradient(X, Y, 0, X, Y, q), t = col(h), s = v => `rgba(${t.r * 255 | 0},${t.g * 255 | 0},${t.b * 255 | 0},${v * i * .62})`; g.addColorStop(0, s(1)); g.addColorStop(.3, s(.55)); g.addColorStop(.65, s(.16)); g.addColorStop(1, s(0)); x.fillStyle = g; x.fillRect(X - q, Y - q, q * 2, q * 2); } const t = tex(c); t.flipY = false; G.uLM.value = t; };
-  const updateHorizon = buildHorizon(scene, w, glow), updateTrain = buildTrain(scene, w, glow);
+  const updateHorizon = buildHorizon(scene, w, glow), updateTrain = buildTrain(scene, w, glow), updateOld = buildOldLine(scene, w, glow, L);
   const wheelSpeed = .03, cabinSpacing = Math.PI * 2 / N;
   function cabinPosition(time, index, out) {
     const angle = time * wheelSpeed + index * cabinSpacing;
@@ -230,7 +231,7 @@ export function buildCity(scene) {
   const city = { wheelRide, world: w, addLight: L, glow, buildLight, map: { shops: S }, ground, cars, plots, tower, M, A, GP };
   const d = new THREE.Object3D(), o = {}, fv = v3(), hc = col('#fff2d0'), dn = v3();
   city.finishGlow = () => scene.add(glows(glow));
-  city.update = (t, dt, pl, cam, riding = -1) => {
+  city.update = (t, dt, pl, cam, riding = -1, old = -1) => {
     rings.forEach((r, i) => { r.rotation.x = Math.PI / 2 + Math.sin(t * (.21 + i * .06) + i * 2) * .5; r.rotation.y = Math.sin(t * .17 + i) * .5; });
     blobs.forEach((b, i) => { b.position.y = b.userData.y + Math.sin(t * .9 + i * 1.7) * .5; const q = 1 + Math.sin(t * 1.7 + i) * .06; b.scale.set(q, 2 - q, q); });
     const op = orbPts.geometry.attributes.position; orbs.forEach(i => { const a = t * (.35 + i * .05) + i * .9, r = 9 + (i * 5 % 13); op.setXYZ(i, gx + Math.sin(a) * r, 10 + 7 * Math.sin(t * .4 + i) + i * 2, gz + Math.cos(a) * r); }); op.needsUpdate = true;
@@ -238,6 +239,7 @@ export function buildCity(scene) {
     updateHorizon(t);
     walk.count = G.uDetail.value ? NW : NW / 2; // lighter crowds on Balanced and the retro modes
     updateTrain(t, riding);
+    updateOld(t, old);
     { const a = t * .022; blimp.position.set(Math.sin(a) * 190, 172 + Math.sin(t * .2) * 4, Math.cos(a) * 190); blimp.rotation.y = a + Math.PI / 2; }
     let n = 0; const lit = G.uLamp.value; for (const f of fleets) { f.l.forEach((c, i) => { let v = c.v; if (!c.y && pl.y < 2) { const dx = pl.x - c.x, dz = pl.z - c.z; if (dx * dx + dz * dz < 90) { const f2 = Math.sin(c.a) * dx + Math.cos(c.a) * dz, sd = Math.abs(Math.cos(c.a) * dx - Math.sin(c.a) * dz); if (f2 > 0 && sd < 1.8) v = 0; } } c.cv = lerp(c.cv ?? v, v, Math.min(1, dt * 4)); c.s += c.cv * dt; c.q.at(c.s, o); const ha = c.v < 0 ? o.a + Math.PI : o.a; c.x = o.x; c.z = o.z; c.a = ha; d.position.set(o.x, c.y + (c.y ? Math.sin(t + i) * .8 : 0), o.z); d.rotation.set(0, ha, 0); d.updateMatrix(); f.me.setMatrixAt(i, d.matrix); fv.set(Math.sin(ha), c.y ? 0 : -.05, Math.cos(ha)); if (c.y) { dn.copy(fv).multiplyScalar(-1); heads.set(n++, d.position.clone().addScaledVector(fv, -2.2), dn, 16, .5, .1, col('#ff7a30'), .5); } else heads.set(n++, d.position.clone().addScaledVector(fv, 2.1).setY(.62), fv, 13, .25, 1.7, hc, .16 * lit); }); f.me.instanceMatrix.needsUpdate = true; } heads.done();
     if (G.uDetail.value) {

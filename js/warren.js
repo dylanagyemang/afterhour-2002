@@ -85,7 +85,7 @@ function panels() {
   const t = new THREE.DataTexture(o, S, S); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
   return t;
 }
-const panelUV = n => { const a = (n % 4) / 4, b = 1 - ((n >> 2) + 1) / 4, e = .004; return [[a + e, b + e], [a + .25 - e, b + e], [a + .25 - e, b + .25 - e], [a + e, b + .25 - e]]; };
+export const panelUV = n => { const a = (n % 4) / 4, b = 1 - ((n >> 2) + 1) / 4, e = .004; return [[a + e, b + e], [a + .25 - e, b + e], [a + .25 - e, b + .25 - e], [a + e, b + .25 - e]]; };
 
 // 16 hanging signs and 8 shop boards. Dentists, noodles and fishballs, as the alleys would have it.
 const TALL = ['牙科', '魚蛋', '麻雀館', '冰室', '藥房', '五金', '理髮', '電器', '燒臘', '粥麵', '當舖', '茶樓', '診所', '裁縫', '唱片', '夜總會'];
@@ -364,5 +364,5 @@ export function buildWarren(scene, city) {
   }
   // Ground plan for the map: x, z, width, depth.
   const layout = lots.map(l => [X0 + l.x0 * C, Z0 + l.z0 * C, (l.x1 - l.x0 + 1) * C, (l.z1 - l.z0 + 1) * C]);
-  return { den: den && { ...den, trail }, update, layout, lots, has, own, stairs, main, size: { N, C, F, TOP, X0, Z0 } };
+  return { wallMat, den: den && { ...den, trail }, update, layout, lots, has, own, stairs, main, size: { N, C, F, TOP, X0, Z0 } };
 }

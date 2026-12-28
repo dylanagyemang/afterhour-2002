@@ -341,12 +341,21 @@ export function createChannel(store) {
 
   const lanes=[0,-2.8,0,2.8,2.8,0,-2.8,-2.8,0,2.8,0,-2.8,0,2.8,0,0,-2.8,0,2.8,0];
   const heights=[2.25,2.25,3.7,1.45,3.7,3.7,1.45,2.6,1.45,3.7,2.6,1.45,3.7,1.45,3.7,1.45,3.7,2.6,1.45,2.6];
-  const gates=lanes.map((x,i)=>{
-    const gate=barrier(x,heights[i]);
-    gate.position.set(0,EYE,-(i+1)*64);
-    scene.add(gate);
-    return gate;
-  });
+  // Three barriers are ever in sight, so three meshes take turns. An endless run makes up its course as it goes.
+  const pool=[0,1,2].map(()=>{const gate=barrier(0,EYE);scene.add(gate);return gate;});
+  let endless=false, idle=false, course=[], pace=23, bestStreak=0;
+  const total=()=>idle?0:endless?Infinity:lanes.length;
+  function opening(i){
+    if(!endless) return [lanes[i],heights[i]];
+    while(course.length<=i){
+      const last=course[course.length-1]; let next;
+      do next=[(Math.floor(Math.random()*3)-1)*2.8,[1.45,2.25,2.6,3.7][Math.floor(Math.random()*4)]];
+      while(last&&next[0]===last[0]&&Math.abs(next[1]-last[1])<1);
+      course.push(next);
+    }
+    return course[i];
+  }
+  const gateAt=i=>i<total()?pool[i%3]:null;
   const hud=document.getElementById('channelScore');
   const panel=hud.parentElement;
   let index, score, distance, x, y, velocity, climb, feedback, roll=0, kick=0;
@@ -389,22 +398,30 @@ export function createChannel(store) {
   }
   // The next barrier is brightest. The two behind it show the way.
   function showGates(){
-    gates.forEach((g,i)=>{g.visible=i>=index&&i<index+3; g.material.uniforms.near.value=i===index?1:.55;});
+    pool.forEach(g=>g.visible=false);
+    for(let i=index;i<Math.min(index+3,total());i++){
+      const g=gateAt(i), [lane,height]=opening(i);
+      g.visible=true;
+      g.position.set(0,EYE,-(i+1)*64);
+      g.material.uniforms.lane.value.set(lane,height-EYE);
+      g.material.uniforms.near.value=i===index?1:.55;
+    }
   }
   function readout(big,small){ hud.innerHTML=`<b>${big}</b><span>${small}</span>`; }
-  function reset(){
+  function reset(forever=endless){
+    endless=forever; idle=false; course=[]; pace=23; bestStreak=store.get('channelStreak',0);
     index=score=distance=x=velocity=climb=roll=kick=0;
     y=EYE;
     feedback='';
     showGates();
     BEND.base.value.set(0,0,0,0);
     follow(0,false);
-    readout(0,'CHANNEL 02');
+    readout(0,endless?`ENDLESS / BEST STREAK ${bestStreak}`:'CHANNEL 02');
   }
   // Hands-free ride for the drift camera: no barriers, no score, no end.
   function cruise(dt,calm){
-    index=gates.length;
-    gates.forEach(g=>g.visible=false);
+    idle=true;
+    showGates();
     look.clock.value+=dt;
     distance+=dt*13;
     x=1.6*Math.sin(distance*.021);
@@ -412,31 +429,35 @@ export function createChannel(store) {
     follow(dt,calm);
   }
   function update(dt, steer, lift, boost, brake, calm){
-    if(index===gates.length) return;
+    if(index>=total()) return;
     look.clock.value+=dt;
     velocity+=(steer*10-velocity)*(1-Math.exp(-12*dt));
     climb+=(lift*8-climb)*(1-Math.exp(-12*dt));
     y=THREE.MathUtils.clamp(y+climb*dt,.9,4.3);
-    const speed=brake?7:boost?42:23;
+    const speed=brake?7:boost?pace+19:pace;
     // Bends push you to the outside, harder at speed.
     x=THREE.MathUtils.clamp(x+(velocity-turn()*speed*8)*dt,-3.85,3.85);
     distance+=dt*speed;
     follow(dt,calm);
     kick*=Math.exp(-5*dt);
-    if(distance>=-gates[index].position.z){
-      const hit=gapEdge(x-lanes[index],y-heights[index])<0;
-      if(hit) score++;
+    if(distance>=(index+1)*64){
+      const [lane,height]=opening(index), hit=gapEdge(x-lane,y-height)<0;
+      if(endless){ // the score is the streak, and a longer streak is a faster one
+        score=hit?score+1:0;
+        pace=hit?Math.min(34,pace+.25):Math.max(23,pace-4);
+        if(score>bestStreak) store.set('channelStreak',bestStreak=score);
+      }else if(hit) score++;
       feedback=hit?'+1':'MISS';
       if(!hit&&!calm) kick=.09;
       index++;
       showGates();
     }
-    if(index===gates.length){
+    if(index>=total()){
       const best=Math.max(score,store.get('channelBest3D',0));
       store.set('channelBest3D',best);
       readout(score,`FINISH / BEST ${best} OF 20`);
     }else{
-      readout(score,distance%64<16&&feedback?feedback:Math.floor(distance)+' M');
+      readout(score,distance%64<16&&feedback?feedback:endless?`${Math.floor(distance)} M / BEST STREAK ${bestStreak}`:Math.floor(distance)+' M');
     }
   }
   function draw(rd,target){
@@ -449,8 +470,8 @@ export function createChannel(store) {
     const scale=Math.min(.66,1024/Math.max(target.width,target.height));
     reflection.setSize(Math.max(1,Math.round(target.width*scale)),Math.max(1,Math.round(target.height*scale)));
     const place=flip=>{
-      for(let i=index;i<Math.min(index+3,gates.length);i++) placeGate(gates[i],flip);
-      look.glow.value.forEach((g,i)=>gates[index+i]?g.copy(gates[index+i].position):g.set(0,2,1e4));
+      for(let i=index;i<Math.min(index+3,total());i++) placeGate(gateAt(i),flip);
+      look.glow.value.forEach((g,i)=>gateAt(index+i)?g.copy(gateAt(index+i).position):g.set(0,2,1e4));
     };
     // Dips are mirrored in the reflection pass so the deck stays level with the walls.
     BEND.flip.value=-1;
@@ -466,5 +487,5 @@ export function createChannel(store) {
     rd.clear();
     rd.render(scene,camera);
   }
-  return {reset,update,cruise,draw,pulse,position:()=>[x,y,distance]};
+  return {reset,update,cruise,draw,pulse,position:()=>[x,y,distance], next:()=>[...opening(index),(index+1)*64,pace]};
 }

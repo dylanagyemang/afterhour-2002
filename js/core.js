@@ -59,7 +59,8 @@ void main(){
   aL=uP[0];sL=uP[1];eL=uP[2];aR=uP[3];sR=uP[4];eR=uP[5];tL=uP[6];kL=uP[7];tR=uP[8];kR=uP[9];bob=uP[10];lean=uP[11];
  #else
   float st=iA.y,sd=iA.w,b=uCB+sd*.12,s1=sin(3.14159*b),pu=pow(abs(cos(3.14159*b)),3.);
-  if(st<.5){float w=iA.x;tL=-sin(w)*.55;tR=-tL;kL=max(0.,cos(w))*.75;kR=max(0.,-cos(w))*.75;aL=-tL*.8;aR=-tR*.8;eL=eR=-.35;bob=abs(cos(w))*.04-.02;lean=.04;}
+  if(st<-.5){aL=aR=.05;eL=eR=-.25;lean=.03+.02*sin(uTime*1.3+sd*6.);}
+  else if(st<.5){float w=iA.x;tL=-sin(w)*.55;tR=-tL;kL=max(0.,cos(w))*.75;kR=max(0.,-cos(w))*.75;aL=-tL*.8;aR=-tR*.8;eL=eR=-.35;bob=abs(cos(w))*.04-.02;lean=.04;}
   else if(st<1.5){bob=-pu*.07;kL=kR=.15+pu*.35;tL=-.1-pu*.17+s1*.12;tR=-.1-pu*.17-s1*.12;aL=-.5+s1*.5;aR=-.5-s1*.5;eL=eR=-1.5;sL=.25;sR=-.25;sway=s1*.1;nod=pu*.25;}
   else if(st<2.5){bob=pu*.09;kL=kR=.1+pu*.2;tL=tR=-.05-pu*.1;aL=-2.7+s1*.25;aR=(sd>.5?-2.7:-.7)-s1*.25;eL=eR=-.35-pu*.3;sL=.3;sR=-.3;nod=pu*.2;}
   else if(st<3.5){float q=sin(3.14159*b*.5+.8);tL=-max(0.,q)*1.;kL=max(0.,q)*1.4+.1;tR=-max(0.,-q)*1.;kR=max(0.,-q)*1.4+.1;aL=q*1.1-.4;aR=-q*1.1-.4;eL=eR=-1.3;bob=-pu*.05;sway=q*.09;lean=.1;}

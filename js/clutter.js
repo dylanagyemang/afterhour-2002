@@ -1,14 +1,17 @@
 // Small things that make the streets look lived in: kerbside furniture, window units and fire escapes.
-// None of it blocks anyone, it uses its own random numbers, and Balanced and the retro modes leave it out.
+// Also the painted walls and lamps in the alleys between towers.
+// Only the alley bins block the way. Everything here uses its own random numbers.
+// Balanced and the retro modes keep just the painted walls, their lights and the bins.
 import * as THREE from 'three';
-import { G, GB, WARREN, mat, rgb, rng } from './core.js';
+import { G, GB, WARREN, chunked, mat, rgb, rng, v3 } from './core.js';
 import { CLUB_BLOCKS, P, scatter } from './city.js';
+import { panelUV } from './warren.js';
 
 const W1 = [1, 1, 1], T = { uv: 1 }, steel = rgb('#7f8b90'), dark = rgb('#23292c'), FL = 3.4, BAY = 3.2;
 
-export function buildClutter(scene, plots, avoid) {
-  const r = rng(5150), pick = a => a[r() * a.length | 0], sets = [];
-  const add = (g, list, far, side = THREE.FrontSide) => { if (!list.length) return; for (const m of scatter(g.geo(), mat({ defs: ['TINT'], side }), list, 60)) { m.computeBoundingSphere(); m.layers.set(1); m.userData.far = far; sets.push(m); scene.add(m); } };
+export function buildClutter(scene, city, avoid, wallMat) {
+  const { plots, world } = city, r = rng(5150), pick = a => a[r() * a.length | 0], sets = [];
+  const add = (g, list, far, side = THREE.FrontSide) => { if (!list.length) return; for (const m of scatter(g.geo(), mat({ defs: ['TINT'], side }), list, 60)) { m.computeBoundingSphere(); m.layers.set(1); m.userData.far = far; sets.push(m); scene.add(m); m.userData.always = far < 0; } };
 
   /* ---- kerbs ---- */
   const hydrant = new GB(); hydrant.cyl(0, 0, .12, 0, .17, .17, 8, W1, 0, { uvx: 1 }).cyl(0, .12, .58, 0, .11, .11, 8, W1, 0, { uvx: 1 }).ball(0, .6, 0, .13, 8, W1, 0, .8, { uvx: 1 }).box(0, .34, 0, .36, .12, .12, W1, 0, T).box(0, .3, .1, .14, .14, .1, steel);
@@ -52,11 +55,43 @@ export function buildClutter(scene, plots, avoid) {
       for (let j = 0; j < low; j++) for (let i = 0; i < n; i++) if (Math.abs(i - esc) > 1 && r() < .15) units.push([...at((i + .5) * bw - len / 2, p.pod + j * fh + fh * (p.style === 3 ? .24 : .36)), 1, pick(['#d6d4c6', '#b5b4a8', '#c9c0a8'])]);
     }
   }
+
+  /* ---- alleys: the sides of towers that no shop covers ---- */
+  const bin = new GB(); bin.box(0, .1, .36, 1.3, .95, .66, W1, 0, T).box(0, 1.05, .36, 1.36, .07, .74, dark).box(0, .62, .7, 1.34, .05, .04, dark); for (const s of [-1, 1]) bin.box(s * .5, 0, .36, .1, .1, .5, dark).box(s * .68, .7, .36, .05, .12, .4, dark);
+  const pipe = new GB(); pipe.cyl(0, 0, 11, .12, .07, .07, 7, W1, 0, { uvx: 1 }).cyl(.2, 0, 7.5, .1, .035, .035, 5, W1, 0, { uvx: 1 }); for (let y = 1.6; y < 11; y += 2.4) pipe.box(.06, y, .07, .36, .06, .14, dark); pipe.box(.2, 7.4, .12, .3, .34, .2, W1, 0, T);
+  const lamp = new GB(); lamp.box(0, 0, .16, .07, .07, .34, dark).box(0, -.06, .34, .34, .1, .24, dark).box(0, -.1, .34, .28, .04, .18, [1, .86, .6], 1.6);
+  const walls = new GB(), wires = new GB(), bins = [], pipes = [], lamps = [], tints = ['#a8a49a', '#8f7568', '#9a9c98', '#7f8a88', '#a0917a', '#8a6a5c'].map(rgb), cord = rgb('#0f1416');
+  for (const p of plots) for (let s = 0; s < 4; s++) {
+    if (p.faces >> s & 1) continue;
+    const a = s * Math.PI / 2, nx = Math.sin(a), nz = Math.cos(a), len = s % 2 ? p.d : p.wd, out = (s % 2 ? p.wd : p.d) / 2, n = Math.max(1, Math.round(len / 4)), bw = len / n, tint = pick(tints), look = r() * 8 | 0;
+    const at = (t, y, o) => v3(p.x + nx * (out + o) + nz * t, y, p.z + nz * (out + o) - nx * t);
+    const gap = (t, y) => { for (let o = .4; o < 9; o += .3) { const q = at(t, y, o); if (world.solid(q.x, y, q.z)) return o; } return 9; }; // clear space in front of the wall
+    for (let i = 0; i < n; i++) {
+      const t = (i + .5) * bw - len / 2, g = gap(t, 2.5); if (g < .9) continue;
+      const N = v3(nx, 0, nz), shade = .82 + r() * .3, c = tint.map(v => v * shade), low = pick([12, 13, 13, 8, 9, 10, 11, 9, 12, 4]), up = r() < .55 ? look : pick([8, 11, 4, 0, 6]);
+      for (const [k, y0, y1, cut] of [[low, .15, 3.4, 0], [up, 3.4, 5.2, .36]]) { const [A, , B] = panelUV(k), v = A[1] + (B[1] - A[1]) * cut; walls.quad(at(t - bw / 2, y0, .03), at(t + bw / 2, y0, .03), at(t + bw / 2, y1, .03), at(t - bw / 2, y1, .03), N, [[A[0], v], [B[0], v], [B[0], B[1]], [A[0], B[1]]], c, k < 8 && r() < .4 ? .4 + r() * .5 : 0); }
+      const put = (o, y, d = .02) => { const q = at(t + o, y, d); return [q.x, q.y, q.z, a]; };
+      if (r() < .34) pipes.push([...put(bw * .44, .15), 1, pick(['#6f7c78', '#8a6a52', '#7e8587'])]);
+      if (g > 2.4 && low !== 13 && low !== 12 && r() < .5) { const o = (r() - .5) * .8, q = at(t + o, 0, .38); bins.push([...put(o, .15), 1, pick(['#2f5f4a', '#3a4a5c', '#5a5f60'])]); world.box(q.x, q.z, s % 2 ? .74 : 1.36, s % 2 ? 1.36 : .74, .15, 1.27); }
+      if (i % 3 === (look % 3) % n) { // a bulkhead lamp, with its pool of light
+        lamps.push([...put(0, 3.42), 1, '#ffffff']); const q = at(t, 0, Math.min(1.1, g / 2)), h = pick(['#ffb45e', '#ffb45e', '#ffd8a0', '#a8e8ff']); city.addLight(q.x, q.z, 6.5, h, .85); const e = at(t, 3.3, .4); city.glow.push([e.x, e.y, e.z, h, 1.3]);
+      }
+      for (let k = 0; k < 2; k++) if (g < 7 && r() < .45) { // cables across to the next building
+        const y = 5.6 + r() * 7, o = (r() - .5) * 2, wide = gap(t + o, y); if (wide > 7) continue;
+        const A = at(t + o, y, 0), B = at(t + o + (r() - .5) * 3, y + (r() - .5), wide), side = v3(nz, 0, -nx); let e = A;
+        for (let j = 1; j <= 6; j++) { const f = A.clone().lerp(B, j / 6); f.y -= Math.sin(j / 6 * Math.PI) * .4; wires.quad(e, f, f.clone().add(v3(0, .04, 0)), e.clone().add(v3(0, .04, 0)), side, undefined, cord); e = f; }
+      }
+      if (p.form < 2 && (p.style === 1 || p.style === 3)) { const top = p.form ? p.pod + (p.h - p.pod) * .5 : p.h, fh = (top - p.pod) / Math.max(1, Math.round((top - p.pod) / FL)), m = Math.max(1, Math.round(len / BAY)); for (let j = 0; j < Math.min(6, (top - p.pod) / fh | 0); j++) if (r() < .3) { const q = at(((r() * m | 0) + .5) * len / m - len / 2, p.pod + j * fh + fh * (p.style === 3 ? .24 : .36), 0); units.push([q.x, q.y, q.z, a, 1, pick(['#d6d4c6', '#b5b4a8'])]); } }
+    }
+  }
+  scene.add(...chunked(walls.geo(), wallMat, 170));
+  add(bin, bins, -75); add(pipe, pipes, 90); add(lamp, lamps, 90);
+  for (const m of chunked(wires.geo(), mat({ side: THREE.DoubleSide }), 90)) { m.boundingSphere = m.geometry.boundingSphere; m.layers.set(1); m.userData.far = 90; sets.push(m); scene.add(m); }
   add(unit, units, 120); add(flight, stairs, 170);
   if (ledge.p.length) { const m = ledge.mesh(mat({ defs: ['GRIT'] })); m.layers.set(1); m.userData.far = 1e9; m.geometry.computeBoundingSphere(); scene.add(m); sets.push(m); }
 
-  return { count: kinds.reduce((n, k) => n + k.list.length, 0) + units.length + stairs.length, sets, update(cam) {
+  return { alleys: { panels: walls.p.length / 12, bins: bins.length, pipes: pipes.length, lamps }, count: kinds.reduce((n, k) => n + k.list.length, 0) + units.length + stairs.length, sets, update(cam) {
     const on = G.uDetail.value > 0;
-    for (const m of sets) { const s = m.boundingSphere?.center; m.visible = on && (!s || Math.hypot(s.x - cam.x, s.z - cam.z) < m.userData.far + 42); }
+    for (const m of sets) { const s = m.boundingSphere?.center; m.visible = (on || m.userData.always) && (!s || Math.hypot(s.x - cam.x, s.z - cam.z) < Math.abs(m.userData.far) + 42); }
   } };
 }

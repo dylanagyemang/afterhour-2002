@@ -16,11 +16,11 @@ export const STOPS = [
   { name: 'East Bridge station', x: 252, z: 42, px: 249.5, pz: 55.2 }
 ];
 
-const line = (() => { // one point every metre
+export function track(plan) { // corners rounded, one point every metre
   const raw = [];
-  PLAN.forEach(([x, z, r], i) => {
+  plan.forEach(([x, z, r], i) => {
     if (!r) return raw.push([x, z]);
-    const a = PLAN[i - 1], b = PLAN[i + 1], u = norm(a[0] - x, a[1] - z), w = norm(b[0] - x, b[1] - z);
+    const a = plan[i - 1], b = plan[i + 1], u = norm(a[0] - x, a[1] - z), w = norm(b[0] - x, b[1] - z);
     const half = Math.acos(Math.max(-1, Math.min(1, u[0] * w[0] + u[1] * w[1]))) / 2, cut = r / Math.tan(half);
     const mid = norm(u[0] + w[0], u[1] + w[1]), reach = r / Math.sin(half), cx = x + mid[0] * reach, cz = z + mid[1] * reach;
     const a0 = Math.atan2(z + u[1] * cut - cz, x + u[0] * cut - cx), a1 = Math.atan2(z + w[1] * cut - cz, x + w[0] * cut - cx);
@@ -35,7 +35,8 @@ const line = (() => { // one point every metre
   }
   return out;
   function norm(x, z) { const d = Math.hypot(x, z); return [x / d, z / d]; }
-})();
+}
+const line = track(PLAN);
 const LENGTH = line.length - 1;
 function point(s) { // runs straight on past either end
   const i = Math.max(0, Math.min(LENGTH - 1, Math.floor(s))), k = s - i, a = line[i], b = line[i + 1];
@@ -44,24 +45,30 @@ function point(s) { // runs straight on past either end
 export const trackPlan = line.filter((_, i) => i % 4 === 0);
 
 for (const p of STOPS) p.s = line.reduce((best, q, i) => Math.hypot(q[0] - p.x, q[1] - p.z) < Math.hypot(line[best][0] - p.x, line[best][1] - p.z) ? i : best, 0);
-const legs = STOPS.map((p, i) => {
-  const far = (STOPS[(i + 1) % STOPS.length].s - p.s + LENGTH) % LENGTH;
-  return { from: p.s, far, time: far / SPEED + SPEED / PUSH };
-});
-const LAP = legs.reduce((sum, l) => sum + l.time + DWELL, 0), TRAINS = 3;
-function along(t) { // timetable: distance along the line at a given time
-  t = (t % LAP + LAP) % LAP;
-  for (const { from, far, time } of legs) {
-    if (t < DWELL) return from;
-    t -= DWELL;
-    if (t < time) {
-      const ramp = SPEED / PUSH, end = time - t;
-      return from + (t < ramp ? PUSH * t * t / 2 : end < ramp ? far - PUSH * end * end / 2 : SPEED * (t - ramp / 2));
+// Stops carry s, their distance along a line that closes on itself. Each leg starts with the wait at its stop.
+export function timetable(stops, length, speed, push, dwell) {
+  let lap = 0;
+  const legs = stops.map((p, i) => {
+    const far = (stops[(i + 1) % stops.length].s - p.s + length) % length, time = far / speed + speed / push, start = lap;
+    lap += time + dwell;
+    return { from: p.s, far, time, start };
+  });
+  function along(t) { // distance along the line at a given time
+    t = (t % lap + lap) % lap;
+    for (const { from, far, time } of legs) {
+      if (t < dwell) return from;
+      t -= dwell;
+      if (t < time) {
+        const ramp = speed / push, end = time - t;
+        return from + (t < ramp ? push * t * t / 2 : end < ramp ? far - push * end * end / 2 : speed * (t - ramp / 2));
+      }
+      t -= time;
     }
-    t -= time;
+    return legs[0].from;
   }
-  return legs[0].from;
+  return { lap, legs, along };
 }
+const { lap: LAP, along } = timetable(STOPS, LENGTH, SPEED, PUSH, DWELL), TRAINS = 3;
 // Position and heading of one carriage. Carriage 0 leads.
 export function carriage(t, train, car, o) {
   let s = along(t + train * LAP / TRAINS) - (car - PARTY) * GAP; // the party car stops level with the pad

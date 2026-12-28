@@ -1,0 +1,206 @@
+// The Rust Line: the old elevated railway. It climbs out of the ground on the east shore, follows the edge of the
+// island past both bridges to the Warren, dives beside the walled city and crosses under everything through B1.
+import * as THREE from 'three';
+import { GB, mat, rgb, rng, v3 } from './core.js';
+import { boxes } from './horizon.js';
+import { FONTS, cv, tex } from './textures.js';
+import { timetable, track } from './train.js';
+
+const X = 384.5, Z = 300.5, LANE = 127.6, HIDE = 345; // the shore viaduct, the B1 track and how far out of sight B1 trains start
+const BOX = 28, UP = 196, DOWN = 296; // length of the two portals and where each closed end is
+const CARS = 3, GAP = 14.2, SPEED = 20, PUSH = 2, DWELL = 9, TRAINS = 3, MIDDLE = 1;
+const W = 3.8, L = 13.4, H = 3.3;
+const HIGH = 7.6, LOW = 4.6, GROUND = .75; // floor heights: along the shore, under the bridges and at the portals
+
+const line = track([[X, UP], [X, -Z, 20], [-X, -Z, 20], [-X, DOWN]]), SURFACE = line.length - 1, LENGTH = SURFACE + 2 * HIDE;
+const at = (x, z) => line.reduce((best, q, i) => Math.hypot(q[0] - x, q[1] - z) < Math.hypot(line[best][0] - x, line[best][1] - z) ? i : best, 0);
+export const oldPlan = line.filter((_, i) => i % 4 === 0 || i === SURFACE);
+
+// Middle of each platform and the ring where you board. B1 is the only one below.
+export const OLD_STOPS = [
+  { name: 'East Shore', x: X, z: -100, px: X, pz: -97 },
+  { name: 'North Quay', x: 0, z: -Z, px: 5, pz: -Z },
+  { name: 'The Warren', x: -X, z: 194, px: -379.4, pz: 197 },
+  { name: 'B1', x: 0, z: LANE, px: 0, pz: 122.6, under: true }
+];
+for (const p of OLD_STOPS) p.s = p.under ? SURFACE + HIDE : at(p.x, p.z);
+
+const heights = [[0, GROUND], [BOX + 2, GROUND], [UP - 100, LOW], [UP - 15, LOW], [UP + 35, HIGH], [at(-X, -190), HIGH], [at(-X, -140), LOW], [at(-X, 217), LOW], [at(-X, DOWN - BOX - 2), GROUND], [SURFACE, GROUND]];
+function floorAt(s) {
+  for (let i = 1; i < heights.length; i++) if (s <= heights[i][0]) {
+    const [a, y] = heights[i - 1], [b, w] = heights[i];
+    return y + (w - y) * THREE.MathUtils.smoothstep(s, a, b);
+  }
+  return GROUND;
+}
+function point(s) { // straight on past either end
+  const i = Math.max(0, Math.min(SURFACE - 1, Math.floor(s))), k = s - i, a = line[i], b = line[i + 1];
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+}
+
+const { lap, legs, along } = timetable(OLD_STOPS, LENGTH, SPEED, PUSH, DWELL);
+let shift = 0;
+const wrap = (v, n) => (v % n + n) % n;
+// Pose of one carriage. y counts from the street or from the floor of B1, edge is the distance to the nearest portal.
+export function oldCarriage(t, train, car, o) {
+  const s = wrap(along(t + shift + train * lap / TRAINS) - (car - MIDDLE) * GAP, LENGTH);
+  o.under = s > SURFACE; o.edge = Math.min(s, Math.abs(s - SURFACE), LENGTH - s); o.lean = 0;
+  if (o.under) { o.x = s - SURFACE - HIDE; o.y = GROUND; o.z = LANE; o.a = Math.PI / 2; return o; }
+  const [ax, az] = point(s - 4.5), [bx, bz] = point(s + 4.5), y0 = floorAt(Math.max(0, s - 4.5)), y1 = floorAt(Math.min(SURFACE, s + 4.5));
+  o.x = (ax + bx) / 2; o.z = (az + bz) / 2; o.y = (y0 + y1) / 2; o.a = Math.atan2(bx - ax, bz - az); o.lean = Math.atan2(y0 - y1, 9);
+  return o;
+}
+const last = {};
+export function oldSpeed(t, train) { // metres a second
+  return wrap(along(t + shift + train * lap / TRAINS) - along(t - .1 + shift + train * lap / TRAINS), LENGTH) * 10;
+}
+// The nearest carriage on the same level: distance, train and offset.
+export function oldNear(t, under, x, y, z, o = {}) {
+  o.d = 1e9; o.train = -1;
+  for (let i = 0; i < TRAINS; i++) for (let k = 0; k < CARS; k++) {
+    oldCarriage(t, i, k, last); if (last.under !== under) continue;
+    const d = Math.hypot(last.x - x, last.y + 1.5 - y, last.z - z);
+    if (d < o.d) { o.d = d; o.train = i; o.dx = last.x - x; o.dz = last.z - z; }
+  }
+  return o;
+}
+// Moves the timetable on so that a train is standing at this stop. Only call it while the screen is black.
+export function callOld(t, stop) {
+  const arrive = legs[OLD_STOPS.indexOf(stop)].start; let train = 0, wait = 1e9;
+  for (let i = 0; i < TRAINS; i++) {
+    const past = wrap(t + shift + i * lap / TRAINS - arrive, lap), w = past < DWELL - 3 ? 0 : lap - past + .3;
+    if (w < wait) { wait = w; train = i; }
+  }
+  shift += wait;
+  return train;
+}
+export const oldPad = (p, under) => OLD_STOPS.find(q => !!q.under === under && Math.abs(p.y) < 3 && Math.hypot(q.px - p.x, q.pz - p.z) < 3.2);
+export const oldStopNear = (x, z, under, r) => OLD_STOPS.filter(q => !!q.under === under).map(q => [Math.hypot(q.x - x, q.z - z), q]).filter(q => q[0] < r).sort((a, b) => a[0] - b[0])[0]?.[1];
+// A train pushes anyone on the track aside. In B1 that is always away from the wall. p.y counts like the carriage's.
+export function oldShove(t, p, under) {
+  let hit = false;
+  for (let i = 0; i < TRAINS; i++) for (let k = 0; k < CARS; k++) {
+    oldCarriage(t, i, k, last);
+    if (last.under !== under || p.y > last.y + H || p.y + 1.75 < last.y - .4) continue;
+    const dx = p.x - last.x, dz = p.z - last.z, s = Math.sin(last.a), c = Math.cos(last.a), ahead = dx * s + dz * c, side = dx * c - dz * s, half = W / 2 + .4;
+    if (Math.abs(ahead) > L / 2 + .4 || Math.abs(side) > half) continue;
+    const to = (under ? 1 : Math.sign(side) || 1) * half - side;
+    p.x += c * to; p.z -= s * to; hit = true;
+  }
+  return hit;
+}
+
+/* ---------- carriages ---------- */
+// Both sides and the ends on one sheet. The bottom left corner stays white for the plain coloured parts.
+export function oldSkin() {
+  const [c, x] = cv(1024, 512), r = rng(1961), box = (f, a, b, w, h) => { x.fillStyle = f; x.fillRect(a, b, w, h); };
+  for (let k = 0; k < 2; k++) {
+    const y = k * 200; box('#6f7f6c', 0, y, 1024, 200); box('#a59a78', 0, y, 1024, 104); box('#5b2f22', 0, y + 100, 1024, 7); box('#3a332c', 0, y + 186, 1024, 14);
+    for (let i = 0; i <= 12; i++) { box('rgba(20,16,12,.55)', i * 85, y, 3, 200); for (let j = 0; j < 9; j++) box('rgba(20,16,12,.6)', i * 85 + 6, y + 8 + j * 21, 3, 3); }
+    for (const d of [120, 480, 840]) { box('#4d574c', d, y + 26, 70, 164); box('#15181a', d + 9, y + 40, 24, 62); box('#15181a', d + 38, y + 40, 24, 62); box('#1d1a16', d + 34, y + 26, 2, 164); }
+    [['九龍', '#d6402c', 250], ['REKT', '#58c7d8', 640], ['2002', '#e0b43a', 905], ['SUMP', '#d85aa0', 330]].forEach(([s, col, X0], i) => {
+      if ((i + k) % 2) return; x.save(); x.translate(X0, y + 146); x.rotate((r() - .5) * .16); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.font = `italic 900 74px ${FONTS.F2},"Noto Sans TC","Microsoft JhengHei"`; x.lineWidth = 13; x.strokeStyle = '#16120f'; x.strokeText(s, 0, 0, 200); x.fillStyle = col; x.fillText(s, 0, 0, 200); x.restore();
+    });
+    for (let i = 0; i < 70; i++) { // rust blooms and the streaks below them
+      const a = r() * 1024, b = y + r() * 180, q = 4 + r() * 20, g = x.createRadialGradient(a, b, 0, a, b, q); g.addColorStop(0, `rgba(${110 + r() * 40 | 0},52,20,.9)`); g.addColorStop(1, 'rgba(90,40,16,0)'); x.fillStyle = g; x.fillRect(a - q, Math.max(y, b - q), 2 * q, Math.min(q * 2, y + 200 - b + q)); box(`rgba(84,38,16,${.15 + r() * .35})`, a - 2, b, 2 + r() * 4, Math.min(20 + r() * 80, y + 200 - b));
+    }
+  }
+  box('#6a6250', 200, 400, 160, 112); box('#3c2a20', 200, 484, 160, 28); box('#121518', 222, 416, 44, 40); box('#121518', 294, 416, 44, 40); box('#4a4438', 270, 408, 20, 100);
+  for (let i = 0; i < 1500; i++) box(`rgba(12,10,8,${r() * .3})`, r() * 1024, r() * 400, 1 + r() * 4, 1 + r() * 9);
+  for (let i = 0; i < 160; i++) box(`rgba(90,42,18,${r() * .5})`, 200 + r() * 155, 400 + r() * 108, 2 + r() * 5, 2 + r() * 10);
+  box('#fff', 0, 404, 120, 108);
+  return tex(c);
+}
+export function oldShell() {
+  const g = new GB(), o = { uv: .03 }, tin = rgb('#4b4034'), soot = rgb('#241f1b'), r = rng(12), E = L / 2, y0 = -.1, y1 = 2.7;
+  for (const s of [1, -1]) {
+    const v = s > 0 ? [1 - 200 / 512, 1] : [1 - 400 / 512, 1 - 200 / 512], x = s * W / 2;
+    g.quad(v3(x, y0, s * E), v3(x, y0, -s * E), v3(x, y1, -s * E), v3(x, y1, s * E), v3(s, 0, 0), [[0, v[0] + .004], [1, v[0] + .004], [1, v[1] - .004], [0, v[1] - .004]]);
+    for (let i = 0; i < 9; i++) { // windows: some lit, some dead, some boarded over
+      const z = -5.6 + i * 1.4, k = r(), dead = k < .28, board = k > .84;
+      if (board) g.box(s * (W / 2 + .02), 1.35, z, .05, .85, 1.05, rgb('#6b5238'), 0, o);
+      else g.box(s * (W / 2 + .015), 1.4, z, .04, .72, .95, dead ? [.05, .06, .06] : k < .6 ? [.95, .66, .3] : [.62, .78, .5], dead ? 0 : .5 + k * .3, o);
+      g.box(s * (W / 2 + .03), 1.3, z - .62, .05, .95, .07, tin, 0, o);
+    }
+    g.quad(v3(-s * W / 2, y0, s * E), v3(s * W / 2, y0, s * E), v3(s * W / 2, y1, s * E), v3(-s * W / 2, y1, s * E), v3(0, 0, s), [[200 / 1024, .01], [360 / 1024, .01], [360 / 1024, .215], [200 / 1024, .215]]);
+    for (const q of [1, -1]) g.box(q * 1.35, .35, s * (E + .03), .3, .24, .06, s > 0 ? [1, .86, .55] : [1, .12, .06], s > 0 && q > 0 ? .25 : 1.3, o); // one headlamp has gone
+    g.box(0, -.35, s * (E + .12), 1.6, .3, .35, soot, 0, o);
+    for (const q of [1, -1]) g.box(q * .95, -.62, s * 4.4, .3, .55, 2.5, soot, 0, o);
+  }
+  g.quad(v3(-W / 2, y1, E), v3(W / 2, y1, E), v3(W / 2, y1, -E), v3(-W / 2, y1, -E), v3(0, 1, 0), [[.03, 0], [.03, 0], [.03, 0], [.03, 0]], tin);
+  g.box(0, y1, 0, W - .7, .28, L - .5, tin, 0, o); for (const z of [-4, 0, 4]) g.box(0, y1 + .28, z, 1.5, .3, 1.8, soot, 0, o);
+  g.box(0, -.35, 0, W - .5, .3, L - .3, soot, 0, o);
+  return g;
+}
+// Places every carriage of one level in an instanced mesh and hides the rest.
+const spot = new THREE.Object3D(), pose = {};
+export function placeOld(mesh, t, under, riding = -1) {
+  for (let i = 0; i < TRAINS; i++) for (let k = 0; k < CARS; k++) {
+    oldCarriage(t, i, k, pose);
+    // A carriage vanishes once it is wholly inside a portal, or behind the wall of B1.
+    const seen = pose.under === under && (under ? Math.abs(pose.x) < 309 : pose.edge > L / 2) && !(i === riding && k === MIDDLE);
+    spot.position.set(pose.x, pose.y, pose.z); spot.rotation.set(pose.lean, pose.a, 0, 'YXZ'); spot.scale.setScalar(seen ? 1 : 0); spot.updateMatrix(); mesh.setMatrixAt(i * CARS + k, spot.matrix);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+}
+export const OLD = { cars: TRAINS * CARS, lane: LANE, half: L / 2, middle: MIDDLE, trains: TRAINS, perTrain: CARS };
+
+/* ---------- the viaduct ---------- */
+export function buildOldLine(scene, world, glow, light) {
+  const list = [], PLAIN = 1, LIGHT = 2, RUST = 4, r = rng(1961), iron = rgb('#5a4336'), dark = rgb('#33291f'), wood = rgb('#4a3d30'), rail = rgb('#8a7768'), conc = rgb('#76736a'), black = [.004, .004, .004], amber = rgb('#ff9a3a'), red = rgb('#ff3a20');
+  const add = (p, s, c, kind = RUST, turn = [0, 0, 0]) => list.push({ p, s, c, kind, r: turn });
+  const nearPad = (x, z) => OLD_STOPS.some(q => !q.under && Math.hypot(q.px - x, q.pz - z) < 4.5);
+  const clear = (x, z) => ![42, -126].some(b => Math.abs(z - b) < 7.5) && !nearPad(x, z); // no legs in the bridge ramps or on the rings
+
+  for (let s = 0; s < SURFACE; s += 3) {
+    const e = Math.min(SURFACE, s + 3), [ax, az] = point(s), [bx, bz] = point(e), len = Math.hypot(bx - ax, bz - az), x = (ax + bx) / 2, z = (az + bz) / 2, a = Math.atan2(bx - ax, bz - az), y0 = floorAt(s), y1 = floorAt(e), y = (y0 + y1) / 2 - .4;
+    const c = Math.cos(a), n = Math.sin(a), turn = [Math.abs(bz - az) > 2 ? -Math.atan((y1 - y0) / (bz - az)) : 0, a, 0] /* slopes only happen on the north-south stretches */, out = (k, up, size, color, kind) => add([x + c * k, y + up, z - n * k], size, color, kind, turn);
+    for (const k of [-1, 1]) out(k * .72, -.06, [.13, .14, len + .1], rail);
+    for (let i = 0; i < 2; i++) { const d = (i - .5) * 1.5; add([x + n * d, y - .22 + (y1 - y0) * d / 3, z + c * d], [3.3 + r() * .4, .18, .42], wood, RUST, turn); }
+    if (y > 2.4) {
+      for (const k of [-1, 1]) { out(k * 1.5, -.75, [.3, .85, len + .15], iron); out(k * 1.5, -1.16, [.52, .08, len + .15], dark); }
+      if (s % 6 === 0) add([x, y - .85, z], [2.9, .16, .2], dark, RUST, [0, a, 0]);
+      world.cyl(x, z, 1.9, y - 1.2, y - .15);
+    } else { // embankment
+      add([x, (y - .3) / 2 - .1, z], [4.1, y - .1, len + .1], conc, RUST, [0, a, 0]); if (s > BOX && s < SURFACE - BOX) world.box(x, z, 4.1, 3.1, -1, y - .15);
+    }
+    if (s % 12 === 0 && y > 2.4 && clear(x, z)) { // trestle, with a brace across it
+      const h = y - 1.2;
+      for (const k of [-1, 1]) { const lx = x + c * k * 1.75, lz = z - n * k * 1.75; add([lx, h / 2 + .1, lz], [.36, h, .36], iron, RUST, [0, a, 0]); add([lx, .4, lz], [.8, .6, .8], conc, RUST, [0, a, 0]); world.box(lx, lz, .5, .5, 0, h); }
+      add([x, h - .2, z], [4.4, .5, .5], iron, RUST, [0, a, 0]);
+      const up = Math.max(1, h - 2.9), tilt = Math.atan2(up, 3.4); // braces stay above head height
+      for (const k of [-1, 1]) add([x, h - .5 - up / 2, z], [Math.hypot(up, 3.4), .14, .1], dark, RUST, [0, a, k * tilt]);
+    }
+    if (s % 48 === 24 && y > 2.4) { const lit = r() < .62; add([x, y - 1.3, z], [.3, .14, 1.1], lit ? amber : dark, lit ? LIGHT : RUST, [0, a, 0]); if (lit) { light(x, z, 9, '#ff8a3a', .5); glow.push([x, y - 1.5, z, '#ff9a4a', 1.5]); } }
+  }
+
+  /* portals: concrete boxes with the dark inside */
+  for (const [x, front, end, rising] of [[X, UP - BOX, UP, true], [-X, DOWN - BOX, DOWN, false]]) {
+    const z = (front + end) / 2;
+    for (const s of [-1, 1]) { add([x + s * 2.65, 2.6, z], [.4, 5.4, BOX], conc); add([x + s * 2.42, 2.6, z], [.06, 5.2, BOX - .4], black, PLAIN); }
+    add([x, 5.25, z], [5.9, .5, BOX + .4], conc); add([x, 4.96, z], [4.9, .06, BOX - .4], black, PLAIN);
+    add([x, 2.6, end - .2], [5.7, 5.4, .4], conc); add([x, 2.5, front + 7], [4.8, 5, .1], black, PLAIN); add([x, .12, z], [4.8, .1, BOX - .4], black, PLAIN);
+    add([x, 5.9, front + .3], [6.3, 1, .7], conc);
+    for (const s of [-1, 1]) { add([x + s * 2.1, 5.9, front - .1], [.4, .4, .1], s > 0 === rising ? amber : red, LIGHT); for (let i = 0; i < 4; i++) add([x + s * 2.88, 1.2, front + 4 + i * 6.6], [.16, 2.6, .7], dark); }
+    world.box(x, z, 5.7, BOX, -1, 5.5); world.box(x, front + .3, 6.3, .7, 5.4, 6.4);
+    glow.push([x, 5.9, front - .3, '#ff5a2a', 3, 1]); light(x, front - 3, 10, '#ff6a30', .6);
+  }
+
+  /* stations: a plank platform on the sea side with half a roof */
+  const w = 30, d = 2.7;
+  for (const { x, z, s } of OLD_STOPS.filter(q => !q.under)) {
+    const ew = Math.abs(z) > 299, sx = ew ? 0 : Math.sign(x), sz = ew ? Math.sign(z) : 0, y = floorAt(s) - .1;
+    const put = (go, out, up, l, h, t, c, kind = RUST) => add(ew ? [x + go, y + up, z + sz * out] : [x + sx * out, y + up, z + go], ew ? [l, h, t] : [t, h, l], c, kind);
+    put(0, 3.55, -.15, w, .3, d, wood); put(0, 2.28, .02, w, .05, .14, amber, LIGHT); put(0, 4.85, .9, w, 1.5, .08, iron);
+    for (let i = -2; i <= 2; i++) { const foot = y + 5; put(i * 7, 4.6, 2.9 - (foot + 2.9) / 2 + .1, .3, foot + 2.9, .3, dark); }
+    put(-4, 3.7, 3, 21, .14, 2.7, iron); put(-4, 3.7, 2.8, 19, .08, .16, rgb('#b8c890'), LIGHT);
+    put(9, 4.3, .35, 2.4, .12, .6, wood); put(9, 4.3, 0, 2, .35, .1, dark);
+    ew ? world.box(x, z + sz * 3.55, w, d, y - .3, y) : world.box(x + sx * 3.55, z, d, w, y - .3, y);
+    ew ? world.box(x, z + sz * 4.85, w, .1, y, y + 1.7) : world.box(x + sx * 4.85, z, .1, w, y, y + 1.7);
+    light(x, z, 16, '#ff9a4a', .8); glow.push([x + sx * 3.6, y + 2.6, z + sz * 3.6, '#ffb060', 5]);
+  }
+  scene.add(boxes(list));
+
+  const cars = new THREE.InstancedMesh(oldShell().geo(), mat({ defs: ['MAP'], map: oldSkin() }), OLD.cars); cars.frustumCulled = false; scene.add(cars);
+  return (t, riding) => placeOld(cars, t, false, riding);
+}

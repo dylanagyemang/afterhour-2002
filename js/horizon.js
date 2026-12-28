@@ -1,16 +1,16 @@
 // The far shore: a skyline across the water, two bridges and ferries. Everything is one unit box, instanced,
 // so it costs two draw calls and no assets. It has its own haze because street fog would hide it at night.
 import * as THREE from 'three';
-import { COMMON, G, rgb, rng, v3 } from './core.js';
+import { COMMON, G, LM_SIZE, rgb, rng, v3 } from './core.js';
 
 // Each bridge ends in a gate that leads to the other bridge, so the city loops round.
 export const BRIDGES = [{ side: 1, z: 42 }, { side: -1, z: -126 }], GATE = 752;
-const TOWER = 0, PLAIN = 1, LIGHT = 2, FIELD = 3;
+const TOWER = 0, PLAIN = 1, LIGHT = 2, FIELD = 3; // js/oldline.js adds 4, rust
 const material = () => new THREE.ShaderMaterial({
   uniforms: { ...G },
   vertexShader: `attribute vec3 iCol;attribute vec2 iInfo;varying vec3 vP,vN,vC;varying vec2 vI;
     void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vP=w.xyz;vN=normalize(mat3(instanceMatrix)*normal);vC=iCol;vI=iInfo;gl_Position=projectionMatrix*viewMatrix*w;}`,
-  fragmentShader: COMMON + `varying vec3 vP,vN,vC;varying vec2 vI;
+  fragmentShader: COMMON + `varying vec3 vP,vN,vC;varying vec2 vI;uniform sampler2D uLM;
     void main(){
       vec3 n=normalize(vN),toEye=vP-cameraPosition,glow=vec3(0.);
       float dist=length(toEye);
@@ -21,6 +21,13 @@ const material = () => new THREE.ShaderMaterial({
         c*=1.-.3*pane;
         glow=pane*step(1.-uWin*.8,h)*mix(vec3(1.,.78,.45),vec3(.45,.85,1.),step(.45,fract(h*37.)))*min(uLamp,1.)*.85;
         glow=mix(glow,vec3(.75,.8,.7)*uWin*min(uLamp,1.)*.22,fine); // too small to resolve: use the average instead of shimmering
+      }else if(vI.x>3.5){ // old iron: scabs of rust, soot running down, lit by the street lamps below
+        vec2 q=abs(n.y)>.5?vP.xz:vec2(vP.x+vP.z,vP.y);
+        float scab=vnoise(q*.7)*.6+vnoise(q*2.9)*.4,near=1.-smoothstep(40.,150.,dist);
+        c*=.55+.75*mix(.5,scab,near);
+        c=mix(c,dot(c,vec3(.4))*vec3(1.45,.66,.32),smoothstep(.5,.72,scab)*mix(.12,.7,step(vC.b*1.3,vC.r))*near); // concrete only stains
+        c*=1.-.45*smoothstep(.5,.85,vnoise(vec2(q.x*3.3,q.y*.25+3.)))*near;
+        c+=vC*(1.-exp(-texture2D(uLM,vP.xz/${LM_SIZE.toFixed(1)}+.5).rgb*1.5))*uLamp*exp(-max(vP.y,0.)*.09);
       }else if(vI.x>2.5){
         float line=.5+.5*sin(vP.y*9.-uTime*5.),wave=vnoise(vec2(vP.z*.5,vP.y*.7-uTime*1.3));
         c=vC*.1;glow=vC*(.16+.2*line*wave+.45*smoothstep(.62,.8,wave));
@@ -82,7 +89,10 @@ export function buildHorizon(scene, world, glow) {
     const foot = 334, run = x0 - foot, tilt = Math.atan2(y, run), n = 104;
     list.push({ p: [side * (foot + run / 2 + Math.sin(tilt) * .4), y / 2 - Math.cos(tilt) * .4, z], s: [Math.hypot(run, y), .8, 11], r: [0, 0, side * tilt], c: rgb('#59646b') });
     for (const s of [-1, 1]) list.push({ p: [side * (foot + run / 2), y / 2 + .45, z + s * 5.3], s: [Math.hypot(run, y), .2, .2], r: [0, 0, side * tilt], c: cyan, kind: LIGHT });
-    for (const px of [352, 370, 386]) list.push({ p: [side * px, (px - foot) / run * y / 2 - .5, z], s: [1.6, (px - foot) / run * y - .8, 7], c: dark });
+    for (const px of [352, 370, 391.5]) { // the last pier stands in the water, so the old line can pass inside it
+      const top = (px - foot) / run * y - .9, low = px > 388 ? -6 : -.1;
+      list.push({ p: [side * px, (top + low) / 2, z], s: [1.6, top - low, 7], c: dark });
+    }
     for (let i = 0; i < n; i++) { const h = (i + .5) / n * y; world.box(side * (foot + (i + .5) / n * run), z, run / n, 11, h < 2.6 ? 0 : h - .8, h); }
     list.push({ p: [mid, y + .03, z], s: [x1 - x0, .06, 13.6], c: rgb('#1d262c') }, { p: [mid, y + .07, z], s: [x1 - x0, .06, .3], c: amber });
     for (const s of [-1, 1]) {
