@@ -8,6 +8,12 @@ The city now stretches seven blocks north to south and nine east to west. The 14
 
 New visitors start in **Midnight Rain**. The game remembers your last sky choice on this browser.
 
+## Spotify and YouTube playlists
+
+Open **Menu (H)**, paste a Spotify, YouTube, or YouTube Music playlist link, and select **Open in Spotify** or **Open in YouTube**. Press Play in the new tab and return to the game. The city ambience stays on if you entered with sound. The radio, club music, and race soundtrack fade out.
+
+Control playlist playback and volume in the external tab. To switch back, pause the playlist there and press **R** in the city or select **Restore game music** in the menu. Closing the playlist tab alone leaves game music muted.
+
 ## Skyline jetpack race
 
 Press **J** or open **Menu → Jetpack race** to start a 20-gate time trial. After the three-second countdown, aim with the mouse and hold **W** to fly. **Shift** boosts, **Space** climbs, and **C** dives. On touchscreens, steer with the stick and drag to look.

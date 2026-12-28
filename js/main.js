@@ -101,7 +101,7 @@ canvas.addEventListener('pointerdown', e => { if (mode === 'drift') return setMo
 canvas.addEventListener('pointermove', e => { if (mode !== 'play') return; if (locked()) turn(clamp(e.movementX, -160, 160), clamp(e.movementY, -160, 160)); else if (drag?.id === e.pointerId) { const k = e.pointerType === 'mouse' ? 1.6 : 2.6; turn((e.clientX - drag.x) * k, (e.clientY - drag.y) * k); drag.x = e.clientX; drag.y = e.clientY; } });
 for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => drag = null); canvas.addEventListener('wheel', e => { cd = clamp(cd + e.deltaY * .004, 2.4, 14); }, { passive: true });
 const act = { KeyJ: toggleRace, Space() { if (pl.fly) return; if (pl.ground) { pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else setFly(true); }, KeyF() { setFly(!pl.fly); }, KeyV() { first = !first; }, KeyE() { use(); }, KeyR() { tune(1); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { nextSky(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyP() { setMode(mode === 'drift' ? 'play' : 'drift'); } };
-addEventListener('keydown', e => { if (mode === 'title' || e.ctrlKey || e.metaKey || e.altKey) return; const open = document.querySelector('.sheet:not([hidden])'); if (open) { if (e.code === 'Escape' || (e.code === 'KeyM' && open.id === 'mapS') || (e.code === 'KeyH' && open.id === 'menuS')) { closeSheets(); } return; } if (mode === 'drift' && e.code !== 'KeyP' && e.code !== 'KeyT' && e.code !== 'KeyR' && e.code !== 'KeyN' && e.code !== 'KeyG') { setMode('play'); return; } if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; if (/^(Space|Arrow)/.test(e.code)) e.preventDefault(); if (!e.repeat) act[e.code]?.(); keys[e.code] = true; });
+addEventListener('keydown', e => { if (mode === 'title' || e.ctrlKey || e.metaKey || e.altKey) return; const open = document.querySelector('.sheet:not([hidden])'); if (open) { if (e.target === $('playlistLink') && e.code !== 'Escape') return; if (e.code === 'Escape' || (e.code === 'KeyM' && open.id === 'mapS') || (e.code === 'KeyH' && open.id === 'menuS')) { closeSheets(); } return; } if (mode === 'drift' && e.code !== 'KeyP' && e.code !== 'KeyT' && e.code !== 'KeyR' && e.code !== 'KeyN' && e.code !== 'KeyG') { setMode('play'); return; } if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; if (/^(Space|Arrow)/.test(e.code)) e.preventDefault(); if (!e.repeat) act[e.code]?.(); keys[e.code] = true; });
 addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 function setFly(f) { if (!f && race.active) race.stop(); pl.fly = f; danceOn = false; if (f) { pl.v.y = Math.max(pl.v.y, 3.5); pl.ground = false; tip('fly', touch ? 'Flying. Look where you want to go and push the stick.' : 'Flying. W goes where you look, Space rises, C sinks, Shift boosts.'); } $('t-fly').classList.toggle('on', f); }
 function use() { if (race.active) return; const c = CLUBS.find(c => c.lift); for (const i of [0, 1]) if (pl.p.distanceTo(c.lift[i]) < 3.2) { const to = c.lift[1 - i]; flash(() => { pl.p.copy(to); if (i) pl.p.z += 2.5; else pl.p.z -= 6; pl.v.set(0, 0, 0); pl.fly = false; pl.yaw = i ? Math.PI : 0; snapCam(); }); return; } danceOn = !danceOn; }
@@ -122,7 +122,54 @@ function toggleRace() {
 }
 $('raceStart').onclick = toggleRace;
 const ST = () => ['auto', 'city', ...CLUBS.map(c => c.id), ...(TRACKS.disc ? ['disc'] : [])];
-function tune(d) { const a = ST(); station = a[(a.indexOf(station) + d + a.length) % a.length]; hint(station === 'auto' ? 'Station: whatever is playing nearby' : `Station: ${TRACKS[station].title}, ${TRACKS[station].genre}`, 2.4); }
+let playlist = '';
+function playlistTarget(raw) {
+  let url;
+  try { url = new URL(raw.trim()); } catch { return null; }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+  const host = url.hostname;
+  if (host === 'open.spotify.com') {
+    const id = url.pathname.match(/^\/(?:intl-[a-z]+\/)?(?:embed\/)?playlist\/([a-zA-Z0-9]{22})\/?$/)?.[1];
+    if (id) return { service: 'Spotify', href: 'https://open.spotify.com/playlist/' + id };
+  }
+  if (['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','youtu.be'].includes(host)) {
+    const id = url.searchParams.get('list');
+    if (id && /^[a-zA-Z0-9_-]{2,128}$/.test(id)) {
+      const base = host === 'music.youtube.com' ? 'music.youtube.com' : 'www.youtube.com';
+      return { service: 'YouTube', href: 'https://' + base + '/playlist?list=' + id };
+    }
+  }
+  return null;
+}
+const playlistHelp = $('playlistNote').textContent;
+function refreshPlaylist() {
+  const raw = $('playlistLink').value.trim(), target = playlistTarget(raw);
+  $('playlistOpen').disabled = !target;
+  $('playlistOpen').textContent = target ? 'Open in ' + target.service : 'Open playlist';
+  $('playlistBack').hidden = !playlist;
+  $('playlistNote').textContent = raw && !target ? 'Use a Spotify playlist URL or a YouTube link containing list=.' :
+    playlist ? 'Game music is off. Control playback in the other tab. Press R in the city to restore game music.' : playlistHelp;
+}
+$('playlistLink').oninput = refreshPlaylist;
+$('playlistForm').onsubmit = e => {
+  e.preventDefault();
+  const target = playlistTarget($('playlistLink').value);
+  if (!target) return;
+  const tab = window.open('about:blank', '_blank');
+  if (!tab) { $('playlistNote').textContent = 'Allow pop-ups for this site and try again.'; return; }
+  tab.opener = null;
+  tab.location.replace(target.href);
+  playlist = target.service;
+  refreshPlaylist();
+};
+function restoreMusic() {
+  playlist = '';
+  npLast = '';
+  refreshPlaylist();
+  hint('Game music restored. Pause the playlist in its tab.', 4);
+}
+$('playlistBack').onclick = restoreMusic;
+function tune(d) { if (playlist) return restoreMusic(); const a = ST(); station = a[(a.indexOf(station) + d + a.length) % a.length]; hint(station === 'auto' ? 'Station: whatever is playing nearby' : `Station: ${TRACKS[station].title}, ${TRACKS[station].genre}`, 2.4); }
 function selectSky(i, announce=true) { skyI=i; store.set('mergedSky', i); document.body.dataset.sky=i===1?'night':i===0?'blue':'day'; document.querySelectorAll('[data-sky-choice]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.skyChoice===i))); $('b-sky').title=SKY[i].n+' · T to cycle skies'; if(announce && mode!=='title') hint(SKY[i].n,2); }
 function nextSky() { selectSky((skyI+1)%4); }
 document.querySelectorAll('[data-sky-choice]').forEach(b=>b.onclick=()=>{selectSky(+b.dataset.skyChoice); if(mode==='play') canvas.focus();}); selectSky(skyI,false); function nextPic() { pic = (pic + 1) % PICS.length; scale = 1; frames = slow = fast = 0; store.set('quality', pic); size(); hint('Picture: ' + PICS[pic].name, 2); }
@@ -130,7 +177,7 @@ function sheet(id) { closeSheets(); document.exitPointerLock?.(); $(id).hidden =
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheets); document.querySelectorAll('.sheet').forEach(s => s.addEventListener('pointerdown', e => e.target === s && closeSheets()));
 $('b-map').onclick = $('mini').onclick = () => sheet('mapS'); $('b-menu').onclick = () => sheet('menuS'); $('b-sky').onclick = nextSky; $('b-pic').onclick = nextPic; $('prev').onclick = () => tune(-1); $('next').onclick = () => tune(1); $('b-drift').onclick = () => { closeSheets(); setMode('drift'); };
 $('vol').value = store.get('vol', 80); snd.vol = $('vol').value / 100; $('vol').oninput = e => { snd.setVol(e.target.value / 100); store.set('vol', +e.target.value); }; $('sens').value = sens * 100; $('sens').oninput = e => { sens = e.target.value / 100; store.set('sens', sens); }; $('inv').checked = inv; $('inv').onchange = e => { inv = e.target.checked; store.set('inv', inv); }; $('calm').checked = calm; $('calm').onchange = e => { calm = e.target.checked; store.set('calm', calm); };
-$('disc').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('discn').textContent = 'Reading ' + f.name; try { if (!snd.c) startSound(); const b = await snd.c.decodeAudioData(await f.arrayBuffer()); snd.addDisc(b, f.name.replace(/\.[^.]+$/, '')); station = 'disc'; $('discn').textContent = 'Now playing ' + f.name; } catch { $('discn').textContent = 'That file could not be read as audio. Try an MP3 or WAV.'; } };
+$('disc').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('discn').textContent = 'Reading ' + f.name; try { if (!snd.c) startSound(); const b = await snd.c.decodeAudioData(await f.arrayBuffer()); snd.addDisc(b, f.name.replace(/\.[^.]+$/, '')); if (playlist) restoreMusic(); station = 'disc'; $('discn').textContent = 'Now playing ' + f.name; } catch { $('discn').textContent = 'That file could not be read as audio. Try an MP3 or WAV.'; } };
 const hold = (id, k, tap) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); keys[k] = true; tap?.(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => keys[k] = false); }; hold('t-up', 'Space', () => act.Space()); hold('t-down', 'KeyC'); hold('t-run', 'ShiftLeft'); $('t-fly').onclick = act.KeyF; $('t-act').onclick = act.KeyE; $('t-view').onclick = act.KeyV;
 { const s = $('stick'), n = s.firstElementChild; let id = null; const mv = e => { if (e.pointerId !== id) return; const r = s.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stick.x = x; stick.y = y; n.style.transform = `translate(${x * 40}px,${y * 40}px)`; }; s.addEventListener('pointerdown', e => { id = e.pointerId; s.setPointerCapture(id); mv(e); }); s.addEventListener('pointermove', mv); for (const k of ['pointerup', 'pointercancel']) s.addEventListener(k, () => { id = null; stick.x = stick.y = 0; n.style.transform = ''; }); }
 if (touch) $('touch').hidden = false;
@@ -141,7 +188,15 @@ function drawMap() { const c = $('big'), x = c.getContext('2d'), k = 900 / 820, 
 const arrow = (x, a, b, s) => { x.save(); x.translate(a, b); x.rotate(-pl.yaw); x.fillStyle = '#ff6410'; x.strokeStyle = '#fff'; x.lineWidth = s * .2; x.beginPath(); x.moveTo(0, -s); x.lineTo(s * .7, s * .8); x.lineTo(0, s * .4); x.lineTo(-s * .7, s * .8); x.closePath(); x.fill(); x.stroke(); x.restore(); };
 $('big').onclick = e => { const r = $('big').getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 820 - 410, z = (e.clientY - r.top) / r.height * 820 - 410, c = CLUBS.find(c => Math.hypot(c.x - x, c.z - z) < 30); if (c) return go([c.spawn.x, c.spawn.y, c.spawn.z], c.rot * Math.PI / 2); let y = W.floor(x, z, 900) + .05; go([x, y, z], pl.yaw); };
 let uiT = 0; const eqx = $('eq').getContext('2d'), mx = $('mini').querySelector('canvas').getContext('2d'); let npLast = '';
-function ui(dt) { if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.add('off'); if ((uiT += dt) < .05) return; uiT = 0; const now = race.active ? "race" : activeTrack(station === 'auto' ? (loud || 'city') : station), T = TRACKS[now], s = T.title + now + station + !!snd.live[now]; if (s !== npLast) { npLast = s; $('np').textContent = T.title; $('ng').textContent = !soundOK ? 'Sound is off' : !snd.live[now] ? 'Pressing the record' : now === 'disc' ? T.genre : `${T.genre}, ${T.bpm} BPM${station === 'auto' ? '' : ', on headphones'}`; }
+function ui(dt) { if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.add('off'); if ((uiT += dt) < .05) return; uiT = 0; if (playlist) {
+    if (npLast !== playlist) {
+      npLast = playlist;
+      $('np').textContent = playlist + ' playlist';
+      $('ng').textContent = 'External player / R to restore radio';
+    }
+  } else {
+  const now = race.active ? "race" : activeTrack(station === 'auto' ? (loud || 'city') : station), T = TRACKS[now], s = T.title + now + station + !!snd.live[now]; if (s !== npLast) { npLast = s; $('np').textContent = T.title; $('ng').textContent = !soundOK ? 'Sound is off' : !snd.live[now] ? 'Pressing the record' : now === 'disc' ? T.genre : `${T.genre}, ${T.bpm} BPM${station === 'auto' ? '' : ', on headphones'}`; }
+  }
   eqx.clearRect(0, 0, 360, 20); for (let i = 0; i < 40; i++) { const v = snd.bins[1 + (i ** 1.32 / 2.6 | 0)] / 255, h = Math.round(v * 6) * 3; eqx.fillStyle = i < 30 ? '#6fe4ff' : '#ff8a3a'; for (let y = 0; y < h; y += 3) eqx.fillRect(4 + i * 8.9, 18 - y - 2, 7, 2); }
   const k = 900 / 820; if (!mapImg) baseMap(); mx.fillStyle = '#0a6f9c'; mx.fillRect(0, 0, 272, 272); mx.save(); mx.translate(136, 136); mx.rotate(pl.yaw); mx.scale(1.15, 1.15); mx.translate(-(pl.p.x + 410) * k, -(pl.p.z + 410) * k); mx.drawImage(mapImg, 0, 0); for (const c of CLUBS) { mx.fillStyle = c.trim; mx.strokeStyle = '#0b2230'; mx.lineWidth = 3; mx.beginPath(); mx.arc((c.x + 410) * k, (c.z + 410) * k, 13, 0, 7); mx.fill(); mx.stroke(); } mx.restore(); mx.save(); mx.translate(136, 136); mx.fillStyle = '#ff6410'; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.moveTo(0, -16); mx.lineTo(11, 12); mx.lineTo(0, 6); mx.lineTo(-11, 12); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
   const x = pl.p.x, z = pl.p.z, ax = Math.round(x / P), az = Math.round(z / P); let nm = club ? club.name : Math.abs(x) > EDGE_X || Math.abs(z) > 304 ? (z > 290 && x > PIER.x0 && x < PIER.x1 ? 'The pier' : 'Open water') : ax === 0 && az === 0 ? 'Halo Plaza' : ax === -1 && az === -1 ? 'Glass Garden' : ax === 2 && az === 2 ? 'Mirrorball Park' : ax === -3 && az === -3 ? 'Blue Hour Park' : z > 180 ? 'Southbank' : z < -180 ? 'North Quay' : x > 180 ? 'East Dock' : x < -180 ? 'West Yards' : 'Midtown'; const sub = club ? TRACKS[club.id].genre : pl.p.y > 6 ? `${Math.round(pl.p.y)} m up` : SKY[skyI].n; $('place').firstChild.textContent = nm; $('place').lastChild.textContent = sub; }
@@ -157,6 +212,7 @@ function hear() { if (!snd.c) return; let best = 0, near = 0; loud = null; for (
     for (const id in mix) delete mix[id];
     mix.race = [.84, 19000, 0];
   }
+  if (playlist) for (const id in mix) delete mix[id];
   snd.update(mix); const sp = pl.v.length(); snd.windG.gain.setTargetAtTime(club ? 0 : .02 + Math.min(.2, (pl.fly ? sp / 60 : 0) * .22 + pl.p.y * .0002), snd.c.currentTime, .3); snd.windF.frequency.setTargetAtTime(300 + sp * 22, snd.c.currentTime, .3); }
 function startSound() { soundOK = true; npLast = ''; snd.start(() => { npLast = ''; }); }
 document.addEventListener('visibilitychange', () => { if (snd.c) document.hidden ? snd.c.suspend() : snd.c.resume(); });

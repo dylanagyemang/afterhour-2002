@@ -17,6 +17,11 @@ button:focus-visible,input:focus-visible,.file:focus-within{outline:3px solid va
 
 #hud #race{top:82px;left:50%;transform:translateX(-50%);white-space:pre;background:#031a30ed;color:#8affff;border:1px solid #67eeff;border-radius:22px;padding:9px 16px;font:bold clamp(12px,2vw,16px) monospace;pointer-events:none}
 #hud:has(#race:not([hidden])) #place{display:none}
+
+#playlistForm{display:grid;gap:8px;margin:12px 0;padding:14px;border:1px solid #77aece;border-radius:18px}
+#playlistLink{min-width:0;width:100%;padding:12px;border:1px solid #77aece;border-radius:12px;background:#fff;color:#082439;font:inherit}
+#playlistForm .btn[hidden]{display:none!important}
+#playlistForm .btn:disabled{opacity:.55;cursor:default}
 </style></head><body>
 <canvas id="view" tabindex="0" aria-label="The city. Walk with W A S D, press F to fly, drag or use the mouse to look."></canvas>
 
@@ -93,7 +98,13 @@ body[data-sky="night"] .x{color:#09213c;background:#a5d8f4}
 @media(max-width:700px){.mapg,.menug{grid-template-columns:minmax(0,1fr)}}
 </style>
 <div class="sheet" id="mapS" hidden><div class="card gel" role="dialog" aria-label="Map"><header><h2>Where to?</h2><button class="x" data-close>Close</button></header><div class="mapg"><canvas id="big" width="900" height="900"></canvas><div id="places"></div></div></div></div>
-<div class="sheet" id="menuS" hidden><div class="card gel" role="dialog" aria-label="Menu"><header><h2>Menu</h2><button class="x" data-close>Back to the city</button></header><div class="menug">
+<div class="sheet" id="menuS" hidden><div class="card gel" role="dialog" aria-label="Menu"><header><h2>Menu</h2><button class="x" data-close>Back to the city</button></header><form id="playlistForm">
+<label for="playlistLink"><strong>Spotify or YouTube playlist</strong></label>
+<input id="playlistLink" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste a playlist link" aria-describedby="playlistNote">
+<small id="playlistNote" aria-live="polite">Open the playlist in a new tab, press Play there, then return to the city. Game music will be muted.</small>
+<button class="btn" id="playlistOpen" disabled>Open playlist</button>
+<button class="btn" id="playlistBack" type="button" hidden>Restore game music</button>
+</form><div class="menug">
  <div><h3>Controls</h3><dl class="keys"><dt>W A S D</dt><dd>Move</dd><dt>Mouse</dt><dd>Look (click the view to lock, or drag)</dd><dt>Shift</dt><dd>Sprint, or boost in the air</dd><dt>Space</dt><dd>Jump; again in the air to float up</dd><dt>F</dt><dd>Start or stop flying</dd><dt>C</dt><dd>Sink while flying</dd><dt>E</dt><dd>Dance, or use a lift</dd><dt>V</dt><dd>First or third person</dd><dt>T</dt><dd>Cycle four skies</dd><dt>R</dt><dd>Change station</dd><dt>P</dt><dd>Drift: hands-off camera, no display</dd><dt>N</dt><dd>Mute</dd></dl></div>
  <div class="set"><h3>Sound and picture</h3><label for="vol">Volume<input id="vol" type="range" min="0" max="100" value="80"></label><label for="sens">Look speed<input id="sens" type="range" min="20" max="200" value="100"></label><label for="inv">Invert look<input id="inv" type="checkbox"></label><label for="calm">Softer light shows<input id="calm" type="checkbox"></label><label class="file">Play your own track<input id="disc" type="file" accept="audio/*"></label><button class="btn" id="raceStart">Jetpack race / J</button><button class="btn" id="b-drift">Drift camera</button><small id="discn">Your file stays in this browser and joins the stations.</small></div>
 </div></div></div>
