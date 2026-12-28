@@ -1,0 +1,151 @@
+// All music is synthesised here: each track is rendered once into looping stems, then arranged live.
+const SR = 32000, hz = m => 440 * 2 ** ((m - 69) / 12);
+
+function kit(c, bus) {
+  const noise = c.createBuffer(1, SR * 2, SR), nd = noise.getChannelData(0); let s = 12345; for (let i = 0; i < nd.length; i++) { s = (s * 16807) % 2147483647; nd[i] = s / 1073741823.5 - 1; }
+  const K = { c, bus, noise };
+  const G = (v, d) => { const g = c.createGain(); g.gain.value = v; g.connect(d || bus); return g; };
+  const F = (type, f, q, d) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(d || bus); return b; };
+  const O = (type, f, t, dur, d) => { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, Math.max(0, t)); o.connect(d); o.start(Math.max(0, t)); o.stop(t + dur); return o; };
+  const N = (t, dur, d, r = 1) => { const b = c.createBufferSource(); b.buffer = noise; b.loop = true; b.playbackRate.value = r; b.connect(d); b.start(Math.max(0, t), (t * 7.13) % 1.7); b.stop(t + dur); return b; };
+  const env = (g, t, a, peak, dec, end = .0001) => { const p = g.gain; p.setValueAtTime(.0001, Math.max(0, t)); p.linearRampToValueAtTime(peak, t + a); p.exponentialRampToValueAtTime(end, t + a + dec); };
+  const shape = (k, d) => { const w = c.createWaveShaper(), a = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; a[i] = Math.tanh(x * k) / Math.tanh(k); } w.curve = a; w.connect(d || bus); return w; };
+  const pan = (v, d) => { const p = c.createStereoPanner(); p.pan.value = v; p.connect(d || bus); return p; };
+  const verb = (len, wet, bright = 5000) => { const n = SR * len | 0, b = c.createBuffer(2, n, SR); let q = 777; for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { q = (q * 48271) % 2147483647; const x = q / 1073741823.5 - 1, k = Math.min(1, bright / SR * 4 * (1 - i / n * .8)); lp += (x - lp) * k; d[i] = lp * (1 - i / n) ** 2.6; } } const v = c.createConvolver(); v.buffer = b; v.connect(G(wet)); return v; };
+  const echo = (time, fb, wet, lp = 3000) => { const inp = G(1, c.createGain()), d = c.createDelay(2); d.delayTime.value = time; const f = F('lowpass', lp, .5, d), g = G(fb, f); inp.disconnect(); inp.connect(f); d.connect(g); d.connect(G(wet)); return inp; };
+  Object.assign(K, { G, F, O, N, env, shape, pan, verb, echo });
+  K.kick = (t, { v = 1, f0 = 160, f1 = 48, dec = .32, click = .4, d } = {}) => { const g = G(0, d); env(g, t, .002, v, dec); const o = O('sine', f0, t, dec + .1, g); o.frequency.exponentialRampToValueAtTime(f1, t + .07); const k = G(0, F('highpass', 1800, .5, d)); env(k, t, .001, v * click, .012); N(t, .04, k); };
+  K.snare = (t, { v = 1, tone = 190, dec = .14, hp = 900, d } = {}) => { const g = G(0, F('highpass', hp, .7, d)); env(g, t, .001, v * .75, dec); N(t, dec + .1, g); const h = G(0, d); env(h, t, .001, v * .6, dec * .55); const o = O('triangle', tone * 1.6, t, .2, h); o.frequency.exponentialRampToValueAtTime(tone, t + .02); };
+  K.clap = (t, { v = 1, dec = .18, d } = {}) => { const b = F('bandpass', 1500, .9, d); for (const [o, k] of [[0, .6], [.011, .6], [.023, 1]]) { const g = G(0, b); env(g, t + o, .001, v * k * 1.4, k < 1 ? .012 : dec); N(t + o, dec + .1, g, 1.1); } };
+  K.hat = (t, { v = .4, dec = .035, hp = 7500, d } = {}) => { const g = G(0, F('highpass', hp, 1.2, d)); env(g, t, .001, v, dec); N(t, dec + .06, g, 1.6); };
+  K.rim = (t, { v = .5, f = 1700, d } = {}) => { const g = G(0, d); env(g, t, .001, v, .03); O('triangle', f, t, .06, g); O('square', f * .53, t, .02, g); };
+  K.sub = (t, dur, m, { v = .9, slide = 0, d, type = 'sine', lp = 220 } = {}) => { const g = G(0, F('lowpass', lp, .8, d)), p = g.gain; p.setValueAtTime(0, Math.max(0, t)); p.linearRampToValueAtTime(v, t + .008); p.setValueAtTime(v, t + dur * .75); p.linearRampToValueAtTime(0, t + dur); const o = O(type, hz(m + slide), t, dur + .02, g); if (slide) o.frequency.exponentialRampToValueAtTime(hz(m), t + Math.min(.11, dur * .5)); };
+  K.organ = (t, dur, m, { v = .3, d, h = [1, .6, .35, .25] } = {}) => { const g = G(0, d); env(g, t, .004, v, dur); h.forEach((a, i) => { const k = G(a, g); O('sine', hz(m) * (i + 1), t, dur + .05, k); }); };
+  K.keys = (t, dur, m, { v = .25, d, idx = 1.4 } = {}) => { const g = G(0, d); env(g, t, .004, v, dur); const o = O('sine', hz(m), t, dur + .05, g), mg = G(0, o.frequency); mg.gain.setValueAtTime(hz(m) * idx, Math.max(0, t)); mg.gain.exponentialRampToValueAtTime(hz(m) * .05, t + dur * .6); O('sine', hz(m) * 2.001, t, dur + .05, mg); const b = G(0, g); env(b, t, .002, .22, .06); O('sine', hz(m) * 7, t, .1, b); };
+  K.saws = (t, dur, notes, { v = .08, d, det = [-14, -6, 1, 8, 15], a = .01, r = .12, lp = 4000, lp1, wide = .7 } = {}) => { const f = F('lowpass', lp, .6, d); if (lp1) { f.frequency.setValueAtTime(lp, Math.max(0, t)); f.frequency.exponentialRampToValueAtTime(lp1, t + dur); } const g = G(0, f), p = g.gain; p.setValueAtTime(0, Math.max(0, t)); p.linearRampToValueAtTime(v, t + a); p.setValueAtTime(v, Math.max(t + a, t + dur - .01)); p.linearRampToValueAtTime(0, t + dur + r); det.forEach((ct, i) => { const q = pan((i / (det.length - 1 || 1) - .5) * 2 * wide, g); notes.forEach(m => { const o = O('sawtooth', hz(m), t, dur + r + .02, q); o.detune.value = ct; }); }); };
+  K.acid = (t, dur, m, { v = .3, cut = 900, q = 13, acc = 0, slide, d } = {}) => { const g = G(0, d), f = F('lowpass', cut, q, g); f.frequency.setValueAtTime(cut * (acc ? 4.5 : 2.6), Math.max(0, t)); f.frequency.exponentialRampToValueAtTime(cut * .5, t + dur * .9); env(g, t, .003, v * (acc ? 1.3 : 1), dur * 1.1); const o = O('sawtooth', hz(m), t, dur * 1.3, f); if (slide != null) o.frequency.exponentialRampToValueAtTime(hz(slide), t + dur * .8); };
+  // a sung-sounding chop: buzz through moving vowel formants
+  const V = { a: [820, 1200, 2700], o: [460, 860, 2600], e: [420, 1950, 2700], i: [310, 2250, 3000], u: [340, 760, 2400] };
+  K.vox = (t, dur, m, { v = .5, from = 'a', to = from, bend = 0, d } = {}) => { const g = G(0, d), p = g.gain; p.setValueAtTime(0, Math.max(0, t)); p.linearRampToValueAtTime(v, t + .018); p.setValueAtTime(v, t + dur * .7); p.linearRampToValueAtTime(0, t + dur); const src = G(1, G(0, g)); [1, .55, .28].forEach((k, i) => { const f = F('bandpass', V[from][i], 7 + i * 3, G(k * 2.4, g)); f.frequency.setValueAtTime(V[from][i], Math.max(0, t)); f.frequency.linearRampToValueAtTime(V[to][i], t + dur * .6); src.connect(f); }); for (const dt of [-7, 6]) { const o = O('sawtooth', hz(m + bend), t, dur + .02, src); o.detune.value = dt; if (bend) o.frequency.exponentialRampToValueAtTime(hz(m), t + .07); const lf = G(hz(m) * .008, o.frequency); O('sine', 5.6, t, dur, lf); } };
+  K.duck = (g, times, depth = .7, rel = .2) => { g.gain.setValueAtTime(1, 0); for (const t of times) { g.gain.setValueAtTime(1 - depth, t); g.gain.linearRampToValueAtTime(1, t + rel); } };
+  return K;
+}
+const seq = (str, fn) => [...str.replace(/[ |]/g, '')].forEach((ch, i) => ch !== '.' && fn(i, ch));
+const lvl = ch => ch === 'X' ? 1 : ch === 'x' ? .7 : ch === 'o' ? .4 : .2;
+
+/* Each track: bpm, swing, stems [name, channels, bars, gain, write(kit, at)], where at(bar,step) gives seconds,
+   and form: eight-bar sections naming which stems play. */
+export const TRACKS = {
+  nightcity:{title:'Afterhour Radio',genre:'Late-night atmospheric breaks',bpm:100,form:['dbml'],file:'street.mp3'},
+  nightukg:{title:'Motion FM',genre:'UK garage / 2-step',bpm:132,form:['dbml'],file:'garage.mp3'},
+  nightdnb:{title:'Sub:Level',genre:'Atmospheric drum & bass',bpm:174,form:['dbml'],file:'dnb.mp3'},
+  nighttrance:{title:'Orbital Signal',genre:'Melodic trance',bpm:138,form:['dbml'],file:'trance.mp3'},
+  city: { title: 'City theme', genre: 'Atmospheric jungle', bpm: 164, swing: 0, form: ['m', 'dm', 'dbm', 'dbml', 'dbml', 'ml', 'dbm', 'dbml'], stems: {
+    d: [1, 8, 0.95, (K, at, S) => { const d = K.F('lowpass', 9500, .4, K.shape(1.6));
+      for (let b = 0; b < 8; b++) { const f = b % 4 === 3;
+        seq(f ? 'x..o..x...x.o...' : 'x.o.......x.....', (i, c) => K.kick(at(b, i), { v: lvl(c), f0: 190, f1: 62, dec: .17, d }));
+        seq(f ? '....X..o.o..X.oo' : '....X..o.o..X..o', (i, c) => K.snare(at(b, i), { v: lvl(c) * .8, tone: 230, dec: .1, d }));
+        seq('x.xox.xox.xox.xo', (i, c) => K.hat(at(b, i), { v: lvl(c) * .42, dec: i % 4 === 2 ? .07 : .028, hp: 6500, d })); } }],
+    b: [1, 8, 0.8, (K, at, S) => { [[0, 0, 29, 9], [0, 10, 29, 5], [1, 0, 29, 6], [1, 8, 32, 7], [2, 0, 25, 9], [2, 10, 25, 5], [3, 0, 27, 6], [3, 8, 27, 4], [3, 12, 24, 4], [4, 0, 29, 9], [4, 10, 36, 4], [5, 0, 29, 6], [5, 8, 32, 7], [6, 0, 25, 12], [7, 0, 27, 7], [7, 8, 31, 7]].forEach(([b, s, m, l]) => K.sub(at(b, s), S * l, m + 12 - 12 * (m > 30), { v: .8, slide: 2, lp: 260 })); }],
+    m: [2, 16, 1.15, (K, at, S) => { const v = K.verb(3.2, .9, 5200), B = S * 16;for (let o = 0; o < 16; o += 4) [[0, 2, [53, 60, 63, 67, 72]], [2, 1, [49, 56, 60, 63, 68]], [3, 1, [51, 58, 61, 65, 67]]].forEach(([b, n, ch]) => { K.saws(at(b + o, 0), B * n * .95, ch, { v: .03, a: .5, r: 1.2, lp: o % 8 ? 1900 : 800, lp1: o % 8 ? 900 : 2000, d: v }); K.saws(at(b + o, 0), B * n * .95, ch.slice(0, 3), { v: .03, a: .4, r: .9, lp: 900 }); });
+      for (let b = 0; b < 16; b++) seq('x.....o...x.....', (i, c) => K.keys(at(b, i), .9, [72, 75, 79, 77, 72, 70, 67, 75][(b * 3 + i) % 8], { v: .16 * lvl(c), d: v })); }],
+    l: [2, 16, 1, (K, at, S) => { const e = K.echo(S * 3, .55, .5), v = K.verb(2.4, .5, 6000), d = K.G(.8); d.connect(e); d.connect(v);
+      for (const o of [0, 8]) [[0, 0, 79, 6], [0, 8, 77, 3], [0, 12, 75, 4], [1, 4, 72, 10], [2, 0, 75, 5], [2, 6, 77, 5], [3, 0, 72, 12], [4, 0, 82, 6], [4, 8, 79, 4], [5, 0, 77, 10], [6, 4, 75, 5], [6, 12, 72, 5], [7, 4, 72 + (o ? 7 : 0), 12]].forEach(([b, s, m, l]) => K.vox(at(b + o, s), S * l * 1.3, m - 12, { v: .3, from: 'u', to: 'a', bend: -1, d })); }] } },
+
+  ukg: { title: 'Late Licence', genre: 'UK garage', bpm: 132, swing: .34, form: ['dm', 'dbm', 'dbml', 'dbml', 'ml', 'dbl', 'dbml', 'dbm'], stems: {
+    d: [1, 8, 1, (K, at) => { const d = K.shape(1.3); for (let b = 0; b < 8; b++) { const f = b % 4 === 3;
+        seq(f ? 'X..x......X...x.' : b % 2 ? 'X......x..X.....' : 'X.........X.....', (i, c) => K.kick(at(b, i), { v: lvl(c), f0: 170, f1: 55, dec: .2, d }));
+        seq('....X.......X...', (i, c) => { K.snare(at(b, i), { v: .62, tone: 240, dec: .09, hp: 1400, d }); K.clap(at(b, i), { v: .4, dec: .1, d }); });
+        seq(f ? '.......-.-...-oo' : '.......o.-.....-', (i, c) => K.rim(at(b, i), { v: lvl(c) * .9, d }));
+        seq('..X...X...X...X.', (i) => K.hat(at(b, i), { v: .42, dec: .085, d })); seq('x..xx..xx..xx.ox', (i, c) => K.hat(at(b, i), { v: lvl(c) * .26, dec: .022, hp: 9000, d })); } }],
+    b: [1, 8, 0.95, (K, at, S) => { const w = K.shape(1.8), p = [[0, 0, 29, 3, 0], [0, 6, 29, 2, 0], [0, 11, 41, 2, -5], [0, 14, 36, 2, 0], [1, 0, 34, 3, 3], [1, 6, 34, 2, 0], [1, 10, 32, 4, 2], [2, 0, 37, 3, 0], [2, 6, 37, 2, 0], [2, 11, 49, 2, -7], [2, 14, 32, 2, 0], [3, 0, 36, 3, 4], [3, 6, 36, 3, 0], [3, 10, 31, 2, 0], [3, 13, 28, 3, 0]];
+        for (const o of [0, 4]) p.forEach(([b, s, m, l, sl]) => { K.sub(at(b + o, s), S * l * .92, m, { v: .75, slide: sl, d: w, lp: 420, type: 'triangle' }); if (s === 11 || s === 14) K.organ(at(b + o, s), .16, m + 24, { v: .22, d: w }); }); }],
+    m: [2, 8, 1.1, (K, at, S) => { const v = K.verb(1.3, .32, 6500), d = K.G(1); d.connect(v); [[56, 60, 63, 67], [56, 60, 61, 65], [56, 60, 63, 68], [55, 58, 64, 68]].forEach((ch, i) => { for (const o of [0, 4]) seq(i % 2 ? 'X..x..X...x..x..' : 'X..x..x..X....x.', (s, c) => ch.forEach((m, k) => { const q = K.pan((k - 1.5) * .35, d); K.organ(at(i + o, s), c === 'X' ? .3 : .15, m, { v: .16 * lvl(c), d: q, h: [1, .5, .5, .1, .15] }); K.keys(at(i + o, s), .3, m + 12, { v: .06 * lvl(c), d: q }); })); }); }],
+    l: [2, 16, 1.15, (K, at, S) => { const e = K.echo(S * 3, .4, .35, 2600), v = K.verb(1.5, .3), d = K.G(1); d.connect(e); d.connect(v);
+        for (const o of [0, 4, 8, 12]) [[0, 2, 72, 2, 'o', 'a', -2], [0, 5, 75, 1, 'a', 'a', 0], [0, 7, 75, 3, 'a', 'e', 0], [1, 2, 72, 1, 'e', 'e', 0], [1, 4, 70, 1, 'e', 'e', 0], [1, 6, 68, 4, 'u', 'a', 2], [2, 2, 72, 2, 'o', 'a', -2], [2, 5, 75, 1, 'a', 'a', 0], [2, 7, 79, 4, 'a', 'i', -2], [3, 0, 77, 2, 'i', 'e', 0], [3, 3, 75, 2, 'a', 'a', 0], [3, 6, 72, 6, 'a', 'u', 1]].forEach(([b, s, m, l, f, g, bd]) => (o % 8 && b > 1 && s < 3) || K.vox(at(b + o, s), S * l * 1.1, m - (o === 12 && b === 3 ? 0 : 0), { v: .4, from: f, to: g, bend: bd, d })); }] } },
+
+  dnb: { title: 'Pressure Plate', genre: 'Drum & bass', bpm: 174, swing: 0, form: ['dm', 'dbm', 'db', 'dbl', 'm', 'dbl', 'dbml', 'db'], stems: {
+    d: [1, 8, 1.1, (K, at) => { const d = K.shape(2); for (let b = 0; b < 8; b++) { const f = b % 4 === 3;
+        seq(f ? 'X.....X...X.....' : 'X.........X.....', (i, c) => K.kick(at(b, i), { v: 1, f0: 210, f1: 58, dec: .16, click: .7, d }));
+        seq('....X.......X...', () => 0); [4, 12].forEach(i => { K.snare(at(b, i), { v: 1, tone: 205, dec: .15, hp: 600, d }); K.clap(at(b, i), { v: .3, d }); });
+        seq(f ? '.......o.x...oxo' : '.......o.o.....o', (i, c) => K.snare(at(b, i), { v: lvl(c) * .38, tone: 260, dec: .06, d }));
+        seq('X.xoX.xoX.xoX.xo', (i, c) => K.hat(at(b, i), { v: lvl(c) * .34, dec: .03, d })); seq('x...x...x...x...', i => K.hat(at(b, i), { v: .17, dec: .16, hp: 5200, d })); } }],
+    b: [1, 8, 1, (K, at, S) => { const mix = K.shape(2.4), notch = K.F('peaking', 700, 2, mix); notch.gain.value = 9;
+        [[0, 0, 29, 10], [0, 12, 29, 3], [1, 2, 32, 5], [1, 8, 27, 7], [2, 0, 29, 10], [2, 12, 41, 3], [3, 2, 36, 5], [3, 8, 34, 4], [3, 12, 32, 4], [4, 0, 29, 10], [4, 12, 29, 3], [5, 2, 32, 5], [5, 8, 27, 7], [6, 0, 25, 14], [7, 0, 27, 7], [7, 8, 28, 7]].forEach(([b, s, m, l], n) => { const t = at(b, s), u = S * l; K.sub(t, u, m + 12 * (m < 28), { v: .7 }); const g = K.G(0, notch), p = g.gain; p.setValueAtTime(0, t); p.linearRampToValueAtTime(.3, t + .01); p.setValueAtTime(.3, t + u * .85); p.linearRampToValueAtTime(0, t + u); const f = K.F('lowpass', 300, 5, g); f.frequency.setValueAtTime(260, t); f.frequency.linearRampToValueAtTime(n % 2 ? 1500 : 900, t + u * .5); f.frequency.linearRampToValueAtTime(280, t + u); for (const dt of [-19, 17, 3]) { const o = K.O('sawtooth', hz(m + 12), t, u + .02, f); o.detune.value = dt; } }); }],
+    m: [2, 16, 0.95, (K, at, S) => { const v = K.verb(3, .8, 3800), e = K.echo(S * 6, .5, .4); for (const o of [0, 8]) [[0, 4, [53, 56, 60, 67]], [4, 2, [56, 60, 63, 67]], [6, 1, [49, 56, 60, 65]], [7, 1, [51, 58, 61, 67]]].forEach(([i, n, c]) => { K.saws(at(i + o, 0), S * 15.5 * n, c, { v: .035, a: .9, r: 1.2, lp: 500, lp1: 2400, d: v }); for (let b = 0; b < n; b += 2) { const q = K.G(1, v); q.connect(e); c.forEach(m => K.keys(at(i + o + b, 6), .8, m + 12, { v: .12, d: q })); } }); }],
+    l: [2, 8, 0.9, (K, at, S) => { const e = K.echo(S * 3, .45, .5), d = K.G(1); d.connect(e); for (let b = 0; b < 8; b += 2) { K.saws(at(b, 0), S * 2, [65, 72, 75], { v: .1, lp: 3500, lp1: 500, d }); K.saws(at(b, 6), S * 1.5, [65, 72, 75], { v: .08, lp: 2800, lp1: 400, d }); K.vox(at(b + 1, 4), S * 5, 60 + (b % 4 ? 3 : 0), { v: .35, from: 'e', to: 'o', bend: 3, d }); } }] } },
+
+  trance: { title: 'Perigee', genre: 'Uplifting trance', bpm: 138, swing: 0, form: ['db', 'dbm', 'dbml', 'dbml', 'm', 'ml', 'dbml', 'dbml'], stems: {
+    d: [1, 8, 1, (K, at) => { const d = K.shape(1.5); for (let b = 0; b < 8; b++) for (let i = 0; i < 16; i++) { if (i % 4 === 0) K.kick(at(b, i), { v: 1, f0: 200, f1: 50, dec: .24, click: .6, d }); if (i % 4 === 2) K.hat(at(b, i), { v: .42, dec: .09, hp: 7000, d }); K.hat(at(b, i), { v: i % 2 ? .1 : .16, dec: .02, hp: 9500, d }); if (i % 8 === 4) K.clap(at(b, i), { v: .5, d }); if (b === 7 && i > 11) K.snare(at(b, i), { v: .2 + (i - 11) * .13, d }); } }],
+    b: [1, 8, 0.75, (K, at, S) => { const d = K.shape(1.6); [33, 29, 36, 31].forEach((m, k) => { for (let b = k * 2; b < k * 2 + 2; b++) for (let i = 0; i < 16; i++) if (i % 4) { K.sub(at(b, i), S * .9, m, { v: i % 4 === 2 ? .85 : .55, d, lp: 200 }); K.saws(at(b, i), S * .5, [m + 12], { v: .13, det: [-8, 8], lp: 1500, lp1: 250, r: .02, d, wide: 0 }); } }); }],
+    m: [2, 16, 1.1, (K, at, S) => { const du = K.G(1), ks = []; for (let b = 0; b < 16; b++) for (let i = 0; i < 16; i += 4) ks.push(at(b, i)); K.duck(du, ks, .55, .2); const v = K.verb(2.6, .55, 6500); v.disconnect(); const vg = K.G(.55, du); v.connect(vg); const e = K.echo(S * 3, .5, .4, 4200);
+        [[57, 60, 64, 69], [53, 57, 60, 69], [55, 60, 64, 72], [55, 59, 62, 71]].forEach((c, k) => { for (const o of [0, 8]) { const q = K.G(1, du); q.connect(v); K.saws(at(k * 2 + o, 0), S * 31, c, { v: .032, a: .15, r: .5, lp: 1100, lp1: 2600, d: q });
+          for (let b = 0; b < 2; b++) for (let i = 0; i < 16; i++) { const m = c[[0, 2, 1, 3, 2, 1, 3, 2][i % 8]] + 12 + (i % 16 > 11 ? 12 : 0), q2 = K.pan(i % 2 ? .4 : -.4, v); q2.connect(e); K.saws(at(k * 2 + o + b, i), S * .35, [m], { v: .07, det: [-7, 7], lp: 3800, lp1: 900, r: .05, d: q2, wide: .2 }); } } }); }],
+    l: [2, 16, 1.45, (K, at, S) => { const du = K.G(1), ks = []; for (let b = 0; b < 16; b++) for (let i = 0; i < 16; i += 4) ks.push(at(b, i)); K.duck(du, ks, .35, .15); const v = K.verb(2.4, .4, 7000), e = K.echo(S * 3, .42, .35, 5000), d = K.G(1, du); d.connect(v); d.connect(e);
+        const mel = [[0, 0, 76, 3], [0, 3, 74, 3], [0, 6, 72, 2], [0, 8, 76, 6], [0, 14, 77, 2], [1, 0, 76, 3], [1, 3, 74, 3], [1, 6, 72, 2], [1, 8, 69, 8], [2, 0, 72, 3], [2, 3, 74, 3], [2, 6, 76, 2], [2, 8, 77, 6], [2, 14, 76, 2], [3, 0, 72, 6], [3, 8, 74, 8], [4, 0, 79, 3], [4, 3, 76, 3], [4, 6, 74, 2], [4, 8, 76, 6], [4, 14, 74, 2], [5, 0, 72, 6], [5, 8, 76, 8], [6, 0, 74, 3], [6, 3, 71, 3], [6, 6, 74, 2], [6, 8, 79, 6], [6, 14, 78, 2], [7, 0, 74, 8], [7, 8, 71, 8]];
+        for (const o of [0, 8]) mel.forEach(([b, s, m, l]) => { const mm = m === 78 ? 77 : m; K.saws(at(b + o, s), S * l * .85, o ? [mm, mm - 12] : [mm], { v: .085, det: [-18, -9, 0, 9, 18], lp: 6500, r: .08, d }); }); }] } },
+
+  techno: { title: 'Blast Door', genre: 'Warehouse techno', bpm: 134, swing: .06, form: ['d', 'db', 'dbm', 'dbm', 'dbml', 'bm', 'dbml', 'dbl'], stems: {
+    d: [1, 8, 1.15, (K, at) => { const d = K.shape(2.6); for (let b = 0; b < 8; b++) for (let i = 0; i < 16; i++) { if (i % 4 === 0) K.kick(at(b, i), { v: 1, f0: 150, f1: 46, dec: .3, click: .5, d }); if (i % 4 === 2) K.hat(at(b, i), { v: .36, dec: .07, hp: 6800, d }); if (i % 2) K.hat(at(b, i), { v: .1 + .06 * (i % 3), dec: .018, hp: 9000, d }); if (i % 8 === 4 && b > 1) K.clap(at(b, i), { v: .4, dec: .13, d }); if ((b * 16 + i) % 7 === 3) K.rim(at(b, i), { v: .18, f: 900, d }); if (i % 4 === 0 && b > 3) K.hat(at(b, i), { v: .13, dec: .2, hp: 4800, d }); } }],
+    b: [1, 8, 0.9, (K, at, S) => { const d = K.shape(2, K.F('lowpass', 170, .8)); for (let b = 0; b < 8; b++) for (let i = 0; i < 16; i++) if (i % 4) K.sub(at(b, i), S * .95, b % 4 === 3 && i > 11 ? 32 : 29, { v: [0, .45, .8, .6][i % 4], d }); }],
+    m: [2, 8, 1, (K, at, S) => { const e = K.echo(S * 3, .68, .7, 1700), v = K.verb(2.8, .4, 2400), d = K.G(.8); d.connect(e); d.connect(v); for (let b = 0; b < 8; b++) seq(b % 2 ? '......x.....o...' : '...X......x.....', (i, c) => K.saws(at(b, i), S * .7, [53, 56, 60, 63].map(m => m + (b % 4 === 3 ? 1 : 0)), { v: .06 * lvl(c), lp: 1700, lp1: 300, det: [-9, 9], r: .06, d })); }],
+    l: [2, 9, 0.85, (K, at, S) => { const e = K.echo(S * 5, .5, .45, 3000), d = K.G(1); d.connect(e); let n = 0; for (let i = 0; i < 144; i += 3) { const m = [65, 65, 77, 68, 65, 72][n++ % 6]; const q = K.pan(Math.sin(n) * .6, d); K.acid(at(i >> 4, i & 15), S * 1.1, m, { v: .16, cut: 700 + 500 * Math.sin(i / 144 * 6.283), q: 9, acc: n % 5 === 0, d: q }); } }] } },
+
+  house: { title: 'Glass Floor', genre: 'Filter house', bpm: 125, swing: .16, form: ['dm', 'dbm', 'dbml', 'dbm', 'ml', 'm', 'dbml', 'dbml'], stems: {
+    d: [1, 8, 1, (K, at) => { const d = K.shape(1.7); for (let b = 0; b < 8; b++) for (let i = 0; i < 16; i++) { if (i % 4 === 0) K.kick(at(b, i), { v: 1, f0: 150, f1: 52, dec: .26, d }); if (i % 8 === 4) { K.clap(at(b, i), { v: .6, d }); K.snare(at(b, i), { v: .25, d }); } if (i % 4 === 2) K.hat(at(b, i), { v: .45, dec: .11, hp: 6500, d }); K.hat(at(b, i), { v: i % 2 ? .13 : .2, dec: .025, hp: 8800, d }); if ([3, 6, 11].includes(i)) K.rim(at(b, i), { v: .16, f: 620, d }); } }],
+    b: [1, 8, 0.9, (K, at, S) => { const d = K.shape(1.6);[[45, 45, 57, 52], [38, 38, 50, 45], [43, 43, 55, 50], [36, 36, 48, 47]].forEach((r, k) => { for (const o of [0, 4]) [[0, 0, 2], [3, 0, 1], [6, 2, 2], [8, 1, 2], [11, 3, 1], [14, 2, 2]].forEach(([s, n, l]) => { K.sub(at(k + o, s), S * l * .85, r[n] - 12 * (r[n] > 50), { v: .75, d, type: 'triangle', lp: 700 }); }); }); }],
+    m: [2, 16, 1.5, (K, at, S) => { const du = K.G(1), ks = []; for (let b = 0; b < 16; b++) for (let i = 0; i < 16; i += 4) ks.push(at(b, i)); K.duck(du, ks, .75, .26); const f = K.F('lowpass', 600, 4, du), g = f.frequency; g.setValueAtTime(500, 0); g.exponentialRampToValueAtTime(5200, at(12, 0)); g.exponentialRampToValueAtTime(500, at(16, 0));
+        const v = K.verb(1.2, .25, 6000), d = K.G(1, f); d.connect(v); [[57, 60, 64, 67, 71], [54, 57, 60, 64, 69], [55, 59, 62, 66, 69], [52, 55, 59, 64, 67]].forEach((c, k) => { for (const o of [0, 4, 8, 12]) seq('X..x..X..x.xX.x.', (s, ch) => K.saws(at(k + o, s), S * (ch === 'X' ? 1.8 : .8), c, { v: .045 * lvl(ch), det: [-10, 0, 11], lp: 5200, lp1: 1800, r: .05, d })); }); }],
+    l: [2, 8, 1, (K, at, S) => { const e = K.echo(S * 3, .4, .35), v = K.verb(1.4, .3), d = K.G(1); d.connect(e); d.connect(v); for (const o of [0, 4]) [[0, 0, 76, 3], [0, 4, 76, 2], [0, 7, 74, 2], [0, 10, 72, 4], [1, 2, 69, 3], [1, 6, 72, 6], [2, 0, 74, 3], [2, 4, 74, 2], [2, 7, 71, 2], [2, 10, 74, 4], [3, 2, 79, 3], [3, 6, 76, 8]].forEach(([b, s, m, l], n) => K.vox(at(b + o, s), S * l, m - 12, { v: .4, from: 'oaei'[n % 4], to: 'aoea'[n % 4], bend: n % 3 ? 0 : -2, d })); }] } },
+
+  chill: { title: 'Pool Level', genre: 'Chill-out', bpm: 88, swing: .22, form: ['m', 'bm', 'dbm', 'dbml', 'dbml', 'ml', 'dbm', 'dbml'], stems: {
+    d: [1, 4, 0.7, (K, at) => { const d = K.F('lowpass', 6500, .5, K.shape(1.4)); for (let b = 0; b < 4; b++) { seq(b % 2 ? 'X..o..x...x.....' : 'X......x..x.....', (i, c) => K.kick(at(b, i), { v: lvl(c), f0: 120, f1: 50, dec: .22, click: .2, d })); seq('....x..-....x.-.', (i, c) => K.snare(at(b, i), { v: lvl(c) * .7, tone: 175, dec: .12, d })); seq('x-x-x-xox-x-x-xo', (i, c) => K.hat(at(b, i), { v: lvl(c) * .3, dec: .03, hp: 6500, d })); } }],
+    b: [1, 8, 0.85, (K, at, S) => { [[0, 0, 41, 6], [0, 10, 41, 4], [1, 0, 37, 6], [1, 8, 44, 5], [2, 0, 34, 7], [2, 10, 41, 4], [3, 0, 39, 6], [3, 8, 36, 6]].forEach(([b, s, m, l]) => { for (const o of [0, 4]) K.sub(at(b + o, s), S * l, m - 12 * (m > 40), { v: .8, slide: s ? 0 : -2, lp: 240 }); }); }],
+    m: [2, 8, 1.3, (K, at, S) => { const v = K.verb(3, .7, 4500), d = K.G(.8); d.connect(v); [[56, 60, 63, 67], [56, 60, 63, 65], [56, 60, 61, 65], [55, 58, 62, 65]].forEach((c, k) => { for (const o of [0, 4]) { K.saws(at(k + o, 0), S * 15, c, { v: .018, a: .6, r: 1, lp: 1100, d: v }); [0, 6, 11].forEach((s, q) => c.forEach((m, n) => K.keys(at(k + o, s) + n * .012, 1.6 - q * .3, m, { v: .13 - q * .025, d: K.pan((n - 1.5) * .4, d) }))); } }); }],
+    l: [2, 16, 1.1, (K, at, S) => { const e = K.echo(S * 3, .55, .55, 3500), v = K.verb(3, .6), d = K.G(1); d.connect(e); d.connect(v); [[0, 6, 79], [0, 9, 80], [0, 12, 84], [1, 4, 82], [2, 6, 79], [2, 8, 77], [2, 12, 75], [3, 6, 74], [4, 4, 79], [4, 9, 84], [5, 0, 87], [5, 8, 84], [6, 6, 80], [6, 12, 77], [7, 4, 79]].forEach(([b, s, m]) => { for (const o of [0, 8]) K.keys(at(b + o, s), 1.2, m, { v: .2, idx: .7, d }); }); }] } },
+};
+
+// Tone and level per stem type: [low cut, high-shelf start, shelf dB, target loudness]
+const MASTER = { d: [28, 3200, 6, .15], b: [30, 900, 2, .15], m: [170, 2400, 4, .085], l: [190, 2600, 3, .062] };
+async function renderStem(tr, [ch, bars, trim, write], kind) {
+  const S = 15 / tr.bpm, L = Math.round(S * 16 * bars * SR), c = new OfflineAudioContext(ch, L + SR * 3, SR), bus = c.createGain(), M = MASTER[kind], hp = c.createBiquadFilter(), sh = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = M[0]; sh.type = 'highshelf'; sh.frequency.value = M[1]; sh.gain.value = M[2]; bus.connect(hp); hp.connect(sh); sh.connect(c.destination);
+  write(kit(c, bus), (b, s) => (b * 16 + s + (s % 2 ? tr.swing : 0)) * S, S);
+  const r = await c.startRendering(), o = new AudioBuffer({ length: L, numberOfChannels: ch, sampleRate: SR }); let sq = 1e-9;
+  for (let k = 0; k < ch; k++) { const a = r.getChannelData(k), b = o.getChannelData(k); b.set(a.subarray(0, L)); for (let i = L; i < a.length; i++) b[i - L] += a[i]; for (let i = 0; i < L; i++) sq += b[i] * b[i]; }
+  for (let k = 0; k < ch; k++) { const b = o.getChannelData(k), g = M[3] * trim / Math.sqrt(sq / L / ch); for (let i = 0; i < L; i++) { const x = b[i] * g; b[i] = Math.abs(x) < .6 ? x : Math.sign(x) * (.6 + .35 * Math.tanh((Math.abs(x) - .6) / .35)); } } return o;
+}
+export const renderAll = async id => { const o = {}; for (const k in TRACKS[id].stems) o[k] = await renderStem(TRACKS[id], TRACKS[id].stems[k], k); return o; };
+
+export class Sound {
+  constructor() { this.ready = {}; this.live = {}; this.vol = .8; this.muted = false; this.bins = new Uint8Array(64); this.t0 = 0; }
+  async start(onTrack) {
+    const c = this.c = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' }); c.resume();
+    this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : this.vol; const cmp = c.createDynamicsCompressor(); cmp.threshold.value = -12; cmp.ratio.value = 4; cmp.attack.value = .004; cmp.release.value = .16;
+    this.an = c.createAnalyser(); this.an.fftSize = 128; this.an.smoothingTimeConstant = .72; const clip = c.createWaveShaper(), cu = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 1.1; cu[i] = Math.abs(x) < .7 ? x : Math.sign(x) * (.7 + .27 * Math.tanh((Math.abs(x) - .7) / .27)); } clip.curve = cu; const trim = c.createGain(); trim.gain.value = .72; this.master.connect(cmp); cmp.connect(trim); trim.connect(clip); clip.connect(this.an); this.an.connect(c.destination);
+    // sea and wind under everything
+    const n = c.createBuffer(1, c.sampleRate * 4, c.sampleRate), d = n.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l += (Math.random() * 2 - 1 - l) * .04; d[i] = l * 3 * Math.min(1, i / 9000, (d.length - i) / 9000); }
+    const s = c.createBufferSource(); s.buffer = n; s.loop = true; this.windF = c.createBiquadFilter(); this.windF.type = 'lowpass'; this.windF.frequency.value = 400; this.windG = c.createGain(); this.windG.gain.value = .03; s.connect(this.windF); this.windF.connect(this.windG); this.windG.connect(this.master); s.start();
+    // Load the original AFTERHOUR recordings in parallel with the supplied daytime score.
+    for(const [id,T] of Object.entries(TRACKS)) if(T.file) {
+      fetch(new URL('../audio/'+T.file,import.meta.url)).then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer();}).then(b=>c.decodeAudioData(b)).then(buf=>{this.add(id,{m:buf});onTrack?.(id);}).catch(e=>console.warn('Night audio unavailable; using city score',id,e));
+    }
+    for (const id of ['city', 'ukg', 'trance', 'dnb', 'house', 'techno', 'chill']) { try { this.add(id, await renderAll(id)); onTrack?.(id); } catch (e) { console.warn('track', id, e); } }
+  }
+  add(id, stems) {
+    const c = this.c, T = TRACKS[id], out = c.createGain(), lp = c.createBiquadFilter(), pan = c.createStereoPanner(); out.gain.value = 0; lp.type = 'lowpass'; lp.frequency.value = 200; out.connect(lp); lp.connect(pan); pan.connect(this.master);
+    const L = this.live[id] = { out, lp, pan, g: {}, t0: c.currentTime + .08, sec: -1 };
+    for (const k in stems) { const s = c.createBufferSource(), g = c.createGain(); s.buffer = stems[k]; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(out); s.start(L.t0); L.g[k] = g; }
+  }
+  addDisc(buf, name) { const c = this.c; if (this.live.disc) this.live.disc.src.stop(); const out = c.createGain(), lp = c.createBiquadFilter(), pan = c.createStereoPanner(), s = c.createBufferSource(); lp.type = 'lowpass'; out.gain.value = 0; s.buffer = buf; s.loop = true; s.connect(out); out.connect(lp); lp.connect(pan); pan.connect(this.master); s.start(); TRACKS.disc = { title: name, genre: 'Your disc', bpm: 130, form: [] }; this.live.disc = { out, lp, pan, g: {}, t0: c.currentTime, src: s, sec: 0 }; }
+  beat(id) { const T = TRACKS[id], L = this.live[id]; return L ? Math.max(0, this.c.currentTime - L.t0) * T.bpm / 60 : performance.now() / 1000 * T.bpm / 60; }
+  section(id) { const f = TRACKS[id].form; return f[Math.floor(this.beat(id) / 32) % f.length] || 'dbml'; }
+  // mix: { id: [gain, cutoff, pan] }
+  update(mix) {
+    if (!this.c) return; const now = this.c.currentTime;
+    for (const id in this.live) { const L = this.live[id], m = mix[id] || [0, 200, 0]; L.out.gain.setTargetAtTime(m[0], now, .12); L.lp.frequency.setTargetAtTime(m[1], now, .1); L.pan.pan.setTargetAtTime(m[2], now, .1);
+      const sc = this.section(id); if (sc !== L.sec && id !== 'disc') { for (const k in L.g) L.g[k].gain.setTargetAtTime(sc.includes(k) ? 1 : 0, now, L.sec === -1 ? .3 : sc.includes('d') ? .01 : .25); L.sec = sc; } }
+    this.an.getByteFrequencyData(this.bins);
+  }
+  setVol(v) { this.vol = v; this.c && this.master.gain.setTargetAtTime(this.muted ? 0 : v, this.c.currentTime, .05); }
+  mute(m) { this.muted = m; this.setVol(this.vol); }
+}

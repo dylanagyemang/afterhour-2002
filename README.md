@@ -1,31 +1,30 @@
-# AFTERHOUR / 2002 — GitHub Pages edition
+# AFTERHOUR / PS2 CITY
 
-This is a complete static Three.js project. All application code, procedural city textures, Three.js, and four original instrumental music loops are included. No server, npm installation, API key, CDN, or build step is needed.
+A single static Three.js island with a daytime Y2K city and a rainy midnight counterpart. The original PS2 City flight mechanics, city geometry, traffic, sky, avatar and six walk-in/rooftop clubs are retained. AFTERHOUR adds blue neon midnight light, wet reflections, four original recorded music loops and a direct Day/Night switch. The original city score is available by day and as a fallback if a night recording cannot load.
 
-## Publish with GitHub Pages
-1. Create a GitHub repository named `afterhour-2002`.
-2. Upload the contents of this ZIP (not the ZIP itself) to the repository's root. Keep the `assets` and `audio` folders intact.
-3. Commit the changes to `main`.
-4. In repository Settings → Pages, under Build and deployment set Source to Deploy from a branch.
-5. Select the main branch and /(root), then Save. GitHub displays the resulting URL after deployment.
+## Run locally (Windows)
 
-The URL will typically look like https://YOUR-USERNAME.github.io/afterhour-2002/.
+Extract all files first. In the ZIP's extracted folder, double-click RUN-LOCAL.bat if Python is installed, or open a terminal in that folder and run:
 
-## Run locally
-Inside the extracted folder:
-```sh
-python -m http.server 8000
-```
-Open http://localhost:8000. Opening index.html as a file may fail due to browser module restrictions.
+    py -m http.server 8000
+
+Open http://localhost:8000 in Chrome or Edge. Keep the terminal open; Ctrl+C stops the server. Opening index.html directly via file:// won't work because JavaScript modules and audio fetches need HTTP. If port 8000 is busy, choose another port, e.g. 8001.
+
+macOS/Linux: use `python3 -m http.server 8000` from the extracted folder. A recent WebGL 2-capable browser and hardware acceleration are recommended.
+
+## GitHub Pages
+
+Create a public GitHub repository (such as afterhour-city), then upload all **extracted contents** at its root, including index.html, js/, vendor/, audio/, and .nojekyll. Do not upload the ZIP itself. In Settings → Pages, choose Deploy from a branch, main, /(root), and Save. The site is static; no npm install, environment variables, or build step are needed. Third-party font downloads are optional; system-font fallbacks work offline.
 
 ## Controls
-WASD move, mouse/drag look, Shift accelerate, F toggle float, Space rise, Ctrl descend, E interact, T rooftop overlook, V cinematic UI, M mute, R reset. The Places menu travels to clubs and Blue Hour Park.
 
-## Project files
-- index.html: interface and entry point
-- style.css: styling and responsive controls
-- world.js: Three.js scene, world generation, rendering, navigation and audio
-- assets/: vendored Three.js 0.160.1 and MIT license
-- audio/: original four instrumental music loops (MP3)
+- WASD / mouse: walk and look
+- F: fly, Space: rise, C: descend, Shift: boost
+- V: toggle first/third person
+- T: cycle blue hour, midnight rain, sunrise, and clear noon; direct Day/Night buttons select noon or midnight
+- P: drift camera (hands-off)
+- M: map, quick-travel to venues and landmarks
+- E: dance or operate roof lift
+- R: radio station, N: mute, H: menu, G: picture quality
 
-The reference screenshots were used only for visual direction and are not included in the project.
+The music starts after you enter with sound. Day/night changes preserve your location and flight state. Adjust picture mode for slower devices.
