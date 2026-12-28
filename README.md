@@ -42,7 +42,7 @@ In a club, slow time holds back the dancers, lasers and lights together. Fast ti
 
 Press **X** on your feet or in the air to change the city's speed while you move as normal:
 
-- **Bullet time:** everyone else all but stops, so you can walk between raindrops and fly around cars that hang in the air.
+- **Bullet time:** everyone else all but stops, so you can walk between raindrops and fly around cars that hang in the air. Falling slows down as well: step off a roof and you drift down, steering as you go.
 - **Sloth time:** the city races past you in streaks of light.
 
 Press **X** again for the next one, or use the buttons on screen to go back to normal. Races always run in normal time.
