@@ -231,7 +231,7 @@ async function download(file) {
 }
 
 export class Sound {
-  constructor() { this.ready = {}; this.live = {}; this.vol = .8; this.muted = false; this.bins = new Uint8Array(64); this.t0 = 0; }
+  constructor() { this.ready = {}; this.live = {}; this.vol = .8; this.muted = false; this.tempo = 1; this.bins = new Uint8Array(64); this.t0 = 0; }
   async start(onTrack) {
     const c = this.c = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' }); c.resume();
     for (const type of ['pointerup', 'keydown']) addEventListener(type, () => this.unblock(), true);
@@ -314,7 +314,7 @@ export class Sound {
     for (const k in stems) { const s = c.createBufferSource(), g = c.createGain(); s.buffer = stems[k]; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(out); s.start(L.t0); L.sources.push(s); L.g[k] = g; }
   }
   addDisc(buf, name) { const c = this.c; if (this.live.disc) this.live.disc.src.stop(); const out = c.createGain(), lp = c.createBiquadFilter(), pan = c.createStereoPanner(), s = c.createBufferSource(); lp.type = 'lowpass'; out.gain.value = 0; s.buffer = buf; s.loop = true; s.connect(out); out.connect(lp); lp.connect(pan); pan.connect(this.master); s.start(); TRACKS.disc = { title: name, genre: 'Your disc', bpm: 130, form: [] }; this.live.disc = { out, lp, pan, g: {}, t0: c.currentTime, src: s, sec: 0 }; }
-  beat(id) { const T = TRACKS[id], L = this.live[id]; if (L?.media) return L.media.currentTime * T.bpm / 60; return L ? Math.max(0, this.c.currentTime - L.t0) * T.bpm / 60 : performance.now() / 1000 * T.bpm / 60; }
+  beat(id) { const T = TRACKS[id], L = this.live[id]; if (L?.media) return L.media.currentTime * T.bpm / 60; return L ? Math.max(0, this.c.currentTime - L.t0) * (L.rate || 1) * T.bpm / 60 : performance.now() / 1000 * T.bpm / 60; }
   // Under water everything above a low hum is lost. The plunge itself is a short burst of noise.
   deep(on) { if (this.c && on !== this.isDeep) { this.isDeep = on; this.deepF.frequency.setTargetAtTime(on ? 520 : 20000, this.c.currentTime, on ? .12 : .2); } }
   splash(loud = .3) { const c = this.c; if (!c) return; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), now = c.currentTime; s.buffer = this.hiss; s.loop = true; f.type = 'bandpass'; f.Q.value = .6; f.frequency.setValueAtTime(1900, now); f.frequency.exponentialRampToValueAtTime(240, now + .7); g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(loud, now + .02); g.gain.exponentialRampToValueAtTime(.001, now + .9); s.connect(f); f.connect(g); g.connect(this.master); s.start(); s.stop(now + 1); }
@@ -329,6 +329,15 @@ export class Sound {
   chime() { // two notes as the doors open
     if (!this.c) return;
     [[740, 0], [587, .32]].forEach(([f, d]) => { const c = this.c, at = c.currentTime + d, o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.11, at + .02); g.gain.exponentialRampToValueAtTime(.001, at + .9); o.connect(g); g.connect(this.master); o.start(at); o.stop(at + 1); });
+  }
+  rate(id) { return this.live[id]?.rate || 1; }
+  // Speed of one recording. Pitch goes with it, like a record under your hand.
+  setRate(L, rate) {
+    const was = L.rate || 1; if (rate === was || (Math.abs(rate - was) < .02 && rate !== this.tempo && rate !== 1)) return; // small steps would only add clicks
+    L.rate = rate;
+    if (L.media) { L.media.preservesPitch = false; L.media.playbackRate = rate; return; }
+    const now = this.c.currentTime; for (const s of L.sources || [L.src]) s.playbackRate.setValueAtTime(rate, now);
+    if (now > L.t0) L.t0 = now - (now - L.t0) * was / rate; // the beat carries on from where it was
   }
   // mix: { id: [gain, cutoff, pan] }
   // Render once on the first descent. A retry keeps the groove running.
@@ -355,7 +364,7 @@ export class Sound {
       for (const source of loop.sources) source.stop(now + .5);
       delete this.live.channel;
     }
-    for (const id in this.live) { const L = this.live[id], m = mix[id] || [0, 200, 0];
+    for (const id in this.live) { const L = this.live[id], m = mix[id] || [0, 200, 0]; this.setRate(L, mix[id] ? this.tempo : 1);
       if (L.media) {
         if (m[0] > .001) {
           L.quietSince = null;

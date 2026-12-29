@@ -7,10 +7,10 @@ import { station } from './platforms.js';
 import { oldSign } from './oldline.js';
 import { HINGE, runnerBody, runnerCanopy, runnerPad } from './runner.js';
 import { SPAN, Trails, blurred, streak } from './trails.js';
-import { OLD, oldTrails, oldCarriage, oldShell, oldSkin, placeOld } from './oldline.js';
+import { OLD, oldDoor, oldTrails, oldCarriage, oldShell, oldSkin, placeOld } from './oldline.js';
 import { DOORS, HALL } from './lower.js';
 import { PIPE, pipeIndoors } from './ocean.js';
-import { METRO, PARTY, SPACING, metro, railLanes, shell } from './train.js';
+import { METRO, PARTY, SPACING, drawn, metro, railLanes, shell } from './train.js';
 
 export const B1 = -24;
 const Y = B1;
@@ -349,8 +349,8 @@ export function buildBasement(lower) {
   block(METRO.stop,3.05,45.9,46,.35,2.1,'#3a4448');block(METRO.stop,3.4,44.95,46,.06,.16,'#ffd23a');
   world.box(METRO.stop,45.9,46,2.1,Y+3.05,Y+3.4);
   for(let i=-2;i<=2;i++) block(METRO.stop+i*10.5,0,46.4,.4,3.1,.4,'#2a3338');
-  const stations=[station(root,world,{kit:{len:46,v0:2.85,v1:4.5,roof:4.1,wall:3.6,gates:true,seed:3},x:METRO.stop,y:3.4,z:METRO.z,turn:0,inside:true,lamp:'#d8f0ff',jp:'地下一階',en:'B1 / Sump',code:'M1',colour:'#1f8f86',before:'West End',after:'East End',stay:10,every:84,wait:t=>{const q=metro(t);return q.stopped?0:q.wait;}},Y),
-    station(root,world,{kit:{len:34,v0:2.6,v1:6.25,roof:5,wall:3.6,old:true,floor:false,seed:14},x:0,y:0,z:OLD.lane,turn:Math.PI,inside:true,...oldSign(3)},Y)];
+  const stations=[station(root,world,{kit:{len:46,v0:2.85,v1:4.5,roof:4.1,wall:3.6,gates:true,seed:3},x:METRO.stop,y:3.4,z:METRO.z,turn:0,inside:true,lamp:'#d8f0ff',jp:'地下一階',en:'B1 / Sump',code:'M1',colour:'#1f8f86',before:'West End',after:'East End',stay:10,every:84,wait:t=>metro(t).due},Y),
+    station(root,world,{kit:{len:34,v0:2.6,v1:6.25,roof:5,wall:3.6,old:true,floor:false,step:true,doors:[oldDoor(3)],seed:14},x:0,y:0,z:OLD.lane,turn:Math.PI,inside:true,...oldSign(3)},Y)];
   // Rust Line: rails along the south tunnel, coming in through a hole at one end and leaving through the other.
   for(const k of [-1,1]) block(0,.1,OLD.lane+k*.72,598,.14,.13,'#6b5a4c');
   for(let x=-297;x<=297;x+=1.5) block(x,0,OLD.lane,.42,.11,3.3+.4*junk(),'#2b2119');
@@ -473,6 +473,8 @@ export function buildBasement(lower) {
         gl_FragColor=vec4(foggy(c,p,eye),1.);
       }`}),OLD.cars);
   oldCars.frustumCulled=false;root.add(oldCars);
+  // The same paint for a single carriage, for the ones that partycar.js and oldcar.js draw down here.
+  const skins=[cars,oldCars].map(m=>{const c=m.material.clone();c.uniforms=m.material.uniforms;c.vertexShader=c.vertexShader.replace('modelMatrix*instanceMatrix','modelMatrix').replace('mat3(instanceMatrix)','mat3(modelMatrix)');return c;});
   // The sewer runner, parked beside the south entrance with its nose towards the tunnel.
   const RUN={x:-9.5,z:24,a:.5}, craft=new THREE.Group(), glow={value:1};
   const paint=(alpha=1)=>new THREE.ShaderMaterial({
@@ -567,14 +569,14 @@ export function buildBasement(lower) {
     for(let i=0;i<METRO.cars;i++){
       const x=line.x-(i-PARTY)*SPACING;
       obj.position.set(x,METRO.y,METRO.z);obj.rotation.set(0,Math.PI/2,0);
-      obj.scale.setScalar(!line.on||Math.abs(x)>309||(riding&&i===PARTY)||blurred()?0:1);obj.updateMatrix();cars.setMatrixAt(i,obj.matrix);
+      obj.scale.setScalar(!line.on||Math.abs(x)>309||(drawn.metro&&i===PARTY)||blurred()?0:1);obj.updateMatrix();cars.setMatrixAt(i,obj.matrix);
     }
     cars.instanceMatrix.needsUpdate=true;
     for(const k of [0,1]){
       origin.set(lit.metro.value.y,Y+METRO.y+1.9,METRO.z+(k?.8:-.8));dir.set(1,-.07,0).normalize();
       lasers.set(64+k,origin,dir,34,.3,3,headlight,line.on&&Math.abs(origin.x)<297?.26*(1-streak.k):0);
     }
-    placeOld(oldCars,city,true,ridingOld);streaks(city,ridingOld);
+    placeOld(oldCars,city,true);streaks(city,ridingOld);
     if(tube.begin()){
       const nose=line.x+PARTY*SPACING+7,len=Math.max(METRO.cars*SPACING,line.x-metro(city-SPAN,past).x+METRO.cars*SPACING);
       if(!line.on||riding) tube.hide(0); else tube.put(0,(s,o)=>{o.x=s;o.y=Y+METRO.y;o.z=METRO.z;o.a=Math.PI/2;return Math.abs(s)<298;},nose,len);
@@ -592,5 +594,5 @@ export function buildBasement(lower) {
     lasers.done();
     if(eye){mist.material.uniforms.eye.value.set(eye.x,eye.y-Y,eye.z);mist.visible=!lower.inside(eye);}
   }
-  return {scene,world,layout,env,update,runner:RUN,atRunner,y:Y,inside:p=>Math.max(Math.abs(p.x),Math.abs(p.z))<17};
+  return {scene,world,layout,env,update,skins,runner:RUN,atRunner,y:Y,inside:p=>Math.max(Math.abs(p.x),Math.abs(p.z))<17};
 }

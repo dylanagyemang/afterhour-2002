@@ -6,7 +6,8 @@ import { GB, mat, rgb, rng, v3 } from './core.js';
 import { boxes } from './horizon.js';
 import { FONTS, cv, tex } from './textures.js';
 import { station } from './platforms.js';
-import { nextIn, railLanes, railTrail, timetable, track } from './train.js';
+import { drawn, hurry, measure, nextIn, railLanes, railTrail, timetable, track } from './train.js';
+import { tiles } from './doors.js';
 import { Trails, blurred } from './trails.js';
 
 const X = 384.5, Z = 300.5, LANE = 127.6, HIDE = 345; // the shore viaduct, the B1 track and how far out of sight B1 trains start
@@ -27,7 +28,10 @@ export const OLD_STOPS = [
   { name: 'The Warren', jp: '城寨', x: INSIDE.x, z: INSIDE.stop, px: -290.6, pz: 178, py: TOP - .1 },
   { name: 'B1', jp: '地下一階', x: 0, z: LANE, px: 0, pz: 122.6, under: true }
 ];
-for (const p of OLD_STOPS) p.s = p.under ? SURFACE + HIDE : at(p.x, p.z);
+for (const p of OLD_STOPS) { p.s = p.under ? SURFACE + HIDE : measure(line, p.x, p.z); p.edge = 2.2; }
+OLD_STOPS.forEach((p, i) => { p.turn = [Math.PI / 2, Math.PI, Math.PI / 2, Math.PI][i]; }); // like the monorail's
+// The one door each side that opens, near the back of the middle carriage. There is room beside it for a leaf 1.7 m wide.
+export const OLD_DOORS = { spots: [-5.55], half: .85, tall: 2.2 };
 
 const heights = [[0, GROUND], [BOX + 2, GROUND], [UP - 100, LOW], [UP - 15, LOW], [UP + 35, HIGH], [at(-X, -190), HIGH], [at(-X, -140), LOW], [at(-X, -100), LOW], [at(-X, 100), TOP], [at(INSIDE.x, 229), TOP], [at(INSIDE.x, 279), MID], [at(-X, 279), MID], [at(-X, DOWN + BOX + 2), GROUND], [SURFACE, GROUND]];
 function floorAt(s) {
@@ -42,6 +46,7 @@ function point(s) { // straight on past either end
   return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
 }
 
+for (const p of OLD_STOPS) if (!p.under) p.y = floorAt(p.s) - .1; else p.y = 0;
 const { lap, legs, along } = timetable(OLD_STOPS, LENGTH, SPEED, PUSH, DWELL);
 let shift = 0;
 const wrap = (v, n) => (v % n + n) % n;
@@ -78,16 +83,29 @@ export function callOld(t, stop) {
   shift += wait;
   return train;
 }
+export const OLD_STAY = DWELL, oldWait = (t, stop) => nextIn(t + shift, legs[OLD_STOPS.indexOf(stop)].start, lap, TRAINS, DWELL);
+// Has a train pull in after lead seconds. Only while the screen is black, too.
+export function hurryOld(t, stop, lead = 5) { let by = hurry(oldWait(t, stop), DWELL, lead); if (by === null) { shift += DWELL; by = hurry(oldWait(t, stop), DWELL, lead); } shift += by; }
+// The train whose middle carriage is nearest to a place on the same level.
+export function oldTrainAt(t, x, z, under) {
+  let best = -1, near = 1e9;
+  for (let i = 0; i < TRAINS; i++) { oldCarriage(t, i, MIDDLE, last); const d = last.under === under ? Math.hypot(last.x - x, last.z - z) : 1e9; if (d < near) { near = d; best = i; } }
+  return best;
+}
+// Where along a platform the door stops.
+function doorU(i) { const s = OLD_STOPS[i].s, [ax, az] = OLD_STOPS[i].under ? [0, 0] : point(s - 1), [bx, bz] = OLD_STOPS[i].under ? [1, 0] : point(s + 1), l = Math.hypot(bx - ax, bz - az), a = OLD_STOPS[i].turn; return Math.round(OLD_DOORS.spots[0] * ((bx - ax) * Math.cos(a) - (bz - az) * Math.sin(a)) / l * 100) / 100; }
 export const oldPad = (p, under) => OLD_STOPS.find(q => !!q.under === under && Math.abs(p.y - (q.py || 0)) < 3 && Math.hypot(q.px - p.x, q.pz - p.z) < 3.2);
 export const oldStopNear = (x, z, under, r) => OLD_STOPS.filter(q => !!q.under === under).map(q => [Math.hypot(q.x - x, q.z - z), q]).filter(q => q[0] < r).sort((a, b) => a[0] - b[0])[0]?.[1];
 // A train pushes anyone on the track aside. In B1 that is always away from the wall. p.y counts like the carriage's.
-export function oldShove(t, p, under) {
+// way: an open door { train, side } that lets you through.
+export function oldShove(t, p, under, way) {
   let hit = false;
   for (let i = 0; i < TRAINS; i++) for (let k = 0; k < CARS; k++) {
     oldCarriage(t, i, k, last);
     if (last.under !== under || p.y > last.y + ROOF - .3 || p.y + 1.75 < last.y - .4) continue;
     const dx = p.x - last.x, dz = p.z - last.z, s = Math.sin(last.a), c = Math.cos(last.a), ahead = dx * s + dz * c, side = dx * c - dz * s, half = W / 2 + .4;
     if (Math.abs(ahead) > L / 2 + .4 || Math.abs(side) > half) continue;
+    if (way && i === way.train && k === MIDDLE && side * way.side > 0 && Math.abs(ahead - OLD_DOORS.spots[0]) < OLD_DOORS.half - .36) continue;
     const to = (under ? 1 : Math.sign(side) || 1) * half - side;
     p.x += c * to; p.z -= s * to; hit = true;
   }
@@ -112,12 +130,14 @@ export function oldTrails(scene, under) {
 
 /* ---------- carriages ---------- */
 // Both sides and the ends on one sheet. The bottom left corner stays white for the plain coloured parts.
+let skin;
 export function oldSkin() {
+  if (skin) return skin;
   const [c, x] = cv(1024, 512), r = rng(1961), box = (f, a, b, w, h) => { x.fillStyle = f; x.fillRect(a, b, w, h); };
   for (let k = 0; k < 2; k++) {
     const y = k * 200; box('#6f7f6c', 0, y, 1024, 200); box('#a59a78', 0, y, 1024, 104); box('#5b2f22', 0, y + 100, 1024, 7); box('#3a332c', 0, y + 186, 1024, 14);
     for (let i = 0; i <= 12; i++) { box('rgba(20,16,12,.55)', i * 85, y, 3, 200); for (let j = 0; j < 9; j++) box('rgba(20,16,12,.6)', i * 85 + 6, y + 8 + j * 21, 3, 3); }
-    for (const d of [120, 480, 840]) { box('#4d574c', d, y + 26, 70, 164); box('#15181a', d + 9, y + 40, 24, 62); box('#15181a', d + 38, y + 40, 24, 62); box('#1d1a16', d + 34, y + 26, 2, 164); }
+    for (const [d, w] of k ? [[23, 130], [480, 70], [840, 70]] : [[120, 70], [480, 70], [871, 130]]) { box('#4d574c', d, y + 26, w, 164); box('#15181a', d + w * .13, y + 40, w * .32, 62); box('#15181a', d + w * .55, y + 40, w * .32, 62); box('#1d1a16', d + w / 2 - 1, y + 26, 2, 164); if (w > 99) { box('#c9741f', d - 5, y + 20, w + 10, 6); box('#c9741f', d - 5, y + 20, 5, 170); box('#c9741f', d + w, y + 20, 5, 170); } }
     [['九龍', '#d6402c', 250], ['REKT', '#58c7d8', 640], ['2002', '#e0b43a', 905], ['SUMP', '#d85aa0', 330]].forEach(([s, col, X0], i) => {
       if ((i + k) % 2) return; x.save(); x.translate(X0, y + 146); x.rotate((r() - .5) * .16); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.font = `italic 900 74px ${FONTS.F2},"Noto Sans TC","Microsoft JhengHei"`; x.lineWidth = 13; x.strokeStyle = '#16120f'; x.strokeText(s, 0, 0, 200); x.fillStyle = col; x.fillText(s, 0, 0, 200); x.restore();
     });
@@ -129,15 +149,31 @@ export function oldSkin() {
   for (let i = 0; i < 1500; i++) box(`rgba(12,10,8,${r() * .3})`, r() * 1024, r() * 400, 1 + r() * 4, 1 + r() * 9);
   for (let i = 0; i < 160; i++) box(`rgba(90,42,18,${r() * .5})`, 200 + r() * 155, 400 + r() * 108, 2 + r() * 5, 2 + r() * 10);
   box('#fff', 0, 404, 120, 108);
-  return tex(c);
+  return skin = tex(c);
 }
-export function oldShell() {
+// Windows of the middle carriage as its inside has them.
+export const OLD_PANES = [1, 2, 3, 4, 5, 6].map(i => { const z = -6.5 + (i + .5) * 13 / 7; return [z - .73, z + .73, 1.1, 2.05]; });
+// The leaf of an old door, with the same paint as the wall around it.
+export function oldLeaf(s) {
+  const g = new GB(), { spots: [z], half, tall } = OLD_DOORS, row = s > 0 ? 0 : 200, px = s > 0 ? 871 : 23, u = q => q / 1024, v = q => 1 - q / 512, back = rgb('#5d6455');
+  g.box(s * 1.85, .02, z, .05, tall - .03, 2 * half, back, 0, { uv: .03 });
+  g.quad(v3(s * 1.879, .02, z + s * half), v3(s * 1.879, .02, z - s * half), v3(s * 1.879, tall, z - s * half), v3(s * 1.879, tall, z + s * half), v3(s, 0, 0), [[u(px), v(row + 190)], [u(px + 130), v(row + 190)], [u(px + 130), v(row + 28)], [u(px), v(row + 28)]]);
+  for (const e of [-.42, .42]) g.box(s * 1.822, 1.15, z + e, .012, .75, .55, [.07, .09, .09], 0, { uv: .03 });
+  return g;
+}
+// open: the middle carriage with real holes for its windows and doors.
+export function oldShell(open = false) {
   const g = new GB(), o = { uv: .03 }, tin = rgb('#4b4034'), soot = rgb('#241f1b'), r = rng(12), E = L / 2, y0 = -.1, y1 = 2.7;
   for (const s of [1, -1]) {
     const v = s > 0 ? [1 - 200 / 512, 1] : [1 - 400 / 512, 1 - 200 / 512], x = s * W / 2;
-    g.quad(v3(x, y0, s * E), v3(x, y0, -s * E), v3(x, y1, -s * E), v3(x, y1, s * E), v3(s, 0, 0), [[0, v[0] + .004], [1, v[0] + .004], [1, v[1] - .004], [0, v[1] - .004]]);
+    const { spots: [door], half, tall } = OLD_DOORS, U = z => .5 - s * z / L, V = y => v[0] + .004 + (y - y0) / (y1 - y0) * (v[1] - v[0] - .008);
+    for (const [a, b, c, d] of tiles(-E, E, y0, y1, open ? [[door - half, door + half, 0, tall], ...OLD_PANES] : [])) g.quad(v3(x, c, a), v3(x, c, b), v3(x, d, b), v3(x, d, a), v3(s, 0, 0), [[U(a), V(c)], [U(b), V(c)], [U(b), V(d)], [U(a), V(d)]]);
+    g.box(s * (W / 2 + .05), tall + .12, door, .1, .09, .5, [1, .55, .18], open ? 1.3 : .5, o); // lamp over the door
+    if (open) for (const [a, b, c, d] of OLD_PANES) for (const [h, t] of [[c - .07, .07], [d, .07]]) g.box(s * (W / 2 + .03), h, (a + b) / 2, .05, t, b - a + .1, tin, 0, o);
+    if (open) { for (const e of [-1, 1]) g.box(s * (W / 2 + .02), 0, door + e * (half + .04), .06, tall + .07, .08, [1, .52, .16], .7, o); g.box(s * (W / 2 + .02), tall, door, .06, .07, 2 * half + .16, [1, .52, .16], .7, o); }
     for (let i = 0; i < 9; i++) { // windows: some lit, some dead, some boarded over
       const z = -5.6 + i * 1.4, k = r(), dead = k < .28, board = k > .84;
+      if (open || !i) continue; // the door is here
       if (board) g.box(s * (W / 2 + .02), 1.35, z, .05, .85, 1.05, rgb('#6b5238'), 0, o);
       else g.box(s * (W / 2 + .015), 1.4, z, .04, .72, .95, dead ? [.05, .06, .06] : k < .6 ? [.95, .66, .3] : [.62, .78, .5], dead ? 0 : .5 + k * .3, o);
       g.box(s * (W / 2 + .03), 1.3, z - .62, .05, .95, .07, tin, 0, o);
@@ -154,11 +190,11 @@ export function oldShell() {
 }
 // Places every carriage of one level in an instanced mesh and hides the rest.
 const spot = new THREE.Object3D(), pose = {};
-export function placeOld(mesh, t, under, riding = -1) {
+export function placeOld(mesh, t, under) {
   for (let i = 0; i < TRAINS; i++) for (let k = 0; k < CARS; k++) {
     oldCarriage(t, i, k, pose);
     // A carriage vanishes once it is wholly inside a portal, or behind the wall of B1.
-    const seen = pose.under === under && (under ? Math.abs(pose.x) < 309 : pose.edge > L / 2) && !(i === riding && k === MIDDLE) && !blurred();
+    const seen = pose.under === under && (under ? Math.abs(pose.x) < 309 : pose.edge > L / 2) && !(i === drawn.old && k === MIDDLE) && !blurred();
     spot.position.set(pose.x, pose.y, pose.z); spot.rotation.set(pose.lean, pose.a, 0, 'YXZ'); spot.scale.setScalar(seen ? 1 : 0); spot.updateMatrix(); mesh.setMatrixAt(i * CARS + k, spot.matrix);
   }
   mesh.instanceMatrix.needsUpdate = true;
@@ -166,6 +202,7 @@ export function placeOld(mesh, t, under, riding = -1) {
 export const OLD = { roof: ROOF, wide: W / 2, cars: TRAINS * CARS, lane: LANE, half: L / 2, middle: MIDDLE, trains: TRAINS, perTrain: CARS };
 
 // What a Rust Line platform needs to know about its stop.
+export const oldDoor = doorU;
 export const oldSign = i => { const n = q => OLD_STOPS[(q + 4) % 4].name; return { jp: OLD_STOPS[i].jp, en: n(i), code: 'R' + (i + 1), colour: '#b0632a', before: n(i - 1), after: n(i + 1), stay: DWELL, every: lap / TRAINS, wait: t => nextIn(t + shift, legs[i].start, lap, TRAINS, DWELL) }; };
 
 /* ---------- the viaduct ---------- */
@@ -218,7 +255,7 @@ export function buildOldLine(scene, world, glow, light) {
     put(0, 3.55, -.15, w, .3, d, wood); put(0, 2.28, .02, w, .05, .14, amber, LIGHT); put(0, 4.85, .9, w, 1.5, .08, iron);
     for (let i = -2; i <= 2; i++) { const foot = y + 5; put(i * 7, 4.6, 2.9 - (foot + 2.9) / 2 + .1, .3, foot + 2.9, .3, dark); }
     put(0, 3.6, 3.75, 30.4, .12, 2.9, iron);
-    platforms.push(station(scene, world, { kit: { len: 30, v0: 2.2, v1: 4.9, roof: 3.7, old: true, back: false, seed: 9 }, x, y, z, turn: ew ? (sz > 0 ? 0 : Math.PI) : sx * Math.PI / 2, ...oldSign(OLD_STOPS.findIndex(q => q.x === x && q.z === z)) }));
+    platforms.push(station(scene, world, { kit: { len: 30, v0: 2.2, v1: 4.9, roof: 3.7, old: true, back: false, seed: 9, doors: [doorU(OLD_STOPS.findIndex(q => q.x === x && q.z === z))] }, x, y, z, turn: ew ? (sz > 0 ? 0 : Math.PI) : sx * Math.PI / 2, ...oldSign(OLD_STOPS.findIndex(q => q.x === x && q.z === z)) }));
     ew ? world.box(x, z + sz * 3.55, w, d, y - .3, y) : world.box(x + sx * 3.55, z, d, w, y - .3, y);
     ew ? world.box(x, z + sz * 4.85, w, .1, y, y + 1.7) : world.box(x + sx * 4.85, z, .1, w, y, y + 1.7);
     ew ? world.box(x, z + sz * 3.6, 30.4, 2.9, y + 3.7, y + 3.87) : world.box(x + sx * 3.6, z, 2.9, 30.4, y + 3.7, y + 3.87); // the roof over it
@@ -228,7 +265,7 @@ export function buildOldLine(scene, world, glow, light) {
   { const { x, stop } = INSIDE, y = TOP - .1, x0 = x + 2.2, x1 = -288, mid = (x0 + x1) / 2, wide = x1 - x0, tile = rgb('#8f9a86'), pale = rgb('#c9d0ae');
     add([mid, y - .2, stop], [wide, .4, 32], conc); add([x0 + .15, y + .02, stop], [.3, .05, 32], amber, LIGHT); world.box(mid, stop, wide, 32, y - .4, y);
     for (let i = -3; i <= 3; i++) { const z = stop + i * 5; if (i !== -1) { add([x1 - .3, y + 2.75, z], [.4, 5.5, .4], tile); world.box(x1 - .3, z, .4, .4, y, y + 5.5); } }
-    platforms.push(station(scene, world, { kit: { len: 25, v0: 2.2, v1: 7.4, roof: 4.6, old: true, back: false, seed: 21 }, x, y, z: stop - 3.5, turn: Math.PI / 2, inside: true, lamp: '#ffc58a', ...oldSign(2) }));
+    platforms.push(station(scene, world, { kit: { len: 25, v0: 2.2, v1: 7.4, roof: 4.6, old: true, back: false, seed: 21, doors: [doorU(2) + 3.5 * -1] }, x, y, z: stop - 3.5, turn: Math.PI / 2, inside: true, lamp: '#ffc58a', ...oldSign(2) }));
     // concrete collars where the line breaks through a wall, with signal lamps
     for (const [z, g, low] of [[INSIDE.z0, -1, 18.15], [196, 1, 18.15], [224, -1, 18.15], [INSIDE.z1, 1, 12.15]]) { const h = 24.15 - low;
       for (const s of [-1, 1]) { add([x + s * 4.1, low + h / 2, z + g * .15], [.9, h + .6, .7], conc); add([x + s * 3.55, low + h - 1, z + g * .52], [.34, .34, .1], s > 0 ? amber : red, LIGHT); glow.push([x + s * 3.55, low + h - 1, z + g * .7, s > 0 ? '#ffb060' : '#ff3a20', 1.6]); }
@@ -238,5 +275,5 @@ export function buildOldLine(scene, world, glow, light) {
 
   const cars = new THREE.InstancedMesh(oldShell().geo(), mat({ defs: ['MAP'], map: oldSkin() }), OLD.cars); cars.frustumCulled = false; scene.add(cars);
   const streaks = oldTrails(scene, false);
-  return (t, riding, cam, dt = 0) => { if (cam) for (const p of platforms) p.update(t, dt, cam); placeOld(cars, t, false, riding); streaks(t, riding); };
+  return (t, riding, cam, dt = 0) => { if (cam) for (const p of platforms) p.update(t, dt, cam); placeOld(cars, t, false); streaks(t, riding); };
 }

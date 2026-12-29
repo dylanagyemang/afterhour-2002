@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { COMMON, G, GB, rgb, rng, v3 } from './core.js';
 import { FONTS, cv, fit, rr, tex } from './textures.js';
+import { PASS, mayBoard, slideTo } from './doors.js';
 
 /* ---------- painted parts: one sheet for all of them ---------- */
 const JP = ',"Noto Sans JP","Yu Gothic","Hiragino Sans",sans-serif', face = f => f.split(',')[0] + JP, F1 = face(FONTS.F1), F2 = face(FONTS.F2), F4 = face(FONTS.F4);
@@ -62,9 +63,11 @@ const make = (map, u) => new THREE.ShaderMaterial({ uniforms: { ...G, uSlide: { 
 
 /* ---------- the kit ---------- */
 const K = { uv: .012 }, KB = { uv: .012, skip: 'B' }, X = { uvx: .012 }, steel = rgb('#8f979c'), dark = rgb('#2b3034'), cream = rgb('#d6d0c2'), green = rgb('#5f7d74'), rust = rgb('#7a4a30'), wood = rgb('#8a6440'), ink = rgb('#14181a'), red = rgb('#c8352c'), W = [1, 1, 1], TUBE = [.93, .98, 1], WARM = [1, .74, .42];
-// o: len, v0 (edge), v1 (back), roof (height or 0), wall (tiled), old, gates, open floor. Returns geometry, colliders and seats.
+// o: len, v0 (edge), v1 (back), roof (height or 0), wall (tiled), old, gates, open floor, doors (where a train without gates has its door).
+// Returns geometry, colliders and seats. Only the two gates in front of the party car open; ways lists them.
+const WAY = 1.05; // half the width of an open gate
 function kit(o) {
-  const g = new GB(), leaf = [new GB(), new GB()], name = new GB(), led = new GB(), solids = [], seats = [], r = rng(o.seed || 5), { len, v0, v1, roof, old } = o, U = len / 2, deep = v1 - v0, any = a => a[r() * a.length | 0], back = v1 - (o.wall ? .06 : .12);
+  const g = new GB(), leaf = [new GB(), new GB()], name = new GB(), led = new GB(), solids = [], seats = [], ways = [], r = rng(o.seed || 5), { len, v0, v1, roof, old } = o, U = len / 2, deep = v1 - v0, any = a => a[r() * a.length | 0], back = v1 - (o.wall ? .06 : .12);
   const b = (u, y, v, l, h, d, c, gl = 0, q = K) => g.box(u, y, v, l, h, d, c, gl, q), solid = (u, v, l, d, y0, y1) => solids.push([u, v, l, d, y0, y1]);
   const decal = (to, u, y, v, w, h, way, uv, gl = 0, c = W) => { // way: 1 looks away from the track, -1 towards it, 0 lies flat, 2 and -2 look along it
     const P = way === 0 ? (a, e) => v3(u + a, y, v - e + h / 2) : Math.abs(way) === 1 ? (a, e) => v3(u + a * way, y + e, v) : (a, e) => v3(u, y + e, v - a * Math.sign(way)), n = way === 0 ? v3(0, 1, 0) : Math.abs(way) === 1 ? v3(0, 0, way) : v3(Math.sign(way), 0, 0);
@@ -72,13 +75,17 @@ function kit(o) {
   const line = (a, e, w, c, gl = 0) => { const m = new THREE.Matrix4(), dir = e.clone().sub(a), l = dir.length(); m.compose(a.clone().add(e).multiplyScalar(.5), new THREE.Quaternion().setFromUnitVectors(v3(1, 0, 0), dir.normalize()), v3(1, 1, 1)); g.mtx(m).box(0, -w / 2, 0, l, w, w, c, gl, KB).home(); };
   /* floor */
   if (o.floor !== false) { const n = Math.round(len / 2.5), m = Math.max(1, Math.round((deep - .1) / 2.5)); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) decal(g, -U + (i + .5) * len / n, .012, v0 + .05 + (j + .5) * (deep - .1) / m, len / n, (deep - .1) / m, 0, old ? 'plank' : 'floor');
-    b(0, -.32, v0, len, .34, .1, steel); b(0, -.05, v0 - .06, len, .05, .06, ink); if (!old) for (let i = 0; i < len / 5; i++) decal(g, -U + 2.5 + i * 5, .017, v0 + 1.42, 1.7, 1, 0, 'queue'); }
+    b(0, -.32, v0, len, .34, .1, steel); b(0, -.05, v0 - .06, len, .05, .06, ink); }
+  for (const u of o.gates ? [-2.5, 2.5] : o.doors || []) { decal(g, u, .026, v0 + (old ? 1.15 : 1.62), 1.7, 1, 0, 'queue'); b(u, .012, v0 + (old ? .16 : .56), 2.1, .02, .1, old ? [1, .52, .16] : [.79, .94, .18], .9); }
+  if (o.gates && v0 > 2.7) for (const u of [-2.5, 2.5]) b(u, -.06, v0 - .18, 2.1, .06, .36, steel); // a lip across a wide gap
+  if (o.step) for (const u of o.doors) { b(u, 0, 2.3, 1.9, .38, .6, dark); b(u, .38, 2.56, 1.9, .012, .08, [1, .52, .16], .9); solid(u, 2.3, 1.9, .6, 0, .385); } // up to a floor higher than the platform
   { const n = Math.round(len / .62), t = o.gates ? v0 + .82 : v0 + .55; for (let i = 0; i < n; i++) decal(g, -U + (i + .5) * len / n, .02, t, len / n, old ? .4 : .6, 0, 'dots', 0, old ? [.7, .62, .5] : W); }
   if (!old && deep > 3) for (let i = 0; i < len / 2.5; i++) decal(g, -U + (i + .5) * 2.5, .022, v1 - .62, 2.5, .22, 0, 'grate');
   /* platform gates: housings, sliding leaves, a green lamp on each */
-  if (o.gates) { const v = v0 + .25; for (let i = 0; i <= len / 5; i++) { const u = -U + i * 5, end = i === 0 ? .35 : i === len / 5 ? -.35 : 0, w = end ? .7 : 1.4; b(u + end, 0, v, w, 1.3, .36, cream); b(u + end, 1.3, v, w + .06, .05, .42, steel); for (const s of [1, -1]) decal(g, u + end, .02, v + s * .186, w, 1.27, s, 'gate'); b(u + end, 1.35, v + .08, .3, .025, .05, [.3, 1, .6], 1.4); b(u + end, 1.35, v, .34, .012, .2, dark); if (!end) decal(g, u - .3, .5, v + .19, .62, .31, 1, 'n' + i % 8); b(u + end, 0, v + .22, w, .08, .1, dark);
-      if (i < len / 5) for (const s of [0, 1]) { const q = leaf[s], c = u + (s ? 3.4 : 1.6); q.box(c, .06, v, 1.8, 1.16, .07, cream, 0, K); for (const w2 of [1, -1]) { const flip = (s === 1) !== (w2 === 1), uv = uvOf('leaf'); decal(q, c, .07, v + w2 * .04, 1.78, 1.14, w2, flip ? uv : [uv[1], uv[0], uv[3], uv[2]]); } q.box(c, 1.22, v, 1.8, .05, .12, steel, 0, K); } }
-    b(0, .0, v, len, .05, .12, ink); solid(0, v, len, .36, 0, 1.33); }
+  if (o.gates) { const v = v0 + .25; const n = Math.floor(U / 5), spare = U - n * 5; for (let i = -n; i <= n; i++) { const u = i * 5, end = spare < .1 && Math.abs(i) === n ? -Math.sign(i) * .35 : 0, mine = i === -1 || i === 0, w = end ? .7 : 1.4; b(u + end, 0, v, w, 1.3, .36, cream); b(u + end, 1.3, v, w + .06, .05, .42, steel); for (const s of [1, -1]) decal(g, u + end, .02, v + s * .186, w, 1.27, s, 'gate'); b(u + end, 1.35, v + .08, .3, .025, .05, [.3, 1, .6], 1.4); b(u + end, 1.35, v, .34, .012, .2, dark); if (!end) decal(g, u - .3, .5, v + .19, .62, .31, 1, 'n' + (i + n) % 8); b(u + end, 0, v + .22, w, .08, .1, dark);
+      if (i < n) for (const s of [0, 1]) { const q = mine ? leaf[s] : g, c = u + (s ? 3.4 : 1.6); q.box(c, .06, v, 1.8, 1.16, .07, cream, 0, K); for (const w2 of [1, -1]) { const flip = (s === 1) !== (w2 === 1), uv = uvOf('leaf'); decal(q, c, .07, v + w2 * .04, 1.78, 1.14, w2, flip ? uv : [uv[1], uv[0], uv[3], uv[2]]); } q.box(c, 1.22, v, 1.8, .05, .12, mine ? [.79, .94, .18] : steel, mine ? .9 : 0, K); } }
+    if (spare > 1) for (const s of [-1, 1]) { const w = spare - .7, u = s * (U - w / 2); b(u, 0, v, w, 1.3, .36, cream); b(u, 1.3, v, w, .05, .42, steel); for (const e of [1, -1]) decal(g, u, .02, v + e * .186, w, 1.27, e, 'gate'); }
+    b(0, .0, v, len, .05, .12, ink); ways.push(-2.5, 2.5); solid(0, v, 5 - 2 * WAY, .36, 0, 1.33); for (const s of [-1, 1]) solid(s * (U + 2.5 + WAY) / 2, v, U - 2.5 - WAY, .36, 0, 1.33); }
   /* roof: posts, trusses, purlins, cable trays, pipes, lamps */
   const tube = [old ? v0 + deep * .5 : v0 + deep * .42, (roof || 3.6) - (old ? .55 : .62)];
   if (roof) { const pv = o.wall ? v1 - .2 : v1 - 1.05, posts = []; for (let i = 0; i <= len / 5; i++) { const u = -U + i * 5; if (Math.abs(u) < U - .2) posts.push(u); }
@@ -117,7 +124,7 @@ function kit(o) {
     g.cyl(U * .8, 0, .5, v, .17, .17, 10, steel, 0, X).cyl(U * .8, .5, .66, v, .17, .09, 10, steel, 0, X).cyl(U * .8, .66, .72, v, .11, .11, 10, steel, 0, X); if (deep > 2) vend(U * .5, 0); }
   /* litter */
   if (o.floor !== false) for (let i = 0; i < len / 2; i++) { const u = (r() - .5) * len * .95, v = v0 + 1.2 + r() * (deep - 1.7), a = r() * 6, s = .1 + r() * .16, c = Math.cos(a) * s, d = Math.sin(a) * s; g.quad(v3(u - c, .03, v - d), v3(u + c, .03, v + d), v3(u + c - d * .7, .034, v + d + c * .7), v3(u - c - d * .7, .034, v - d + c * .7), v3(0, 1, 0), uvOf('news')); }
-  return { g, leaf, name, led, solids, seats, tube, box: [U, v0, v1, roof || 99] };
+  return { g, leaf, name, led, solids, seats, ways, tube, box: [U, v0, v1, roof || 99] };
 }
 
 /* ---------- signs that change ---------- */
@@ -142,7 +149,9 @@ export function station(scene, world, s, lift = 0) {
   put(K1.g, paint()); K1.leaf.forEach((g, i) => put(g, paint(), { uSlide: slides[i] })); put(K1.name, nameSign(s.jp, s.en, s.code, s.colour, s.before, s.after)); put(K1.led, boardT);
   group.position.set(s.x, s.y, s.z); group.rotation.y = s.turn; scene.add(group);
   const square = Math.abs(c) > .5, y = s.y + lift; for (const [u, v, l, d, y0, y1] of K1.solids) { const [a, b] = at(u, v); world.box(a, b, square ? l : d, square ? d : l, y + y0, y + y1); } for (const [u, v, h, half] of K1.seats) { const [a, b] = at(u, v); world.seat(a, y + h, b, s.turn + Math.PI, half, { open: true }); }
-  let open = 0; return { group, update(t, dt, cam) { const d = Math.hypot(s.x - cam.x, s.z - cam.z); group.visible = d < (G.uDetail.value ? 260 : 150); if (!group.visible) return; const w = s.wait(t), go = w <= 0 && w > -s.stay + 1.6; open += ((go ? 1 : 0) - open) * Math.min(1, dt * 2.6); slides[0].value = -1.45 * open; slides[1].value = 1.45 * open; if (d < 60) board(s.en, Math.max(0, w <= 0 ? 0 : w), s.every, t); } };
+  // A shut gate reaches out over the track, so that it always leaves you on the platform side.
+  const gates = K1.ways.map(u => { const [a, b] = at(u, s.kit.v0 - .43), i = WAY, j = .86; return world.add({ x: a, z: b, hx: square ? i : j, hz: square ? j : i, y0: y, y1: y + 1.33 }); });
+  let open = 0; return { group, update(t, dt, cam) { const d = Math.hypot(s.x - cam.x, s.z - cam.z); group.visible = d < (G.uDetail.value ? 260 : 150); if (!group.visible) return; const w = s.wait(t); open = slideTo(open, mayBoard(w, s.stay), dt); for (const c of gates) c.y1 = open > PASS ? -99 : y + 1.33; slides[0].value = -WAY * open; slides[1].value = WAY * open; if (d < 60) board(s.en, Math.max(0, w <= 0 ? 0 : w), s.every, t); } };
 }
 
 /* Sheets of newspaper that blow about near the camera. */

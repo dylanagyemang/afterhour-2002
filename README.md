@@ -36,9 +36,9 @@ While you sit, **X** or the buttons on screen choose how fast time runs:
 - **Normal**
 - **Fast:** the city runs nine times faster and looks like a long-exposure photo. Cars, flying traffic and trains turn into streaks of light along their routes, white coming towards you and red going away. People blur out of sight and the clouds race.
 
-The music keeps its own speed. Moving, jumping, flying or dancing stands you up and returns time to the speed you chose on foot. On touchscreens use the **Sit** button. On a controller, press the right stick to sit and the left stick to change time. **Softer light shows** dims the streaks.
+Outdoors the music keeps its own speed. Moving, jumping, flying or dancing stands you up and returns time to the speed you chose on foot. On touchscreens use the **Sit** button. On a controller, press the right stick to sit and the left stick to change time. **Softer light shows** dims the streaks.
 
-In a club, slow time holds back the dancers, lasers and lights together. Fast time speeds up the dancers and moving beams, up to four times, but never the flashes. With **Softer light shows** on, only the people change speed.
+In a club or the party train, the music changes with the time: half speed in slow or bullet time, one and a half times in fast or sloth time, and the pitch goes with it like a record under your hand. Slow time holds back the dancers, lasers and lights together. Fast time speeds up the dancers and moving beams, up to four times, but never the flashes. With **Softer light shows** on, only the people change speed.
 
 ### Bullet time and sloth time
 
@@ -55,7 +55,7 @@ Land on the roof of either train and it carries you along. Press **Z** to sit do
 
 ## Party train
 
-Three monorail trains cross the city. The line runs beside both bridges and through its own loop gates, so a ride never ends. Board at one of four yellow-green **TRAIN** rings on the pavement with **E**, or choose **Menu → Ride the party train** from anywhere. The map marks the stations.
+Three monorail trains cross the city. The line runs beside both bridges and through its own loop gates, so a ride never ends. Press **E** at one of four yellow-green **TRAIN** rings on the pavement to go up to the platform. A train pulls in a few seconds later. When it stops, the lime platform gates and the doors of the party carriage slide open: walk in. Walk out again at any stop, or stay on when the doors close. **Menu → Ride the party train** puts you on board from anywhere. The map marks the stations.
 
 Changing the sky during a ride changes only the view outside. The carriage and its music stay as they were when you boarded, and the new sky's lineup starts when you get off.
 
@@ -72,19 +72,19 @@ The carriage takes its look, lights and dancers from the station you pick with *
 | Chill-out | SOFT RESET |
 | Synthwave | Night Drive, its own neon look |
 
-B1 has its own metro. It hangs from the tunnel roof beside SUMP and passes every 84 seconds, over your head, with a rumble you can hear coming. Wait at the **METRO / B1** ring just south of the dance floor and press **E** when it stops. Pressing **E** while the tunnel is empty sends for the next one. At the far end it climbs out and joins the city line.
+B1 has its own metro. It hangs from the tunnel roof beside SUMP and passes every 84 seconds, over your head, with a rumble you can hear coming. Press **E** at the **METRO / B1** ring just south of the dance floor to go up to its platform and send for a train, then walk in through the lime gates when the doors open. At the far end it climbs out and joins the city line.
 
 On **Auto** the carriage follows the genre of the song that is playing. **E** dances, or gets off when you stand by the doors at the back. **F** gets you off anywhere: at the station if one is close, otherwise onto the street or bridge below.
 
 ### Platforms
 
-Every stop has a furnished platform: station signs, a live departure board, a timetable, benches, vending machines, cameras and tactile paving. On the monorail and the B1 metro, gates along the edge open when a train stands behind them. The Rust Line's stops are older and have no gates.
+Every stop has a furnished platform: station signs, a live departure board, a timetable, benches, vending machines, cameras and tactile paving. On the monorail and the B1 metro, the two lime gates in the middle open when the party carriage stands behind them. The Rust Line's stops are older and have no gates.
 
 ### The Rust Line
 
 A second, much older line follows the edge of the island on a rusty viaduct. It comes out of the ground on the east shore, ducks under both bridges and climbs to the Warren. There it goes in through a hole in the sixth floor, stops inside between the flats, and comes out at the far end. Then it dives into a portal on the west shore and crosses under the whole city through B1 before climbing out in the east again. A lap takes about three and a half minutes, and you can ride all of it without changing.
 
-Board at an orange **RUST LINE** ring with **E**: **East Shore** and **North Quay** on the street, **The Warren** on the sixth floor (take a lift), and **B1** in the tunnel south of SUMP. A train is always waiting when you press. **Menu → Ride the Rust Line** boards at the nearest stop. The map shows the line as an orange dashed trail above ground and an orange line below.
+Board at an orange **RUST LINE** ring with **E**: **East Shore** and **North Quay** on the street, **The Warren** on the sixth floor (take a lift), and **B1** in the tunnel south of SUMP. On the street, **E** takes you up to the platform and a train follows; in the Warren and B1, where the ring is on the platform, it puts you straight on board. You can also walk on: the back door of the middle carriage, framed in orange, opens at every stop. **Menu → Ride the Rust Line** boards at the nearest stop. The map shows the line as an orange dashed trail above ground and an orange line below.
 
 There is no club on board, just graffiti, boarded windows, failing lamps and a few passengers. Your station plays through a boombox. **F** gets you off anywhere, and so does **E** at the back doors. In B1 the train runs at floor level and pushes you aside if you stand on the track. **Softer light shows** keeps the lamps steady.
 
