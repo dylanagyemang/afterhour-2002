@@ -9,7 +9,7 @@ import { nameOf } from './riposte.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0);
 // Who can do it. odds: how often they do when they could strike from far off, hit: what it takes from you, wide: how thick it is, col: its light.
-const WHO = { man: { odds: .24, hit: 17, wide: .36, col: '#ff7a1c' }, stalker: { odds: .26, hit: 16, wide: .34, col: '#5a5cff' }, rifle: { odds: .17, hit: 13, wide: .3, col: '#ffa01c' }, captain: { odds: .3, hit: 20, wide: .42, col: '#ffb81c' }, warden: { odds: .36, hit: 19, wide: .55, col: '#ff3a14' }, elder: { odds: .44, hit: 23, wide: .7, col: '#ff3a14' }, colossus: { odds: .46, hit: 26, wide: 1, col: '#ff3a14' } };
+const WHO = { man: { odds: .24, hit: 17, wide: .36, col: '#ff7a1c' }, stalker: { odds: .26, hit: 16, wide: .34, col: '#5a5cff' }, rifle: { odds: .17, hit: 13, wide: .3, col: '#ffa01c' }, captain: { odds: .3, hit: 20, wide: .42, col: '#ffb81c' }, soldier: { odds: .5, hit: 23, wide: .5, col: '#ff2434' }, warden: { odds: .36, hit: 19, wide: .55, col: '#ff3a14' }, elder: { odds: .44, hit: 23, wide: .7, col: '#ff3a14' }, colossus: { odds: .46, hit: 26, wide: 1, col: '#ff3a14' } };
 const MORE = [.85, 1, 1.25], LONG = [1.7, 1.45, 1.25], GAP = [9, 7, 5.5], NOTICE = [.25, .35, .45], BURN = .85, NEAR = 6, CLOSE = 4.2, FAR = 36, LOCK = .78; // the first four: Normal, Hard, Brutal
 
 export function createClash({ me, pl, live, hard, ray, world, base, wits, inside, grade, focus, snd, soft, near3, hint, say, freeze, burst, pop, ring, damage, hurt, films, bang, dent, slip, clearShot, busy, lamp, ballG, tubeG, glow, tower, toss, rock, aim }) {

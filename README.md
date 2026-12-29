@@ -263,7 +263,7 @@ Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaz
 - **X** slows time for everyone but you, for about four seconds. It runs on focus, which fills with time, hits and dodges.
 - **Quick dodges:** as a blow is about to land, time may drag and a key lights up in the middle. Press it before the ring closes and you slip past, leaving the attacker open to harder hits. Wait until the ring turns green for a perfect dodge.
 - **Quick-key combos:** land the last blow of a combo on somebody strong and four to six keys light up one after the other. Each one you press in time is another blow, and the last counts most.
-- **Taunt:** after three rounds won, press **U** (hold the style button on a controller) and something stronger comes, for more credits. It also works for 15 seconds after a fight.
+- **Taunt:** after three rounds won, press **U** (hold the style button on a controller) and something stronger comes, for more credits. Monsters call a warden, ram, elder or colossus, or a great ray if you are in the air. SWAT sends a **super soldier** instead, never a monster. It also works for 15 seconds after a fight.
 - In first person your visor cracks as your health drops below 60, 44, 30 and 16, and mends as you recover.
 - **Enter** or **Esc** leaves the fight. Every monster you beat pays credits.
 - On a controller: **X** punches, **Y** kicks, holding **Y** is the shockwave, **B** dashes, **RB** throws and **View** leaves, pressing the left stick slows time, and dodges show **A**, **B** or **Y**. On a touch screen the buttons change their names for the fight.
@@ -282,7 +282,7 @@ Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaz
 
 **Where the big ones turn up:** the colossus comes in the fifth invasion you beat your way to in 1982 or 2002 and every third one after it, in the thirteenth attack you survive in one stay above ground in 2602, and in the thirteenth round of Training. Elders come one step earlier in 2602 and in round eleven of Training. The SWAT captain leads the second lot at three stars.
 
-The warden, elder, skitter and stalker have one skin over a real skeleton: joints bend without gaps, feet stay planted, and poses ease into each other. They are sculpted in code while the title is up, so there are no model files to load. Their shapes and movements are in `js/beasts.js`. The others are still made of separate parts.
+Every monster has one skin over a real skeleton: joints bend without gaps, feet stay planted, and poses ease into each other. They are sculpted in code while the title is up, so there are no model files to load. `js/clay.js` is the sculpting tool. The warden, elder, skitter and stalker are in `js/beasts.js` and the other seven in `js/swarm.js`.
 
 The weather, attacks and missions live in `js/wastes.js`, the creatures and moves in `js/xeno.js`, slow time and dodges in `js/focus.js`. **Quick dodge prompts** in the menu turns the prompts off. **Softer light shows** turns off the camera shake.
 
@@ -321,6 +321,7 @@ At two stars or more, SWAT flyers sometimes take over from the ordinary police w
 - **Riflemen** keep their distance. Their red aiming line stops moving just before they fire, so move then.
 - **Shield bearers** charge. Three punches, the last punch of a chain, the shockwave or rubble breaks the shield.
 - **The captain** comes with the second lot at three stars and does both.
+- **The super soldier** comes when you taunt SWAT. It fires bursts of six, charges in and hits hard, and it can fire a blast. Its armour takes most of the damage until you break it: heavy blows do that fastest. The next ones are Mk II and Mk III, with more health, for 60, 95 and 150 credits.
 - Beaten, they float off under a parachute. Beat both lots for 70 credits, and the search that follows is short.
 - To get away, hold boost until all of them are more than 42 metres behind you, or stay out of their sight for six seconds. The ordinary police then carry on. **Enter** does the same.
 - If they beat you, it ends in the usual bribe or fine.
@@ -376,7 +377,7 @@ The same list is in the menu under **Fight combos**. The combos are the list `KA
 
 #### Their blasts, and beam against beam
 
-Some of those you fight charge a blast too: wardens, elders, colossi, stalkers, riflemen and captains of the special unit, fighters in the Pit and, less often, the possessed. Only one does it at a time. A ball of light grows in front of them, then a thin line shows where it will go. From then on they no longer turn, so step or dash off the line. Any blow stops an ordinary one, and a big one needs a heavy blow.
+Some of those you fight charge a blast too: wardens, elders, colossi, stalkers, riflemen, captains and super soldiers of the special unit, fighters in the Pit and, less often, the possessed. Only one does it at a time. A ball of light grows in front of them, then a thin line shows where it will go. From then on they no longer turn, so step or dash off the line. Any blow stops an ordinary one, and a big one needs a heavy blow.
 
 - **From behind:** charge your own blast all the way, press punch to warp behind them and let go. Theirs goes off in their hands and yours hits much harder. About one time in four on Normal, one in three on Hard and nearly every other time on Brutal they notice and counter.
 - **Beam against beam:** let go of a beam (not a bolt) while you face them and the two meet. The view moves to the side and keys light up one after another: four, or five against the strong. You may miss once. Miss twice and you are hit. On a touch screen, tap the ring.
@@ -384,7 +385,7 @@ Some of those you fight charge a blast too: wardens, elders, colossi, stalkers, 
 | Against | All keys right | Rubble (T) | Tower (Y), with full power |
 | --- | --- | --- | --- |
 | Ordinary ones | You win | You win | You win |
-| Big or powerful ones: warden, elder, colossus, captain, champions | A draw, and you are both thrown back | Nothing | You win |
+| Big or powerful ones: warden, elder, colossus, captain, super soldier, champions | A draw, and you are both thrown back | Nothing | You win |
 
 Where no tower can be had, such as in the Pit, a boulder takes its place. With quick prompts switched off, a full charge beats an ordinary one and everything else is a draw. With **Short films in fights** off, the view stays behind you.
 

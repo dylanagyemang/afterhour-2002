@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { clamp } from './core.js';
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), TAU = Math.PI * 2, v = new THREE.Vector3();
-export const NAMES = { rifle: 'SWAT rifle', shield: 'SWAT shield', captain: 'SWAT captain', outlaw: 'Raider', ray: 'Sky ray' };
+export const NAMES = { rifle: 'SWAT rifle', shield: 'SWAT shield', captain: 'SWAT captain', soldier: 'Super soldier', outlaw: 'Raider', ray: 'Sky ray' };
 
 export function createAim(pl, foes, { live, sees, soft, store, aloft, snd }) {
   const el = document.getElementById('aim'), word = el.querySelector('b'), far = el.querySelector('span'), turned = { yaw: 0, pitch: 0 };

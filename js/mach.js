@@ -82,7 +82,7 @@ export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, nea
   }
 
   /* ---- the strike ---- */
-  const strong = a => a.big || a.kind === 'captain' || a.d.hp / (a.scale || 1) >= STRONG;
+  const strong = a => a.big || a.kind === 'captain' || a.kind === 'soldier' || a.d.hp / (a.scale || 1) >= STRONG;
   function target() { let best = null, s = -1e9; ahead(look); for (const a of xeno().foes) { if (!xeno().live(a) || a.st === 'led') continue; const d = tmp.copy(a.p).sub(pl.p).length(); if (d > REACH) continue; const w = (strong(a) ? 160 + a.hp * .4 : 0) - d + 45 * tmp.dot(look) / (d || 1); if (w > s) { s = w; best = a; } } return best; }
   function strike(a) { shot = null; fly(true); on = { kind: 'strike', part: 'in', a, t: 0, d: a.p.clone().sub(pl.p).normalize(), inside: at(pl.p), thin: false, walls: 0, houses: 0, panes: 0, run: 0, hit: new Set() }; thunder(.9); const c = pl.p.clone().setY(pl.p.y + 1); snd.whoosh?.(true); blow(c, on.d, 24, .35, 28, .8); if (roll('burst', c, on.d, .8, 5.6, [[.6, .6, 2], [1, 1, 1.6], [1.5, .6, 1], [2.4, 1.4, .4]], .15)) { wave.film = true; wave.long = .8; } else ring(c, on.d, 7, .5); }
   // In through a front, up inside, out again and down. Or, with no house in reach, up and down. Or along the floor under a roof.
