@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { GB, mat, rgb, rng, v3 } from './core.js';
 import { boxes } from './horizon.js';
 import { FONTS, cv, tex } from './textures.js';
-import { railLanes, railTrail, timetable, track } from './train.js';
+import { station } from './platforms.js';
+import { nextIn, railLanes, railTrail, timetable, track } from './train.js';
 import { Trails, blurred } from './trails.js';
 
 const X = 384.5, Z = 300.5, LANE = 127.6, HIDE = 345; // the shore viaduct, the B1 track and how far out of sight B1 trains start
@@ -21,10 +22,10 @@ export const oldPlan = line.filter((_, i) => i % 4 === 0 || i === SURFACE);
 
 // Middle of each platform and the ring where you board. B1 is the only one below.
 export const OLD_STOPS = [
-  { name: 'East Shore', x: X, z: -100, px: X, pz: -97 },
-  { name: 'North Quay', x: 0, z: -Z, px: 5, pz: -Z },
-  { name: 'The Warren', x: INSIDE.x, z: INSIDE.stop, px: -290.6, pz: 178, py: TOP - .1 },
-  { name: 'B1', x: 0, z: LANE, px: 0, pz: 122.6, under: true }
+  { name: 'East Shore', jp: '東海岸', x: X, z: -100, px: X, pz: -97 },
+  { name: 'North Quay', jp: '北埠頭', x: 0, z: -Z, px: 5, pz: -Z },
+  { name: 'The Warren', jp: '城寨', x: INSIDE.x, z: INSIDE.stop, px: -290.6, pz: 178, py: TOP - .1 },
+  { name: 'B1', jp: '地下一階', x: 0, z: LANE, px: 0, pz: 122.6, under: true }
 ];
 for (const p of OLD_STOPS) p.s = p.under ? SURFACE + HIDE : at(p.x, p.z);
 
@@ -164,9 +165,12 @@ export function placeOld(mesh, t, under, riding = -1) {
 }
 export const OLD = { roof: ROOF, wide: W / 2, cars: TRAINS * CARS, lane: LANE, half: L / 2, middle: MIDDLE, trains: TRAINS, perTrain: CARS };
 
+// What a Rust Line platform needs to know about its stop.
+export const oldSign = i => { const n = q => OLD_STOPS[(q + 4) % 4].name; return { jp: OLD_STOPS[i].jp, en: n(i), code: 'R' + (i + 1), colour: '#b0632a', before: n(i - 1), after: n(i + 1), stay: DWELL, every: lap / TRAINS, wait: t => nextIn(t + shift, legs[i].start, lap, TRAINS, DWELL) }; };
+
 /* ---------- the viaduct ---------- */
 export function buildOldLine(scene, world, glow, light) {
-  const list = [], PLAIN = 1, LIGHT = 2, RUST = 4, r = rng(1961), iron = rgb('#5a4336'), dark = rgb('#33291f'), wood = rgb('#4a3d30'), rail = rgb('#8a7768'), conc = rgb('#76736a'), black = [.004, .004, .004], amber = rgb('#ff9a3a'), red = rgb('#ff3a20');
+  const platforms = [], list = [], PLAIN = 1, LIGHT = 2, RUST = 4, r = rng(1961), iron = rgb('#5a4336'), dark = rgb('#33291f'), wood = rgb('#4a3d30'), rail = rgb('#8a7768'), conc = rgb('#76736a'), black = [.004, .004, .004], amber = rgb('#ff9a3a'), red = rgb('#ff3a20');
   const add = (p, s, c, kind = RUST, turn = [0, 0, 0]) => list.push({ p, s, c, kind, r: turn });
   const nearPad = (x, z) => OLD_STOPS.some(q => !q.under && !q.py && Math.hypot(q.px - x, q.pz - z) < 4.5);
   const clear = (x, z) => ![42, -126].some(b => Math.abs(z - b) < 7.5) && !nearPad(x, z) && !within(x, z); // no legs in the bridge ramps, on the rings or in the Warren
@@ -213,19 +217,18 @@ export function buildOldLine(scene, world, glow, light) {
     const put = (go, out, up, l, h, t, c, kind = RUST) => add(ew ? [x + go, y + up, z + sz * out] : [x + sx * out, y + up, z + go], ew ? [l, h, t] : [t, h, l], c, kind);
     put(0, 3.55, -.15, w, .3, d, wood); put(0, 2.28, .02, w, .05, .14, amber, LIGHT); put(0, 4.85, .9, w, 1.5, .08, iron);
     for (let i = -2; i <= 2; i++) { const foot = y + 5; put(i * 7, 4.6, 2.9 - (foot + 2.9) / 2 + .1, .3, foot + 2.9, .3, dark); }
-    put(-4, 3.7, 3, 21, .14, 2.7, iron); put(-4, 3.7, 2.8, 19, .08, .16, rgb('#b8c890'), LIGHT);
-    put(9, 4.3, .35, 2.4, .12, .6, wood); put(9, 4.3, 0, 2, .35, .1, dark);
-    ew ? world.seat(x + 9, y + .47, z + sz * 4.3, sz > 0 ? Math.PI : 0, .9) : world.seat(x + sx * 4.3, y + .47, z + 9, -sx * Math.PI / 2, .9);
+    put(0, 3.6, 3.75, 30.4, .12, 2.9, iron);
+    platforms.push(station(scene, world, { kit: { len: 30, v0: 2.2, v1: 4.9, roof: 3.7, old: true, back: false, seed: 9 }, x, y, z, turn: ew ? (sz > 0 ? 0 : Math.PI) : sx * Math.PI / 2, ...oldSign(OLD_STOPS.findIndex(q => q.x === x && q.z === z)) }));
     ew ? world.box(x, z + sz * 3.55, w, d, y - .3, y) : world.box(x + sx * 3.55, z, d, w, y - .3, y);
     ew ? world.box(x, z + sz * 4.85, w, .1, y, y + 1.7) : world.box(x + sx * 4.85, z, .1, w, y, y + 1.7);
-    ew ? world.box(x - 4, z + sz * 3, 21, 2.7, y + 3.63, y + 3.77) : world.box(x + sx * 3, z - 4, 2.7, 21, y + 3.63, y + 3.77); // the roof over it
+    ew ? world.box(x, z + sz * 3.6, 30.4, 2.9, y + 3.7, y + 3.87) : world.box(x + sx * 3.6, z, 2.9, 30.4, y + 3.7, y + 3.87); // the roof over it
     light(x, z, 16, '#ff9a4a', .8); glow.push([x + sx * 3.6, y + 2.6, z + sz * 3.6, '#ffb060', 5]);
   }
   /* the station inside the Warren: a wide platform between the flats, level with the walkways */
   { const { x, stop } = INSIDE, y = TOP - .1, x0 = x + 2.2, x1 = -288, mid = (x0 + x1) / 2, wide = x1 - x0, tile = rgb('#8f9a86'), pale = rgb('#c9d0ae');
     add([mid, y - .2, stop], [wide, .4, 32], conc); add([x0 + .15, y + .02, stop], [.3, .05, 32], amber, LIGHT); world.box(mid, stop, wide, 32, y - .4, y);
-    for (let i = -3; i <= 3; i++) { const z = stop + i * 5; if (i !== -1) { add([x1 - .9, y + 2.75, z], [.4, 5.5, .4], tile); world.box(x1 - .9, z, .4, .4, y, y + 5.5); } add([mid, y + 4.2, z], [1.8, .08, .16], pale, LIGHT); }
-    for (const z of [stop - 11.5, stop + 7.5]) { add([x1 - 1, y + .42, z], [.55, .1, 2.4], wood); for (const k of [-1, 1]) add([x1 - 1, y + .18, z + k], [.4, .38, .1], dark); world.seat(x1 - 1, y + .47, z, -Math.PI / 2, .9); }
+    for (let i = -3; i <= 3; i++) { const z = stop + i * 5; if (i !== -1) { add([x1 - .3, y + 2.75, z], [.4, 5.5, .4], tile); world.box(x1 - .3, z, .4, .4, y, y + 5.5); } }
+    platforms.push(station(scene, world, { kit: { len: 25, v0: 2.2, v1: 7.4, roof: 4.6, old: true, back: false, seed: 21 }, x, y, z: stop - 3.5, turn: Math.PI / 2, inside: true, lamp: '#ffc58a', ...oldSign(2) }));
     // concrete collars where the line breaks through a wall, with signal lamps
     for (const [z, g, low] of [[INSIDE.z0, -1, 18.15], [196, 1, 18.15], [224, -1, 18.15], [INSIDE.z1, 1, 12.15]]) { const h = 24.15 - low;
       for (const s of [-1, 1]) { add([x + s * 4.1, low + h / 2, z + g * .15], [.9, h + .6, .7], conc); add([x + s * 3.55, low + h - 1, z + g * .52], [.34, .34, .1], s > 0 ? amber : red, LIGHT); glow.push([x + s * 3.55, low + h - 1, z + g * .7, s > 0 ? '#ffb060' : '#ff3a20', 1.6]); }
@@ -235,5 +238,5 @@ export function buildOldLine(scene, world, glow, light) {
 
   const cars = new THREE.InstancedMesh(oldShell().geo(), mat({ defs: ['MAP'], map: oldSkin() }), OLD.cars); cars.frustumCulled = false; scene.add(cars);
   const streaks = oldTrails(scene, false);
-  return (t, riding) => { placeOld(cars, t, false, riding); streaks(t, riding); };
+  return (t, riding, cam, dt = 0) => { if (cam) for (const p of platforms) p.update(t, dt, cam); placeOld(cars, t, false, riding); streaks(t, riding); };
 }

@@ -1,7 +1,10 @@
 import * as THREE from 'three';
-import { World, P } from './city.js';
-import { Beams, COMMON, G, col, glows, v3, rng } from './core.js';
+import { DECAL, paste, pieces, scraps } from './aerials.js';
+import { World, P, scatter } from './city.js';
+import { Beams, COMMON, G, GB, col, glows, v3, rng } from './core.js';
 import { crowd } from './people.js';
+import { station } from './platforms.js';
+import { oldSign } from './oldline.js';
 import { HINGE, runnerBody, runnerCanopy, runnerPad } from './runner.js';
 import { SPAN, Trails, blurred, streak } from './trails.js';
 import { OLD, oldTrails, oldCarriage, oldShell, oldSkin, placeOld } from './oldline.js';
@@ -168,14 +171,41 @@ export function buildBasement(lower) {
   map.fillStyle='#051023'; map.fillRect(0,0,900,900);
   map.translate(450,450); map.scale(900/820,900/820);
   map.fillStyle='#35788b'; map.fillRect(-299,-215,598,430);
-  const grime=(color,lamp)=>new THREE.ShaderMaterial({
-    uniforms:{...G,...lit,tint:{value:new THREE.Color(color)},lamp:{value:lamp}},
-    vertexShader:`varying vec3 p,n,o;
-      void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);p=w.xyz-vec3(0.,${Y.toFixed(1)},0.);n=normal;
+  // kind: BODY for the walls, FIT for loose pieces with colours of their own, PAPER for what is stuck to the walls.
+  const grime=(color,lamp,kind='BODY',map=null)=>new THREE.ShaderMaterial({
+    defines:{[kind]:1}, side:kind==='BODY'?THREE.FrontSide:THREE.DoubleSide,
+    uniforms:{...G,...lit,tint:{value:new THREE.Color(color)},lamp:{value:lamp},map:{value:map}},
+    vertexShader:`varying vec3 p,n,o,tone;varying vec2 vUv;
+      #ifndef BODY
+      attribute vec3 aCol;
+      #endif
+      #ifdef FIT
+      attribute vec3 iCol;
+      #endif
+      #ifndef USE_INSTANCING
+      #define instanceMatrix mat4(1.)
+      #endif
+      void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);p=w.xyz-vec3(0.,${Y.toFixed(1)},0.);n=normal;tone=vec3(1.);vUv=uv;
+        #ifdef FIT
+        n=mat3(instanceMatrix)*normal;tone=mix(aCol,aCol*iCol,uv.x);
+        #elif defined(PAPER)
+        tone=aCol;
+        #endif
         o=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader:LIGHT+`uniform vec3 tint;uniform float lamp;varying vec3 p,n,o;
+    fragmentShader:LIGHT+`uniform vec3 tint;uniform float lamp;uniform sampler2D map;varying vec3 p,n,o,tone;varying vec2 vUv;
       void main(){
         vec3 eye=cameraPosition-vec3(0.,${Y.toFixed(1)},0.),c;
+        #ifndef BODY
+        vec3 own=tone,N=normalize(gl_FrontFacing?n:-n);
+        #ifdef PAPER
+        vec4 pic=texture2D(map,vUv);if(pic.a<.5)discard;own*=pic.rgb;
+        #endif
+        vec2 at=vec2(p.x+p.z,p.y);
+        own*=(.5+.6*vnoise(at*1.3))*(1.-.45*smoothstep(.5,.8,vnoise(vec2(at.x*5.,at.y*.4))));
+        own=mix(own,vec3(.13,.055,.022),.7*smoothstep(.58,.75,vnoise(at*2.3+5.)*.6+vnoise(at*9.)*.4));
+        c=own*(vec3(.17,.215,.205)+lightAt(p,N)*2.);
+        gl_FragColor=vec4(foggy(c,p,eye),1.);return;
+        #endif
         if(lamp>.5&&lamp<1.5){
           vec2 off=abs(mod(o.xz,84.)-42.);bool alongX=abs(off.y-3.)<.1;
           vec2 id=alongX?vec2(floor(o.x/12.),floor(o.z/84.)*3.+100.):vec2(floor(o.z/12.),floor(o.x/84.)*3.+200.);
@@ -200,8 +230,22 @@ export function buildBasement(lower) {
           vec3 base=mix(vec3(dot(tint,vec3(.33))),tint,.4)*vec3(1.5,1.42,1.25);
           base*=(.45+.9*stain)*(.82+.36*grain*(1.-far))*(1.-.55*drip)*(1.-.5*joint);
           base=mix(base,vec3(.15,.062,.022)*(.5+stain),rust*.65);
+          if(uDetail>0.){
+            float side=step(abs(n.y),.5),near=1.-far;
+            // Render has dropped off in sheets and left the brick, darker round the broken edge.
+            float hold=vnoise(uv*.27+vec2(11.,43.))*.62+vnoise(uv*1.6)*.2+vnoise(uv*6.3)*.12+vnoise(uv*17.)*.06,gone=smoothstep(.61,.618,hold)*side,lip=smoothstep(.585,.61,hold)*(1.-gone)*side;
+            vec2 bq=vec2(uv.x/.46+.5*floor(uv.y/.16),uv.y/.16),bf=abs(fract(bq)-.5);
+            vec3 brick=mix(mix(vec3(.26,.15,.1),vec3(.19,.15,.12),hash(floor(bq)+3.))*(.6+.7*hash(floor(bq))),vec3(.2,.19,.16),near*.8*max(smoothstep(.39,.45,bf.y),smoothstep(.46,.485,bf.x)));
+            base=mix(base,brick*(.5+.8*stain)*(1.-.5*drip),gone)*(1.+.35*lip)*1.3;
+            float lime=smoothstep(.66,.86,vnoise(vec2(uv.x*1.9+50.,uv.y*.11)))*smoothstep(.35,.6,vnoise(uv*vec2(3.,1.)+9.))*side; // white runs where water comes through
+            base=mix(base,vec3(.2,.205,.18),lime*.55);
+            float slime=smoothstep(3.4,0.,p.y)*smoothstep(.36,.66,vnoise(uv*.7+70.)*.7+vnoise(uv*4.1)*.3)+.6*smoothstep(.62,.8,vnoise(uv*.33+90.));
+            base=mix(base,vec3(.026,.045,.016)*(.6+stain),clamp(slime,0.,1.)*.6);
+            base*=1.-.45*smoothstep(4.5,9.,p.y)*(.5+.5*vnoise(uv*.6+3.)); // soot under the roof
+            base*=1.-.6*near*(1.-smoothstep(0.,.007,abs(vnoise(uv*.6+20.+.5*vnoise(uv*4.)+.16*vnoise(uv*15.))-.5)))*smoothstep(.48,.58,vnoise(uv*.8+8.)); // cracks
+          }
           base*=.45+.55*smoothstep(0.,1.8,p.y); // tide mark
-          c=base*(vec3(.13,.17,.165)+lightAt(p,n)*2.6);
+          c=base*(vec3(.17,.215,.205)+lightAt(p,n)*2.9);
           float wet=pow(max(0.,1.-abs(dot(normalize(eye-p),n))),3.)*(.3+.7*drip);
           c+=lightAt(p,vec3(0.,1.,0.))*wet*.09;
         }
@@ -305,6 +349,8 @@ export function buildBasement(lower) {
   block(METRO.stop,3.05,45.9,46,.35,2.1,'#3a4448');block(METRO.stop,3.4,44.95,46,.06,.16,'#ffd23a');
   world.box(METRO.stop,45.9,46,2.1,Y+3.05,Y+3.4);
   for(let i=-2;i<=2;i++) block(METRO.stop+i*10.5,0,46.4,.4,3.1,.4,'#2a3338');
+  const stations=[station(root,world,{kit:{len:46,v0:2.85,v1:4.5,roof:4.1,wall:3.6,gates:true,seed:3},x:METRO.stop,y:3.4,z:METRO.z,turn:0,inside:true,lamp:'#d8f0ff',jp:'地下一階',en:'B1 / Sump',code:'M1',colour:'#1f8f86',before:'West End',after:'East End',stay:10,every:84,wait:t=>{const q=metro(t);return q.stopped?0:q.wait;}},Y),
+    station(root,world,{kit:{len:34,v0:2.6,v1:6.25,roof:5,wall:3.6,old:true,floor:false,seed:14},x:0,y:0,z:OLD.lane,turn:Math.PI,inside:true,...oldSign(3)},Y)];
   // Rust Line: rails along the south tunnel, coming in through a hole at one end and leaving through the other.
   for(const k of [-1,1]) block(0,.1,OLD.lane+k*.72,598,.14,.13,'#6b5a4c');
   for(let x=-297;x<=297;x+=1.5) block(x,0,OLD.lane,.42,.11,3.3+.4*junk(),'#2b2119');
@@ -317,7 +363,6 @@ export function buildBasement(lower) {
     for(let x=0;x<44;x+=11) block(s*(306+x),4.86,OLD.lane,1.2,.1,.2,'#d98a3a');
   }
   block(0,.01,125.1,30,.03,.16,'#d98a3a');
-  for(const s of [-1,1]) {block(s*6,0,121.6,2.4,.45,.6,'#4b3826');world.seat(s*6,Y+.45,121.6,0,.9);}
   label(root,'RUST LINE',0,6.2,125,5,'#ff9a3a');
   const LAMPS={'#49cdda':1,'#ff8144':2,'#bb237d':3,'#ffd23a':4,'#d98a3a':4,'#c9f02e':5,[pink]:3}; // tubes, wall markers, rave lights, loop gates
   const cube=new THREE.BoxGeometry();
@@ -325,6 +370,32 @@ export function buildBasement(lower) {
     const mesh=new THREE.InstancedMesh(cube,grime(color,LAMPS[color]||0),matrices.length);
     matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));
     root.add(mesh);
+  }
+  // What people have dumped or bolted up down here: dead dishes and aerials, meters, cable, weeds, bags and paper.
+  { const r=rng(5150),any=a=>a[r()*a.length|0],kit=pieces(),lists={dish:[],yagi:[],meters:[],loom:[],weeds:[],bags:[],heap:[],dangle:[]},stuck=new GB();
+    const free=(x,z)=>Math.max(Math.abs(x),Math.abs(z))>44&&!(Math.abs(x-METRO.stop)<26&&Math.abs(z-45.5)<4)&&!(Math.abs(x)<21&&z>116&&z<132)&&Math.abs(x)<296&&Math.abs(z)<213&&!(z<-205&&Math.abs(x-PIPE.x)<9);
+    for(let i=-4;i<=4;i++) for(let j=-3;j<=3;j++) if((i||j)&&!(i<-2&&j>1)) for(let f=0;f<4;f++) for(let s=-30;s<=30;s+=6){
+      if(s%12===0&&s%24&&r()<.3) continue; const a=f*Math.PI/2,sx=Math.round(Math.sin(a)),sz=Math.round(Math.cos(a));
+      if(s%12) { // on the pillars
+        if(r()<.12){const x=i*P+sx*37.62+sz*s,z=j*P+sz*37.62-sx*s;if(free(x,z))lists[r()<.7?'dish':'yagi'].push([x,2.7+r()*.9,z,a,.8+r()*.5,any(['#a9a698','#8a8574','#79837f'])]);}
+        continue;
+      }
+      const on=(o,y,e=0)=>[i*P+sx*(37+o)+sz*(s+e),y,j*P+sz*(37+o)-sx*(s+e),a],[x,,z]=on(0,0); if(!free(x,z)) continue;
+      const q=r(),e=(r()-.5)*5;
+      if(q<.2) lists.meters.push([...on(.02,.1,e),1.15,any(['#8f958c','#a39a82','#76827e'])]);
+      else if(q<.34) lists.dish.push([...on(.02,2.9+r()*.8,e),1+r()*.7,any(['#a9a698','#8a8574','#79837f'])]);
+      if(r()<.45) lists.loom.push([...on(.03,3.35+r()*.3,(r()-.5)*4),1.5,'#6b7470']);
+      if(r()<.3) lists.weeds.push([...on(.02,r()<.6?.05:3.9,(r()-.5)*8),1+r()]);
+      if(r()<.24) lists[r()<.55?'bags':'heap'].push([...on(.1,0,(r()-.5)*7),.85+r()*.25,any(['#8a8f86','#5d5448','#3c4042'])]);
+      const paper=(kind,w,h,y,o)=>{const [X,Y2,Z,A]=on(o,y,(r()-.5)*7),v=.7+r()*.5;paste(stuck,X,Y2,Z,A,w,h,any(DECAL[kind]),[v,v,v]);};
+      if(r()<.4) paper('leak',2+r()*2.4,3.4,2.95,.17); if(r()<.28) paper('poster',1.3,1.3,1.75,.19); if(r()<.25) paper('bills',1.6,1.6,1.6,.18); if(r()<.2) paper('tag',2.8,2.2,2.2,.2); if(r()<.1) paper('plate',.8,.8,2.2,.21);
+    }
+    for(let n=0;n<230;n++){ // loose cable under the roof, clear of the metro
+      const along=(r()-.5)*590,lane=((r()*7|0)-3.5)*P,off=(r()<.5?-1:1)*(3.4+r()*1.1),ew=n%2,[x,z]=ew?[along,(((r()*5|0)-2.5)*P)+off]:[lane+off,along*.7];
+      if(!free(x,z)||Math.abs(z-METRO.z)<3.3||Math.abs(z-OLD.lane)<2.6||(x<-215&&z>125)) continue; lists.dangle.push([x,8.98,z,ew?0:Math.PI/2,.8+r()*.7]);
+    }
+    const loose=grime('#ffffff',0,'FIT'); for(const n in lists) if(lists[n].length) for(const m of scatter(kit[n].geo(),loose,lists[n],84)){m.computeBoundingSphere();root.add(m);}
+    const pasted=stuck.mesh(grime('#ffffff',0,'PAPER',scraps())); root.add(pasted);
   }
   pipeIndoors(scene,world); map.fillStyle='#35788b'; map.fillRect(PIPE.x-4,PIPE.lock,8,PIPE.inner-PIPE.lock+2); map.fillStyle='#5ff2ff'; map.fillRect(PIPE.x-5,PIPE.lock-3,10,5);
   const beat=lit.beat, clock=lit.time;
@@ -349,6 +420,12 @@ export function buildBasement(lower) {
           float ripple=.75+.25*sin(p.x*15.+wave+time*2.)*cos(p.y*17.+wave-time*3.)*(1.-far);
           float shine=.1+.9*pow(1.-max(view.y,0.),3.);
           c=mix(c,vec3(.008,.017,.013)+lamps*shine*ripple*.85,water*.85);
+          if(uDetail>0.){ // silt, oil, cracks and bits of paper trodden into the dirt
+            float dry=1.-water,silt=smoothstep(.45,.75,vnoise(p*.55+60.)*.65+vnoise(p*4.3)*.35),crack=(1.-smoothstep(0.,.007,abs(vnoise(p*.65+33.+.5*vnoise(p*4.)+.16*vnoise(p*15.))-.5)))*(1.-far)*smoothstep(.48,.58,vnoise(p*.8));
+            c*=1.-dry*(.4*silt+.45*crack);c+=dry*vec3(.05,.04,.022)*smoothstep(3.4,5.,channel)*vnoise(p*2.3+5.)*(.15+lamps);
+            float bit=step(.972,hash(floor(p*3.1)))*step(max(abs(fract(p.x*3.1)-.5),abs(fract(p.y*3.1)-.5)),.16+.2*hash(floor(p*3.1)+4.));
+            c+=dry*bit*(1.-far)*vec3(.1,.095,.075)*(.13+lamps*1.6);
+          }
           float scum=smoothstep(.1,.0,abs(channel-1.72+.1*wave))*(.4+.6*stain);
           c+=vec3(.07,.08,.035)*scum*(.3+lamps);
           float guide=exp(-abs(min(abs(p.x),abs(p.y))-5.+wave*.23)*1.5);
@@ -485,6 +562,7 @@ export function buildBasement(lower) {
       lasers.set(56+i,origin,dir,15,.12,2.3,red,on?.3:0);
     }
     metro(city,line);
+    for(const s of stations) s.update(city,.017,eye);
     lit.metro.value.set(line.x-(METRO.cars-1-PARTY)*SPACING-7.5,line.x+PARTY*SPACING+7.5,line.on?1:0);
     for(let i=0;i<METRO.cars;i++){
       const x=line.x-(i-PARTY)*SPACING;

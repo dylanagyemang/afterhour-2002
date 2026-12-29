@@ -6,7 +6,8 @@ export const tex = (c, { repeat, near } = {}) => { const t = new THREE.CanvasTex
 export const rr = (x, a, b, w, h, r) => { x.beginPath(); x.roundRect(a, b, w, h, r); };
 const F1 = 'Michroma, sans-serif', F2 = '"Dela Gothic One", Impact, sans-serif', F3 = 'Audiowide, sans-serif', F4 = 'Saira, sans-serif';
 export const FONTS = { F1, F2, F3, F4 };
-export const fit = (x, s, w, px, f, wt = '') => { do { x.font = `${wt} ${px}px ${f}`; px -= 2; } while (x.measureText(s).width > w && px > 8); return px; };
+// Largest size, in steps of two, at which the text fits. The first measurement gets within a step of it.
+export const fit = (x, s, w, px, f, wt = '') => { x.font = `${wt} ${px}px ${f}`; const wide = x.measureText(s).width; if (wide > w) px = Math.max(10 + px % 2, px - 2 * Math.max(0, Math.ceil(px * (1 - w / wide) / 2) - 1)); do { x.font = `${wt} ${px}px ${f}`; px -= 2; } while (x.measureText(s).width > w && px > 8); return px; };
 
 // facade tile: 4x4 bays. rgb = wall, alpha = window mask (the shader lights each window separately)
 export function facade(kind) {

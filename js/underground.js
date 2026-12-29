@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { DECAL, paste, pieces, scraps } from './aerials.js';
+import { G, GB, rgb, rng } from './core.js';
 
 // The tunnel is built straight and bent in the vertex shader. track() gives the sideways and vertical
 // offset at s metres. The camera rides the tangent, so steering stays relative to the tunnel.
@@ -39,14 +41,29 @@ const look = {
   thick:{value:0}, ambient:{value:0}, power:{value:1}, pulse:{value:1}, clock:{value:0},
   glow:{value:[new THREE.Vector3(0,2,1e4), new THREE.Vector3(0,2,1e4)]} // the next two barriers
 };
-const lookUniforms = { ...bendUniforms, ...look };
+const lookUniforms = { ...bendUniforms, ...look, grimy:G.uDetail };
 
 const VERTEX = BEND_GLSL + `varying vec3 p,q,n;`;
-const LIGHT = `uniform vec3 wash,lamp,haze,glow[2]; uniform float thick,ambient,power,pulse,clock;
+const LIGHT = `uniform vec3 wash,lamp,haze,glow[2]; uniform float thick,ambient,power,pulse,clock,grimy;
   varying vec3 p,q,n;
   float hash(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453);}
   float noise(vec2 v){vec2 i=floor(v),f=fract(v);f*=f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+  // Soot, runs, rust and slime, as in the Warren and B1. u: along the tunnel and up the surface. level: 1 for the deck.
+  vec3 dirty(vec3 c,vec2 u,float high,float dist,float level){
+    if(grimy<.5||dist>70.)return c;
+    float near=1.-smoothstep(28.,70.,dist),hang=1.-level;
+    float soot=smoothstep(.42,.82,noise(vec2(u.x*2.4,u.y*.28)))*.5*hang+smoothstep(.45,.78,noise(u*.33+9.))*.4;
+    float rot=smoothstep(.55,.63,noise(u*.5+31.)*.6+noise(u*2.6)*.24+noise(u*8.7)*.16);
+    float drip=hang*smoothstep(.6,.8,noise(vec2(u.x*5.1,floor(u.y/1.3)*3.7)))*smoothstep(0.,.6,fract(u.y/1.3))*(1.-smoothstep(.75,1.,fract(u.y/1.3)));
+    float slime=smoothstep(2.4,.1,high)*smoothstep(.4,.62,noise(u*.8+70.)*.7+noise(u*4.1)*.3);
+    vec3 hue=wash*lamp;hue/=max(hue.r,max(hue.g,hue.b)); // rust stays brown under magenta and red lamps
+    vec3 rust=vec3(.36,.2,.1)/mix(vec3(1.),max(hue,.25),.8)*(.4+.8*noise(u*11.));
+    c=mix(c,rust*(.4+c),rot*(.75-.3*level)*near);
+    c=mix(c,c*vec3(.5,.36,.24),drip*.85*near);
+    c=mix(c,vec3(.1,.15,.045)*(.5+noise(u*7.)),slime*.7*near);
+    return c*(1.-near*clamp(soot,0.,.85))*(1.+.22*near);
+  }
   float bayOf(float z){return floor((z+8.)/16.);}
   float alive(float bay){return hash(vec2(bay,3.))>.16?1.:.08;} // a few strips have failed
   vec3 lit(vec3 at,vec3 N,vec3 E,float gloss,float reach){
@@ -100,7 +117,7 @@ function fitting(kind, shade, pick) {
           return;
         }
         float grime=.62+.38*noise(p.zy*3.+p.x*2.)+.16*(noise(p.zy*19.+p.x*23.)-.5)*(1.-smoothstep(4.,14.,distance(cameraPosition,q)));
-        vec3 c=vec3(shade)*grime;
+        vec3 c=dirty(vec3(shade)*grime,vec2(p.z+p.x*.7,p.y),p.y,distance(cameraPosition,q),0.);
         if(kind==1){
           float stripe=smoothstep(-.12,.12,sin((p.x+p.y+p.z)*13.));
           c=mix(c,mix(vec3(.10),vec3(1.05,.55,.22),stripe)*grime,step(abs(l.y-.3),.09));
@@ -108,6 +125,36 @@ function fitting(kind, shade, pick) {
           c*=.72+.6*max(e.x*e.y,max(e.y*e.z,e.x*e.z));
         }
         gl_FragColor=vec4(air(surface(c,N,.9)),1.);
+      }`
+  });
+}
+
+// Loose pieces and paper. odds: the stretch of chance in which a bay shows the piece, and a salt so that pieces differ.
+function junk(map) {
+  return new THREE.ShaderMaterial({
+    side:THREE.DoubleSide, defines:map?{PAPER:1}:{},
+    uniforms:{...lookUniforms, ...(map?{sheet:{value:scraps()}}:{})},
+    vertexShader:VERTEX+`attribute vec3 aCol,iCol,odds; varying vec3 tone; varying vec2 vUv;
+      void main(){
+        mat4 m=modelMatrix*instanceMatrix;vec4 w=m*vec4(position,1.);
+        float bay=floor((m[3].z+8.)/16.),r=fract(sin(bay*91.7+4.+odds.z*3.7)*4375.5);
+        p=w.xyz;q=bend(p);n=mat3(m)*normal;tone=mix(aCol,aCol*iCol,uv.x);vUv=uv;
+        #ifdef PAPER
+        tone=aCol;
+        #endif
+        gl_Position=r>=odds.x&&r<odds.y?projectionMatrix*viewMatrix*vec4(q,1.):vec4(2.,2.,2.,1.);
+      }`,
+    fragmentShader:LIGHT+`varying vec3 tone; varying vec2 vUv;
+      #ifdef PAPER
+      uniform sampler2D sheet;
+      #endif
+      void main(){
+        vec3 c=tone,N=normalize(gl_FrontFacing?n:-n);
+        #ifdef PAPER
+        vec4 t=texture2D(sheet,vUv);if(t.a<.5)discard;c=t.rgb;
+        #endif
+        c=dirty(c+.02,vec2(p.z+p.x*.7,p.y),p.y+1.,distance(cameraPosition,q),0.);
+        gl_FragColor=vec4(air(surface(c,N,.25)),1.);
       }`
   });
 }
@@ -161,6 +208,19 @@ function shell(length) {
         vec3 c=vec3(.26+.26*cell)*(.3+.7*smoothstep(.0,.05,h))*grime*(.88+.24*grit);
         float bay=bayOf(p.z),z=p.z-bay*16.,r=hash(vec2(bay,p.x<0.?7.:11.));
         bool wall=face==1.||face==5.;
+        c=dirty(c,face==3.?vec2(p.z,p.x):vec2(p.z+face*7.,p.y),p.y,dist,0.);
+        // Some plates have come off. Behind them is the old brick sewer, wet and dark round the edge.
+        if(grimy>.5&&face!=3.&&hash(id*1.3+face*11.+2.)<.13){
+          vec2 size=vec2(2.,1.3),f=fract(u/size),e=min(f,1.-f)*size;
+          float torn=min(e.x,e.y)+.1*noise(u*6.)+.05*noise(u*19.);
+          float gone=smoothstep(.17,.185,torn);
+          vec2 bq=vec2(p.z/.44+.5*floor(p.y/.15),p.y/.15),bf=abs(fract(bq)-.5);
+          vec3 brick=mix(vec3(.46,.25,.16),vec3(.33,.26,.21),hash(floor(bq)+3.))*(.5+.7*hash(floor(bq)));
+          brick=mix(brick,vec3(.36,.34,.29),(1.-smoothstep(8.,24.,dist))*max(smoothstep(.39,.45,bf.y),smoothstep(.46,.485,bf.x)));
+          brick*=(.55+.45*smoothstep(.18,.42,torn))*(.65+.5*noise(u*2.1));
+          c=mix(c*(1.-.45*smoothstep(.1,.17,torn)),brick,gone);
+          N=normalize(mix(N,n,gone));
+        }
         vec3 extra=vec3(0.);
         if(wall){
           // Hazard plates under the lamps.
@@ -296,6 +356,31 @@ export function createChannel(store) {
     mesh.frustumCulled=false;
     structure.add(mesh);
   }
+  // Rubbish, wiring, dead dishes and torn paper. Every piece stands in the same place in each bay, and chance decides which bays show it.
+  { const r=rng(2202), kit=pieces(), any=a=>a[r()*a.length|0], paper=new GB(), tint=['#a9a698','#8a8574','#79837f','#9a8a70'];
+    const loose=(geometry,places,map)=>{ // places: x, y, z in the bay, turn, scale, colour, first and last chance, salt
+      const n=11*places.length, mesh=new THREE.InstancedMesh(geometry,junk(map),n), colour=new Float32Array(n*3), odds=new Float32Array(n*3);let i=0;
+      for(let bay=-1;bay<10;bay++) for(const [x,y,z,turn,s,c,a,b,salt] of places){
+        dummy.position.set(x,y,z-16*bay);dummy.rotation.set(0,turn,0);dummy.scale.setScalar(s);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
+        colour.set(rgb(c),i*3);odds.set([a,b,salt],i*3);i++;
+      }
+      geometry.setAttribute('iCol',new THREE.InstancedBufferAttribute(colour,3));geometry.setAttribute('odds',new THREE.InstancedBufferAttribute(odds,3));
+      mesh.frustumCulled=false;structure.add(mesh);
+    };
+    const wall=(s,y,z,scale,chance,out=.03,tone=any(tint))=>[s*(6.2-out),y,z,-s*Math.PI/2,scale,tone,0,chance,r()*50];
+    const both=f=>[-1,1].flatMap(f);
+    loose(kit.dish.geo(),both(s=>[wall(s,2.7,-2.2,1.25,.42,.03,'#e4dfd0'),wall(s,2.8,5.2,1.05,.34,.03,'#cfc8b4')]));
+    loose(kit.yagi.geo(),both(s=>[wall(s,2.1,4.4,1,.3,.03,'#d2d0c8')]));
+    loose(kit.loom.geo(),both(s=>[wall(s,3.25,-4,.85,.5),wall(s,3.2,4,.85,.45)]));
+    loose(kit.meters.geo(),both(s=>[wall(s,1.15,1.9,.85,.28)]));
+    loose(kit.weeds.geo(),both(s=>[wall(s,1.25,-5.6,1,.4),wall(s,3.5,.9,.9,.4),wall(s,1.3,6.4,1.2,.35)]));
+    loose(kit.bags.geo(),both(s=>[[s*5.35,0,1.7,-s*Math.PI/2,.72,'#8a8f86',0,.3,r()*50]]));
+    loose(kit.heap.geo(),both(s=>[[s*5.35,0,1.5,-s*Math.PI/2,.62,any(['#8a8f86','#5d5448','#3c4042']),.3,.52,0]]).map(q=>[...q.slice(0,8),r()*50]));
+    loose(kit.dangle.geo(),[[-3.1,5.75,-1.5,0,.55,'#ffffff',0,.5,3],[3.1,5.75,4.5,0,.6,'#ffffff',0,.5,9],[2.9,5.75,-5,Math.PI/2,.5,'#ffffff',0,.35,17]]);
+    for(const [kind,w,h,y,z,chance,times] of [['poster',1.15,1.15,2.3,-.9,.4,4],['tag',2.3,1.9,2.35,-4.6,.5,3],['bills',1.4,1.4,2.2,3.1,.45,2],['leak',2.1,2.3,2.4,5.9,.55,2],['plate',.7,.7,2.75,1.1,.3,2]])
+      for(let n=0;n<times;n++){ const g=new GB(); paste(g,0,0,0,0,w,h,DECAL[kind][n%DECAL[kind].length]);
+        loose(g.geo(),both(s=>[[s*(6.13-n*.012),y,z+(r()-.5)*1.2,-s*Math.PI/2,.85+r()*.3,'#ffffff',n/times*chance,(n+1)/times*chance,s*7+z]]),true); }
+  }
   const walls=shell(176);
   walls.frustumCulled=false;
   structure.add(walls);
@@ -320,6 +405,9 @@ export function createChannel(store) {
           vec3 N=normalize(vec3(-(deckEdge(u+vec2(e,0.),blur)-edge),e*14.,-(deckEdge(u+vec2(0.,e),blur)-edge)));
           float cell=hash(floor(u/vec2(2.7,4.)+vec2(.5,0.))),stain=noise(u*vec2(1.3,.6)),grit=mix(noise(u*27.),.5,smoothstep(4.,14.,dist));
           vec3 c=vec3(.30+.14*cell)*(.3+.7*edge)*(.55+.6*stain)*(.8+.4*grit);
+          c=dirty(c,u*1.3,3.*smoothstep(5.2,3.2,abs(u.x)),dist,1.);
+          { float bit=step(.955,hash(floor(u*2.7)))*step(max(abs(fract(u.x*2.7)-.5),abs(fract(u.y*2.7)-.5)),.14+.2*hash(floor(u*2.7)+4.))*step(.5,grimy)*(1.-smoothstep(16.,36.,dist)); // paper trodden into the deck
+            c=mix(c,vec3(.5,.47,.38)*(.5+.6*hash(floor(u*2.7)+9.)),bit*.8); }
           c=surface(c,N,.5);
           float pool=smoothstep(.52,.68,noise(u*vec2(.55,.22)+7.)*.75+stain*.25+.22*(1.-edge));
           float ripple=(noise(u*5.+clock*.7)-.5)*.02*(1.-smoothstep(10.,60.,dist));

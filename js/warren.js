@@ -8,6 +8,7 @@ import { FONTS, cv, fit, rr, tex } from './textures.js';
 import { INSIDE } from './oldline.js';
 import { buildLower } from './lower.js';
 import { Lift } from './lifts.js';
+import { DECAL, paste, pieces, scraps } from './aerials.js';
 
 const N = 35, C = 4, F = 3, TOP = 62, G0 = .15, WALKS = [6, 18, 30, 42], STAIR = 24; // cells, cell size, storey, tallest, pavement, walkway levels, stair height
 const TIERS = [26, 36, 45, 54, TOP]; // storeys. The tallest come level with the highest tower in the city
@@ -220,6 +221,9 @@ export function buildWarren(scene, city) {
     else K.box(0, 0, 0, .7 + r() * .5, .9 + r() * .5, .4, rgb(pick(['#5c6a66', '#6f5a48', '#4a5a6a'])));
     K.home();
   };
+  // Dishes, aerials and everything else nobody ever took down. A separate stream of chance, so the plan stays as it was.
+  const old = rng(6117), any = a => a[old() * a.length | 0], stuck = new GB(), relics = { dish: [], yagi: [], meters: [], loom: [], duct: [], weeds: [], bags: [], heap: [], dangle: [], mast: [], roofDish: [] };
+  const OFFWHITE = ['#c9c6b8', '#b3ab96', '#d6d2c4', '#9aa39e', '#a8967c', '#7f8a88'];
   const cages = [], acs = [], pipes = [], dry = [], tubes = [], rnd = () => r();
   for (let i = 0; i < N; i++) for (let k = 0; k < N; k++) for (let j = 0; j < TOP; j++) {
     if (!has(i, j, k)) continue;
@@ -237,6 +241,22 @@ export function buildWarren(scene, city) {
         for (const [s0, s1, y0, y1] of [[-1, -w, 0, 1], [w, 1, 0, 1], [-w, w, h, 1]]) { const u = s => A[0] + (B[0] - A[0]) * (s + 1) / 2, t = q => A[1] + (B[1] - A[1]) * q; W.quad(p(s0, y + y0 * F), p(s1, y + y0 * F), p(s1, y + y1 * F), p(s0, y + y1 * F), v3(dx, 0, dz), [[u(s0), t(y0)], [u(s1), t(y0)], [u(s1), t(y1)], [u(s0), t(y1)]], c, 0); }
       } else W.quad(p(-1, y), p(1, y), p(1, y + F), p(-1, y + F), v3(dx, 0, dz), panelUV(n), c, lit);
       if (passage || doorway || (i > 14 && i < 20 && j >= railFloor(k) && j < RAILTOP)) return;
+      {
+        const e = (old() - .5) * 2.6, on = (s, yy, o) => [px + tx * s + dx * o, yy, pz + tz * s + dz * o, a * Math.PI / 2], q = old(), walk = WALKS.includes(j), k2 = j > 14 ? .55 : 1;
+        if (j > 0 && !walk && q < .17 * k2) relics.dish.push([...on(e, y + 1 + old() * .9, 0), .8 + old() * .75, any(OFFWHITE)]);
+        else if (j > 0 && !walk && q < .25 * k2) relics.yagi.push([...on(e, y + .9, 0), .8 + old() * .4]);
+        if (old() < (j < 3 ? .34 : .1 * k2)) relics.loom.push([...on(0, y + 2.55 + old() * .3, 0), 1, any(['#6b7470', '#8c7a5e', '#59646a'])]);
+        if (old() < (j < 8 ? .11 : .03)) relics.weeds.push([...on(e, y + (old() < .5 ? .06 : 2.9), 0), .8 + old() * .9]);
+        if (j === 0 && !shop) {
+          if (old() < .2) relics.meters.push([...on(e * .4, G0, 0), 1, any(['#8f958c', '#a39a82', '#76827e'])]);
+          else if (old() < .16) relics.duct.push([...on(e * .8, 0, 0), 1, any(['#8f9490', '#7d7a70', '#a09a8a'])]);
+          if (old() < .15) (old() < .72 ? relics.bags : relics.heap).push([...on(e * .5, G0, 0), .72 + old() * .2, any(['#8a8f86', '#5d5448', '#3c4042'])]);
+        }
+        const paper = (kind, w, h, yy, o = .012 + old() * .012) => { if (lit && n > 13) return; const [X, Y, Z, R] = on(e * .7, yy, o), f = .62 + old() * .4; paste(stuck, X, Y, Z, R, w, h, any(DECAL[kind]), [f, f, f]); };
+        if (j < 16) { if (old() < .13) paper('hole', 1.3 + old() * 1.3, 1.1 + old(), y + .8 + old() * 1.3); if (old() < .2) paper('leak', 1.2 + old() * 1.8, 2.2, y + 1.9, .03); }
+        if (j === 0 && !shop) { if (old() < .3) paper('bills', 1.3, 1.3, y + 1.45); if (old() < .22) paper('poster', .95, .95, y + 1.6); if (old() < .2) paper('tag', 1.8, 1.5, y + 1.35); if (old() < .06) paper('plate', .6, .6, y + 1.9); }
+        else if (j < 5 && old() < .06) paper('tag', 2.2, 1.9, y + 1.4);
+      }
       if (j > 14 && r() < .62) return; // fewer fittings where nobody looks closely
       const at = (s, yy, o) => [px + tx * s + dx * o, yy, pz + tz * s + dz * o, a * Math.PI / 2];
       if (j > 0 && n < 8) { if (r() < .44) cages.push([...at((r() - .5) * 1.1, y + .35, 0), 1, pick(['#8a8f86', '#6f7c78', '#93806a', '#5e6a66'])]); else if (r() < .72) acs.push([...at((r() - .5) * 2.6, y + .3 + r() * .3, 0), 1, pick(['#d8d6c8', '#b9b8aa', '#c9c2ac'])]); }
@@ -245,7 +265,7 @@ export function buildWarren(scene, city) {
       if (j === 0 && n < 13 && r() < .5) junk(px + tx * (r() - .5) * 2.6, pz + tz * (r() - .5) * 2.6, dx, dz, a);
       if (j === 0 && r() < .42) pipes.push([px + tx * 1.7 + dx * .16, 0, pz + tz * 1.7 + dz * .16, a * Math.PI / 2, 1, pick(['#7e6a58', '#6f7c78', '#8a8f86'])]);
     });
-    if (!has(i, j - 1, k) && j > 0) { K.quad(v3(x - 2, y, z - 2), v3(x + 2, y, z - 2), v3(x + 2, y, z + 2), v3(x - 2, y, z + 2), v3(0, -1, 0), undefined, dark); if (r() < (j < 15 ? .4 : .15)) tubes.push([x, y - .08, z, r() < .5 ? 0 : Math.PI / 2]); }
+    if (!has(i, j - 1, k) && j > 0) { K.quad(v3(x - 2, y, z - 2), v3(x + 2, y, z - 2), v3(x + 2, y, z + 2), v3(x - 2, y, z + 2), v3(0, -1, 0), undefined, dark); if (r() < (j < 15 ? .4 : .15)) tubes.push([x, y - .08, z, r() < .5 ? 0 : Math.PI / 2]); if (j < 12 && !railCell(i, k) && old() < .22) relics.dangle.push([x, y - .02, z, old() < .5 ? 0 : Math.PI / 2, .5 + old() * .3]); }
     if (!has(i, j + 1, k)) K.flat(x, y + F, z, 4, 4, (f => grime.map(v => v * f))(.72 + r() * .3));
   }
   for (const s of shops) { // counter, board and light
@@ -347,6 +367,10 @@ export function buildWarren(scene, city) {
       else if (q < .9) { const c = rgb(pick(['#6f8a8c', '#8c6a4a', '#7a7f6a'])); K.box(x, y, z, 2.2, 2.2, 1.8, c); K.box(x, y + 2.2, z, 2.6, .1, 2.2, rust); K.box(x, y + 1, z + .92, .8, .7, .03, [1, .78, .42], .75); world.box(x, z, 2.2, 1.8, y, y + 2.3); }
       else { D.cyl(x, y, y + 1.5, z, .03, .03, 4, steel); D.cyl(x + 2, y, y + 1.5, z, .03, .03, 4, steel); wire(v3(x, y + 1.45, z), v3(x + 2, y + 1.45, z), .1); dry.push([x + 1, y + 1.4, z, 0, .9, pick(['#d9d4c4', '#c9574a', '#5f8fa8'])]); }
     }
+    for (let n = 0; n < w * d / 44; n++) { // the good signal is up here
+      const x = mx + (old() - .5) * (w - 3), z = mz + (old() - .5) * (d - 3); if (!clear(x, z)) continue;
+      if (old() < .6) relics.roofDish.push([x, y, z, old() * 6.28, .7 + old() * .7, any(OFFWHITE)]); else relics.mast.push([x, y, z, old() * 6.28, .8 + old() * .6, any(OFFWHITE)]);
+    }
     for (const s of [-1, 1]) { K.box(mx, y, mz + s * (d / 2 - .1), w, .32, .2, grime); K.box(mx + s * (w / 2 - .1), y, mz, .2, .32, d, grime); }
     if (r() < .4) { const x = mx - w / 2 + .6, z = mz - d / 2 + .6; D.cyl(x, y, y + 6, z, .06, .03, 5, steel); city.glow.push([x, y + 6, z, '#ff3020', 3, 1 + r()]); }
   }
@@ -367,9 +391,12 @@ export function buildWarren(scene, city) {
   const plain = mat({ defs: ['TINT'] }), cloth = mat({ defs: ['TINT'], side: THREE.DoubleSide });
   fit3(cage, plain, cages); fit3(ac, plain, acs); fit3(pipe, plain, pipes, far); fit3(wash, cloth, dry); fit3(tube, mat({}), tubes);
 
+  const kit = pieces(), small = []; for (const n in relics) fit3(kit[n], n === 'meters' || n === 'heap' || n === 'duct' ? plain : cloth, relics[n], n === 'mast' || n === 'roofDish' ? far : n === 'dish' || n === 'duct' ? near : small);
+  const scrapMat = mat({ defs: ['MAP', 'CUT'], map: scraps() }), scrapMesh = stuck.mesh(scrapMat); scrapMesh.layers.set(1); scene.add(scrapMesh); far.push(scrapMesh);
+
   /* ---- meshes ---- */
-  const wallMat = mat({ defs: ['FLATS'], map: panels() }), signMat = mat({ defs: ['MAP'], map: signs(), side: THREE.DoubleSide }), solidMat = mat({ defs: ['GRIT'], side: THREE.DoubleSide });
-  const lower = buildLower(scene, city, { panelUV, stairs, lifts: LIFTS, main, X0, Z0, G0, C, F, N, hits, hit, flights, wire, wideUV, tallUV, NEON, wallMat, signMat, solidMat, fittings: { cage, ac, wash, tube, plain, cloth }, bands });
+  const wallMat = mat({ defs: ['FLATS'], map: panels() }), signMat = mat({ defs: ['MAP'], map: signs(), side: THREE.DoubleSide }), solidMat = mat({ defs: ['GRIT', 'FOUL'], side: THREE.DoubleSide });
+  const lower = buildLower(scene, city, { panelUV, stairs, lifts: LIFTS, main, X0, Z0, G0, C, F, N, hits, hit, flights, wire, wideUV, tallUV, NEON, wallMat, signMat, solidMat, relics: { kit, scrapMat, OFFWHITE }, fittings: { cage, ac, wash, tube, plain, cloth }, bands });
   const lifts = LIFTS.map(l => new Lift(l, { x: cx(l.i), z: cz(l.k), y0: G0, F, top: l.lot.h, walks: WALKS, streets: lower.stops(l), K, S, W, U: lower.G, US: lower.S, UW: lower.W, wideUV, panelUV, add: c => hits.push(c), light, lamp: lower.lamp, material: solidMat }));
   lower.finish(lifts);
   const walls = W.mesh(wallMat), signMesh = S.mesh(signMat), fabric = K.mesh(solidMat), aerials = D.mesh(mat({}));
@@ -391,6 +418,7 @@ export function buildWarren(scene, city) {
   function update(dt, cam) {
     const d = Math.max(Math.abs(cam.x - WARREN.x), Math.abs(cam.z - WARREN.z)) - N * C / 2;
     for (const m of near) { const s = m.boundingSphere.center; m.visible = (s.x - cam.x) ** 2 + (s.y - cam.y) ** 2 * .8 + (s.z - cam.z) ** 2 < (d < 0 ? 62 : 85) ** 2; }
+    for (const m of small) { const s = m.boundingSphere; m.visible = d < 60 && m.boundingSphere.center.distanceTo(cam) < 30 + s.radius * .7; }
     for (const m of far) m.visible = d < 170;
     folk.visible = d < 60 && cam.y < 60;
     if (!folk.visible) return;

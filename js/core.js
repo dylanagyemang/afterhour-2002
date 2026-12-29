@@ -9,6 +9,7 @@ export const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imu
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const WARREN = { x: -294, z: 210, r: 70 }; // the walled city on the south-west corner: centre and half width
+export const MALL = { x: 294, z: -210, r: 68, floors: 8 }; // the mega mall on the north-east corner
 export const LM_SIZE = 800; // metres covered by the street light map
 export const UNDER = { x: -366, z: 126, size: 160, deck: 6, top: .15 }; // light map of the streets under the Warren: one tile for each of four decks
 
@@ -236,8 +237,25 @@ void main(){
   vec3 room=pickLamp<.5?vec3(1.,.72,.38):pickLamp<.78?vec3(.72,1.,.8):pickLamp<.93?vec3(.62,.86,1.):vec3(1.,.42,.6);
   vec2 wp=vec2(vW.x+vW.z,vW.y);
   base*=(.72+.4*vnoise(wp*.7)+.16*vnoise(wp*5.))*mix(1.,.8+.4*vnoise(wp*38.),1.-smoothstep(3.,16.,dist));
+  float filth=0.;
+  if(uDetail>0.&&dist<110.){ // forty years of soot, leaks and mould, with brick where the plaster has dropped off
+    float nr=1.-smoothstep(30.,110.,dist),close=1.-smoothstep(9.,34.,dist),fl=fract((vW.y-.15)/3.),low=exp(-abs(vW.y-.15)*.35);
+    float soot=smoothstep(.46,.86,vnoise(vec2(wp.x*2.9,wp.y*.19)))*.55+smoothstep(.5,.8,vnoise(wp*.21+9.))*.4;
+    float drip=smoothstep(.56,.8,vnoise(vec2(wp.x*6.3,floor((vW.y-.15)/3.)*7.3)))*smoothstep(0.,.36,fl)*step(fl,.44);
+    float mould=smoothstep(.52,.7,vnoise(wp*.8+7.)*.62+vnoise(wp*4.6)*.38+.1*low+.12*under);
+    float hold=vnoise(wp*.47+vec2(61.,17.))*.62+vnoise(wp*2.3)*.2+(close>0.?vnoise(wp*7.7)*.12+vnoise(wp*19.)*.06:.09),gone=smoothstep(.655,.664,hold),lip=smoothstep(.632,.655,hold)*(1.-gone);
+    vec2 bq=vec2(wp.x/.44+.5*floor(wp.y/.15),wp.y/.15),bf=abs(fract(bq)-.5);
+    vec3 brick=mix(mix(vec3(.4,.25,.18),vec3(.3,.25,.21),hash(floor(bq)+3.))*(.6+.6*hash(floor(bq))),vec3(.4,.38,.33),close*.8*max(smoothstep(.4,.46,bf.y),smoothstep(.465,.485,bf.x)));
+    base=mix(base,brick/max(t.rgb,vec3(.3)),gone*nr*(1.-t.a))*(1.+.18*nr)*(1.+.3*lip*close);
+    base*=1.-nr*.56*clamp(soot,0.,1.);
+    base=mix(base,base*vec3(.62,.34,.17),drip*nr*.85);
+    base=mix(base,base*vec3(.4,.47,.28),mould*nr*.75);
+    base*=1.-nr*.5*(1.-smoothstep(0.,.07,fl))-nr*.3*smoothstep(.95,1.,fl);
+    if(close>0.)base*=1.-close*.5*(1.-smoothstep(.0,.007,abs(vnoise(wp*.8+30.+.5*vnoise(wp*5.)+.16*vnoise(wp*17.))-.5)))*smoothstep(.5,.6,vnoise(wp*.9+3.)); // cracks
+    filth=nr*(.25+.4*soot);
+  }
   vec3 c=base*t.rgb*L;
-  c=mix(c,t.rgb*L*.32+t.rgb*room*vG*flick*1.45*mix(clamp(uLamp+.25,0.,1.),1.,max(kin,under)),t.a);
+  c=mix(c,(1.-filth*.7)*(t.rgb*L*.32)+(1.-filth*.45)*t.rgb*room*vG*flick*1.45*mix(clamp(uLamp+.25,0.,1.),1.,max(kin,under)),t.a);
  #elif defined(CHROME)
   vec3 cr=chromeCol(reflect(-V,N));
   #ifndef INTERIOR
@@ -255,6 +273,10 @@ void main(){
   else if(kind<2.5){float r=length(g);float ring=smoothstep(.44,.47,abs(fract(r/4.)-.5));base*=(.85+.25*n)*mix(1.-.45*ring,.9,aa*.5);}
   else {base*=.6+.7*n;pud*=.1;}
   #ifndef INTERIOR
+  if(uDetail>0.&&kin>0.&&dist<90.){ // the alleys of the Warren are never swept
+    float nr=kin*(1.-smoothstep(25.,90.,dist)),muck=smoothstep(.36,.7,vnoise(g*.7+40.)*.65+vnoise(g*3.3)*.35),crack=(1.-smoothstep(0.,.007,abs(vnoise(g*.7+13.+.5*vnoise(g*5.)+.16*vnoise(g*17.))-.5)))*smoothstep(.5,.6,vnoise(g*.9));
+    base*=1.-nr*(.45*muck+.5*crack*(1.-smoothstep(5.,20.,dist)));base=mix(base,base*vec3(.6,.68,.42),nr*smoothstep(.5,.75,vnoise(g*.33+80.)));pud=max(pud,nr*.8*smoothstep(.55,.72,vnoise(g*.45+21.)));
+  }
   if(uDetail>0.&&dist<70.){
     float nr=1.-smoothstep(18.,70.,dist);
     if(kind<.5){ // road: repairs, cracks and manholes
@@ -343,6 +365,16 @@ void main(){
     k*=1.+.16*(hash(floor(gp*55.))-.5)*(1.-smoothstep(3.,11.,dist));
     k*=1.-.26*side*exp(-max(vW.y-.15,0.)*1.7);
     base*=mix(1.,k,nr*(1.-min(glow*2.,1.)));
+   #ifdef FOUL
+    float near=1.-smoothstep(12.,60.,dist),paint=near*(1.-min(glow*2.,1.));
+    float rot=smoothstep(.56,.72,vnoise(gp*1.7+vW.y*.6)*.6+vnoise(gp*7.3)*.4);
+    base=mix(base,vec3(.2,.085,.035)*(.6+.8*vnoise(gp*13.)),rot*side*.75*paint); // rust and rot
+    if(side<.5){ // underfoot: grease, trodden dirt, old gum and cracks
+      float muck=smoothstep(.4,.72,vnoise(gp*.8+40.)*.65+vnoise(gp*3.7)*.35),gum=step(.965,hash(floor(gp*5.)))*smoothstep(.5,.3,length(fract(gp*5.)-.5)*1.6);
+      float crack=(1.-smoothstep(0.,.007,abs(vnoise(gp*.7+13.+.5*vnoise(gp*5.)+.16*vnoise(gp*17.))-.5)))*smoothstep(.5,.6,vnoise(gp*.9));
+      base*=1.-paint*(.45*muck+.3*gum+.5*crack*(1.-smoothstep(5.,20.,dist)));
+    }
+   #endif
   }
   #endif
   #ifdef SWAYTREE

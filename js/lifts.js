@@ -7,11 +7,11 @@ const FAST = 15, PUSH = 5, WAIT = 1.1, GONE = -1e6, HALF = 1.8, HIGH = 2.5; // t
 const steel = rgb('#7e8a86'), dark = rgb('#2b2f2c'), brass = rgb('#a8803c'), red = rgb('#8c3026'), plate = rgb('#5c6260');
 
 export class Lift {
-  constructor(l, { x, z, y0, F, top, walks, streets, K, S, W, U, US, UW, wideUV, panelUV, add, light, lamp, material }) {
+  constructor(l, { x, z, y0, F, top, walks, streets, K, S, W, U, US, UW, wideUV, panelUV, add, light, lamp, material, label = j => `Floor ${j}${j === 6 ? ' / Rust Line' : ''}`, street = 'Street' }) {
     Object.assign(this, { x, z, fx: l.dx, fz: l.dz, top, v: 0, open: 1, want: -1, timer: 0 });
     const level = j => y0 + j * F;
     // The stops, lowest first. At the roof the doors open on the other side.
-    this.stops = [...streets.map(j => ({ j, name: `${-j} floors down${j === -8 ? ' / Underground' : ''}` })), { j: 0, name: 'Street' }, ...walks.filter(j => j < top).map(j => ({ j, name: `Floor ${j}${j === 6 ? ' / Rust Line' : ''}` })), { j: top, name: 'Roof', back: true }].map(s => ({ ...s, y: level(s.j) }));
+    this.stops = [...streets.map(j => ({ j, name: `${-j} floors down${j === -8 ? ' / Underground' : ''}` })), { j: 0, name: street }, ...walks.filter(j => j < top).map(j => ({ j, name: label(j) })), { j: top, name: 'Roof', back: true }].map(s => ({ ...s, y: level(s.j) }));
     this.at = this.stops.findIndex(s => !s.j); this.y = this.stops[this.at].y;
     const ew = !!l.dx, place = (u, w) => [x + (ew ? l.dx * w : u), z + (ew ? u : l.dz * w)]; // u across the doors, w out through them
     const size = (a, b) => ew ? [b, a] : [a, b];

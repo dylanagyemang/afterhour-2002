@@ -2,6 +2,7 @@
 // Both ends sit behind a gate, so trains loop round the world the same way the road does.
 import * as THREE from 'three';
 import { GB, mat, rgb, v3 } from './core.js';
+import { station } from './platforms.js';
 import { SPAN, Trails, blurred } from './trails.js';
 import { GATE, boxes } from './horizon.js';
 
@@ -11,10 +12,10 @@ export const SPACING = GAP, PARTY = 1; // this carriage of every train has the d
 const PLAN = [[-END, -111.5], [-394, -111.5, 40], [-366, -117, 40], [-330, -117, 40], [-300, -126, 40], [-126, -126, 16], [-126, 126, 16], [126, 126, 16], [126, 42, 16], [300, 42, 40], [330, 51, 40], [366, 51, 40], [394, 56.5, 40], [END, 56.5]];
 // Middle of each platform, the side it is on and its pad on the pavement below.
 export const STOPS = [
-  { name: 'West Bridge station', x: -252, z: -126, px: -249.5, pz: -112.8 },
-  { name: 'Garden station', x: -126, z: 0, px: -112.8, pz: 2.5 },
-  { name: 'South station', x: 0, z: 126, px: 2.5, pz: 112.8 },
-  { name: 'East Bridge station', x: 252, z: 42, px: 249.5, pz: 55.2 }
+  { name: 'West Bridge station', jp: '西橋', x: -252, z: -126, px: -249.5, pz: -112.8 },
+  { name: 'Garden station', jp: '庭園', x: -126, z: 0, px: -112.8, pz: 2.5 },
+  { name: 'South station', jp: '南町', x: 0, z: 126, px: 2.5, pz: 112.8 },
+  { name: 'East Bridge station', jp: '東橋', x: 252, z: 42, px: 249.5, pz: 55.2 }
 ];
 
 export function track(plan) { // corners rounded, one point every metre
@@ -69,7 +70,9 @@ export function timetable(stops, length, speed, push, dwell) {
   }
   return { lap, legs, along };
 }
-const { lap: LAP, along } = timetable(STOPS, LENGTH, SPEED, PUSH, DWELL), TRAINS = 3;
+const { lap: LAP, legs, along } = timetable(STOPS, LENGTH, SPEED, PUSH, DWELL), TRAINS = 3;
+// Seconds until the next train pulls in at a stop. Zero or less while one is standing there.
+export function nextIn(t, start, lap, trains, dwell) { let best = 1e9; for (let i = 0; i < trains; i++) { const past = (((t + i * lap / trains - start) % lap) + lap) % lap; best = Math.min(best, past < dwell ? -past : lap - past); } return best; }
 // Position and heading of one carriage. Carriage 0 leads.
 export function carriage(t, train, car, o) {
   let s = along(t + train * LAP / TRAINS) - (car - PARTY) * GAP; // the party car stops level with the pad
@@ -125,7 +128,7 @@ export function shell() {
 }
 
 export function buildTrain(scene, world, glow) {
-  const white = rgb('#e9f0f3'), dark = rgb('#2b3a44'), cyan = rgb('#6fe4ff'), amber = rgb('#ffb060'), list = [], PLAIN = 1, LIGHT = 2, FIELD = 3;
+  const white = rgb('#e9f0f3'), dark = rgb('#2b3a44'), cyan = rgb('#6fe4ff'), amber = rgb('#ffb060'), platforms = [], list = [], PLAIN = 1, LIGHT = 2, FIELD = 3;
   /* beam */
   for (let s = 0; s < LENGTH; s += 6) {
     const [ax, az] = point(s), [bx, bz] = point(s + 6), x = (ax + bx) / 2, z = (az + bz) / 2, a = Math.atan2(bx - ax, bz - az);
@@ -150,12 +153,14 @@ export function buildTrain(scene, world, glow) {
     const ew = Math.abs(pz - z) > Math.abs(px - x), side = ew ? Math.sign(pz - z) : Math.sign(px - x);
     const put = (along, out, y, l, h, d, c, kind = PLAIN) => list.push({ p: ew ? [x + along, y, z + side * out] : [x + side * out, y, z + along], s: ew ? [l, h, d] : [d, h, l], c, kind });
     pillar(x, z, 0);
-    put(0, 4.1, 14.9, 30, .7, 3.2, white); put(0, 2.6, 15.3, 30, .08, .14, amber, LIGHT); put(0, 2, 13.6, 2, 1, 5, white);
-    put(0, 4.7, 19.4, 24, .3, 2.6, dark); put(0, 4.7, 19.2, 23, .08, .3, cyan, LIGHT); put(0, 5.6, 16.4, 30, 1.6, .08, dark);
-    for (const k of [-9, 0, 9]) put(k, 5.4, 17.3, .2, 4.2, .2, white);
-    ew ? world.box(x, z + side * 4.1, 30, 3.2, 14.5, 15.25) : world.box(x + side * 4.1, z, 3.2, 30, 14.5, 15.25);
-    ew ? world.box(x, z + side * 4.7, 24, 2.6, 19.25, 19.55) : world.box(x + side * 4.7, z, 2.6, 24, 19.25, 19.55); // the canopy holds your weight
+    put(0, 5.25, 14.65, 30, 1.2, 5.5, white); put(0, 2.42, 15.05, 30, .08, .08, amber, LIGHT); put(0, 3.6, 13.6, 2, 1.1, 8.4, white); for (const k of [-10, 10]) put(k, 5.2, 13.8, .7, .6, 5, white);
+    put(0, 5.55, 19.5, 30.6, .12, 5.6, dark); put(0, 2.74, 19.42, 30.6, .3, .06, cyan, LIGHT);
+    ew ? world.box(x, z + side * 5.25, 30, 5.5, 14.05, 15.25) : world.box(x + side * 5.25, z, 5.5, 30, 14.05, 15.25);
+    ew ? world.box(x, z + side * 5.55, 30.6, 5.6, 19.25, 19.56) : world.box(x + side * 5.55, z, 5.6, 30.6, 19.25, 19.56); // the canopy holds your weight
     glow.push([px, 3.4, pz, '#c9f02e', 7]);
+    const n = STOPS.findIndex(q => q.x === x && q.z === z), short = q => STOPS[(q + 4) % 4].name.replace(' station', ''), turn = ew ? (side > 0 ? 0 : Math.PI) : side * Math.PI / 2;
+    { const deck = ew ? [x, z + side * 7.95, 30, .14] : [x + side * 7.95, z, .14, 30]; world.box(...deck, 15.25, 16.4); }
+    platforms.push(station(scene, world, { kit: { len: 30, v0: 2.5, v1: 8, roof: 4.1, gates: true, seed: 5 }, x, y: 15.25, z, turn, jp: STOPS[n].jp, en: short(n), code: 'AH' + (n + 1), colour: '#c8352c', before: short(n - 1), after: short(n + 1), wait: t => nextIn(t, legs[n].start, LAP, TRAINS, DWELL), stay: DWELL, every: LAP / TRAINS }));
   }
   /* loop gates, matching the ones on the road bridges */
   for (const [x, z] of [[-GATE, -111.5], [GATE, 56.5]]) {
@@ -170,7 +175,8 @@ export function buildTrain(scene, world, glow) {
   const o = {}, d = new THREE.Object3D(), trails = new Trails(scene, Array.from({ length: TRAINS }, () => railLanes(2.3, .9, 2, '#6fd8ff')), 64);
   const path = (s, o) => { s = (s % LENGTH + LENGTH) % LENGTH; const [ax, az] = point(s - 3), [bx, bz] = point(s + 3); o.x = (ax + bx) / 2; o.z = (az + bz) / 2; o.y = FLOOR; o.a = Math.atan2(bx - ax, bz - az); };
   // The carriage you are riding is drawn by partycar.js, so its closed shell is left out.
-  return (t, riding = -1) => {
+  return (t, riding = -1, cam, dt = 0) => {
+    if (cam) for (const p of platforms) p.update(t, dt, cam);
     for (let i = 0; i < TRAINS; i++) for (let k = 0; k < CARS; k++) {
       carriage(t, i, k, o); d.position.set(o.x, o.y, o.z); d.rotation.set(0, o.a, 0); d.scale.setScalar(blurred() || (i === riding && k === PARTY) ? 0 : 1);
       d.updateMatrix(); shells.setMatrixAt(i * CARS + k, d.matrix);

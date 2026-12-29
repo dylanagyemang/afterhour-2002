@@ -6,6 +6,8 @@ Explore a 63-block city on foot or fly above the skyline. Visit six surface venu
 
 The city now stretches seven blocks north to south and nine east to west. The 14 new blocks extend the east and west shores. Across the water, a far skyline rings the island, with ferries circling the water and two cable-stayed bridges carrying traffic. Walk or fly up the ramps at the east and west shores. The glowing gate at the far end of each bridge brings you out on the other one, so you can keep going and loop round the city. Flying off any other edge brings you back in from the opposite side, except during a race. It is scenery drawn by code, so it adds no downloads. Taller towers, cyan office windows, illuminated billboards, and blue fog give the streets a new look after dark.
 
+The orbs round the tower on Halo Plaza are made of thousands of beads that pour from above, stream round in bands and drip away below. Walk up to one and it bulges away from you. Along the streets there are utility poles and sagging wires, shop awnings, lanterns, parked bicycles and loose papers.
+
 New visitors start in **Midnight Rain**. The game remembers your last sky choice on this browser.
 
 ## Radio and soundtrack
@@ -55,6 +57,8 @@ Land on the roof of either train and it carries you along. Press **Z** to sit do
 
 Three monorail trains cross the city. The line runs beside both bridges and through its own loop gates, so a ride never ends. Board at one of four yellow-green **TRAIN** rings on the pavement with **E**, or choose **Menu → Ride the party train** from anywhere. The map marks the stations.
 
+Changing the sky during a ride changes only the view outside. The carriage and its music stay as they were when you boarded, and the new sky's lineup starts when you get off.
+
 The carriage takes its look, lights and dancers from the station you pick with **R** or the station menu:
 
 | Station | Carriage |
@@ -71,6 +75,10 @@ The carriage takes its look, lights and dancers from the station you pick with *
 B1 has its own metro. It hangs from the tunnel roof beside SUMP and passes every 84 seconds, over your head, with a rumble you can hear coming. Wait at the **METRO / B1** ring just south of the dance floor and press **E** when it stops. Pressing **E** while the tunnel is empty sends for the next one. At the far end it climbs out and joins the city line.
 
 On **Auto** the carriage follows the genre of the song that is playing. **E** dances, or gets off when you stand by the doors at the back. **F** gets you off anywhere: at the station if one is close, otherwise onto the street or bridge below.
+
+### Platforms
+
+Every stop has a furnished platform: station signs, a live departure board, a timetable, benches, vending machines, cameras and tactile paving. On the monorail and the B1 metro, gates along the edge open when a train stands behind them. The Rust Line's stops are older and have no gates.
 
 ### The Rust Line
 
@@ -90,6 +98,8 @@ A walled city fills the south-west corner: 53 fused blocks of flats around an ol
 
 Walk in from any side, or press **M** and choose **The Warren**.
 
+The walls show their age: soot and rust runs, mould, cracks, and brick where the plaster has dropped off. Satellite dishes and aerials crowd the walls and roofs, with cable runs, electricity meters, greasy ducts, torn posters and rubbish in the alleys. The same neglect carries on in the lower Warren and through the B1 tunnels.
+
 ### The lower Warren
 
 The walled city goes on below the street: four levels of narrow streets under the main alleys, with flats, shops, lanterns and people who live there. The bottom level opens into a market hall with food stalls, tables and stools, and its doorways lead straight into the B1 tunnels. Walk down a stairwell or take a lift. There is no loading screen on the way. **M → Lower Warren** takes you there.
@@ -99,6 +109,16 @@ The walled city goes on below the street: four levels of narrow streets under th
 There is a seventh club somewhere in the Warren. It isn't on the map, and nothing outside says what it is. The bass comes through the walls and gets clearer as you get closer. Red 九 marks on the alley walls, starting at the old hall, have arrows that point the way.
 
 Inside: a low ceiling, bare bulbs, dancers in cages, red and green light, and a mix of dark techno and jungle. Skipping a song keeps to whichever side is playing. Once you have walked in, the club stays on your map and in the travel menu.
+
+## PRISM
+
+A mega mall fills four blocks by the north-east shore: eight floors round an open atrium, with a roof garden on top. Inside it is dark on purpose, so the light comes from the shops, neon edges, a ticker that runs round every balcony and hundreds of adverts for things that don't exist. The outside is one big screen covered in billboards.
+
+- **Getting around:** walk in from any side. 32 moving escalators and two lifts connect the floors, and the lifts go on to the roof. Stand still on an escalator and it carries you.
+- **Things to find:** an arcade, an aquarium, a food court, a cinema, sleep pods, a holographic dance floor and more, two to a floor. There are more than 200 seats.
+- **Music:** on **Auto / Nearby** the mall plays its own synthwave and chill lineup. It starts at the doors and the street fades out.
+
+Press **M** and choose **PRISM**, or **Roof of PRISM** to land in the garden. The mall's mirror floor needs reflections, so it looks best on High or Ultra.
 
 ## B1 underground and SUMP
 
@@ -118,7 +138,7 @@ Use **E** at any cyan exit to emerge on the corresponding street. **Menu → Ret
 
 Choose **Menu → Sewer music** to switch between *By Your Side* by Gwamm Music (liquid DnB, cued at 1:02), *Spillway* (original atmospheric jungle), *Tides of Existence*, *Quiet Singularity*, *Fading Orbit*, *Shape of Gravity*, *Fragments of Light* or *AI*. Retrying keeps the beat going. Leaving restores the city mix.
 
-Press **U**, choose **Menu → Sewer run**, or climb into the sewer runner to fly through a 1.28 km armoured service tunnel in first person. Its colour changes every 256 metres: violet, amber fog, a near-blackout in indigo, red, then teal. Lights and barriers swell on the beat. Forward movement is automatic. The tunnel twists, climbs and dips, and each bend pushes you towards the outside wall, harder when you boost. **Softer light shows** halves the bends, stops the camera tilting and holds the lights steady. Steer up, down and sideways through the gaps in 20 scanline barriers to beat your saved high score. The gaps sit at different heights. A missed gap costs one point of the possible 20 and the run continues.
+Press **U**, choose **Menu → Sewer run**, or climb into the sewer runner to fly through a 1.28 km armoured service tunnel in first person. Its colour changes every 256 metres: violet, amber fog, a near-blackout in indigo, red, then teal. The plating is rusted, sooty and missing in places, with old satellite dishes, aerials, wiring, meters, weeds, rubbish, flyers and tags along the walls. **Balanced** picture quality keeps the objects and leaves out the rust and soot. Lights and barriers swell on the beat. Forward movement is automatic. The tunnel twists, climbs and dips, and each bend pushes you towards the outside wall, harder when you boost. **Softer light shows** halves the bends, stops the camera tilting and holds the lights steady. Steer up, down and sideways through the gaps in 20 scanline barriers to beat your saved high score. The gaps sit at different heights. A missed gap costs one point of the possible 20 and the run continues.
 
 Use **A/D** to steer sideways, **W/S** to climb and dive, **Shift** to boost and **Space** to brake. The arrow keys and on-screen buttons work too. Press **Enter** to retry, **L** to switch endless on or off, or **U** or **Esc** to return to your previous city location. On touchscreens, use **Retry** or **Exit**.
 

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { G, GB, WARREN, Beams, COMMON, chunked, LM_SIZE, circPts, clamp, col, glows, lerp, mat, rectPts, rgb, rng, roundPts, v3 } from './core.js';
+import { buildOrbs } from './orbs.js';
+import { G, GB, MALL, WARREN, Beams, COMMON, chunked, LM_SIZE, circPts, clamp, col, glows, lerp, mat, rectPts, rgb, rng, roundPts, v3 } from './core.js';
 import { SHOPS, adUV, ads, cv, facade, screen, shopUV, shops, tex } from './textures.js';
 import { crowd } from './people.js';
 import { buildOldLine } from './oldline.js';
@@ -11,8 +12,8 @@ import { openSea, seaFloor } from './ocean.js';
 export const P = 84, EDGE = 304; // block pitch, island half-size
 export const EDGE_X = EDGE + P;
 export const CLUB_BLOCKS = { '-1,1': 'ukg', '2,0': 'dnb', '0,-2': 'trance', '-2,-1': 'techno', '1,2': 'house', '1,-1': 'chill' };
-// Blocks under the walled city, with the random draws each one used. Spending them keeps the rest of the city as it was.
-const TAKEN = { '-3,2': 338, '-3,3': 392, '-4,2': 311, '-4,3': 331 };
+// Blocks under the walled city and the mall, with the random draws each one used. Spending them keeps the rest of the city as it was.
+const TAKEN = { '-3,2': 338, '-3,3': 392, '-4,2': 311, '-4,3': 331, '3,-3': 349, '3,-2': 368, '4,-3': 440, '4,-2': 409 };
 export const PIER = { x0: -196, x1: -140, z0: 300, z1: 372, y: .15 };
 
 export class World { // colliders in a coarse grid
@@ -51,7 +52,7 @@ export class World { // colliders in a coarse grid
   near(x, z) { return this.g.get(Math.floor(x / 16) * 4096 + Math.floor(z / 16)) || []; }
   // The Warren carries on below the street: y tells the levels apart, and holes are the ways down.
   // Off the island it is the waves above -0.9 m and the seabed below that.
-  base(x, z, y = 9) { if (y < -.9 && openSea(x, z)) return seaFloor(x, z); if (Math.abs(x - WARREN.x) < 74 && Math.abs(z - WARREN.z) < 74) return y < -.2 || (y < 9 && this.holes.some(h => x > h[0] && z > h[1] && x < h[2] && z < h[3])) ? -23.85 : .15; const a = Math.abs(x), b = Math.abs(z); if (a < EDGE_X && b < EDGE) { if (a > EDGE_X - 10 || b > 294) return .15; const q = Math.abs(((x + P * 3.5) % P + P) % P - P / 2), w = Math.abs(((z + P * 3.5) % P + P) % P - P / 2); return q < 32 && w < 32 ? .15 : 0; } if (x > PIER.x0 && x < PIER.x1 && z > 290 && z < PIER.z1) return .15; return -1.25; }
+  base(x, z, y = 9) { if (y < -.9 && openSea(x, z)) return seaFloor(x, z); if (Math.abs(x - WARREN.x) < 74 && Math.abs(z - WARREN.z) < 74) return y < -.2 || (y < 9 && this.holes.some(h => x > h[0] && z > h[1] && x < h[2] && z < h[3])) ? -23.85 : .15; if (Math.abs(x - MALL.x) < 74 && Math.abs(z - MALL.z) < 74) return .15; const a = Math.abs(x), b = Math.abs(z); if (a < EDGE_X && b < EDGE) { if (a > EDGE_X - 10 || b > 294) return .15; const q = Math.abs(((x + P * 3.5) % P + P) % P - P / 2), w = Math.abs(((z + P * 3.5) % P + P) % P - P / 2); return q < 32 && w < 32 ? .15 : 0; } if (x > PIER.x0 && x < PIER.x1 && z > 290 && z < PIER.z1) return .15; return -1.25; }
   floor(x, z, y, r = 0) { let f = this.base(x, z, y); for (const c of this.near(x, z)) if (c.y1 <= y + .5 && c.y1 > f && this.over(c, x, z, r)) f = c.y1; return this.extra ? Math.max(f, this.extra(x, z, y)) : f; } // extra: floors that move, like the roof of a train
   ceil(x, z, y) { let f = 1e9; for (const c of this.near(x, z)) if (c.y0 >= y && c.y0 < f && this.over(c, x, z, 0)) f = c.y0; return f; }
   over(c, x, z, r) { return c.r ? Math.hypot(x - c.x, z - c.z) < c.r + r : Math.abs(x - c.x) < c.hx + r && Math.abs(z - c.z) < c.hz + r; }
@@ -186,7 +187,8 @@ export function buildCity(scene) {
   const scr = new GB(); for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283; scr.lathe([[9.5, 22], [9.5, 32]], 14, [1, 1, 1], 0, { a0: a - .8, a1: a + .8 }); for (const y of [21.6, 32]) GP.lathe([[9.3, y], [9.8, y], [9.8, y + .4], [9.3, y + .4]], 14, white, 0, { a0: a - .82, a1: a + .82 }); }
   { const g = scr.geo(), u = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < u.count; i++) u.setX(i, (i % 30 >> 1) / 14); const m = new THREE.Mesh(g, screen(0, '#04264a', '#7ff0ff', '#ff7a1a', 1.5)); scene.add(m); }
   L(0, 0, 46, '#4ac8e8', .5); L(0, 0, 18, '#ffffff', .6);
-  const blobs = []; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + .4, r = 15 + (i % 3) * 4.5, s = 1 + (i * 37 % 10) / 7; const g = new GB(); g.ball(0, 0, 0, s, 22, [1, 1, 1]); const m = g.mesh(mat({ defs: ['CHROME'] })); m.position.set(Math.sin(a) * r, 3 + s, Math.cos(a) * r); m.userData = { a, r, y: 2.6 + s, s }; blobs.push(m); scene.add(m); GP.cyl(m.position.x, .15, .5, m.position.z, s * 1.1, s * .9, 20, white); M.cyl(m.position.x, .5, .54, m.position.z, s * .8, s * .8, 20, [.5, .95, 1], 1.4); L(m.position.x, m.position.z, 6, '#6fe4ff', .7); }
+  const orbAt = []; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + .4, r = 16 + (i % 3) * 4.5, s = 1 + (i * 37 % 10) / 7, x = Math.sin(a) * r, z = Math.cos(a) * r; orbAt.push([x, z, s * 1.12]); GP.cyl(x, .15, .5, z, s * 1.25, s, 20, white); M.cyl(x, .5, .54, z, s * .9, s * .9, 20, [.5, .95, 1], .5); L(x, z, 8, '#9fd4ff', .75); }
+  const beads = buildOrbs(scene, orbAt); scene.add(beads.plate.mesh(mat({ defs: ['GRIT'], side: THREE.DoubleSide })));
   for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; const x = Math.sin(a) * 27, z = Math.cos(a) * 27; if (Math.abs(x) < 24 || Math.abs(z) < 24) trees.push([x * .98, .15, z * .98, a, .95]); }
 
   /* ---- glass garden ---- */
@@ -206,7 +208,7 @@ export function buildCity(scene) {
   /* ---- traffic ---- */
   const cars = [], add = (n, k, fn) => { for (let i = 0; i < n; i++) cars.push({ k, ...fn(i) }); }, RL = [-210, -126, -42, 42, 126, 210];
   add(92, 0, i => { const a = R() * 5 | 0, b = a + 1 + (R() * (5 - a) | 0), c = R() * 5 | 0, d = c + 1 + (R() * (5 - c) | 0), cw = i % 2 ? 3.2 : -3.2; const q = route(RL[a] + cw, RL[c] + cw, RL[b] - cw, RL[d] - cw, 6); return { q, s: R() * q.len, v: (i % 2 ? 1 : -1) * (8 + R() * 6), c: pick(PAINT), y: 0 }; });
-  add(20, 1, i => { const q = i % 2 ? route(-294 + 3.2, -210 + 3.2, 294 - 3.2, 126 - 3.2, 6) : route(-210 + 3.2, -210 + 3.2, 294 - 3.2, 210 - 3.2, 6); // both stay clear of the walled city
+  add(20, 1, i => { const q = i % 2 ? route(-294 + 3.2, -210 + 3.2, 210 - 3.2, 126 - 3.2, 6) : route(-210 + 3.2, -126 + 3.2, 294 - 3.2, 210 - 3.2, 6); // both stay clear of the walled city and the mall
     return { q, s: i * 99, v: 9, c: pick(PAINT), y: 0 }; });
   add(15, 2, i => { const g = i % 3, q = route([-42, -126, -210][g] - 3.2, [-126, -42, -210][g] - 3.2, [126, 210, 42][g] + 3.2, [42, 126, 210][g] + 3.2, 8); return { q, s: R() * q.len, v: -8, c: '#ffffff', y: 0 }; });
   add(60, 3, i => { const e = 30 + i * 7 % 330, q = route(-e - 40, -e, e, e + 30, 26); return { q, s: R() * q.len, v: (i % 2 ? 1 : -1) * (18 + R() * 16), c: pick(PAINT), y: e > 180 && e < 328 ? 196 + (i * 13 % 60) * .7 : 46 + (i * 13 % 60) + (e > 95 && e < 335 ? 62 : 0) }; }); // those that cross the walled city stay above its towers
@@ -218,7 +220,7 @@ export function buildCity(scene) {
   const heads = new Beams(cars.length); scene.add(heads.mesh);
 
   /* ---- walkers ---- */
-  const NW = 340, walk = crowd(NW, { seed: 4 }), wk = []; for (let i = 0; i < NW; i++) { const cb = i % 17 < 9 ? 1.5 : 3.4, ix = Math.round((R() - .5) * 2 * cb), iz = Math.round((R() - .5) * 2 * cb) * (TAKEN[ix + ',' + 2] ? 0 : 1), r = 28.4 + R() * 1.6, q = route(ix * P - r, iz * P - r, ix * P + r, iz * P + r, 2); wk.push({ q, s: R() * q.len, v: (R() < .5 ? 1 : -1) * (1.1 + R() * .6), ph: R() * 6 }); walk.userData.iA.setY(i, 0); } scene.add(walk);
+  const NW = 340, walk = crowd(NW, { seed: 4 }), wk = []; for (let i = 0; i < NW; i++) { const cb = i % 17 < 9 ? 1.5 : 3.4, ix = Math.round((R() - .5) * 2 * cb), iw = Math.round((R() - .5) * 2 * cb), iz = TAKEN[ix + ',' + 2] || TAKEN[ix + ',' + iw] ? 0 : iw, r = 28.4 + R() * 1.6, q = route(ix * P - r, iz * P - r, ix * P + r, iz * P + r, 2); wk.push({ q, s: R() * q.len, v: (R() < .5 ? 1 : -1) * (1.1 + R() * .6), ph: R() * 6 }); walk.userData.iA.setY(i, 0); } scene.add(walk);
 
   // Walkers left far behind rejoin on a pavement near the camera, so the streets around you stay busy at no extra cost.
   const crowdAt = v3(1e6, 0, 0), spot = {};
@@ -270,13 +272,13 @@ export function buildCity(scene) {
   city.update = (t, dt, pl, cam, riding = -1, old = -1) => {
     const calmT = G.uTime.value, gone = blurred(), dim = 1 - streak.k;
     rings.forEach((r, i) => { r.rotation.x = Math.PI / 2 + Math.sin(calmT * (.21 + i * .06) + i * 2) * .5; r.rotation.y = Math.sin(calmT * .17 + i) * .5; });
-    blobs.forEach((b, i) => { b.position.y = b.userData.y + Math.sin(calmT * .9 + i * 1.7) * .5; const q = 1 + Math.sin(calmT * 1.7 + i) * .06; b.scale.set(q, 2 - q, q); });
+    beads.update(pl, cam, dt);
     const op = orbPts.geometry.attributes.position; orbs.forEach(i => { const a = t * (.35 + i * .05) + i * .9, r = 9 + (i * 5 % 13); op.setXYZ(i, gx + Math.sin(a) * r, 10 + 7 * Math.sin(t * .4 + i) + i * 2, gz + Math.cos(a) * r); }); op.needsUpdate = true;
     wheel.rotation.z = t * wheelSpeed; for (let i = 0; i < N; i++) { cabinPosition(t, i, d.position); d.rotation.set(0, 0, 0); d.scale.setScalar(1); d.updateMatrix(); cabs.setMatrixAt(i, d.matrix); } cabs.instanceMatrix.needsUpdate = true;
     updateHorizon(t);
     walk.count = G.uDetail.value ? NW : NW / 2; // lighter crowds on Balanced and the retro modes
-    updateTrain(t, riding);
-    updateOld(t, old);
+    updateTrain(t, riding, cam, dt);
+    updateOld(t, old, cam, dt);
     { const a = t * .022; blimp.position.set(Math.sin(a) * 190, 172 + Math.sin(t * .2) * 4, Math.cos(a) * 190); blimp.rotation.y = a + Math.PI / 2; }
     let n = 0; const lit = G.uLamp.value; for (const f of fleets) { f.l.forEach((c, i) => { let v = c.v; if (!c.y && pl.y < 2 && !gone) { const dx = pl.x - c.x, dz = pl.z - c.z; if (dx * dx + dz * dz < 90) { const f2 = Math.sin(c.a) * dx + Math.cos(c.a) * dz, sd = Math.abs(Math.cos(c.a) * dx - Math.sin(c.a) * dz); if (f2 > 0 && sd < 1.8) v = 0; } } c.cv = lerp(c.cv ?? v, v, Math.min(1, dt * 4)); c.s += c.cv * dt; c.q.at(c.s, o); const ha = c.v < 0 ? o.a + Math.PI : o.a; c.x = o.x; c.z = o.z; c.a = ha; d.position.set(o.x, c.y + (c.y ? Math.sin(calmT + i) * .8 : 0), o.z); d.rotation.set(0, ha, 0); d.scale.setScalar(gone ? 0 : 1); d.updateMatrix(); f.me.setMatrixAt(i, d.matrix); fv.set(Math.sin(ha), c.y ? 0 : -.05, Math.cos(ha)); if (c.y) { dn.copy(fv).multiplyScalar(-1); heads.set(n++, d.position.clone().addScaledVector(fv, -2.2), dn, 16, .5, .1, JET, .5 * dim); } else heads.set(n++, d.position.clone().addScaledVector(fv, 2.1).setY(.62), fv, 13, .25, 1.7, hc, .16 * lit * dim); }); f.me.instanceMatrix.needsUpdate = true; } heads.done(); d.scale.setScalar(1);
     if (trails.begin()) { shots.forEach(([c, ahead], i) => trails.put(i, c.path, c.s + ahead * c.q.len, Math.min(c.q.len * .9, Math.abs(c.v) * SPAN), Math.sign(c.v))); trails.done(); }
