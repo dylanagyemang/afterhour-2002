@@ -89,7 +89,7 @@ attribute vec3 iCol;
 #ifdef PERSON
 attribute float aPart; varying vec4 vP; varying vec4 vT; // vP: place on the resting body and what it is made of. vT: second colour and the print
 #ifdef AVATAR
-uniform float uP[${JOINTS}];
+uniform float uP[${JOINTS}]; attribute float aBind; // how much a point goes along with its limb, for bodies from js/sculptor.js. 2: all the way, the old way
 #else
 attribute vec4 iA,iPal,iPal2; uniform float uCB,uCrowd;
 vec3 dye(float f){vec3 c=vec3(mod(f,256.),mod(floor(f/256.),256.),floor(f/65536.))/255.;return c*c;}
@@ -110,7 +110,19 @@ void main(){
 #ifdef PERSON
  float aL=0.,sL=.1,eL=-.15,aR=0.,sR=-.1,eR=-.15,tL=0.,kL=.05,tR=0.,kR=.05,bob=0.,lean=0.,nod=0.,sway=0.,oL=0.,oR=0.,look=0.,hip=0.,turn=0.,side=0.,fL=0.,fR=0.,gL=0.,gR=0.,yL=0.,yR=0.,mood=0.,shout=0.,wind=0.,shut=0.;
  float Y=p.y; vP=vec4(p,uv.y); vT=vec4(0.);
- if(aPart>1.5&&aPart<5.5){vP.x-=sign(p.x)*.236;vT.w=-1.;}else if(aPart>5.5&&aPart<9.5){vP.x-=sign(p.x)*.1;vT.w=-2.;}
+ float bw=1.;
+ #ifdef AVATAR
+ bool sculpt=aBind<1.5; bw=min(aBind,1.);
+ #endif
+ if(aPart>1.5&&aPart<5.5){
+  #ifdef AVATAR
+  if(sculpt)vP.xyz=rz(p,(aPart<3.5?.85:-.85)*(1.-bw),aPart<3.5?.2:-.2,1.42);
+  #endif
+  vP.x-=(aPart<3.5?.236:-.236)*bw;vT.w=-1.;}else if(aPart>5.5&&aPart<9.5){
+  #ifdef AVATAR
+  if(sculpt)vP.xyz=rz(p,(aPart<7.5?.16:-.16)*(1.-bw),aPart<7.5?.1:-.1,.92);
+  #endif
+  vP.x-=(aPart<7.5?.1:-.1)*bw;vT.w=-2.;}
  #ifdef AVATAR
   aL=uP[0];sL=uP[1];eL=uP[2];aR=uP[3];sR=uP[4];eR=uP[5];tL=uP[6];kL=uP[7];tR=uP[8];kR=uP[9];bob=uP[10];lean=uP[11];
   turn=uP[12];side=uP[13];oL=uP[14];oR=uP[15];nod=uP[16];look=uP[17];fL=uP[18];fR=uP[19];gL=uP[20];gR=uP[21];yL=uP[22];yR=uP[23];mood=uP[24];shout=uP[25];wind=uP[26];shut=uP[27];
@@ -142,15 +154,22 @@ void main(){
  float q=aPart,tw=clamp((aL-aR)*.14,-.24,.24)+turn;
  if(q>9.5){float s=smoothstep(-.12,.12,p.x),fr=smoothstep(-.12,.1,p.z),k=smoothstep(1.02,.7,Y),t=mix(tR,tL,s),far=mix(max(tL,tR),min(tL,tR),fr);t=mix(t,far,.6)*k+wind*k*(.35+.12*sin(uTime*9.+p.x*7.));p=rx(p,t,.92);n=rx(n,t,0.);t=mix(oR,oL,s)*k*.8;p=rz(p,t,0.,.92);n=rz(n,t,0.,0.);}
  else if(q>5.5){
-  bool l=q<7.5;float t=l?tL:tR,k=l?kL:kR,o=l?oL:oR,x=l?.1:-.1,hw=smoothstep(1.03,.84,Y),kw=smoothstep(.6,.4,Y),f=t+k,a=(-(f<0.?f*.75:f*.12)*(1.-min(abs(o),1.))+(l?fL:fR))*smoothstep(.15,.07,Y);
-  p=rx(p,a,.1);n=rx(n,a,0.);p=rx(p,k*kw,.5);n=rx(n,k*kw,0.);p=rx(p,t*hw,.92);n=rx(n,t*hw,0.);p=rz(p,o*hw,x,.92);n=rz(n,o*hw,0.,0.);
+  bool l=q<7.5;float t=l?tL:tR,k=l?kL:kR,o=l?oL:oR,x=l?.1:-.1,hw=smoothstep(1.03,.84,Y),hs=0.,kw=smoothstep(.6,.4,Y),f=t+k,a=(-(f<0.?f*.75:f*.12)*(1.-min(abs(o),1.))+(l?fL:fR))*smoothstep(.15,.07,Y);
+  #ifdef AVATAR
+  if(sculpt){hw=bw;hs=(l?.16:-.16)*(1.-bw);} // the skin between hip and thigh turns part of the way
+  #endif
+  p=rx(p,a,.1);n=rx(n,a,0.);p=rx(p,k*kw,.5);n=rx(n,k*kw,0.);p=rx(p,t*hw,.92);n=rx(n,t*hw,0.);p=rz(p,o*hw+hs,x,.92);n=rz(n,o*hw+hs,0.,0.);
  }
  else if(q>1.5){
   bool l=q<3.5;float a=l?aL:aR,s=l?sL:sR,e=(l?eL:eR)*smoothstep(1.22,1.06,Y),x=l?.2:-.2,g=l?gL:gR,w=l?yL:yR;
   if(g>.01&&Y<.86){float sg=l?1.:-1.; // the hand closes: two joints for the fingers, and the thumb folds over them
    if(position.z<.046){float i=-sg*g*1.75*smoothstep(.773,.757,Y),j=-sg*g*1.5*smoothstep(.808,.79,Y);p=rz(p,i,sg*.232,.765);n=rz(n,i,0.,0.);p=rz(p,j,sg*.232,.798);n=rz(n,j,0.,0.);}
    else{float i=-sg*g*.95*smoothstep(.86,.82,Y);p=rz(p,i,sg*.236,.85);n=rz(n,i,0.,0.);p.z-=.012*g*smoothstep(.86,.8,Y);}}
-  p=rx(p,e,1.14);n=rx(n,e,0.);p=rx(p,a,1.42);n=rx(n,a,0.);p=rz(p,s,x,1.42);n=rz(n,s,0.,0.);if(w!=0.){p.x-=x;p=ry(p,w);p.x+=x;n=ry(n,w);}p=ry(p,tw);n=ry(n,tw);
+  float tk=1.;
+  #ifdef AVATAR
+  if(sculpt&&bw<1.){float r=l?.85:-.85,y=rz(p,r*(1.-bw),x,1.42).y;tk=mix(smoothstep(.95,1.28,y),1.,bw);e*=bw;a*=bw;s=s*bw+r*(1.-bw);w*=bw;} // and the skin round the shoulder
+  #endif
+  p=rx(p,e,1.14);n=rx(n,e,0.);p=rx(p,a,1.42);n=rx(n,a,0.);p=rz(p,s,x,1.42);n=rz(n,s,0.,0.);if(w!=0.){p.x-=x;p=ry(p,w);p.x+=x;n=ry(n,w);}p=ry(p,tw*tk);n=ry(n,tw*tk);
  }
  else{
   float hd=q>.5?smoothstep(1.46,1.56,Y):0.,tt=q>.5?tw*(1.-hd)+look*hd:tw*smoothstep(.95,1.28,Y);
@@ -165,6 +184,9 @@ void main(){
   p=rx(p,nod*hd,1.5);n=rx(n,nod*hd,0.);p=ry(p,tt);n=ry(n,tt);
  }
  if(q<5.5){float lw=q>1.5?1.:smoothstep(.86,1.08,Y);p=rx(p,lean*lw,.92);n=rx(n,lean*lw,0.);p=rz(p,side*lw,0.,.92);n=rz(n,side*lw,0.,0.);p.x+=sway*max(0.,p.y-.9)*1.25;}
+#ifdef AVATAR
+ if(sculpt&&q>5.5&&q<9.5&&bw<1.){float lw=smoothstep(.86,1.08,p.y)*(1.-bw);p=rx(p,lean*lw,.92);n=rx(n,lean*lw,0.);p=rz(p,side*lw,0.,.92);n=rz(n,side*lw,0.,0.);p.x+=sway*max(0.,p.y-.9)*1.25*(1.-bw);}
+ #endif
  p.x+=hip*smoothstep(.1,.9,p.y);
  p.y+=bob*(q>5.5&&q<9.5?mix(smoothstep(.04,.5,Y),1.,smoothstep(.8,1.3,q<7.5?-tL:-tR)):1.); // feet stay put when the body dips, but go along with a raised thigh: sitting, kneeling
  #ifndef AVATAR
@@ -269,14 +291,14 @@ void main(){
   float a=atan(q.x,q.z),u=q.x*17.+q.z*11.,wob=dist<13.||mt==5?vnoise(vec2(u,q.y*9.)):.5,h=0.;
   if(close<=0.)h=0.; else if(mt==1||mt==2)h=(vnoise(vec2(u*1.2,q.y*13.+wob*2.))-.5)*.0052+j*sin(q.y*74.+wob*9.+u*1.7)*.0012*(.4+wob);
   else if(mt==3)h=(vnoise(vec2(u*2.,q.y*30.+wob*3.))-.5)*.0045+j*sin(q.y*120.+wob*9.)*.0013;
-  else if(mt==5)h=sin(a*46.+wob*9.)*.0011;
+  else if(mt==5)h=sin(a*46.+wob*9.)*.0008*(1.-smoothstep(.4,1.4,fwidth(a*46.)));
   else if(mt==6)h=(hash(floor(vec2(a*26.,q.y*150.)))-.5)*.0032*(1.-smoothstep(2.,6.,dist));
   vec3 dx=dFdx(vW),dy=dFdy(vW),r1=cross(dy,N),r2=cross(N,dx); float dt=dot(dx,r1);
   vec3 g=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2); N=normalize(N-g/max(abs(dt),1e-9)*close+V*1e-4);
   if(mt==1||mt==2||mt==3)shade=1.+clamp(h*70.,-.3,.16)*close;
   if(mt==2){float worn=smoothstep(.0,.09,q.z)*(exp(-pow(abs(q.y-.56)/.16,2.))*.5+.1);cloth=mix(vec3(1.),vec3(1.5,1.45,1.35),worn)*(.94+.12*mix(.5,hash(floor(vec2(a*60.,q.y*420.))),close));}
   if(mt==5)cloth=vec3(.82+.36*vnoise(vec2(a*14.,q.y*3.)));
-  if(mt==4)cloth=mix(vec3(1.),vec3(1.12,.86,.82),smoothstep(.03,.0,length((q-vec3(sign(q.x)*.058,1.606,.075))*vec3(.6,1.,.6)))*step(1.5,q.y)*.7); // colour in the cheeks
+  if(mt==4)cloth=mix(vec3(1.),vec3(1.12,.86,.82),smoothstep(.03,.0,length((q-vec3(sign(q.x)*.058,1.606,.075))*vec3(.6,1.,.6)))*step(1.5,q.y)*.45); // colour in the cheeks
   if(vT.w>.5&&q.z>.03&&mt==1){ // prints on the chest
    vec2 m=vec2(q.x,q.y-1.27);float k=vT.w,w=fwidth(q.y)*1.2+.0008,d=1.;
    if(k<1.5)d=abs(m.y)-.03; else if(k<2.5)d=abs(length(m)-.05)-.011; else if(k<3.5)d=max(abs(fract(q.y*13.)-.5)/13.-.018,-m.y-.16);

@@ -61,6 +61,8 @@ Choose what you wear under **Menu → Sound and picture → Your outfit**: Float
 
 The bodies and clothes are drawn by code in `js/people.js`, so they add no downloads. Your own body, and everyone else with a float pack, has shaped muscles, hands that close into fists, a face that blinks and frowns, and hair and cloth that trail behind at speed. The joints are listed at `JOINTS` in `js/core.js`.
 
+Everyone drawn as a full character (you, SWAT, the Pit fighters, racers and other flyers) is sculpted by `js/sculptor.js` on a separate thread: one surface over shoulders and hips, folds in the cloth, and fingers. This takes a few seconds after the page loads. Until then, or if the browser does not allow it, they wear simpler bodies. Touch devices get a lighter version. The crowd keeps its own light bodies.
+
 ## Super time lapse
 
 Press **B**, hold **T** or the **Sky** button for half a second, tap **Era**, or pick a year under **Menu → Sound and picture** to run the city through the centuries around you. Day and night roll over while the years count by, which takes 10 to 13 seconds. Each press or hold goes on to the far future, then back to the opening year, then home to 2002.
@@ -284,7 +286,7 @@ Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaz
 
 Every monster has one skin over a real skeleton: joints bend without gaps, feet stay planted, and poses ease into each other. They are sculpted in code while the title is up, so there are no model files to load. `js/clay.js` is the sculpting tool. The warden, elder, skitter and stalker are in `js/beasts.js` and the other seven in `js/swarm.js`.
 
-The weather, attacks and missions live in `js/wastes.js`, the creatures and moves in `js/xeno.js`, slow time and dodges in `js/focus.js`. **Quick dodge prompts** in the menu turns the prompts off. **Softer light shows** turns off the camera shake.
+The weather, attacks and missions live in `js/wastes.js`, the creatures and moves in `js/xeno.js`, slow time and dodges in `js/focus.js`. **Quick dodge prompts** in the menu turns the prompts off. **Buttons in a fight** sets the bar at the bottom of the screen: small (only the keys), with names, or hidden. Your first three fights show the names. During a fight the music player and the top menu fade, and they come back when you point at them with the mouse free. **Softer light shows** turns off the camera shake.
 
 ## The police
 
