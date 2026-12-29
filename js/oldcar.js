@@ -64,7 +64,7 @@ export function buildOldCar(scene) {
   const LAMPS = [[-.35, -4.6], [.35, -1.5], [-.35, 1.7], [.35, 4.7]], tubes = LAMPS.map(([x, z]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(.1, .06, 1.3), new THREE.MeshBasicMaterial()); m.position.set(x, H - .12, z); root.add(m); return m; });
   const tint = ['#cfe0a0', '#ffc070', '#cfe0a0', '#ffb060'].map(col), base = [1, .16, .75, .95];
   /* a few people on their way home, and two who like the boombox */
-  const n = 8, people = crowd(n, { env, beat, seed: 31 }), o = new THREE.Object3D(), spots = [[-.75, -2.7, 1.5], [.8, -3.4, -1.2], [-.8, .4, 1.9], [.8, 1.4, -1.6], [-.85, 2.9, 1.2], [.85, 3.6, -2], [-.45, 5.1, .6], [.35, 4.5, .4]];
+  const n = 8, people = crowd(n, { env, beat, seed: 31, style: 'rust' }), o = new THREE.Object3D(), spots = [[-.75, -2.7, 1.5], [.8, -3.4, -1.2], [-.8, .4, 1.9], [.8, 1.4, -1.6], [-.85, 2.9, 1.2], [.85, 3.6, -2], [-.45, 5.1, .6], [.35, 4.5, .4]];
   spots.forEach(([x, z, a], i) => { o.position.set(x, 0, z); o.rotation.y = a; o.scale.setScalar(.92 + r() * .1); o.updateMatrix(); people.setMatrixAt(i, o.matrix); const ia = people.userData.iA; ia.setY(i, i < 6 ? -1 : 1 + i % 2); /* -1 stands still */ });
   root.add(people); root.traverse(q => q.layers.set(1)); // left out of the street reflections
   // The outside and a sliding door each side, which runs forwards between the two skins.

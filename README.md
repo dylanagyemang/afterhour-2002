@@ -53,6 +53,14 @@ Press **X** again for the next one, or use the buttons on screen to go back to n
 
 Land on the roof of either train and it carries you along. Press **Z** to sit down up there, even through the tunnels of the Rust Line. The canopies over the train stops hold you too.
 
+## People and outfits
+
+Everyone has a face, hands and early-2000s clothes: baggy jeans, puffer jackets, tracksuits, hoodies, crop tops, skirts, fluffy boots and long coats. What people wear depends on where they are. WERK 9 is black with harnesses, ORBITAL has dyed hair and glowing bangles, PARALLELOGRAM is all colour, and the Warren wears workwear and aprons. In 1982 they are in pressed white, and in 2602 in long mended coats.
+
+Choose what you wear under **Menu → Sound and picture → Your outfit**: Float suit, Hoodie and jeans, Puffer and tracksuit, Rave kit, Warehouse black, Disco or Racer. The browser remembers it.
+
+The bodies and clothes are drawn by code in `js/people.js`, so they add no downloads.
+
 ## Super time lapse
 
 Press **B**, tap **Era**, or pick a year under **Menu → Sound and picture** to run the city through the centuries around you. Day and night roll over while the years count by, which takes 10 to 13 seconds. **B** goes on to the far future, then back to the opening year, then home to 2002.

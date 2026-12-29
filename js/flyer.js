@@ -2,68 +2,23 @@
 // they are heading. Say yes and they lead the way through the streets.
 import * as THREE from 'three';
 import { Beams, clamp, rgb } from './core.js';
-import { bodyGeo } from './people.js';
+import { dressed, figure } from './people.js';
 import { Jet, flyPose } from './jets.js';
 import { RUNS } from './runs.js';
 
 const V = THREE.Vector3, any = a => a[Math.random() * a.length | 0];
-const SKIN = ['#6b432c', '#8a5a3c', '#c58f6b', '#e6b795', '#4c2f20', '#a9714b'], HAIR = ['#15110f', '#15110f', '#3a2416', '#6b4a2c', '#c9a463'];
-
 /* ---------- clothes ---------- */
-// Small parts added to the body. Head parts belong to bone 1, the chest to 0, shins to 7 and 9.
-const head = (g, f) => { g.part = 1; f(); g.home(); }, chest = f => (g, c) => { g.part = 0; f(g, c); };
-const flatter = (g, f) => { g.mtx(new THREE.Matrix4().makeScale(1, 1, .62)); f(); g.home(); }; // the chest is wider than it is deep
-const shins = f => (g, c) => { for (const s of [1, -1]) { g.part = s > 0 ? 7 : 9; f(g, s * .1, c); } };
-const HATS = {
-  none() {},
-  cap: (g, c) => head(g, () => { g.cyl(0, 1.71, 1.815, -.015, .14, .105, 10, rgb(c.hat)); g.box(0, 1.715, .16, .18, .02, .14, rgb(c.hat)); }),
-  back: (g, c) => head(g, () => { g.cyl(0, 1.71, 1.815, -.015, .14, .105, 10, rgb(c.hat)); g.box(0, 1.715, -.18, .18, .02, .13, rgb(c.hat)); }),
-  bucket: (g, c) => head(g, () => g.cyl(0, 1.69, 1.84, -.01, .205, .125, 12, rgb(c.hat))),
-  beanie: (g, c) => head(g, () => { g.cyl(0, 1.69, 1.75, -.012, .145, .145, 12, rgb(c.trim)); g.ball(0, 1.75, -.012, .138, 12, rgb(c.hat), 0, .9); }),
-  straw: (g, c) => head(g, () => { g.cyl(0, 1.735, 1.75, -.01, .29, .28, 16, rgb('#d9b878')); g.cyl(0, 1.75, 1.86, -.01, .14, .115, 12, rgb('#d9b878')); g.cyl(0, 1.752, 1.785, -.01, .144, .14, 12, rgb(c.trim)); }),
-  afro: (g, c) => head(g, () => g.ball(0, 1.76, -.045, .19, 12, rgb(c.hair), 0, .92)),
-  buns: (g, c) => head(g, () => { for (const s of [1, -1]) { g.ball(s * .1, 1.85, -.02, .062, 8, rgb(c.hair)); g.cyl(s * .1, 1.79, 1.81, -.02, .05, .05, 8, rgb(c.trim), .8); } }),
-  spikes: (g, c) => head(g, () => { for (let i = 0; i < 6; i++) g.box(0, 1.77 - Math.abs(i - 2) * .012, .08 - i * .042, .025, .14, .034, rgb(c.trim), .5); }),
-  hood: (g, c) => head(g, () => { g.mtx(new THREE.Matrix4().makeTranslation(0, 1.66, -.02)); g.lathe([[.13, -.16], [.172, -.05], [.175, .06], [.13, .16], [0, .2]], 14, rgb(c.top), 0, { a0: .8, a1: 5.48 }); }),
-  halo: (g, c) => head(g, () => { g.mtx(new THREE.Matrix4().makeTranslation(0, 1.93, -.02)); g.lathe([[.15, -.008], [.17, 0], [.15, .008]], 20, rgb(c.trim), 1.5); }),
-  helmet: (g, c) => head(g, () => { g.ball(0, 1.675, -.01, .172, 14, rgb(c.hat)); g.mtx(new THREE.Matrix4().makeTranslation(0, 1.665, -.005)); g.lathe([[.165, -.05], [.182, 0], [.17, .055]], 14, rgb(c.trim), .6, { a0: -1.2, a1: 1.2 }); g.home(); g.part = 1; g.box(0, 1.85, -.03, .035, .03, .24, rgb(c.trim), .3); })
-};
-const MORE = {
-  chain: chest(g => { flatter(g, () => g.cyl(0, 1.44, 1.465, 0, .225, .19, 12, rgb('#e8b83a'), .15)); g.box(0, 1.36, .152, .07, .07, .015, rgb('#e8b83a'), .2); }),
-  harness: chest((g, c) => { for (const s of [1, -1]) g.box(s * .1, 1.05, .148, .035, .38, .02, rgb(c.trim), .25); for (const y of [1.1, 1.27]) flatter(g, () => g.cyl(0, y, y + .035, 0, .254, .254, 12, rgb('#08090a'))); }),
-  bands: chest((g, c) => { [c.trim, c.hat, c.trim].forEach((h, i) => flatter(g, () => g.cyl(0, 1.12 + i * .09, 1.165 + i * .09, 0, .256, .256, 12, rgb(h), i === 1 ? 0 : .25))); }),
-  open: chest((g, c) => { g.box(0, 1.08, .138, .1, .36, .02, rgb(c.skin)); }),
-  beads: chest((g, c) => { for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; g.ball(Math.sin(a) * .15, 1.45 - .1 * Math.max(0, Math.cos(a)), Math.cos(a) * .15, .032, 6, rgb([c.trim, '#fff4e0', c.hat][i % 3]), .15); } }),
-  fluffy: shins((g, x, c) => { for (let i = 0; i < 3; i++) g.cyl(x, .1 + i * .1, .21 + i * .1, 0, .165 - i * .012, .13 - i * .01, 10, rgb(c.trim), .35); }),
-  stripes(g, c) { for (const s of [1, -1]) { g.part = s > 0 ? 6 : 8; g.box(s * .2, .53, 0, .012, .38, .05, rgb(c.trim), .2); g.part = s > 0 ? 7 : 9; g.box(s * .215, .12, 0, .012, .4, .05, rgb(c.trim), .2); g.part = s > 0 ? 2 : 4; g.box(s * .333, 1.14, 0, .012, .28, .04, rgb(c.trim), .2); } },
-  pads(g, c) { for (const s of [1, -1]) { g.part = s > 0 ? 2 : 4; g.ball(s * .245, 1.43, 0, .125, 8, rgb(c.hat), 0, .7); g.part = s > 0 ? 7 : 9; g.box(s * .1, .4, .11, .15, .16, .06, rgb(c.hat)); } }
-};
-// What people wear to each place. Every visit picks again. cut: bare forearms or shins.
+// What they say, and where the clothes come from. Every visit picks again.
 export const STYLES = {
-  ukg: { top: ['#f2f6f7', '#1fae9e', '#12343c', '#df5da7'], legs: ['#f2f6f7', '#12343c', '#1b242b'], hat: ['#f2f6f7', '#12343c', '#28e6d5'], trim: ['#28e6d5', '#df5da7'], shoes: ['#ffffff'], hats: ['cap', 'back', 'bucket', 'none'], more: [['stripes', 'chain'], ['stripes'], ['chain']],
-    ask: ['MOTION is going off tonight. Two-step with me?', 'They are playing proper garage at MOTION. Coming?'] },
-  dnb: { top: ['#1c1620', '#3a2050', '#ff347e', '#4a5236'], legs: ['#15121a', '#4a5236', '#2b2630'], hat: ['#15121a', '#ff347e', '#4a5236'], trim: ['#ff347e', '#a9b3ff'], shoes: ['#ff347e', '#15121a'], hats: ['hood', 'beanie', 'bucket', 'hood'], more: [['harness'], [], ['stripes']],
-    ask: ['Can you feel that bass? It is SUB:LEVEL. Come on down.', 'SUB:LEVEL, now. Your chest will thank you.'] },
-  trance: { top: ['#e8e4ff', '#6845ff', '#00c98d', '#17245c'], legs: ['#e8e4ff', '#17245c', '#6845ff'], hat: ['#e8e4ff', '#00dcff'], trim: ['#00ffad', '#a58aff', '#00dcff'], shoes: ['#ffffff', '#00ffad'], hats: ['buns', 'spikes', 'halo', 'halo'], more: [['fluffy'], ['fluffy', 'beads'], ['fluffy', 'bands']], cut: ['arms', ''],
-    ask: ['The big one drops in ten minutes at ORBITAL. Fly with me?', 'ORBITAL. Hands up until sunrise. Are you in?'] },
-  techno: { top: ['#0b0c0e', '#17191c', '#2a2c2f'], legs: ['#0b0c0e', '#121316'], hat: ['#0b0c0e', '#3a0c0c'], trim: ['#ff1a1a', '#c8ccd0'], shoes: ['#0b0c0e'], hats: ['none', 'beanie', 'hood', 'spikes'], more: [['harness'], ['harness', 'pads'], ['chain']], cut: ['', 'arms'],
-    ask: ['WERK 9. No photos, no talking, just kick drums. Coming?', 'I am off to WERK 9. You look like you could handle it.'] },
-  house: { top: ['#ff4a3a', '#ffd21a', '#1fb4ff', '#6de84a', '#fff4e0'], legs: ['#fff4e0', '#1246c8', '#8a3a1c', '#ffd21a'], hat: ['#ffd21a', '#1246c8', '#ff4a3a'], trim: ['#ffd21a', '#ff4a3a', '#1fb4ff'], shoes: ['#ffffff', '#ff4a3a'], hats: ['afro', 'afro', 'bucket', 'cap'], more: [['bands'], ['open', 'chain'], ['beads']], cut: ['', 'arms'],
-    ask: ['The floor lights up at PARALLELOGRAM. Come and dance!', 'Disco loops all night at PARALLELOGRAM. Shall we?'] },
-  chill: { top: ['#fff4e0', '#8fd8e8', '#ff9a5a', '#cfe8b0'], legs: ['#d8c8a8', '#4a8aa0', '#fff4e0'], hat: ['#ff9a5a', '#c9f02e'], trim: ['#ff9a5a', '#38dcff', '#ff7a9a'], shoes: ['#c79a5a'], hats: ['straw', 'straw', 'bucket', 'none'], more: [['beads', 'open'], ['open'], ['beads']], cut: ['both', 'legs', 'arms'],
-    ask: ['There is a pool on the roof at SOFT RESET. Come and float about?', 'You look relaxed already. SOFT RESET is even better. Follow me?'] },
-  race: { top: ['#f4f7f8', '#ff5a2a', '#1246c8', '#e2231a', '#17191c'], legs: ['#17191c', '#f4f7f8', '#2a2c2f'], hat: ['#f4f7f8', '#ff5a2a', '#1246c8', '#17191c'], trim: ['#22d8ff', '#ffd21a', '#c9f02e', '#ff4fd0'], shoes: ['#17191c', '#ff5a2a'], hats: ['helmet'], more: [['bands', 'pads'], ['stripes', 'pads'], ['bands', 'stripes']] }
+  ukg: { ask: ['MOTION is going off tonight. Two-step with me?', 'They are playing proper garage at MOTION. Coming?'] },
+  dnb: { ask: ['Can you feel that bass? It is SUB:LEVEL. Come on down.', 'SUB:LEVEL, now. Your chest will thank you.'] },
+  trance: { ask: ['The big one drops in ten minutes at ORBITAL. Fly with me?', 'ORBITAL. Hands up until sunrise. Are you in?'] },
+  techno: { ask: ['WERK 9. No photos, no talking, just kick drums. Coming?', 'I am off to WERK 9. You look like you could handle it.'] },
+  house: { ask: ['The floor lights up at PARALLELOGRAM. Come and dance!', 'Disco loops all night at PARALLELOGRAM. Shall we?'] },
+  chill: { ask: ['There is a pool on the roof at SOFT RESET. Come and float about?', 'You look relaxed already. SOFT RESET is even better. Follow me?'] },
+  race: {}
 };
-export function outfit(id) {
-  const s = STYLES[id], c = { top: any(s.top), legs: any(s.legs), hat: any(s.hat), trim: any(s.trim), shoes: any(s.shoes), skin: any(SKIN), hair: any(HAIR), hats: any(s.hats), more: any(s.more), cut: s.cut ? any(s.cut) : '' };
-  const swap = { '#e9eff2': c.top, '#22303a': c.legs, '#8a5a3c': c.skin, '#15110f': c.hats === 'beanie' ? c.hat : c.hair, '#c9f02e': c.trim, '#ff6410': c.shoes, '#ff8a2a': c.trim, '#35e0ff': c.trim, '#93a7b1': c.top }, from = Object.keys(swap).map(rgb), to = Object.values(swap).map(rgb);
-  let own = 0; const g = bodyGeo(true, g => { own = g.p.length / 3; HATS[c.hats](g, c); for (const m of c.more) MORE[m](g, c); }), a = g.attributes.aCol, part = g.attributes.aPart, bare = rgb(c.skin);
-  for (let i = 0; i < own; i++) { // recolour the plain suit
-    const k = from.findIndex(q => Math.abs(a.getX(i) - q[0]) + Math.abs(a.getY(i) - q[1]) + Math.abs(a.getZ(i) - q[2]) < .004); if (k < 0) continue;
-    const p = part.getX(i), skin = k === 0 && (p === 3 || p === 5) && /arms|both/.test(c.cut) || k === 1 && (p === 7 || p === 9) && /legs|both/.test(c.cut); a.setXYZ(i, ...(skin ? bare : to[k]));
-  }
-  g.userData = c; return g;
-}
+export const outfit = id => { const o = dressed(id); return figure({ ...o, visor: o.extra !== 'shades' && o.extra !== 'mask', ink: { ...o.ink, glass: o.ink.trim, glow: o.ink.trim } }); };
 
 /* ---------- finding the way ---------- */
 const LINES = [-294, -210, -126, -42, 42, 126, 210, 294], LEVELS = [24, 34, 46, 62];

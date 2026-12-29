@@ -204,7 +204,7 @@ export function buildLower(scene, city, ctx) {
   const lanes = []; for (const j of [-8, -4, -2, -6]) { const y = level(j), a = (x, z, dx, dz, len) => lanes.push({ x, y, z, dx, dz, len });
     a(cx(0), cz(13), 1, 0, (j === -8 ? 15 : j === -6 ? 13 : 20) * C); a(cx(13), cz(14), 0, 1, 20 * C); a(cx(14), cz(21), 1, 0, 20 * C); a(cx(23), cz(2), 1, 0, 9 * C); a(cx(23), cz(11), 1, 0, 9 * C); a(cx(23), cz(2), 0, 1, 9 * C); a(cx(32), cz(2), 0, 1, 9 * C); if (j > -5) a(cx(21), cz(0), 0, 1, 20 * C); }
   lanes.push({ x: cx(24), y: floor, z: mz - 1.5, dx: 1, dz: 0, len: 28 }, { x: cx(24), y: floor, z: mz + 1.5, dx: 1, dz: 0, len: 28 });
-  const stands = cooks.slice(0, 60), loiter = 26, WALK = 58, folk = crowd(WALK + loiter + stands.length, { seed: 31 }), ia = folk.userData.iA, o = new THREE.Object3D(), walkers = [];
+  const stands = cooks.slice(0, 60), loiter = 26, WALK = 58, folk = crowd(WALK + loiter + stands.length, { seed: 31, style: 'warren' }), ia = folk.userData.iA, o = new THREE.Object3D(), walkers = [];
   const put = (n, x, y, z, a, st) => { o.position.set(x, y, z); o.rotation.y = a; o.updateMatrix(); folk.setMatrixAt(n, o.matrix); ia.setY(n, st); };
   for (let n = 0; n < WALK; n++) { const l = n < 12 ? lanes[lanes.length - 1 - n % 2] : lanes[n % lanes.length]; walkers.push({ l, s: r() * l.len, v: (r() < .5 ? 1 : -1) * (.8 + r() * .5), side: (r() - .5) * 1.6, ph: r() * 6 }); ia.setY(n, 0); }
   for (let n = 0; n < loiter; n++) { const l = pick(lanes), q = r() * l.len, e = r() < .5 ? 1.3 : -1.3; put(WALK + n, l.x + l.dx * q + l.dz * e, l.y, l.z + l.dz * q + l.dx * e, Math.atan2(-l.dz * e, -l.dx * e) + (r() - .5), 4); }

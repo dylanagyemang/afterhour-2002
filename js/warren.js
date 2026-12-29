@@ -405,7 +405,7 @@ export function buildWarren(scene, city) {
   /* ---- people: stallholders, loiterers and a few who pace the alleys ---- */
   const lanes = [];
   for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) for (const [dx, dz] of [[1, 0], [0, 1]]) { if (!alley(i, k) || alley(i - dx, k - dz)) continue; let n = 0; while (alley(i + dx * (n + 1), k + dz * (n + 1))) n++; if (n >= 3) lanes.push({ x: cx(i), z: cz(k), dx, dz, len: n * C }); }
-  const NP = 78, folk = crowd(NP, { seed: 12 }), walkers = [], ia = folk.userData.iA, o = new THREE.Object3D();
+  const NP = 78, folk = crowd(NP, { seed: 12, style: 'warren' }), walkers = [], ia = folk.userData.iA, o = new THREE.Object3D();
   for (let i = 0; i < NP; i++) {
     if (i < 40) { const l = lanes[i % lanes.length]; walkers.push({ l, s: r() * l.len, v: (r() < .5 ? 1 : -1) * (.8 + r() * .5), side: (r() - .5) * 1.5, ph: r() * 6 }); ia.setY(i, 0); continue; }
     const s = shops[(i - 40) % shops.length], stall = i - 40 < shops.length, l = pick(lanes), q = r() * l.len, e = r() < .5 ? 1.35 : -1.35;

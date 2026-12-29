@@ -68,7 +68,7 @@ export function buildPartyCar(scene) {
     if (id === 'synthwave') { for (let i = -4; i <= 4; i++) N.box(i * .5, .012, 0, .03, .01, 2 * L, tc, .9); for (let z = -7; z < 7; z += .75) N.box(0, .012, z, 2 * W, .01, .03, tc, .9); }
     g.add(A.mesh(mat({ defs: ['MAP'], map: wall(c.wall), env, side: two })), N.mesh(mat({ env, side: two }))); if (C.p.length) g.add(C.mesh(mat({ defs: ['CHROME'], env })));
     /* dancers keep to the sides, with the DJ behind the decks */
-    const r = rng(id.length * 31 + id.charCodeAt(0)), n = 15, people = crowd(n, { env, beat, seed: 60 + id.charCodeAt(1) }), o = new THREE.Object3D();
+    const r = rng(id.length * 31 + id.charCodeAt(0)), n = 15, people = crowd(n, { env, beat, seed: 60 + id.charCodeAt(1), style: { garage: 'ukg', jungle: 'dnb', liquid: 'rave', synthwave: 'synth' }[id] || id }), o = new THREE.Object3D();
     for (let i = 0; i < n; i++) {
       const dj = !i, s = i % 2 ? 1 : -1, sit = id === 'chill' && !dj;
       o.position.set(dj ? 0 : s * (sit ? .95 + r() * .25 : 1.25 + r() * .45), 0, dj ? 6.35 : CLEAR[(i - 1 >> 1) % 7] + (r() - .5) * .25); o.rotation.y = dj ? Math.PI : (r() - .5) * 1.6; o.scale.setScalar(.92 + r() * .12); o.updateMatrix();

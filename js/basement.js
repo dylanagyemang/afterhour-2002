@@ -507,7 +507,7 @@ export function buildBasement(lower) {
     uPC:{value:[pink,'#18caff','#7a41ff','#ef2357'].map(col)},
     uAim:{value:Array.from({length:4},()=>v3())},uBall:{value:v3()},uBallAmt:{value:0},uCP:{value:0},uBeat:beat
   };
-  const people=crowd(97,{env,beat,seed:221}), random=rng(568);
+  const people=crowd(97,{env,beat,seed:221,style:'rave'}), random=rng(568);
   for(let i=0;i<97;i++){
     obj.position.set(i?(random()-.5)*24:0,0,i?random()*20-9:-13.8);
     obj.rotation.y=i?Math.PI+(random()-.5)*1.8:0;

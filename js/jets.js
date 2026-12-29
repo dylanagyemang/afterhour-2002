@@ -1,14 +1,13 @@
 // Other people with float packs. They hang about at the race pads, race you round the city and join your conga line.
 import * as THREE from 'three';
-import { clamp, lerp, rgb } from './core.js';
-import { bodyGeo, heroMat } from './people.js';
+import { clamp, lerp, rng } from './core.js';
+import { figure, heroMat, dressed } from './people.js';
 
 const SUITS = [['#ff5a2a', '#2b1a1a'], ['#22b8ff', '#13283a'], ['#c9f02e', '#26301a'], ['#ff5fc0', '#33182c'], ['#ffd21a', '#3a2c10'], ['#9a7bff', '#221a3a'], ['#35e08a', '#12302a'], ['#f4f1dc', '#5a2020']];
-const looks = new Map(); // one recoloured body for each suit
+const looks = new Map(); // one body for each suit
 function look(n) {
   if (looks.has(n)) return looks.get(n);
-  const g = bodyGeo(true), c = g.attributes.aCol, [top, legs] = SUITS[n].map(rgb), near = (i, h) => { const q = rgb(h); return Math.abs(c.getX(i) - q[0]) + Math.abs(c.getY(i) - q[1]) + Math.abs(c.getZ(i) - q[2]) < .02; };
-  for (let i = 0; i < c.count; i++) if (near(i, '#e9eff2')) c.setXYZ(i, ...top); else if (near(i, '#22303a')) c.setXYZ(i, ...legs);
+  const r = rng(n * 77 + 5), d = dressed('street', r), [top, bot] = SUITS[n], g = figure({ head: ['pony', 'crop', 'locs', 'buns', 'cap', 'bob', 'afro', 'long'][n % 8], extra: 'phones', visor: true, ink: { ...d.ink, top, bot, shoe: '#f4f7f8', trim: SUITS[(n + 3) % SUITS.length][0], glass: SUITS[(n + 3) % SUITS.length][0] } });
   looks.set(n, g); return g;
 }
 export class Jet {

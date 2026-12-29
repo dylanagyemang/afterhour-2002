@@ -76,41 +76,70 @@ uniform float uGrow;
 attribute vec3 iCol;
 #endif
 #ifdef PERSON
-attribute float aPart,aVar; 
+attribute float aPart; varying vec4 vP; varying vec4 vT; // vP: place on the resting body and what it is made of. vT: second colour and the print
 #ifdef AVATAR
 uniform float uP[12];
 #else
-attribute vec4 iA; attribute vec3 iTop,iBot,iSkin; uniform float uCB,uCrowd;
+attribute vec4 iA,iPal,iPal2; uniform float uCB,uCrowd;
+vec3 dye(float f){vec3 c=vec3(mod(f,256.),mod(floor(f/256.),256.),floor(f/65536.))/255.;return c*c;}
 #endif
+vec3 ry(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x*c+p.z*s,p.y,p.z*c-p.x*s);}
 vec3 rx(vec3 p,float a,float py){float c=cos(a),s=sin(a);p.y-=py;return vec3(p.x,p.y*c-p.z*s+py,p.y*s+p.z*c);}
 vec3 rz(vec3 p,float a,float px,float py){float c=cos(a),s=sin(a);p.xy-=vec2(px,py);return vec3(p.x*c-p.y*s+px,p.x*s+p.y*c+py,p.z);}
 #endif
 void main(){
  vec3 p=position,n=normal; vC=aCol; vG=aGlow; vUv=uv;
 #ifdef PERSON
- float aL=0.,sL=.1,eL=-.15,aR=0.,sR=-.1,eR=-.15,tL=0.,kL=.05,tR=0.,kR=.05,bob=0.,lean=0.,nod=0.,sway=0.;
+ float aL=0.,sL=.1,eL=-.15,aR=0.,sR=-.1,eR=-.15,tL=0.,kL=.05,tR=0.,kR=.05,bob=0.,lean=0.,nod=0.,sway=0.,oL=0.,oR=0.,look=0.,hip=0.;
+ float Y=p.y; vP=vec4(p,uv.y); vT=vec4(0.);
+ if(aPart>1.5&&aPart<5.5){vP.x-=sign(p.x)*.236;vT.w=-1.;}else if(aPart>5.5&&aPart<9.5){vP.x-=sign(p.x)*.1;vT.w=-2.;}
  #ifdef AVATAR
   aL=uP[0];sL=uP[1];eL=uP[2];aR=uP[3];sR=uP[4];eR=uP[5];tL=uP[6];kL=uP[7];tR=uP[8];kR=uP[9];bob=uP[10];lean=uP[11];
  #else
   float st=iA.y,sd=iA.w,b=uCB+uCrowd+sd*.12,s1=sin(3.14159*b),pu=pow(abs(cos(3.14159*b)),3.);
-  if(st<-.5){aL=aR=.05;eL=eR=-.25;lean=.03+.02*sin(uTime*1.3+sd*6.);}
-  else if(st<.5){float w=iA.x;tL=-sin(w)*.55;tR=-tL;kL=max(0.,cos(w))*.75;kR=max(0.,-cos(w))*.75;aL=-tL*.8;aR=-tR*.8;eL=eR=-.35;bob=abs(cos(w))*.04-.02;lean=.04;}
-  else if(st<1.5){bob=-pu*.07;kL=kR=.15+pu*.35;tL=-.1-pu*.17+s1*.12;tR=-.1-pu*.17-s1*.12;aL=-.5+s1*.5;aR=-.5-s1*.5;eL=eR=-1.5;sL=.25;sR=-.25;sway=s1*.1;nod=pu*.25;}
-  else if(st<2.5){bob=pu*.09;kL=kR=.1+pu*.2;tL=tR=-.05-pu*.1;aL=-2.7+s1*.25;aR=(sd>.5?-2.7:-.7)-s1*.25;eL=eR=-.35-pu*.3;sL=.3;sR=-.3;nod=pu*.2;}
-  else if(st<3.5){float q=sin(3.14159*b*.5+.8);tL=-max(0.,q)*1.;kL=max(0.,q)*1.4+.1;tR=-max(0.,-q)*1.;kR=max(0.,-q)*1.4+.1;aL=q*1.1-.4;aR=-q*1.1-.4;eL=eR=-1.3;bob=-pu*.05;sway=q*.09;lean=.1;}
-  else if(st<4.5){float w=uTime*.8+sd*40.;sway=sin(w)*.02;aL=-.15+sin(w)*.05;aR=-.6;eR=-1.4;nod=sin(w*.7)*.08;}
-  else{aL=-.75+s1*.12;aR=-.75-sin(uTime*1.7)*.15;eL=-.7;eR=-.6;sL=.15;sR=-.15;nod=pu*.3;bob=-pu*.03;kL=kR=.08;}
-  float hv=floor(sd*6.); if(aVar>.5&&abs(aVar-1.-hv)>.1)p=vec3(0.,1.6,0.);
-  float u=uv.x; if(u>3.5)vC=aCol*mix(vec3(.06,.05,.05),sd>.8?vec3(.85,.8,.6):vec3(.22,.13,.08),fract(sd*7.));else if(u>2.5)vC=aCol*iSkin;else if(u>1.5)vC=aCol*iBot;else if(u>.5)vC=aCol*iTop;
+  // Every dance has two moves. People change over on their own phrase.
+  float ph=b/16.+sd*7.,mv=mix(step(.5,hash(vec2(floor(ph),sd))),step(.5,hash(vec2(floor(ph)+1.,sd))),smoothstep(.94,1.,fract(ph)));
+  float gz=sd*50.+uTime*.35; look=(vnoise(vec2(gz,sd*9.))-.5)*1.5;
+  if(st<-.5){aL=aR=.05;eL=eR=-.25;lean=.03+.02*sin(uTime*1.3+sd*6.);sway=(sd-.5)*.05;}
+  else if(st<.5){float w=iA.x,s=sin(w),c=cos(w);tL=-s*.52-.04;tR=s*.52-.04;kL=max(0.,c)*.85+.07+.1*max(0.,s);kR=max(0.,-c)*.85+.07+.1*max(0.,-s);aL=s*.5;aR=-s*.5;eL=-.3-max(0.,-s)*.35;eR=-.3-max(0.,s)*.35;bob=abs(c)*.045-.03;lean=.045;sway=c*.016;hip=c*.02;look*=.8;}
+  else if(st<1.5){
+    bob=-pu*.07;kL=kR=.15+pu*.35;tL=-.1-pu*.17+s1*.12;tR=-.1-pu*.17-s1*.12;sway=s1*.1;nod=pu*.25;hip=-s1*.045;oL=.08;oR=-.08;look*=.5;
+    aL=mix(-.5+s1*.5,-2.35+pu*.35,mv);aR=mix(-.5-s1*.5,-.35-s1*.2,mv);eL=mix(-1.5,-.5-pu*.7,mv);eR=mix(-1.5,-1.25,mv);sL=.25;sR=-.25;}
+  else if(st<2.5){
+    bob=mix(pu*.09,-pu*.06,mv);kL=kR=.1+pu*mix(.2,.4,mv);tL=tR=-.05-pu*mix(.1,.2,mv);sL=.3;sR=-.3;nod=pu*.2;look*=.4;sway=s1*.05*mv;hip=s1*.05*mv;oL=.07;oR=-.07;
+    aL=mix(-2.7+s1*.25,-2.1,mv);aR=mix((sd>.5?-2.7:-.7)-s1*.25,-2.1,mv);eL=eR=mix(-.35-pu*.3,-.95,mv);float clap=mix(.34,.02,pu);sL=mix(sL,-clap*.6+.1,mv);sR=-sL;}
+  else if(st<3.5){
+    float q=sin(3.14159*b*.5+.8),u=max(0.,q),v=max(0.,-q);
+    tL=mix(-u,-.12-u*.25,mv);kL=mix(u*1.4+.1,.2+u*.45,mv);tR=mix(-v,-.12-v*.25,mv);kR=mix(v*1.4+.1,.2+v*.45,mv);oL=mix(.05,.05+u*.38,mv);oR=mix(-.05,-.05-v*.38,mv);
+    aL=q*1.1-.4;aR=-q*1.1-.4;eL=eR=-1.3;sL=mix(.1,.3+v*.5,mv);sR=mix(-.1,-.3-u*.5,mv);bob=-pu*.05;sway=q*mix(.09,.13,mv);hip=q*.05*mv;lean=.1;look*=.4;}
+  else if(st<4.5){float w=uTime*.8+sd*40.,f=sd*6.;sway=.03*sin(w*.6)+(fract(f)-.5)*.06;hip=-sway*.8;oL=.05;oR=-.05;nod=sin(w*.7)*.07;kL=.05+.12*step(.5,fract(f));tL=-kL*.5; // everybody stands in their own way
+    if(f<2.){aL=-.12+sin(w)*.04;aR=-.62;eR=-1.45+.12*sin(w*.9);nod+=.22;look*=.4;}else if(f<3.5){aL=aR=.22;eL=eR=-.85;sL=.42;sR=-.42;}else if(f<4.6){aL=-.5;aR=-.42;eL=-1.55;eR=-1.62;sL=-.28;sR=.3;}else{aL=-.1+sin(w)*.05;aR=-.05-sin(w*.8)*.05;}}
+  else{aL=-.75+s1*.12;aR=-.75-sin(uTime*1.7)*.15;eL=-.7;eR=-.6;sL=.15;sR=-.15;nod=pu*.3;bob=-pu*.03;kL=kR=.08;hip=s1*.02;}
+  float u=uv.x; if(u>5.5)vC*=dye(iPal2.y);else if(u>4.5)vC*=dye(iPal2.x);else if(u>3.5)vC*=dye(iPal.w);else if(u>2.5)vC*=dye(iPal.z);else if(u>1.5)vC*=dye(iPal.y);else if(u>.5){vC*=dye(iPal.x);if(uv.y>9.5){vP.w-=10.;vT=vec4(dye(iPal2.y),1.+floor(fract(sd*17.)*7.));}}
+  // builds: broader or slighter, wider at the shoulder or the hip
+  float bd=iPal2.z,sh=fract(sd*13.)*2.-1.,body=1.-smoothstep(1.46,1.52,Y)*.7;p.x*=1.+body*(bd*.09+sh*mix(-.05,.06,smoothstep(.9,1.35,Y)));p.z*=1.+body*bd*.13;
  #endif
- float q=aPart;
- if(q>8.5){p=rx(p,kR,.5);n=rx(n,kR,0.);} if(q>7.5){p=rx(p,tR,.92);n=rx(n,tR,0.);}
- else if(q>5.5){if(q>6.5){p=rx(p,kL,.5);n=rx(n,kL,0.);}p=rx(p,tL,.92);n=rx(n,tL,0.);}
- else if(q>3.5){if(q>4.5){p=rx(p,eR,1.14);n=rx(n,eR,0.);}p=rx(p,aR,1.42);n=rx(n,aR,0.);p=rz(p,sR,-.2,1.42);n=rz(n,sR,0.,0.);}
- else if(q>1.5){if(q>2.5){p=rx(p,eL,1.14);n=rx(n,eL,0.);}p=rx(p,aL,1.42);n=rx(n,aL,0.);p=rz(p,sL,.2,1.42);n=rz(n,sL,0.,0.);}
- else if(q>.5){p=rx(p,nod,1.46);n=rx(n,nod,0.);}
- if(q<5.5){p=rx(p,lean,.92);n=rx(n,lean,0.);p.x+=sway*(p.y-.4);}
- p.y+=bob;
+ // Joints turn a little at a time over the length of a sleeve or a knee, so nothing comes apart.
+ float q=aPart,tw=clamp((aL-aR)*.14,-.24,.24);
+ if(q>9.5){float s=smoothstep(-.12,.12,p.x),fr=smoothstep(-.12,.1,p.z),k=smoothstep(1.02,.7,Y),t=mix(tR,tL,s),far=mix(max(tL,tR),min(tL,tR),fr);t=mix(t,far,.6)*k;p=rx(p,t,.92);n=rx(n,t,0.);}
+ else if(q>5.5){
+  bool l=q<7.5;float t=l?tL:tR,k=l?kL:kR,o=l?oL:oR,x=l?.1:-.1,hw=smoothstep(1.03,.84,Y),kw=smoothstep(.6,.4,Y),f=t+k,a=-(f<0.?f*.75:f*.12)*smoothstep(.15,.07,Y);
+  p=rx(p,a,.1);n=rx(n,a,0.);p=rx(p,k*kw,.5);n=rx(n,k*kw,0.);p=rx(p,t*hw,.92);n=rx(n,t*hw,0.);p=rz(p,o*hw,x,.92);n=rz(n,o*hw,0.,0.);
+ }
+ else if(q>1.5){
+  bool l=q<3.5;float a=l?aL:aR,s=l?sL:sR,e=(l?eL:eR)*smoothstep(1.22,1.06,Y),x=l?.2:-.2;
+  p=rx(p,e,1.14);n=rx(n,e,0.);p=rx(p,a,1.42);n=rx(n,a,0.);p=rz(p,s,x,1.42);n=rz(n,s,0.,0.);p=ry(p,tw);n=ry(n,tw);
+ }
+ else{
+  float hd=q>.5?smoothstep(1.46,1.56,Y):0.,tt=q>.5?tw*(1.-hd)+look*hd:tw*smoothstep(.95,1.28,Y);
+  p=rx(p,nod*hd,1.5);n=rx(n,nod*hd,0.);p=ry(p,tt);n=ry(n,tt);
+ }
+ if(q<5.5){float lw=q>1.5?1.:smoothstep(.86,1.08,Y);p=rx(p,lean*lw,.92);n=rx(n,lean*lw,0.);p.x+=sway*max(0.,p.y-.9)*1.25;}
+ p.x+=hip*smoothstep(.1,.9,p.y);
+ p.y+=bob*(q>5.5&&q<9.5?smoothstep(.04,.5,Y):1.);
+ #ifndef AVATAR
+ p*=.965+.07*fract(sd*29.);
+ #endif
 #endif
 #ifdef TINT
  vC=mix(aCol,aCol*iCol,uv.x);
@@ -135,6 +164,9 @@ void main(){
 const FRAG = /* glsl */`
 varying vec3 vW,vN,vC; varying vec2 vUv; varying float vG; varying vec4 vR;
 uniform sampler2D uLM; uniform sampler2D uRefl;
+#ifdef PERSON
+varying vec4 vP; varying vec4 vT;
+#endif
 #ifndef INTERIOR
 uniform sampler2D uUnder; uniform vec4 uHoles[6];
 vec3 deckLight(vec2 uv,float d){d=clamp(d,0.,3.);return texture2D(uUnder,(uv+vec2(mod(d,2.),floor(d*.5)))*.5).rgb;}
@@ -188,10 +220,37 @@ void main(){
  #if defined(PERSON)&&!defined(AVATAR)
  if(dist<2.4&&hash(floor(gl_FragCoord.xy))>smoothstep(1.1,2.4,dist))discard;
  #endif
+ #ifdef PERSON
+ // Folds gather at the elbows, knees, waist and hems. Denim, knits and quilting each catch the light in their own way.
+ int mt=int(vP.w+.5); float close=1.-smoothstep(4.,13.,dist); vec3 cloth=vec3(1.); float shade=1.;
+ {
+  vec3 q=vP.xyz; float j=vT.w<-1.5?exp(-pow(abs(q.y-.5)/.09,2.))+exp(-pow(abs(q.y-.14)/.08,2.))*1.2:exp(-pow(abs(q.y-1.14)/.09,2.))*(vT.w<-.5?1.:.55);
+  float a=atan(q.x,q.z),u=q.x*17.+q.z*11.,wob=dist<13.||mt==5?vnoise(vec2(u,q.y*9.)):.5,h=0.;
+  if(close<=0.)h=0.; else if(mt==1||mt==2)h=(vnoise(vec2(u*1.2,q.y*13.+wob*2.))-.5)*.0052+j*sin(q.y*74.+wob*9.+u*1.7)*.0012*(.4+wob);
+  else if(mt==3)h=(vnoise(vec2(u*2.,q.y*30.+wob*3.))-.5)*.0045+j*sin(q.y*120.+wob*9.)*.0013;
+  else if(mt==5)h=sin(a*46.+wob*9.)*.0011;
+  else if(mt==6)h=(hash(floor(vec2(a*26.,q.y*150.)))-.5)*.0032*(1.-smoothstep(2.,6.,dist));
+  vec3 dx=dFdx(vW),dy=dFdy(vW),r1=cross(dy,N),r2=cross(N,dx); float dt=dot(dx,r1);
+  vec3 g=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2); N=normalize(N-g/max(abs(dt),1e-9)*close+V*1e-4);
+  if(mt==1||mt==2||mt==3)shade=1.+clamp(h*70.,-.3,.16)*close;
+  if(mt==2){float worn=smoothstep(.0,.09,q.z)*(exp(-pow(abs(q.y-.56)/.16,2.))*.5+.1);cloth=mix(vec3(1.),vec3(1.5,1.45,1.35),worn)*(.94+.12*mix(.5,hash(floor(vec2(a*60.,q.y*420.))),close));}
+  if(mt==5)cloth=vec3(.82+.36*vnoise(vec2(a*14.,q.y*3.)));
+  if(mt==4)cloth=mix(vec3(1.),vec3(1.12,.86,.82),smoothstep(.03,.0,length((q-vec3(sign(q.x)*.058,1.606,.075))*vec3(.6,1.,.6)))*step(1.5,q.y)*.7); // colour in the cheeks
+  if(vT.w>.5&&q.z>.03&&mt==1){ // prints on the chest
+   vec2 m=vec2(q.x,q.y-1.27);float k=vT.w,w=fwidth(q.y)*1.2+.0008,d=1.;
+   if(k<1.5)d=abs(m.y)-.03; else if(k<2.5)d=abs(length(m)-.05)-.011; else if(k<3.5)d=max(abs(fract(q.y*13.)-.5)/13.-.018,-m.y-.16);
+   else if(k<4.5)d=min(max(abs(m.x)-.075,abs(m.y-.02)-.009),max(abs(m.x)-.05,abs(m.y+.012)-.009)); else if(k<5.5)d=max(abs(m.x)+abs(m.y)-.062,-(abs(m.x)+abs(m.y)-.034));
+   cloth=mix(cloth,vT.rgb/max(vC,vec3(.02)),1.-smoothstep(-w,w,d));
+  }
+ }
+ #endif
  #ifdef RISING
  if(vW.y>uRise+vnoise(vW.xz*.35)*5.-2.5)discard; // buildings that go up while you watch
  #endif
  vec3 base=vC; float glow=vG; float alpha=1.;
+ #ifdef PERSON
+ base*=cloth*shade;
+ #endif
  #ifndef INTERIOR
  vec2 uq=abs(vW.xz-vec2(-288.,206.));
  float under=step(max(uq.x-78.,uq.y-76.),0.)*smoothstep(-.1,-1.6,vW.y); // below the streets of the Warren
@@ -512,13 +571,19 @@ void main(){
   }
   #endif
   vec3 c=base*L+base*max(glow,0.);
-  float rim=pow(1.-max(dot(N,V),0.),3.);
+  float rim=pow(1.-clamp(dot(N,V),0.,1.),3.);
   #ifdef PERSON
    #ifdef INTERIOR
-   c+=rim*(uPC[0]+uPC[1])*.26 + uCF*.14;
+   if(mt==4)c+=dot(base,vec3(.33))*L*.3; // coloured club light still shows on dark skin
+   c+=rim*(uPC[0]+uPC[1])*(mt==4?.34:.26)+uCF*.14*min(vec3(1.),base*2.5+.25);
    #else
    c+=rim*uSkyHor*.3;
    #endif
+   if(mt==4)c+=base*vec3(.16,.05,.02)*min(dot(L,vec3(.4)),1.); // light under the skin
+   float bright=min(dot(L,vec3(.33)),1.6),up=max(dot(normalize(V+vec3(0.,1.,0.)),N),0.);
+   if(mt==3)c+=(pow(up,22.)*.22+rim*.12)*bright*(.35+base);
+   if(mt==5)c+=pow(up,14.)*.2*bright*(.25+base*1.5);
+   if(mt==7)c+=chromeCol(reflect(-V,N))*(.07+.5*rim)*(1.-clamp(glow,0.,1.))+pow(up,60.)*.5*bright;
   #endif
   #ifdef GLOSS
    vec3 shine=chromeCol(reflect(-V,N))*(.1+.55*rim)*(1.-.9*fut);

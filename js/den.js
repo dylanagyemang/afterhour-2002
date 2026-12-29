@@ -122,7 +122,7 @@ export function buildDen(scene, city, site) {
   const blocked = (x, z) => [[-4.4, -5.2], [4.4, -5.2], [-4.4, 2.6], [4.4, 2.6]].some(([a, b]) => Math.abs(x - a) < .75 && Math.abs(z - b) < .75) || Math.abs(x) > 7 || z < -7.2 || z > 7.6;
   while (spots.length < 66) { const x = (r() + r() - 1) * 7.2, z = -7.4 + r() ** 1.3 * 14; if (blocked(x, z) || spots.some(s => Math.hypot(s[0] - x, s[2] - z) < .62)) continue; spots.push([x, .02, z, Math.PI + Math.atan2(x, z + 9.5) * .7 + (r() - .5) * .9, 1 + (r() * 3 | 0)]); }
   for (const [x, z, a] of [[7.6, .4, 1.6], [7.5, 2.7, 1.2], [9.6, 1.4, -1.6], [-9.2, 6, 2.4], [-8.4, 7, -2.2], [dx + 2.2, 10.2, -1.7], [3.4, 9.6, 2.6]]) spots.push([x, .02, z, a, 4]);
-  const cr = crowd(spots.length, { env, beat, seed: 909 }); spots.forEach((s, i) => { o.position.set(s[0], s[1], s[2]); o.rotation.y = s[3]; o.scale.setScalar(.93 + r() * .13); o.updateMatrix(); cr.setMatrixAt(i, o.matrix); cr.userData.iA.setY(i, s[4]); });
+  const cr = crowd(spots.length, { env, beat, seed: 909, style: 'den' }); spots.forEach((s, i) => { o.position.set(s[0], s[1], s[2]); o.rotation.y = s[3]; o.scale.setScalar(.93 + r() * .13); o.updateMatrix(); cr.setMatrixAt(i, o.matrix); cr.userData.iA.setY(i, s[4]); });
 
   /* ---- meshes ---- */
   const side = THREE.DoubleSide, cone = new GB(); cone.mtx(new THREE.Matrix4().makeRotationX(Math.PI / 2)).lathe([[0, -.1], [.32, -.14], [.4, -.12], [.86, .03], [.95, .06], [1, .02]], 16, [[.4, .4, .38], [.4, .4, .38], black, dark, steel, steel]);

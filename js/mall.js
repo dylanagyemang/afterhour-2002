@@ -420,7 +420,7 @@ export function buildMall(scene, city) {
 
   /* ---- people ---- */
   const env = { uCA: { value: new THREE.Color(.24, .24, .34) }, uCF: { value: new THREE.Color(.02, .018, .035) }, uPL: { value: [0, 1, 2, 3].map(() => v3()) }, uAim: { value: [0, 1, 2, 3].map(() => v3()) }, uPC: { value: ['#ff3048', '#a8dcff', '#d8ecff', '#8a70ff'].map(c => new THREE.Color(c).multiplyScalar(.75)) }, uBall: { value: v3() }, uBallAmt: { value: 0 }, uCP: { value: 0 }, uWet: { value: 1 }, uBeat: G.uBeat };
-  const standing = people.length, NW = 210, crew = crowd(standing + NW, { env, seed: 31 }), ia = crew.userData.iA, o = new THREE.Object3D(), out = [], RINGS = [];
+  const standing = people.length, NW = 210, crew = crowd(standing + NW, { env, seed: 31, style: 'mall' }), ia = crew.userData.iA, o = new THREE.Object3D(), out = [], RINGS = [];
   // Walkers keep to loops: round the atrium, round the outside, round each well.
   const loop = (x, z, h) => (s, q) => { const L = h * 2, t = ((s % (4 * L)) + 4 * L) % (4 * L), e = t / L | 0, f = t - e * L - h; q.x = x + [f, h, -f, -h][e]; q.z = z + [-h, f, h, -f][e]; q.a = [Math.PI / 2, 0, -Math.PI / 2, Math.PI][e]; };
   RINGS.push([MALL.x, MALL.z, 22], [MALL.x, MALL.z, 58], [MALL.x, MALL.z, 58], [MALL.x, MALL.z, 26.2]); for (const a of [-42, 42]) for (const b of [-42, 42]) RINGS.push([MALL.x + a, MALL.z + b, 8]);

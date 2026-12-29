@@ -106,11 +106,11 @@ export function buildClubs(scene, city) {
     inn.add(N.mesh(mat({ env: c.env, side: THREE.DoubleSide }))); if (NW.p.length) inn.add(NW.mesh(mat({ defs: c.id === 'dnb' || c.id === 'techno' ? ['MAP', 'GRIT'] : ['MAP'], map: wall(c.wall), env: c.env, side: THREE.DoubleSide }))); if (NC.p.length) inn.add(NC.mesh(mat({ defs: ['CHROME'], env: c.env, side: THREE.DoubleSide })));
     if (FL.p.length) { const m = FL.mesh(mat({ defs: ['GROUND'], env: c.env })); m.layers.set(1); inn.add(m); }
     { const cg = new GB(); cg.mtx(new THREE.Matrix4().makeRotationX(Math.PI / 2)); cg.lathe([[0, -.12], [.35, -.16], [.4, -.14], [.86, .03], [.95, .06], [1, .02]], 18, [[.5, .56, .6], [.5, .56, .6], blk, rgb('#2f3a41'), stl, stl]); const m = c.coneM = new THREE.InstancedMesh(cg.geo(), mat({ env: c.env, side: THREE.DoubleSide }), cones.length); m.frustumCulled = false; inn.add(m); }
-    const ins = spots.filter(s => s[4] < 40), cr = crowd(ins.length, { env: c.env, beat: c.beat, seed: c.bx * 7 + c.bz * 3 + 40 }), o = new THREE.Object3D(); ins.forEach((s, i) => { o.position.set(s[0], s[1], s[2]); o.rotation.set(0, s[3], 0); o.scale.setScalar(.92 + R() * .14); o.updateMatrix(); cr.setMatrixAt(i, o.matrix); cr.userData.iA.setY(i, s[4]); }); inn.add(cr); c.count = ins.length; c.folk = cr;
+    const ins = spots.filter(s => s[4] < 40), cr = crowd(ins.length, { env: c.env, beat: c.beat, seed: c.bx * 7 + c.bz * 3 + 40, style: c.id }), o = new THREE.Object3D(); ins.forEach((s, i) => { o.position.set(s[0], s[1], s[2]); o.rotation.set(0, s[3], 0); o.scale.setScalar(.92 + R() * .14); o.updateMatrix(); cr.setMatrixAt(i, o.matrix); cr.userData.iA.setY(i, s[4]); }); inn.add(cr); c.count = ins.length; c.folk = cr;
     spots.filter(s => s[4] === 40).forEach(s => { const q = W(s[0], s[1], s[2], v3()); queues.push([q.x, q.y, q.z, s[3] + k * Math.PI / 2]); });
     c.nB = c.heads.length; c.nL = c.fans.length * 8; c.beams = new Beams(c.nB + c.nL * 2); inn.add(c.beams.mesh); scene.add(g);
   }
-  const qc = crowd(queues.length, { seed: 77 }), o = new THREE.Object3D(); queues.forEach((s, i) => { o.position.set(s[0], s[1], s[2]); o.rotation.set(0, s[3], 0); o.updateMatrix(); qc.setMatrixAt(i, o.matrix); qc.userData.iA.setY(i, 4); }); scene.add(qc);
+  const qc = crowd(queues.length, { seed: 77, style: 'rave' }), o = new THREE.Object3D(); queues.forEach((s, i) => { o.position.set(s[0], s[1], s[2]); o.rotation.set(0, s[3], 0); o.updateMatrix(); qc.setMatrixAt(i, o.matrix); qc.userData.iA.setY(i, 4); }); scene.add(qc);
   // beam meshes hold world positions, so undo the parent transform
   CLUBS.forEach(c => { c.beams.mesh.matrixAutoUpdate = false; c.beams.mesh.matrix.copy(c.inv); });
 

@@ -28,7 +28,7 @@ import * as THREE from 'three';
 import { G, life, clamp, col, lerp, v3, glows } from './core.js';
 import { buildCity, EDGE_X, P, PIER } from './city.js';
 import { buildClubs, CLUBS } from './clubs.js';
-import { bodyGeo, heroMat } from './people.js';
+import { OUTFITS, dealOut, dressCrowds, figure, footShadow, heroMat, sew } from './people.js';
 import { Sound, TRACKS } from './audio.js';
 const $ = i => document.getElementById(i), wait = () => new Promise(r => setTimeout(r, 0)), store = { get(k, d) { try { return JSON.parse(localStorage.getItem('ps2city-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('ps2city-' + k, JSON.stringify(v)); } catch { } } };
 const touch = matchMedia('(hover:none)').matches; let calm = store.get('calm', matchMedia('(prefers-reduced-motion:reduce)').matches);
@@ -112,6 +112,7 @@ addEventListener('resize', size);
 const blit = (m, to) => { fsq.material = m; rd.setRenderTarget(to); rd.render(fsc, ocam); };
 const bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1), look = v3(), upv = v3(), cut = new THREE.Vector4(), cutP = new THREE.Plane();
 function render() {
+  cam.updateMatrixWorld(); dealOut(cam);
   if (mode === 'channel' || drifting('sewer')) {
     rd.info.reset();
     channel.draw(rd,rt);
@@ -156,7 +157,7 @@ function applySky(k) { const s = eras ? eras.sky(SKY, skyI, calm) : SKY[skyI], C
 const rain = (() => { const n = 1600, g = new THREE.BufferGeometry(), p = new Float32Array(n * 6), e = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const a = [Math.random(), Math.random(), Math.random()]; p.set([...a, ...a], i * 6); e[i * 2 + 1] = 1; } g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('e', new THREE.BufferAttribute(e, 1)); const m = new THREE.LineSegments(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: G.uTime, a: { value: 0 } }, vertexShader: 'uniform float uTime;attribute float e;varying float v;void main(){vec3 s=vec3(44.,26.,44.);vec3 p=position*s;p.y-=uTime*24.;p.x+=uTime*2.;p=mod(p-cameraPosition,s)-s*.5+cameraPosition;p.y-=e*.75;p.x+=e*.06;v=1.-e;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}', fragmentShader: 'uniform float a;varying float v;void main(){gl_FragColor=vec4(vec3(.5,.75,.85)*v*a*.38,1.);}' })); m.frustumCulled = false; m.renderOrder = 7; return m; })();
 
 /* ---------- avatar ---------- */
-const pose = new Float32Array(12), poseT = new Float32Array(12), hero = new THREE.Group(); let heroVis = false, heroMesh, matOut; const trailN = 46;
+const pose = new Float32Array(12), poseT = new Float32Array(12), hero = new THREE.Group(); let heroVis = false, heroMesh, matOut, outfitId = store.get('outfit', 'float'); if (!OUTFITS[outfitId]) outfitId = 'float'; const heroShade = footShadow(); const trailN = 46;
 const trail = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(trailN * 12), 3)); const a = new Float32Array(trailN * 4), ix = []; for (let i = 0; i < trailN; i++) for (let s = 0; s < 2; s++) { a[(i * 2 + s * trailN * 2)] = a[i * 2 + 1 + s * trailN * 2] = 1 - i / trailN; if (i < trailN - 1) { const b = i * 2 + s * trailN * 2; ix.push(b, b + 1, b + 3, b, b + 3, b + 2); } } g.setAttribute('a', new THREE.BufferAttribute(a, 1)); g.setIndex(ix); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { k: { value: 0 } }, vertexShader: 'attribute float a;varying float v;void main(){v=a;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float k;varying float v;void main(){gl_FragColor=vec4(mix(vec3(.05,.5,.9),vec3(.75,1.,1.),v)*v*v*k,1.);}' })); m.frustumCulled = false; m.renderOrder = 6; return { m, pts: [[], []] }; })();
 
 /* ---------- state ---------- */
@@ -244,10 +245,11 @@ function timeLapse(way = eras.to === 0 ? 1 : eras.to === 1 ? -1 : 0) {
   hint(calm ? 'Time passes.' : 'Days, then years. Stay and watch.', 3);
 }
 function markEra() { for (const b of document.querySelectorAll('[data-era]')) b.setAttribute('aria-pressed', String(+b.dataset.era === eras.to)); document.body.dataset.era = eras.to; }
-let yearT = 0;
+let yearT = 0, worn = 0; // the era people are dressed for
 function passTime(dt) {
   const here = eras.update(dt, mode === 'play' && !below && !ride && !pl.fly ? pl.p : null, cam.position), box = $('year');
   city.sky.material.uniforms.uWorld.value = now2002 + eras.drift;
+  if (worn !== eras.to && eras.part > .5) dressCrowds(worn = eras.to); // unseen, as the years rush by
   if (eras.on) { yearT = 3.4; box.firstChild.textContent = eras.year; box.lastChild.textContent = NAMES[eras.to]; } else if (yearT > 0) yearT -= dt;
   box.classList.toggle('on', yearT > 0 && mode === 'play');
   if (!here) return;
@@ -1044,6 +1046,7 @@ function move(dt) {
   if (bump > 0) { q[10] -= bump; q[6] -= bump * 1.6; q[8] -= bump * 1.6; q[7] += bump * 3; q[9] += bump * 3; bump = Math.max(0, bump - dt * 1.6); } const kk = 1 - Math.exp(-dt * (danceOn || pl.ground ? 22 : 8)); for (let i = 0; i < 12; i++) pose[i] += (q[i] - pose[i]) * kk;
   const tl = pl.fly ? clamp(hs / 24, 0, 1) * 1.25 - clamp(v.y / 40, -1, 1) * .9 * clamp(hs / 10, 0, 1) : 0; pl.tilt += (tl * (danceOn ? .3 : 1) - pl.tilt) * Math.min(1, dt * 4); pl.roll += ((pl.fly ? clamp(-da * 1.6, -.8, .8) : 0) - pl.roll) * Math.min(1, dt * 4);
   hero.position.copy(p); if (pl.fly) hero.position.y += Math.sin(t * 1.7) * .06; heroMesh.position.y = -.95; hero.position.y += .95; hero.rotation.set(0, 0, 0); hero.rotation.order = 'YXZ'; hero.rotation.y = pl.face + spin; hero.rotation.x = pl.tilt; hero.rotation.z = pl.roll;
+  { const fl = pl.ground ? p.y : W.floor(p.x, p.z, p.y), up = p.y - fl, k = 1 + up * .3; heroShade.visible = !first && !sunk && !swimming && !sitting && up < 5; if (heroShade.visible) { if (heroShade.parent !== hero.parent) hero.parent.add(heroShade); heroShade.position.set(p.x, fl, p.z); heroShade.scale.set(k, 1, k); } }
   // light trails from the float pack
   hero.updateMatrixWorld(); const pa = trail.m.geometry.attributes.position, tk = trail.m.material.uniforms.k; tk.value = lerp(tk.value, pl.fly ? clamp((sp - 5) / 30, 0, 1) * .9 : 0, Math.min(1, dt * 3)); for (let s = 0; s < 2; s++) { tmp.set(s ? .1 : -.1, .05, -.2).applyMatrix4(hero.matrixWorld); const a = trail.pts[s]; if (!a.length || a[0].distanceTo(tmp) > .5) { a.unshift(tmp.clone()); if (a.length > trailN) a.pop(); } for (let i = 0; i < trailN; i++) { const q2 = i ? a[Math.min(i, a.length - 1)] : tmp, w = .055 * (1 - i / trailN), b = (i * 2 + s * trailN * 2); pa.setXYZ(b, q2.x, q2.y + w, q2.z); pa.setXYZ(b + 1, q2.x, q2.y - w, q2.z); } } pa.needsUpdate = true; trail.m.visible = tk.value > .01;
 }
@@ -1087,6 +1090,9 @@ const DRIFTS = { city: ['city'], day: ['city', 3], night: ['city', 1], undergrou
 let driftId = store.get('drift', 'city'), skyBefore = null;
 if (!DRIFTS[driftId]) driftId = 'city';
 $('driftView').value = driftId;
+// What you wear. The browser remembers it.
+$('outfit').innerHTML = Object.entries(OUTFITS).map(([k, o]) => `<option value="${k}">${o.name}</option>`).join(''); $('outfit').value = outfitId;
+$('outfit').onchange = e => { outfitId = e.target.value; store.set('outfit', outfitId); if (heroMesh) { heroMesh.geometry.dispose(); heroMesh.geometry = figure(OUTFITS[outfitId]); } };
 $('driftView').onchange = e => { driftId = e.target.value; store.set('drift', driftId); };
 function drifting(place) { return mode === 'drift' && DRIFTS[driftId][0] === place; }
 function restoreSky() { if (skyBefore !== null) selectSky(skyBefore, false); skyBefore = null; }
@@ -1346,7 +1352,7 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
     for (const s of OLD_STOPS) if (!s.under && !s.py) { for (const e of [-14, -7, 0, 7, 14]) open.push(Math.abs(s.z) > 299 ? [s.x + e, 8, s.z, 7] : [s.x, 8, s.z + e, 7]); open.push([s.px, 2, s.pz, 6]); }
     for (const [x, z] of shafts) open.push([x, 2, z, 4]); for (const p of PLACES) if (!p.down) open.push([p.p[0], p.p[1] + 2, p.p[2], 4]);
     eras = createEras(scene, city, { clear: open, sinks: [float], prepare(root) { const at = rd.getRenderTarget(); rd.setRenderTarget(rt); const p = rd.compileAsync(root, cam, scene); rd.setRenderTarget(at); return p; } }); markEra(); }
-  say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose); heroMesh = new THREE.Mesh(bodyGeo(true), matOut); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
+  say('Getting everybody dressed'); await wait(); sew(); say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose); heroMesh = new THREE.Mesh(figure(OUTFITS[outfitId]), matOut); scene.add(heroShade); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
   baseMap(); const enter = snds => { if (snds) startSound(); $('title').classList.add('gone'); setTimeout(() => $('title').hidden = true, 800); uFin.fade.value = 0; setMode('play'); canvas.focus(); hint(say3('Stick to move, drag to look, Fly to take off.', 'W A S D to move, mouse to look, F to fly. Switch Day / Night any time. Follow the music to MOTION.', `Left stick to move, right stick to look, ${pad.face(3)} to fly. ${pad.face(4)} opens the menu and controls.`), 8); };
   step(.016); say('Switching on the lights'); await wait(); render(); say(''); $('enter').textContent = 'Enter the city'; $('enter').disabled = false; $('silent').hidden = false; $('enter').onclick = () => enter(true); $('silent').onclick = () => enter(false);
   window.__city = { G, life, get eras() { return eras; }, timeLapse, get city() { return city; }, get warren() { return warren; }, get den() { return den; }, get mall() { return mall; }, get visor() { return visor; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get lift() { return lift; }, get deck() { return deck; }, get timing() { return timing; }, cross, ocean, get sunk() { return sunk; }, get swimming() { return swimming; }, uFin, flyer, tag, toggleTag, startTag, runs, RUNS, startRun, conga, toggleConga, warp, liftCall, readDecks, decks, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, berth, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
