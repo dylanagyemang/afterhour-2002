@@ -213,7 +213,13 @@ uniform float uRise;
 #ifdef INTERIOR
 uniform float uOld;
 #endif
+#ifdef AVATAR
+uniform float uGhost;
+#endif
 void main(){
+ #ifdef AVATAR // see-through the old way: every other dot is missing
+ if(uGhost>.01){vec2 g=mod(floor(gl_FragCoord.xy*.5),4.);if((mod(g.x*2.+g.y*3.,4.)*4.+mod(g.x*3.+g.y,4.)+.5)/16.<uGhost)discard;}
+ #endif
  vec3 N=normalize(vN); vec3 V=cameraPosition-vW; float dist=length(V); V/=dist;
  #ifdef TWOSIDE
  if(!gl_FrontFacing)N=-N;

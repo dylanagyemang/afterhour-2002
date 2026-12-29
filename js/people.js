@@ -201,7 +201,7 @@ export const OUTFITS = { // what you can wear yourself
   disco: { name: 'Disco', head: 'afro', top: 'open', bot: 'baggy', extra: 'chain', visor: true, ink: { top: '#ff4a3a', bot: '#fff4e0', shoe: '#ffffff', trim: '#ffd21a', glass: '#ffd21a', skin: '#8a5a3c', hair: '#15110f' } },
   racer: { name: 'Racer', head: 'helmet', ink: { top: '#f4f7f8', bot: '#17191c', shoe: '#ff5a2a', trim: '#22d8ff', skin: '#8a5a3c', hair: '#15110f' } }
 };
-export const heroMat = (env, P) => mat({ defs: ['PERSON', 'AVATAR'], side: THREE.DoubleSide, env, uniforms: { uP: { value: P } } });
+export const heroMat = (env, P, ghost = { value: 0 }) => mat({ defs: ['PERSON', 'AVATAR'], side: THREE.DoubleSide, env, uniforms: { uP: { value: P }, uGhost: ghost } });
 
 /* ---------- crowds ---------- */
 // A crowd is a list of places and poses that the city fills in. Each frame the people in view are dealt out to complete outfits,

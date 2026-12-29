@@ -347,6 +347,10 @@ export class Sound {
   boom(k = 1) { this.notes([[95, 27, 0, .3 + .4 * k]], 'sine', .45 * k); this.noise('lowpass', 1100, 70, .25 + .4 * k, .5 * k); }
   shriek() { const k = .85 + Math.random() * .4; this.notes([[820 * k, 260 * k, 0, .24], [1230 * k, 380 * k, .03, .2]], 'sawtooth', .022); }
   glass() { this.noise('highpass', 5200, 2400, .45, .3); this.notes([[3100, 2950, 0, .22], [4250, 4050, .05, .26], [2480, 2380, .1, .3], [3600, 3480, .17, .24]], 'sine', .03); }
+  tick(on) { this.notes(on ? [[520, 130, 0, .5], [260, 65, .02, .6]] : [[130, 420, 0, .3]], 'sine', .14); } // time slowing down, and coming back
+  warn() { this.notes([[1180, 1180, 0, .09], [1480, 1480, .1, .12]], 'triangle', .1); }
+  dodge(best) { this.whoosh(true); this.notes(best ? [[880, 880, .02, .12], [1320, 1320, .1, .26]] : [[880, 880, .02, .16]], 'triangle', .1); }
+  crack() { this.noise('highpass', 6500, 3200, .16, .22); this.notes([[2700, 2100, 0, .07], [3600, 3000, .05, .06]], 'square', .02); }
   siren() { this.notes([[430, 690, 0, .7], [690, 430, .7, .7]], 'triangle', .05); }
   alarm() { this.notes([[880, 620, 0, .42], [880, 620, .5, .42], [880, 620, 1, .6]], 'triangle', .1); }
   zap() { this.notes([[420, 70, 0, .3], [640, 90, .03, .22]], 'sawtooth', .07); }

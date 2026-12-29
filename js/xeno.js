@@ -34,8 +34,8 @@ function wardenBody() {
 function wardenArm(s) { const g = new GB(); g.ball(0, 0, 0, .27, 7, EDGE).cyl(0, -.72, 0, 0, .15, .2, 6, SHELL); g.mtx(turned(0, -.7, .02, -.28)); g.lathe([[0, -.98], [.3, -.8], [.36, -.42], [.2, 0]], 6, [EMBER, HOT, EDGE, SHELL], .16); g.home(); g.box(s * .3, -1.2, .14, .06, .3, .1, HOT, 1.2); return g.geo(); }
 function wardenLeg() { const g = new GB(); g.cyl(0, -.62, .04, 0, .16, .24, 6, SHELL).cyl(0, -1.12, -.6, 0, .24, .13, 6, EDGE).box(0, -1.14, .1, .36, .13, .52, SHELL).box(0, -.64, .14, .17, .08, .08, HOT, 1.2); return g.geo(); }
 
-export function createXeno(scene, world, pl, store, { hint, snd, pay, soft, changed, near3 }) {
-  const box = document.getElementById('fight'), skin = mat({ side: THREE.DoubleSide, uniforms: { uEra: { value: 0 } } }), save = store.get('xeno', { wave: 0, wins: 0, time: 0 }), tmp = new V(), dir = new V(), wish = new V(), home = new V(NEST.x, 0, NEST.z);
+export function createXeno(scene, world, pl, store, { hint, snd, pay, soft, changed, near3, focus }) {
+  const box = document.getElementById('fight'), skin = mat({ side: THREE.DoubleSide, uniforms: { uEra: { value: 0 } } }), save = store.get('xeno', { wave: 0, wins: 0, time: 0 }), tmp = new V(), dir = new V(), wish = new V(), home = new V(NEST.x, 0, NEST.z); let rate = 1;
   const part = {}; const shapes = () => { if (!part.skitter) Object.assign(part, { skitter: skitterBody(), legA: skitterLegs(1), legB: skitterLegs(-1), warden: wardenBody(), armL: wardenArm(1), armR: wardenArm(-1), leg: wardenLeg() }); return part; };
   const all = new THREE.Group(); all.visible = false; scene.add(all);
   /* ---- the ring that starts it ---- */
@@ -53,6 +53,11 @@ export function createXeno(scene, world, pl, store, { hint, snd, pay, soft, chan
   let mode = null, wave = 0, rest = 0, queue = [], clock = 0, earned = 0, stopT = 0, shakeT = 0, combo = 0, comboT = 0, best = 0, W = world, lead = 0, wrote = 0, warned = false;
   const foes = [], me = { hp: 100, atk: null, next: 0, chainT: 0, buf: 0, dash: 0, safe: 0, stun: 0, calm: 0, cast: 0, knock: new V(), knockT: 0, cool: { dash: 0, shock: 0, rubble: 0 }, dashTo: new V(), hold: false, up: false };
   const freeze = (s, k) => { stopT = Math.max(stopT, s); if (!soft()) shakeT = Math.max(shakeT, k); };
+  // Something is about to hit you. Now and then there is a chance to slip it: then whoever threw it stands open for a moment.
+  function slip(a, left) {
+    if (a.asked || me.stun > 0 || me.dash > 0 || me.cast > 0 || mode !== 'fight') return; a.asked = true;
+    focus.offer(left, best => { if (mode !== 'fight') return; const s = Math.random() < .5 ? -1 : 1; dir.copy(pl.p).sub(a.p).setY(0).normalize(); me.dashTo.set(dir.z * s + dir.x * .35, 0, -dir.x * s + dir.z * .35).normalize(); me.dash = .24; me.safe = 1.3; me.atk = null; me.stun = 0; me.next = best ? 3 : 0; me.chainT = 1.4; if (!live(a)) return; a.st = 'hurt'; a.t = 0; a.stay = best ? 2.1 : 1.6; a.open = a.stay; a.move = ''; a.v.multiplyScalar(.2); if (a.ring) { a.ring.life = 0; a.ring = null; } tmp.copy(a.p).y += a.h * .7; burst(tmp, 8, '#7fe8ff', 4, 4); });
+  }
   function hatch(kind) {
     const d = KIND[kind], P = shapes(), big = kind !== 'skitter', g = new THREE.Group(), a = { kind, big, d, hp: d.hp, r: d.r, h: d.h, g, p: new V(), v: new V(), face: 0, st: 'drop', t: 0, cd: 1 + Math.random(), pick: Math.random() * TAU, walk: Math.random() * 9, spin: 0, tip: 0, flat: 0, pop: 0, air: false, float: 0, parts: [], move: '', hitBy: 0, thrown: false };
     g.rotation.order = 'YXZ'; const add = (geo, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, skin); m.position.set(x, y, z); g.add(m); a.parts.push(m); return m; };
@@ -65,8 +70,8 @@ export function createXeno(scene, world, pl, store, { hint, snd, pay, soft, chan
   function clear() { while (foes.length) drop(foes[0]); for (const s of shots) { s.life = 0; s.m.visible = false; } for (const r of rings) { r.life = 0; r.g.visible = false; } for (const c of chips) c.life = 0; }
   function begin(n) { wave = n; queue = Object.entries(WAVES[n]).flatMap(([k, c]) => Array(c).fill(k)); rest = 0; lead = .2; hint(n === 4 ? 'Last wave. Something big is coming.' : `Wave ${n + 1} of 5${n === 2 ? '. Keep off the red circles.' : ''}`, 3); snd.shriek?.(); }
   function launch() {
-    mode = 'fight'; clear(); all.visible = true; Object.assign(me, { hp: 100, atk: null, next: 0, chainT: 0, buf: 0, dash: 0, safe: 0, stun: 0, calm: 0, cast: 0, knockT: 0, hold: false }); for (const k in COOL) me.cool[k] = 0; me.thenT = 0; clock = earned = combo = comboT = best = stopT = shakeT = 0; warned = false; box.hidden = false; write(true); changed(true); wave = -1; rest = 2.6; queue = [];
-    hint(near3('Tap Punch, four times for a chain. Dash gets you out of trouble.', 'Click or E punches. Four in a row is a chain: hold Space on the last one to send them up. Q dashes, R shockwave, T throws rubble.', 'X punches. Four in a row is a chain: hold A on the last one to send them up. B dashes, Y shockwave, right bumper throws rubble.'), 7);
+    mode = 'fight'; clear(); all.visible = true; Object.assign(me, { hp: 100, atk: null, next: 0, chainT: 0, buf: 0, dash: 0, safe: 0, stun: 0, calm: 0, cast: 0, knockT: 0, hold: false }); for (const k in COOL) me.cool[k] = 0; me.thenT = 0; focus.reset(); focus.store = 1; clock = earned = combo = comboT = best = stopT = shakeT = 0; warned = false; box.hidden = false; write(true); changed(true); wave = -1; rest = 2.6; queue = [];
+    hint(near3('Tap Punch, four times for a chain. Dash gets you out of trouble.', 'Click or E punches. Four in a row is a chain: hold Space on the last one to send them up. Q dashes, R shockwave, T throws rubble, X slows time.', 'X punches. Four in a row is a chain: hold A on the last one to send them up. B dashes, Y shockwave, right bumper throws rubble.'), 7);
   }
   function stop(why) { if (!mode) return; mode = null; clear(); all.visible = false; box.hidden = true; for (const c of chips) c.life = 0; if (earned) pay(earned); const done = wave + (why === 'won' ? 1 : 0); if (done > save.wave) save.wave = done; if (why === 'won') { save.wins++; save.time = Math.min(save.time || 1e9, clock); } store.set('xeno', save); changed(false); if (why && why !== 'won') hint(`${why}${earned ? ` ${earned} credits for the waves you cleared.` : ''}`, 6); }
 
@@ -79,7 +84,7 @@ export function createXeno(scene, world, pl, store, { hint, snd, pay, soft, chan
     me.atk = { i, c, a, t: 0, hit: false, way }; me.next = (i + 1) % 4; me.chainT = c.long + .5; me.buf = 0; if (!a && !wish.lengthSq()) pl.face = pl.yaw + Math.PI; snd.whoosh?.(i === 3);
   }
   function damage(a, n, from, way = '', force = 1) {
-    if (!live(a)) return; a.hp -= n; a.pop = 1; a.bar.visible = true; combo++; comboT = 2.2; best = Math.max(best, combo); tmp.copy(a.p).y += a.h * .55; burst(tmp, n > 12 ? 14 : 7, '#ff6a2c', n > 12 ? 8 : 5, 4, a.big ? 1.3 : 1);
+    if (!live(a)) return; if (a.open > 0) n *= 1.6; focus.fill(.025); a.hp -= n; a.pop = 1; a.bar.visible = true; combo++; comboT = 2.2; best = Math.max(best, combo); tmp.copy(a.p).y += a.h * .55; burst(tmp, n > 12 ? 14 : 7, '#ff6a2c', n > 12 ? 8 : 5, 4, a.big ? 1.3 : 1);
     dir.copy(a.p).sub(from).setY(0); if (dir.lengthSq() < .01) dir.set(Math.sin(pl.face), 0, Math.cos(pl.face)); dir.normalize(); const dead = a.hp <= 0; a.thrown = false;
     if (dead && !way && !a.air) way = 'away'; if (a.big && !dead) { if (way) { a.st = 'hurt'; a.t = 0; a.stay = .55; a.v.copy(dir).multiplyScalar(6 * force); } return; }
     if (!way) { a.st = 'hurt'; a.t = 0; a.stay = .42; a.v.x = dir.x * 2; a.v.z = dir.z * 2; if (a.air) { a.v.y = 1.2; a.float = .35; } return; }
@@ -122,9 +127,10 @@ export function createXeno(scene, world, pl, store, { hint, snd, pay, soft, chan
     view: d => mode ? Math.max(d, 6.8) : d, lift: () => mode ? .2 : .1, // the camera stands further off
     shake(cam, t) { if (shakeT > 0 && mode) { const k = shakeT * .45; cam.position.x += Math.sin(t * 61) * k; cam.position.y += Math.sin(t * 73 + 1) * k; } },
     dots() { return mode ? foes.filter(live).map(a => ({ p: a.p, col: a.big ? '#ff2a1a' : '#ff8a3c' })) : nest.visible ? [{ p: nest.position, col: '#ff5a30' }] : []; },
-    update(dt, held) { // once a frame while the fight is on
+    update(dt, held, theirs = dt) { // once a frame while the fight is on. theirs: how much time passes for them
+      rate = dt > 0 ? theirs / dt : 1;
       me.up = held.up; if (held.punch || me.hold) me.buf = Math.max(me.buf, .1); shakeT = Math.max(0, shakeT - dt); clock += dt; wrote -= dt; if (stopT > 0) { stopT -= dt; return; }
-      if (mode === 'down') { if ((me.ko -= dt) <= 0) stop(`Down in wave ${wave + 1}.`); else foesMove(dt); return write(); }
+      if (mode === 'down') { if ((me.ko -= dt) <= 0) stop(`Down in wave ${wave + 1}.`); else foesMove(theirs); return write(); }
       for (const k in me.cool) me.cool[k] = Math.max(0, me.cool[k] - dt); for (const k of ['buf', 'chainT', 'dash', 'safe', 'stun', 'cast', 'knockT', 'lift']) me[k] = Math.max(0, (me[k] || 0) - dt); if (comboT > 0 && (comboT -= dt) <= 0) combo = 0; me.calm += dt; if (me.calm > 4 && me.hp < 100) me.hp = Math.min(100, me.hp + dt * 2.5);
       if (me.thenT > 0) { me.thenT -= dt; const m = me.then; if (me.stun <= 0 && me.cool[m] <= 0) { me.thenT = 0; api[m](); } }
       const k = me.atk; if (k) { k.t += dt; if (!k.hit && k.t >= k.c.at) strike(k); if (k.t >= k.c.long) me.atk = null; } if (!me.atk && me.buf > 0 && me.stun <= 0 && me.dash <= 0 && me.cast <= .1) swing();
@@ -132,11 +138,11 @@ export function createXeno(scene, world, pl, store, { hint, snd, pay, soft, chan
       else if (queue.length) { if ((lead -= dt) <= 0 && foes.length < 7) { hatch(queue.pop()); lead = .45; } }
       else if (!foes.length && wave >= 0) { earned += PAY[wave]; if (wave === WAVES.length - 1) { const s = clock, was = save.time; stop('won'); snd.cheer?.(.8); snd.chime(); hint(`The nest is quiet. ${earned} credits, longest combo ${best}, ${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}${was && s < was ? ', your fastest yet' : ''}.`, 8); return; } rest = 3.2; me.hp = Math.min(100, me.hp + 30); hint(`Wave ${wave + 1} cleared. Get your breath back.`, 2.6); snd.chime(); }
       const far = home.distanceTo(tmp.copy(pl.p).setY(pl.p.y * .8)); if (far > NEST.out) return stop('You leave them to it.'); if (far > 42 && !warned) { warned = true; hint('Any further and the fight is off.', 2.5); } else if (far < 34) warned = false;
-      foesMove(dt); if (mode) write();
+      foesMove(theirs); if (mode) write();
     },
     draw(dt, t, cam, on) { // on: outdoors in 2602
       if (on && !nest.placed) { nest.placed = true; home.y = world.floor(NEST.x, NEST.z, 3); nest.position.copy(home); } nest.visible = on && !mode && nest.position.distanceTo(cam.position) < 400; if (nest.visible) nest.sign.quaternion.copy(cam.quaternion); if (!mode) return;
-      const still = stopT > 0 ? 0 : dt; for (let i = 0; i < CHIPS; i++) { const c = chips[i]; if (c.life <= 0) { if (c.gone) continue; c.gone = true; chipM.setMatrixAt(i, M4.makeScale(0, 0, 0)); continue; } c.gone = false; c.life -= still; c.v.y -= 16 * still; c.p.addScaledVector(c.v, still); const k = clamp(c.life / c.long, 0, 1) * c.size; chipM.setMatrixAt(i, M4.compose(c.p, Q.setFromEuler(E.set(c.life * 9 + i, i, c.life * 7)), S.setScalar(k * 1.7))); } chipM.instanceMatrix.needsUpdate = true;
+      dt *= rate; const still = stopT > 0 ? 0 : dt; for (let i = 0; i < CHIPS; i++) { const c = chips[i]; if (c.life <= 0) { if (c.gone) continue; c.gone = true; chipM.setMatrixAt(i, M4.makeScale(0, 0, 0)); continue; } c.gone = false; c.life -= still; c.v.y -= 16 * still; c.p.addScaledVector(c.v, still); const k = clamp(c.life / c.long, 0, 1) * c.size; chipM.setMatrixAt(i, M4.compose(c.p, Q.setFromEuler(E.set(c.life * 9 + i, i, c.life * 7)), S.setScalar(k * 1.7))); } chipM.instanceMatrix.needsUpdate = true;
       for (const r of rings) { r.g.visible = r.life > 0; if (r.life <= 0) continue; r.life -= still; const u = 1 - Math.max(0, r.life) / r.long, k = r.fill ? r.r1 : lerp(r.r0, r.r1, 1 - (1 - u) ** 2); r.a.scale.setScalar(k); r.a.material.opacity = r.fill ? .85 : .9 * (1 - u); r.b.visible = r.fill; r.b.scale.setScalar(Math.max(.01, k * u)); r.b.material.opacity = .32; }
       for (const s of shots) { s.m.visible = s.life > 0; if (!s.m.visible) continue; s.m.position.copy(s.p); if (s.mine) { s.spin += still * 6; s.m.rotation.set(s.spin, s.spin * .7, 0); s.m.scale.setScalar(1); } else { s.m.lookAt(tmp.copy(s.p).add(s.v)); s.m.scale.setScalar(1.5); } }
       for (const a of foes) show(a, dt, cam);
@@ -148,19 +154,20 @@ export function createXeno(scene, world, pl, store, { hint, snd, pay, soft, chan
   function foesMove(dt) {
     let busy = 0; for (const a of foes) if (!a.big && (a.st === 'wind' || a.st === 'strike')) busy++;
     for (const a of [...foes]) {
-      a.t += dt; a.cd -= dt; a.pop = Math.max(0, a.pop - dt * 6); a.float = Math.max(0, a.float - dt); const far = Math.hypot(pl.p.x - a.p.x, pl.p.z - a.p.z), high = pl.p.y - a.p.y, L = a.d;
+      a.t += dt; a.cd -= dt; a.pop = Math.max(0, a.pop - dt * 6); a.float = Math.max(0, a.float - dt); a.open = Math.max(0, (a.open || 0) - dt); if (a.st !== 'wind') a.asked = false; const far = Math.hypot(pl.p.x - a.p.x, pl.p.z - a.p.z), high = pl.p.y - a.p.y, L = a.d;
       if (a.st === 'drop') { const u = Math.min(1, a.t / 1.05); a.p.y = a.land + (1 - u) * 48; if (u >= 1) { a.p.y = a.land; a.st = 'chase'; a.cd = .5 + Math.random(); burst(a.p, 10, '#ff6a2c', 6, 5); ring(a.p, .4, a.r + 2, .35, '#ffb080', false); snd.boom?.(a.big ? .6 : .25); if (a.big && !soft()) shakeT = Math.max(shakeT, .15); } continue; }
       if (a.st === 'dead') { if (a.t > .4) { tmp.copy(a.p).y += a.h * .4; burst(tmp, a.big ? 26 : 14, '#ff6a2c', 7, 6, a.big ? 1.8 : 1.2); drop(a); } continue; }
       const ease = k => { a.v.x += (0 - a.v.x) * Math.min(1, dt * k); a.v.z += (0 - a.v.z) * Math.min(1, dt * k); };
       if (a.st === 'chase') {
         face(a, pl.p, dt * (a.big ? 4 : 8)); let gx = pl.p.x, gz = pl.p.z, sp = L.speed; const ready = a.cd <= 0;
         if (!a.big) { const wait = !ready || busy >= (wave > 3 ? 3 : 2); if (wait) { a.pick += dt * .5; gx += Math.sin(a.pick) * 5.2; gz += Math.cos(a.pick) * 5.2; } else if (far < 5.6) { a.st = 'wind'; a.t = 0; a.stay = .5; busy++; snd.shriek?.(); } }
-        else if (ready && far < 3.6 * L.size && high < 2.4) { a.st = 'wind'; a.t = 0; a.move = 'slam'; a.stay = .95; a.spot = a.p.clone().add(dir.set(Math.sin(a.face), 0, Math.cos(a.face)).multiplyScalar(1.5)); ring(a.spot, .2, 3.9 * L.size, .95, '#ff3a1c', true); }
+        else if (ready && far < 3.6 * L.size && high < 2.4) { a.st = 'wind'; a.t = 0; a.move = 'slam'; a.stay = .95; a.spot = a.p.clone().add(dir.set(Math.sin(a.face), 0, Math.cos(a.face)).multiplyScalar(1.5)); a.ring = ring(a.spot, .2, 3.9 * L.size, .95, '#ff3a1c', true); }
         else if (ready && (far > 8 || high > 2.4)) { a.st = 'wind'; a.t = 0; a.move = 'throw'; a.stay = .75; }
         else if (far < 1.9 * L.size) sp = 0;
         const dx = gx - a.p.x, dz = gz - a.p.z, l = Math.hypot(dx, dz) || 1, k = Math.min(1, l) * sp; a.v.x += (dx / l * k - a.v.x) * Math.min(1, dt * 5); a.v.z += (dz / l * k - a.v.z) * Math.min(1, dt * 5);
       } else if (a.st === 'wind') {
         ease(9); if (a.move !== 'slam') face(a, pl.p, dt * 6);
+        if (a.stay - a.t < .33 && (a.move === 'slam' ? Math.hypot(pl.p.x - a.spot.x, pl.p.z - a.spot.z) < 3.7 * L.size && high < 1.3 : far < (a.big ? 40 : 6.5))) slip(a, a.stay - a.t + (a.big ? 0 : .06)); if (a.st !== 'wind') continue;
         if (a.t >= a.stay) { a.st = 'strike'; a.t = 0; a.done = false; if (!a.big) { dir.copy(pl.p).sub(a.p).setY(0); const l = dir.length() || 1; dir.divideScalar(l); a.v.copy(dir).multiplyScalar(clamp(l / .32, 9, 17)); a.v.y = high > 1.2 ? Math.min(14, Math.sqrt(36 * Math.min(high, 5.4))) : 3.4; a.air = true; a.stay = .5; } else if (a.move === 'slam') { a.stay = .55; burst(a.spot, 20, '#ff6a2c', 11, 6, 1.4); ring(a.spot, 1, 3.9 * L.size, .35, '#ffb080', false); snd.boom?.(1); if (!soft()) shakeT = Math.max(shakeT, .3); if (Math.hypot(pl.p.x - a.spot.x, pl.p.z - a.spot.z) < 3.9 * L.size && pl.p.y - a.p.y < 1.3) hurt(a.kind === 'elder' ? 24 : 18, a.spot, 14); } else { a.stay = .4; for (const s of [-1, 0, 1]) { const q = shots.find(o => o.life <= 0); if (!q) break; q.mine = false; q.m.geometry = shardG; q.life = 3; q.wait = 0; q.p.copy(a.p).add(tmp.set(Math.sin(a.face) * .9, a.h * .8, Math.cos(a.face) * .9)); q.v.copy(pl.p).addScaledVector(pl.v, .25).setY(pl.p.y + 1 + pl.v.y * .2).sub(q.p).normalize().applyAxisAngle(UP, s * .16).multiplyScalar(18); } snd.whoosh?.(true); } }
       } else if (a.st === 'strike') {
         if (!a.big && !a.done && a.p.distanceTo(pl.p) < 1.75 && Math.abs(high) < 1.7) { a.done = true; hurt(7, a.p, 6); } if (a.big) ease(6); if (a.t > a.stay && !a.air) { a.st = 'chase'; a.move = ''; a.cd = a.big ? (a.kind === 'elder' ? 1.7 : 2.6) : 1.3 + Math.random() * 1.4; }
@@ -193,7 +200,7 @@ export function createXeno(scene, world, pl, store, { hint, snd, pay, soft, chan
   }
   /* ---- on the screen ---- */
   const $ = s => box.querySelector(s), el = { wave: $('b'), left: $('span'), hp: $('.hp i'), combo: $('.combo'), bar: $('.hp') };
-  function write(now) { if (!now && wrote > 0) return; wrote = .08; const left = queue.length + foes.filter(a => a.st !== 'dead').length; el.wave.textContent = wave < 0 ? 'Here they come' : `Wave ${wave + 1} / 5`; el.left.textContent = wave < 0 ? '' : rest > 0 ? 'cleared' : `${left} left`; el.hp.style.width = me.hp + '%'; el.bar.classList.toggle('low', me.hp < 30); el.bar.setAttribute('aria-valuenow', Math.round(me.hp)); el.combo.textContent = combo > 2 ? combo + ' hits' : ''; for (const b of box.querySelectorAll('[data-move]')) { const k = b.dataset.move, u = 1 - me.cool[k] / COOL[k]; b.style.setProperty('--k', u * 100 + '%'); b.classList.toggle('ready', u >= 1); } }
+  function write(now) { if (!now && wrote > 0) return; wrote = .08; const left = queue.length + foes.filter(a => a.st !== 'dead').length; el.wave.textContent = wave < 0 ? 'Here they come' : `Wave ${wave + 1} / 5`; el.left.textContent = wave < 0 ? '' : rest > 0 ? 'cleared' : `${left} left`; el.hp.style.width = me.hp + '%'; el.bar.classList.toggle('low', me.hp < 30); el.bar.setAttribute('aria-valuenow', Math.round(me.hp)); el.combo.textContent = combo > 2 ? combo + ' hits' : ''; for (const b of box.querySelectorAll('[data-move]')) { const k = b.dataset.move, u = k === 'focus' ? focus.store : 1 - me.cool[k] / COOL[k]; if (k === 'focus') { b.classList.toggle('using', focus.mode === 'slow'); b.style.setProperty('--k', u * 100 + '%'); b.classList.toggle('ready', u >= .3); continue; } b.style.setProperty('--k', u * 100 + '%'); b.classList.toggle('ready', u >= 1); } }
   return api;
 }
 const UP = new V(0, 1, 0);

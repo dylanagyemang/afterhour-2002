@@ -225,16 +225,21 @@ Something hatched when the planet broke open. In **2602**, step into the red rin
 - **Punch** with the mouse button or **E**. Four in a row make a chain, and the last one sends them flying. Hold **Space** on it to launch them and follow them up. Off the ground, the last punch drives them into the street.
 - **Q** dashes, and nothing hits you for a moment. **R** is a shockwave for when they crowd you. **T** throws rubble at the nearest one.
 - Skitters lunge, two or three at a time. Wardens raise both arms first: get off the red circle, or jump. If you stay far away or in the air, they throw shards.
+- **X** slows time for everyone but you, for about four seconds. It runs on focus, which fills with time, hits and dodges.
+- **Quick dodges:** as a blow is about to land, time may drag and a key lights up in the middle. Press it before the ring closes and you slip past, leaving the attacker open to harder hits. Wait until the ring turns green for a perfect dodge.
+- In first person your visor cracks as your health drops below 60, 44, 30 and 16, and mends as you recover.
 - **Enter** or **Esc** leaves, and so does going more than 60 metres from the nest. Every wave you clear pays credits, 200 for all five.
-- On a controller: **X** punches, **B** dashes, **Y** is the shockwave, **RB** throws and **View** leaves. On a touch screen the buttons change their names for the fight.
+- On a controller: **X** punches, **B** dashes, **Y** is the shockwave, **RB** throws and **View** leaves, pressing the left stick slows time, and dodges show **A**, **B** or **Y**. On a touch screen the buttons change their names for the fight.
 
-The creatures and moves live in `js/xeno.js`. **Softer light shows** turns off the camera shake.
+The creatures and moves live in `js/xeno.js`, slow time and dodges in `js/focus.js`. **Quick dodge prompts** in the menu turns the prompts off. **Softer light shows** turns off the camera shake.
 
 ## The police
 
 In 1982 and 2002, flying flat out between the buildings for about ten seconds, or going through two windows, makes you wanted. You get a warning first. Drones and officers with float packs come after you, and more of them the longer it lasts or the more you break. They never bother you during races, games, heists or shifts, and nobody is left to do the job in 2602. **City police** in the menu turns them off.
 
 - **Get out of sight.** Your boost runs dry during a chase, so turn corners. Once they lose you, stay hidden until the search ends. The Warren, the mall and the tunnels work best. Clubs, trains and the sea are safe, and so is dancing in a crowd.
+- **Slow time and quick dodges** work here too, and against the drones that chase you on a heist. A good dodge throws you clear and leaves them reeling.
+- **Hide in sloth time.** Once they have lost you, stop and press **X**. You turn faint, they look straight past you, and the search runs by faster. Moving gives you away, and so does someone walking right into you. It lasts about eleven seconds on full focus.
 - **They search.** Officers walk the way you went, then look round with torches, underground too. Move on before they arrive.
 - **If they hold on to you**, pay a bribe (40, 70 or 110 credits) or go with them, which costs a fine and puts you back in Halo Plaza. Some officers who find you underground would rather have the money than the arrest.
 - **People talk.** Someone may walk up to your hiding place and ask for credits to keep quiet. Refuse and they might shout. Some just wish you luck.
