@@ -58,6 +58,8 @@ export class World { // colliders in a coarse grid
   ceil(x, z, y) { let f = 1e9; for (const c of this.near(x, z)) if (c.y0 >= y && c.y0 < f && this.over(c, x, z, 0)) f = c.y0; return f; }
   over(c, x, z, r) { return c.r ? Math.hypot(x - c.x, z - c.z) < c.r + r : Math.abs(x - c.x) < c.hx + r && Math.abs(z - c.z) < c.hz + r; }
   solid(x, y, z) { for (const c of this.near(x, z)) if (y > c.y0 && y < c.y1 && this.over(c, x, z, .18)) return true; return false; }
+  // For the camera: like solid, but it looks past thin bars (c.thin).
+  blocks(x, y, z) { for (const c of this.near(x, z)) if (!c.thin && y > c.y0 && y < c.y1 && this.over(c, x, z, .18)) return true; return false; }
   free(p, c, b, r) { // out through the nearest side that is not buried
     const side = [[b.e, 'x', c.x + c.hx + r], [b.w, 'x', c.x - c.hx - r], [b.s, 'z', c.z + c.hz + r], [b.n, 'z', c.z - c.hz - r]].filter(s => !s[0]).sort((m, n) => Math.abs(m[2] - p[m[1]]) - Math.abs(n[2] - p[n[1]]))[0];
     if (side) p[side[1]] = side[2];

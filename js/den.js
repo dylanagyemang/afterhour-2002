@@ -152,5 +152,5 @@ export function buildDen(scene, city, site) {
     cones.forEach(([x, y, z, ry, rad], i) => { q4.setFromAxisAngle(up, ry); m4.compose(org.set(x, y, z), q4, sc.set(rad, rad, rad * (1 + kick * .9))); cm.setMatrixAt(i, m4); }); cm.instanceMatrix.needsUpdate = true;
   }
   const inside = p => Math.abs(p.x - site.x) < I && Math.abs(p.z - site.z) < 11.6 && p.y > -1 && p.y < site.y + H;
-  return { id: 'den', name: 'NINE DRAGONS', trim: '#ff3a24', x: site.x, z: site.z, rot: 0, span: 13, env, beat, door: site.door.clone().setY(1.6), djSpot: at(0, .5, -9.5), spawn: v3(site.door.x, site.y, site.door.z + 1.4), inside, update, trail: site.trail };
+  return { id: 'den', folk: cr, name: 'NINE DRAGONS', trim: '#ff3a24', x: site.x, z: site.z, rot: 0, span: 13, env, beat, door: site.door.clone().setY(1.6), djSpot: at(0, .5, -9.5), spawn: v3(site.door.x, site.y, site.door.z + 1.4), inside, update, trail: site.trail };
 }

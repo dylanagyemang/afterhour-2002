@@ -594,5 +594,5 @@ export function buildBasement(lower) {
     lasers.done();
     if(eye){mist.material.uniforms.eye.value.set(eye.x,eye.y-Y,eye.z);mist.visible=!lower.inside(eye);}
   }
-  return {scene,world,layout,env,update,skins,runner:RUN,atRunner,y:Y,inside:p=>Math.max(Math.abs(p.x),Math.abs(p.z))<17};
+  return {scene,world,layout,env,update,skins,folk:people,runner:RUN,atRunner,y:Y,inside:p=>Math.max(Math.abs(p.x),Math.abs(p.z))<17};
 }

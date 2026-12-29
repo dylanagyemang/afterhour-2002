@@ -21,6 +21,10 @@ import { RUNS, createRuns } from './runs.js';
 import { congaPose, createConga } from './jets.js';
 import { createFlyer } from './flyer.js';
 import { createTag } from './tag.js';
+import { LANES, createBattle, pulse } from './battle.js';
+import { LOFT, createLoot, lootPoints } from './loot.js';
+import { createParkour } from './parkour.js';
+import { ROUTES, createRoofs, roofPoints } from './roofs.js';
 import { createVisor } from './visor.js';
 import { createMirror, tallMap } from './mirror.js';
 import { PIPE, SEA, buildOcean, buoy, inPipe, openSea, pipeOutdoors } from './ocean.js';
@@ -165,7 +169,7 @@ const trail = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('pos
 /* ---------- state ---------- */
 const snd = new Sound(); let city, clubs, W, t = 0, now2002 = 0, mode = 'title', first = store.get("firstPerson", false), station = 'auto', club = null, danceOn = false, soundOK = false;
 const pl = { p: v3(-34, .15, 40), v: v3(), yaw: -.62, pitch: .06, face: 2.5, fly: false, ground: true, walk: 0, lean: 0, roll: 0, jumpT: 0, tilt: 0 }; const keys = {}, stick = { x: 0, y: 0 }, camP = v3(0, 4, 70); let cd = 4.6, bump = 0;
-const PLACES = [{ n: 'Halo Plaza', d: 'Chrome, screens and the tower', c: '#7fe8ff', p: [-34, .15, 40], y: -.62 }, { n: 'Glass Garden', d: 'Blue pillars to hop across', c: '#3f8cff', p: [-P, .15, -50], y: 0 }, { n: 'The pier and the wheel', d: 'South shore', c: '#ffffff', p: [-168, .15, 306], y: Math.PI }, { n: 'Blue Hour Park', d: 'Trees, benches and a quiet night view', c: '#698fff', p: [-252, .15, -219], y: 0 }, { n: 'The Warren', d: 'Walled city: alleys, lifts and a railway through the flats', c: '#ff5f7a', p: [-294 - 26, .15, 132], y: Math.PI }, { n: 'Lower Warren', d: 'Food stalls and flats, eight floors down', c: '#ffb04a', p: [-252, -23.8, 171], y: 0, down: true }, { n: 'Roof of the Warren', d: '186 metres up. Take the lift back down', c: '#ff9a5a', p: [-283.5, 186.3, 182], y: -.6 }, { n: 'PRISM', d: 'Mega mall: eight floors, escalators and an open atrium', c: '#ff6fd0', p: [MALL.x, .15, MALL.z + 78], y: 0 }, { n: 'Roof of PRISM', d: 'Pools and gardens, 48 metres up', c: '#c0a0ff', p: [MALL.x + 40, 48.2, MALL.z], y: Math.PI / 2 }, { n: 'Top of the Halo', d: '158 metres up', c: '#ffd21a', p: [0, 158.3, 11], y: Math.PI }];
+const PLACES = [{ n: 'The loft', d: 'Your place. Bring the relics here', c: '#ffb060', p: [LOFT.x + 14, LOFT.y + .1, LOFT.z], y: Math.PI / 2 }, { n: 'Halo Plaza', d: 'Chrome, screens and the tower', c: '#7fe8ff', p: [-34, .15, 40], y: -.62 }, { n: 'Glass Garden', d: 'Blue pillars to hop across', c: '#3f8cff', p: [-P, .15, -50], y: 0 }, { n: 'The pier and the wheel', d: 'South shore', c: '#ffffff', p: [-168, .15, 306], y: Math.PI }, { n: 'Blue Hour Park', d: 'Trees, benches and a quiet night view', c: '#698fff', p: [-252, .15, -219], y: 0 }, { n: 'The Warren', d: 'Walled city: alleys, lifts and a railway through the flats', c: '#ff5f7a', p: [-294 - 26, .15, 132], y: Math.PI }, { n: 'Lower Warren', d: 'Food stalls and flats, eight floors down', c: '#ffb04a', p: [-252, -23.8, 171], y: 0, down: true }, { n: 'Roof of the Warren', d: '186 metres up. Take the lift back down', c: '#ff9a5a', p: [-283.5, 186.3, 182], y: -.6 }, { n: 'PRISM', d: 'Mega mall: eight floors, escalators and an open atrium', c: '#ff6fd0', p: [MALL.x, .15, MALL.z + 78], y: 0 }, { n: 'Roof of PRISM', d: 'Pools and gardens, 48 metres up', c: '#c0a0ff', p: [MALL.x + 40, 48.2, MALL.z], y: Math.PI / 2 }, { n: 'Top of the Halo', d: '158 metres up', c: '#ffd21a', p: [0, 158.3, 11], y: Math.PI }];
 
 /* ---------- input ---------- */
 const locked = () => document.pointerLockElement === canvas; let drag = null, sens = store.get('sens', 1), inv = store.get('inv', false);
@@ -173,7 +177,7 @@ const turn = (dx, dy) => { if (dx || dy) runs.turned(); pl.yaw -= dx * .0023 * s
 canvas.addEventListener('pointerdown', e => { if (isIdle(mode)) return setMode('play'); if (mode !== 'play') return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.focus(); if (e.pointerType === 'mouse' && !locked()) { try { canvas.requestPointerLock()?.catch?.(() => { }); } catch { } } try { canvas.setPointerCapture(e.pointerId); } catch { } });
 canvas.addEventListener('pointermove', e => { if (mode !== 'play') return; if (locked()) turn(clamp(e.movementX, -160, 160), clamp(e.movementY, -160, 160)); else if (drag?.id === e.pointerId) { const k = e.pointerType === 'mouse' ? 1.6 : 2.6; turn((e.clientX - drag.x) * k, (e.clientY - drag.y) * k); drag.x = e.clientX; drag.y = e.clientY; } });
 for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => drag = null); canvas.addEventListener('wheel', e => { cd = clamp(cd + e.deltaY * .004, 2.4, 14); }, { passive: true });
-const act = { KeyB: () => timeLapse(), KeyK: () => toggleConga(), KeyU: startChannel, KeyJ: toggleRace, KeyY: () => toggleTag(), Space() { if (sitting) return stand(); if (pl.fly || (ride && !pl.ground)) return; if (pl.ground) { pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else setFly(true); }, KeyF() { ride ? getOff() : setFly(!pl.fly); }, KeyV() { mode === 'drift' ? nextDrift() : setFirstPerson(!first); }, KeyZ() { sitting ? stand() : sit(); }, KeyX() { if (!race.active) setTiming((sitting ? { slow: 'normal', normal: 'fast', fast: 'slow' } : { normal: 'slow', slow: 'fast', fast: 'normal' })[timing]); }, KeyE() { use(); }, KeyR() { tune(1); }, KeyQ() { tune(-1); }, BracketLeft() { skip(-1); }, BracketRight() { skip(1); }, Comma() { skip(-1); }, Period() { skip(1); }, KeyO() { setDisplay(!display); }, KeyL() { setEndless(!endless); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { nextSky(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyI() { setMode(mode === 'wheel' ? 'play' : 'wheel'); }, KeyP() { mode === 'drift' ? setMode('play') : startDrift(); } };
+const act = { KeyB: () => timeLapse(), KeyK: () => toggleConga(), KeyU: startChannel, KeyJ: toggleRace, Enter: () => club && !ride ? toggleBattle() : sheet('loftS'), NumpadEnter: () => act.Enter(), KeyY: () => toggleTag(), Space() { if (sitting) return stand(); if (pl.fly || (ride && !pl.ground)) return; if (race.waiting || moves.jump()) { pl.jumpT = t; return; } if (pl.ground) { pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else if (!roofs.active) setFly(true); }, KeyF() { if (roofs.active) { race.stop(); hint('You leave the run. Your float pack is back.', 2.5); } ride ? getOff() : setFly(!pl.fly); }, KeyV() { mode === 'drift' ? nextDrift() : setFirstPerson(!first); }, KeyZ() { sitting ? stand() : sit(); }, KeyX() { if (!race.active) setTiming((sitting ? { slow: 'normal', normal: 'fast', fast: 'slow' } : { normal: 'slow', slow: 'fast', fast: 'normal' })[timing]); }, KeyE() { use(); }, KeyR() { tune(1); }, KeyQ() { tune(-1); }, BracketLeft() { skip(-1); }, BracketRight() { skip(1); }, Comma() { skip(-1); }, Period() { skip(1); }, KeyO() { setDisplay(!display); }, KeyL() { setEndless(!endless); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { nextSky(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyI() { setMode(mode === 'wheel' ? 'play' : 'wheel'); }, KeyP() { mode === 'drift' ? setMode('play') : startDrift(); } };
 addEventListener('keydown', e => { if (mode === 'title' || e.ctrlKey || e.metaKey || e.altKey) return; const open = document.querySelector('.sheet:not([hidden])'); if (open) { if (e.target === $('playlistLink') && e.code !== 'Escape') return; if (e.code === 'Escape' || (e.code === 'KeyM' && open.id === 'mapS') || (e.code === 'KeyH' && open.id === 'menuS')) { closeSheets(); } return; } if (mode === 'channel') {
     if (!e.repeat && ['KeyU','Escape'].includes(e.code)) setMode('play');
     else if (!e.repeat && e.code === 'Enter') channel.reset();
@@ -183,10 +187,16 @@ addEventListener('keydown', e => { if (mode === 'title' || e.ctrlKey || e.metaKe
     if (/^(Arrow|Space|Enter)/.test(e.code)) e.preventDefault();
     return;
   }
+  if (battle.active) { // the arrows are your moves now
+    if (LANES[e.code] !== undefined) { e.preventDefault(); if (!e.repeat) battle.step(LANES[e.code]); }
+    else if (!e.repeat && ['Enter', 'NumpadEnter', 'Escape'].includes(e.code)) { e.preventDefault(); toggleBattle(); }
+    else if (!e.repeat && ['KeyV', 'KeyN', 'KeyM', 'KeyH', 'KeyG'].includes(e.code)) act[e.code]();
+    return;
+  }
   if (e.target === $('station')) { if (e.code === 'Escape') canvas.focus(); return; }
   const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
   if (digit) { if (!e.repeat) pickStation(+digit[1]); return; }
-  if (isIdle(mode) && !(mode === 'drift' && e.code === 'KeyV') && !['KeyI','KeyP','KeyT','KeyR','KeyQ','KeyN','KeyG','BracketLeft','BracketRight','Comma','Period'].includes(e.code)) { setMode('play'); return; } if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; if (/^(Space|Arrow)/.test(e.code)) e.preventDefault(); if (!e.repeat) act[e.code]?.(); keys[e.code] = true; });
+  if (isIdle(mode) && !(mode === 'drift' && e.code === 'KeyV') && !['KeyI','KeyP','KeyT','KeyR','KeyQ','KeyN','KeyG','BracketLeft','BracketRight','Comma','Period'].includes(e.code)) { setMode('play'); return; } if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; if (/^(Space|Arrow|Enter|NumpadEnter)/.test(e.code)) e.preventDefault(); if (!e.repeat) act[e.code]?.(); keys[e.code] = true; });
 addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 /* Sitting down. While seated, time can run slow, normal or fast. Moving, jumping, dancing or travelling stands you up. */
 /* On your feet the same three speeds are bullet time and sloth time: only the city changes, you move and fly as always. */
@@ -237,6 +247,7 @@ function timeLapse(way = eras.to === 0 ? 1 : eras.to === 1 ? -1 : 0) {
   if (eras.on) return hint('The years are still going by.', 2);
   if (way === eras.to) return hint(`You are in ${YEARS[way]} already.`, 2);
   if (race.active) return hint('Finish the race first.', 2.5);
+  if (loot.mode === 'shift') return hint('Finish the shift first.', 2.5);
   if (ride) return hint('Get off the train first. Time passes out in the streets.', 3);
   if (below || pl.p.y < -3 && inWarren(pl.p)) return hint('Go up to the street first. Little changes down here.', 3);
   if (swimming || sunk) return hint('Come out of the water first. It may not be here much longer.', 3);
@@ -265,7 +276,7 @@ function openBasement() {
   if (basement) return;
   basement = buildBasement(warren.lower); basement.world.extra = deckFloor;
   rd.setRenderTarget(rt); rd.compileAsync(basement.scene, cam).catch(() => {}); rd.setRenderTarget(null); // get its shaders ready before you reach the bottom of the stairs
-  basement.club = {id:'sump', name:'SUMP / B1', env:basement.env, djSpot:v3(0,basement.y,-12)};
+  basement.club = {id:'sump', folk:basement.folk, inside:p=>basement.inside(p), name:'SUMP / B1', env:basement.env, djSpot:v3(0,basement.y,-12)};
 }
 function changeLevel(down) {
   stand();
@@ -558,7 +569,9 @@ function use() {
   if (flyer.asking) { danceOn = false; return flyer.accept(W); }
   if (lift) { const s = lift.press(); return hint(s.name, 1.6); }
   if (ride) { if (atDoor()) getOff(); else if (resting) sit(resting); else danceOn = !danceOn; return; }
+  if (!below && loot.near(pl.p)) return loot.use(loot.near(pl.p));
   if (!below && runs.near(pl.p)) return startRun(runs.near(pl.p));
+  if (!below && !pl.fly && roofs.near(pl.p)) return startRoof(roofs.near(pl.p));
   if (!below && padNear(pl.p)) return goUp('city', padNear(pl.p));
   const old = atOld(); if (old) return upstairs(old) ? goUp('old', old) : boardOld(old);
   const call = liftCall(); if (call && call[0].at !== call[1]) { call[0].send(call[1]); return hint('The lift is on its way.', 1.8); }
@@ -602,25 +615,47 @@ function setFirstPerson(enabled) {
 syncView();
 viewOption.onchange = () => setFirstPerson(viewOption.checked);
 const trial = createRace(scene, pl, store, hint), runs = createRuns(scene, pl, store, hint), conga = createConga(8), tag = createTag(scene, pl, { hint, chime: () => snd.chime(), tight: p => tight(p) });
+const battle = createBattle(scene, pl, { hint, store, snd, groove: q => dancePose(q, false), words: () => say3('Watch the moves, then tap the arrows as they reach the line.', 'Watch the moves, then press W A S D or the arrow keys as each arrow reaches the line. Enter ends it.', `Watch the moves, then press the D-pad or the four buttons as each arrow reaches the line. ${pad.face(5)} ends it.`) });
 // The ring trial and the two casual races share one set of rules for the rest of the game.
 const race = {
-  get active() { return trial.active || runs.active || tag.active; }, get waiting() { return trial.waiting || runs.waiting || tag.waiting; },
-  stop() { trial.stop(); runs.stop(); tag.stop(); }, launch() { trial.launch(); },
-  update(dt) { if (trial.active) trial.update(dt); else if (tag.active) tag.update(dt, t, W, !!club); else { const now = runs.update(dt, first); if (now === 'back') snapCam(); } }
+  get active() { return trial.active || runs.active || tag.active || battle.active || !!roofs?.active; }, get waiting() { return trial.waiting || runs.waiting || tag.waiting || !!roofs?.waiting; },
+  stop() { trial.stop(); runs.stop(); tag.stop(); battle.stop(); roofs?.stop(); }, launch() { trial.launch(); },
+  update(dt) { if (battle.active) { const id = activeTrack(heard()); if (battle.update(dt, pulse(snd, id, TRACKS[id].bpm)) === 'end') { pl.yaw = pl.face + Math.PI; snapCam(); } } else if (roofs.active) { if (roofs.update(dt) === 'end') snd.chime(); } else if (trial.active) trial.update(dt); else if (tag.active) tag.update(dt, t, W, !!club); else { const now = runs.update(dt, first); if (now === 'back') snapCam(); } }
 };
+let roofs = null; // built with the city
+function startRoof(r) {
+  closeSheets(); if (fadeFn || mode !== 'play' || loot.busy()) return; if (eras.on) return hint('The years are still going by.', 2);
+  flash(() => { race.stop(); endConga(); flyer.gone(); changeLevel(false); setTiming('normal', true); danceOn = false; pl.fly = false; $('t-fly').classList.remove('on'); moves.stop(); raceStart = snd.c?.currentTime || 0; shift.race = 0;
+    roofs.launch(r, say3('Hold Boost and push forward. Up jumps, Down slides. Run at walls, boxes and edges and the rest happens by itself.', 'Hold Shift and W. Space jumps, C slides under bars. Run at walls, boxes and edges and the rest happens by itself. F gives up.', `Hold the right trigger and push forward. ${pad.face(0)} jumps, left trigger slides. Run at walls, boxes and edges and the rest happens by itself. ${pad.face(3)} gives up.`)); });
+}
 function startRun(r, rival) { // rival: what the first of the others wears
   closeSheets();
-  if (fadeFn || mode !== 'play') return;
+  if (fadeFn || mode !== 'play' || loot.busy()) return;
   flash(() => { if (rival) runs.jets[0].wear(rival); race.stop(); endConga(); changeLevel(false); setFly(true); danceOn = false; raceStart = snd.c?.currentTime || 0; shift.race = 0; runs.launch(r); snapCam(); });
 }
 // Tag starts right where you are, if you are out in the open air. Otherwise it starts over Halo Plaza.
 function startTag(friend) {
   closeSheets();
-  if (fadeFn || mode !== 'play') return;
+  if (fadeFn || mode !== 'play' || loot.busy()) return;
   flash(() => {
     race.stop(); endConga(); const here = !below && !swimming && !ride && !club && (friend || W.ceil(pl.p.x, pl.p.z, pl.p.y + 1) - pl.p.y > 14); changeLevel(false); if (!here) { pl.p.set(-34, 16, 40); snapCam(); } else if (pl.p.y - W.floor(pl.p.x, pl.p.z, pl.p.y) < 6) pl.p.y += 9;
     setFly(true); pl.v.set(0, 0, 0); danceOn = false; raceStart = snd.c?.currentTime || 0; shift.race = 0; tag.launch(W, friend); hint('Whoever is it must touch someone. Least time as it wins.', 4);
   });
+}
+// A dance battle needs a dance floor. From anywhere else the menu takes you to the nearest club that is open.
+let loot = null; // heists and courier shifts, built with the city
+const lootHome = what => { closeSheets(); if (what === 'go') go([LOFT.x + 14, LOFT.y + .1, LOFT.z], Math.PI / 2, 'The loft'); else if (what === 'shift' && mode === 'play' && !fadeFn) { if (below || ride || club || swimming) return hint('Go out into the open first.', 2.5); if (eras.on) return hint('The years are still going by.', 2); race.stop(); stand(); endConga(); flyer.gone(); loot.courier(); } canvas.focus(); };
+const chased = () => (race.active && !battle.active) || !!(loot?.hot && !(club && !club.roof) && !ride && !below);
+function toggleBattle() {
+  if (!battle.active && loot.busy()) return closeSheets();
+  closeSheets(); if (battle.active) { battle.stop(true); snapCam(); return hint('You leave the floor.', 2); }
+  if (mode !== 'play' || fadeFn || race.active) return;
+  if (ride) return hint('Get off the train first.', 2.5);
+  const begin = () => { stand(); endConga(); flyer.gone(); setTiming('normal', true); danceOn = false; pl.fly = false; $('t-fly').classList.remove('on'); if (!battle.launch(W, club, below ? basement.scene : scene, calm)) hint('There is no room to dance here. Try the middle of the floor.', 3); };
+  if (club) return begin();
+  if (eras.on || eras.at > .5) return hint(eras.on ? 'The years are still going by.' : 'The clubs have been shut for centuries. SUMP, under the street, still plays.', 4);
+  const c = [...CLUBS].sort((a, b) => a.spawn.distanceTo(pl.p) - b.spawn.distanceTo(pl.p))[0], q = c.W(0, .3, 2, v3());
+  flash(() => { changeLevel(false); pl.p.copy(q); pl.v.set(0, 0, 0); pl.fly = false; club = c; begin(); snapCam(); });
 }
 function toggleTag() { if (tag.active) { closeSheets(); race.stop(); return hint('Game over', 2); } startTag(); }
 // Someone who comes over when you hang in the air for a while.
@@ -636,7 +671,7 @@ function endConga(say) { if (!conga.active) return; conga.stop(); danceOn = fals
 function toggleRace() {
   closeSheets();
   if (race.active) { race.stop(); hint('Race ended', 2); return; }
-  if (fadeFn || mode !== 'play') return;
+  if (fadeFn || mode !== 'play' || loot.busy()) return;
   changeLevel(false);
   setFly(true);
   danceOn = false;
@@ -645,7 +680,7 @@ function toggleRace() {
   race.launch();
   snapCam();
 }
-$('raceStart').onclick = toggleRace; $('tagStart').onclick = toggleTag; for (const r of RUNS) $('run-' + r.id).onclick = () => runs.run === r ? (race.stop(), closeSheets()) : startRun(r); $('congaButton').onclick = $('congaMenu').onclick = () => { closeSheets(); toggleConga(); canvas.focus(); };
+$('raceStart').onclick = toggleRace; $('tagStart').onclick = toggleTag; for (const r of ROUTES) $('roof-' + r.id).onclick = () => { if (roofs.run === r) { race.stop(); closeSheets(); } else startRoof(r); }; $('loftStart').onclick = () => sheet('loftS'); $('battleStart').onclick = $('battleButton').onclick = $('battleQuit').onclick = () => { toggleBattle(); canvas.focus(); }; for (const r of RUNS) $('run-' + r.id).onclick = () => runs.run === r ? (race.stop(), closeSheets()) : startRun(r); $('congaButton').onclick = $('congaMenu').onclick = () => { closeSheets(); toggleConga(); canvas.focus(); };
 let playlist = '';
 function playlistTarget(raw) {
   let url;
@@ -756,7 +791,7 @@ function skipLineup(id, d) {
 // What the player is listening to right now.
 function heard() {
   if (mode === 'wheel') return 'wheel';
-  if (race.active) return 'race';
+  if (chased()) return 'race';
   if (ride && mode === 'play') return station === 'auto' ? 'city' : 'station';
   if (inTunnels()) return club?.id ?? (loud === 'sump' ? 'sump' : 'tunnel');
   return club?.id ?? (station !== 'auto' ? 'station' : loud || 'city');
@@ -797,7 +832,7 @@ function playStation() {
 function selectSky(i, announce=true) { skyI=i; store.set('mergedSky', i); document.body.dataset.sky=i===1?'night':i===0?'blue':'day'; document.querySelectorAll('[data-sky-choice]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.skyChoice===i))); $('b-sky').title=skyName(i)+' · T to cycle skies'; if(announce && mode!=='title') hint(skyName(i),2); }
 function nextSky() { skyBefore = null; selectSky((skyI+1)%4); }
 document.querySelectorAll('[data-sky-choice]').forEach(b=>b.onclick=()=>{selectSky(+b.dataset.skyChoice); if(mode==='play') canvas.focus();}); selectSky(skyI,false); function nextPic() { pic = (pic + 1) % PICS.length; scale = 1; frames = slow = fast = 0; store.set('quality', pic); size(); hint('Picture: ' + PICS[pic].name, 2); }
-function sheet(id) { closeSheets(); document.exitPointerLock?.(); $(id).hidden = false; $(id).querySelector('[data-close]').focus(); if (id === 'mapS') drawMap(); } function closeSheets() { document.querySelectorAll('.sheet').forEach(s => s.hidden = true); canvas.focus(); }
+function sheet(id) { closeSheets(); document.exitPointerLock?.(); $(id).hidden = false; $(id).querySelector('[data-close]').focus(); if (id === 'mapS') drawMap(); if (id === 'loftS') loot.write(); } function closeSheets() { document.querySelectorAll('.sheet').forEach(s => s.hidden = true); canvas.focus(); }
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheets); document.querySelectorAll('.sheet').forEach(s => s.addEventListener('pointerdown', e => e.target === s && closeSheets()));
 $('b-map').onclick = $('mini').onclick = () => sheet('mapS'); $('b-menu').onclick = () => sheet('menuS'); $('b-sky').onclick = nextSky; $('b-pic').onclick = nextPic; $('prev').onclick = () => skip(-1); $('next').onclick = () => skip(1); $('b-wheel').onclick = () => { closeSheets(); setMode('wheel'); }; $('b-drift').onclick = () => { closeSheets(); startDrift(); };
 $('vol').value = store.get('vol', 80); snd.vol = $('vol').value / 100; $('vol').oninput = e => { snd.setVol(e.target.value / 100); store.set('vol', +e.target.value); }; $('sens').value = sens * 100; $('sens').oninput = e => { sens = e.target.value / 100; store.set('sens', sens); }; $('inv').checked = inv; $('inv').onchange = e => { inv = e.target.checked; store.set('inv', inv); }; $('calm').checked = calm; $('calm').onchange = e => { calm = e.target.checked; store.set('calm', calm); };
@@ -853,7 +888,7 @@ function ui(dt) { if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.add('
     }
   }
   eqx.clearRect(0, 0, 360, 20); for (let i = 0; i < 40; i++) { const v = snd.bins[1 + (i ** 1.32 / 2.6 | 0)] / 255, h = Math.round(v * 6) * 3; eqx.fillStyle = i < 30 ? '#6fe4ff' : '#ff8a3a'; for (let y = 0; y < h; y += 3) eqx.fillRect(4 + i * 8.9, 18 - y - 2, 7, 2); }
-  const k = 900 / 820; if (!mapImg) baseMap(); mx.fillStyle = seaInk(); mx.fillRect(0, 0, 272, 272); mx.save(); mx.translate(136, 136); mx.rotate(pl.yaw); mx.scale(1.15, 1.15); mx.translate(-(pl.p.x + 410) * k, -(pl.p.z + 410) * k); mx.drawImage(below ? basement.layout : mapImg, 0, 0); if (!below) for (const c of venues()) { mx.fillStyle = c.trim; mx.strokeStyle = '#0b2230'; mx.lineWidth = 3; mx.beginPath(); mx.arc((c.x + 410) * k, (c.z + 410) * k, 13, 0, 7); mx.fill(); mx.stroke(); } const marks = below ? [] : [flyer.dot, ...tag.dots()]; for (const guide of marks) if (guide) { mx.fillStyle = guide.col; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.arc((guide.p.x + 410) * k, (guide.p.z + 410) * k, 8, 0, 7); mx.fill(); mx.stroke(); } mx.restore(); mx.save(); mx.translate(136, 136); mx.fillStyle = '#ff6410'; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.moveTo(0, -16); mx.lineTo(11, 12); mx.lineTo(0, 6); mx.lineTo(-11, 12); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
+  const k = 900 / 820; if (!mapImg) baseMap(); mx.fillStyle = seaInk(); mx.fillRect(0, 0, 272, 272); mx.save(); mx.translate(136, 136); mx.rotate(pl.yaw); mx.scale(1.15, 1.15); mx.translate(-(pl.p.x + 410) * k, -(pl.p.z + 410) * k); mx.drawImage(below ? basement.layout : mapImg, 0, 0); if (!below) for (const c of venues()) { mx.fillStyle = c.trim; mx.strokeStyle = '#0b2230'; mx.lineWidth = 3; mx.beginPath(); mx.arc((c.x + 410) * k, (c.z + 410) * k, 13, 0, 7); mx.fill(); mx.stroke(); } const marks = below ? [] : [flyer.dot, ...tag.dots(), ...loot.dots()]; for (const guide of marks) if (guide) { mx.fillStyle = guide.col; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.arc((guide.p.x + 410) * k, (guide.p.z + 410) * k, 8, 0, 7); mx.fill(); mx.stroke(); } mx.restore(); mx.save(); mx.translate(136, 136); mx.fillStyle = '#ff6410'; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.moveTo(0, -16); mx.lineTo(11, 12); mx.lineTo(0, 6); mx.lineTo(-11, 12); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
   const x = pl.p.x, z = pl.p.z, ax = Math.round(x / P), az = Math.round(z / P); let nm = club ? club.name : swimming ? (inPipe(x, z) ? 'The outfall' : 'Under the sea') : below && warren.lower.inside(pl.p) ? 'Lower Warren' : below ? 'B1 / Storm drains' : onBridge(pl.p) ? (x > 0 ? 'East bridge' : 'West bridge') : Math.abs(x) > EDGE_X || Math.abs(z) > 304 ? (z > 290 && x > PIER.x0 && x < PIER.x1 && pl.p.y > -1 ? 'The pier' : eras.level < -6 ? 'The dry sea' : 'Open water') : ax === 0 && az === 0 ? 'Halo Plaza' : ax === -1 && az === -1 ? 'Glass Garden' : ax === 2 && az === 2 ? 'Mirrorball Park' : inWarren(pl.p, 3) ? 'The Warren' : inMall(pl.p, 4) ? 'PRISM' : ax === -3 && az === -3 ? 'Blue Hour Park' : z > 180 ? 'Southbank' : z < -180 ? 'North Quay' : x > 180 ? 'East Dock' : x < -180 ? 'West Yards' : 'Midtown'; const sub = ride ? TRACKS[activeTrack(heard())].genre : club ? (below || club === den ? TRACKS[activeTrack(club.id)].genre : TRACKS[club.id].genre) : below ? (warren.lower.inside(pl.p) ? (pl.p.y < -22 ? 'Market / Way out to B1' : `${Math.max(1, Math.round(-pl.p.y / 3))} floors down`) : 'Cyan exits / Pink rave') : swimming ? `${Math.max(1, Math.round(SEA - pl.p.y))} m down / ${Math.max(0, Math.round(pl.p.y - W.base(x, z, pl.p.y)))} m to the bottom` : inMall(pl.p) && pl.p.y < 56 ? mallName(pl.p.y) : pl.p.y > 6 ? `${Math.round(pl.p.y)} m up` : skyName(skyI); $('place').firstChild.textContent = nm; $('place').lastChild.textContent = sub + (eras.on || eras.to ? ` / ${eras.year}` : ''); }
 
 /* ---------- sound placement ---------- */
@@ -947,7 +982,7 @@ function hear() { if (!snd.c) return;
     if (m > 0) mix.mall = [.72 * Math.sin(a), 900 + 11000 * m * m, 0]; // muffled out on the pavement
     if (m > .5) loud = 'mall';
   }
-  if (race.active && snd.live[activeTrack('race')]) {
+  if (chased() && snd.live[activeTrack('race')]) {
     for (const id in mix) delete mix[id];
     mix.race = [.84, 19000, 0];
   }
@@ -992,7 +1027,9 @@ function padInput(now) {
   } else if (isIdle(mode)) {
     if (hit(0) || hit(1) || hit(9)) setMode('play');
     else for (const i of pad.pressed) if (padIdle[i] && (i !== 3 || mode === 'drift')) act[padIdle[i]]();
-  } else for (const i of pad.pressed) if (padPlay[i]) { act[i === 12 && (club || conga.active) ? 'KeyK' : padPlay[i]](); if (openSheet() || mode !== 'play') break; }
+  } else if (battle.active) { if (hit(9)) sheet('menuS'); else if (hit(8)) toggleBattle(); else for (const i of pad.pressed) battle.pad(i); }
+  else if (club && !race.active && hit(13)) toggleBattle();
+  else for (const i of pad.pressed) if (padPlay[i]) { act[i === 12 && (club || conga.active) ? 'KeyK' : padPlay[i]](); if (openSheet() || mode !== 'play') break; }
 }
 function padMenu(box, now, click) {
   const items = [...box.querySelectorAll('button,summary,select,input:not([type=text]):not([type=file])')].filter(e => !e.disabled && e.getClientRects().length);
@@ -1022,32 +1059,38 @@ function dancePose(q, air, id = heard()) {
 // Between the walls of the Warren there is no room for full speed.
 // Above the first floors it only counts while a wall is near.
 const tight = p => !ride && (below ? warren.lower.inside(p) : (p.y < 180 && inWarren(p) || p.y < 47 && inMall(p)) && ((p.y < 14 && !inMall(p)) || [[5, 0], [-5, 0], [0, 5], [0, -5]].some(([a, b]) => W.solid(p.x + a, p.y + 1, p.z + b))));
+const moves = createParkour(pl);
 function move(dt) {
-  const open = !!document.querySelector('.sheet:not([hidden])'), g = open || !pad.connected ? null : { x: pad.x, y: pad.y, up: pad.down(0), dn: pad.down(4) || pad.down(6), run: pad.down(7) }, K = c => !open && keys[c];
+  const open = battle.active || !!document.querySelector('.sheet:not([hidden])'), g = open || !pad.connected ? null : { x: pad.x, y: pad.y, up: pad.down(0), dn: pad.down(4) || pad.down(6), run: pad.down(7) }, K = c => !open && keys[c];
   if (g) turn(pad.lookX * 1020 * dt, pad.lookY * 780 * dt);
   let ix = (K('KeyD') || K('ArrowRight') ? 1 : 0) - (K('KeyA') || K('ArrowLeft') ? 1 : 0) + stick.x + (g?.x || 0), iz = (K('KeyS') || K('ArrowDown') ? 1 : 0) - (K('KeyW') || K('ArrowUp') ? 1 : 0) + stick.y + (g?.y || 0); const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; } const run = K('ShiftLeft') || K('ShiftRight') || g?.run, moving = l > .1; if (moving && !pl.fly && !conga.active) danceOn = false; if (conga.active && !danceOn && !sitting) danceOn = true; if (sitting && (moving || K('Space') || K('KeyC') || g?.up || g?.dn)) stand();
   const sy = Math.sin(pl.yaw), cy = Math.cos(pl.yaw); rgt.set(cy, 0, -sy); const p = pl.p, v = pl.v;
-  if (pl.fly) { const cp = Math.cos(pl.pitch); fwd.set(-sy * cp, Math.sin(pl.pitch), -cy * cp); const s = runs.active ? runs.speed(run) : tag.active ? tag.speed(run && moving, dt, tight(p)) : tight(p) ? (run ? 23 : 10) : swimming ? (run ? 30 : 11) : run ? 62 : club ? 7 : 21; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s * .7); if (K('Space') || g?.up) want.y += s * .55; if (K('KeyC') || K('ControlLeft') || g?.dn) want.y -= s * .55; v.lerp(want, 1 - Math.exp(-dt * (moving ? 2.3 : 1.5))); runs.guide(dt, iz < -.3); }
+  if (pl.fly) { const cp = Math.cos(pl.pitch); fwd.set(-sy * cp, Math.sin(pl.pitch), -cy * cp); const s = Math.min(loot.limit(run && moving, dt), runs.active ? runs.speed(run) : tag.active ? tag.speed(run && moving, dt, tight(p)) : tight(p) ? (run ? 23 : 10) : swimming ? (run ? 30 : 11) : run ? 62 : club ? 7 : 21); want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s * .7); if (K('Space') || g?.up) want.y += s * .55; if (K('KeyC') || K('ControlLeft') || g?.dn) want.y -= s * .55; v.lerp(want, 1 - Math.exp(-dt * (moving ? 2.3 : 1.5))); runs.guide(dt, iz < -.3); }
   const fall = !pl.fly && !pl.ground && v.y <= 0 ? Math.min(1, pace) : 1; // bullet time slows a fall too, but not the jump before it
-  if (!pl.fly) { fwd.set(-sy, 0, -cy); const s = run ? 11 : 4.6, vy = v.y; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s); v.lerp(want, 1 - Math.exp(-dt * (pl.ground ? 12 : 3))); v.y = vy - 15 * dt * fall; if (v.y < -34) v.y = -34; }
-  const n = Math.ceil(v.length() * dt / .3) || 1, h = dt / n; const w0 = W.base(p.x, p.z);
-  for (let i = 0; i < n; i++) { const fl0 = W.floor(p.x, p.z, p.y); p.addScaledVector(v, h); p.y -= v.y * h * (1 - fall); const bore = inBore(); if (!bore) W.push(p, .36, 1.75); const fl = race.active && !tag.active && !below && !city.world.dry && p.y < .5 && openSea(p.x, p.z) ? -1.25 : W.floor(p.x, p.z, p.y + .05), ce = bore ? 1e9 : W.ceil(p.x, p.z, p.y + .9); if (p.y + 1.85 > ce) { p.y = Math.min(p.y, Math.max(fl, ce - 1.85)); if (v.y > 0) v.y = 0; } if (p.y <= fl) { p.y = fl; if (v.y < -9) bump = Math.min(.5, -v.y * .02); v.y = Math.max(0, v.y); if (!pl.fly) pl.ground = true; else if (K('KeyC') && !race.active && (below || fl > -1)) { setFly(false); pl.ground = true; } } else if (!pl.fly) { if (pl.ground && v.y <= 0 && p.y - fl < .5) p.y = Math.max(fl, p.y - 5 * h); else pl.ground = p.y - fl < .02; } }
+  if (!pl.fly) { fwd.set(-sy, 0, -cy); const s = run ? 11 : 4.6, vy = v.y; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s); v.lerp(want, 1 - Math.exp(-dt * (pl.ground ? 12 : 3))); v.y = vy; }
+  const push = Math.min(1, l), doing = moves.step(dt, W, tmp.copy(fwd).multiplyScalar(-iz).addScaledVector(rgt, ix).setY(0).normalize(), push, run, K('KeyC') || K('ControlLeft') || g?.dn, !pl.fly && !ride && !club && !swimming && !sitting && !perch && !battle.active, roofs.active), held = doing === 'hold';
+  if (!pl.fly && !held && doing !== 'free') { v.y -= 15 * dt * fall; if (v.y < -34) v.y = -34; }
+  const n = held ? 0 : Math.ceil(v.length() * dt / .3) || 1, h = dt / n; const w0 = W.base(p.x, p.z);
+  for (let i = 0; i < n; i++) { const fl0 = W.floor(p.x, p.z, p.y); p.addScaledVector(v, h); p.y -= v.y * h * (1 - fall); const bore = inBore(); if (!bore) W.push(p, .36, moves.height); const fl = race.active && !tag.active && !below && !city.world.dry && p.y < .5 && openSea(p.x, p.z) ? -1.25 : W.floor(p.x, p.z, p.y + .05), ce = bore || doing === 'slide' ? 1e9 : W.ceil(p.x, p.z, p.y + .9); if (p.y + 1.85 > ce) { p.y = Math.min(p.y, Math.max(fl, ce - 1.85)); if (v.y > 0) v.y = 0; } if (p.y <= fl) { p.y = fl; if (v.y < -9) bump = Math.min(.5, -v.y * .02); v.y = Math.max(0, v.y); if (!pl.fly) pl.ground = true; else if (K('KeyC') && !race.active && (below || fl > -1)) { setFly(false); pl.ground = true; } } else if (!pl.fly) { if (pl.ground && v.y <= 0 && p.y - fl < .5) p.y = Math.max(fl, p.y - 5 * h); else pl.ground = p.y - fl < .02; } }
   if (!below && !pl.fly && !city.world.dry && p.y < -.6 && !warren.lower.shaftAt(p)) { setFly(true); if (p.y > -2) p.y = -1.1; } if (!below) edge(p); else if (!ride) tunnelLoop(p); if (p.y > 330) { p.y = 330; v.y = Math.min(0, v.y); }
   if (perch) { p.copy(perch.at); v.set(0, 0, 0); pl.ground = true; }
   // pose
-  const hs = Math.hypot(v.x, v.z), sp = v.length(); let dF = pl.face; if (hs > .6) dF = Math.atan2(v.x, v.z); else if (danceOn && club?.djSpot) dF = Math.atan2(club.djSpot.x - p.x, club.djSpot.z - p.z); let da = ((dF - pl.face + Math.PI) % 6.28318 + 6.28318) % 6.28318 - Math.PI; pl.face += da * Math.min(1, dt * 9); pl.walk += hs * dt * (hs > 7 ? 1.75 : 2.9); const q = poseT; let spin = 0; q.fill(0); q[1] = .12; q[4] = -.12; const wv = pl.walk;
-  if (sitting) { q[0] = q[3] = dangle ? -.35 : .55; q[1] = .28; q[4] = -.28; q[2] = q[5] = dangle ? -.35 : -.05; const swing = dangle && !perch?.feet ? Math.sin(t * 1.4) * .12 : 0; q[6] = q[8] = dangle ? -1.5 : -2; q[7] = (dangle ? 1.45 : 1.3) + swing; q[9] = (dangle ? 1.45 : 1.45) - swing; q[10] = pl.fly ? -.3 : -.74; q[11] = dangle ? .02 : -.14; }
+  const hs = Math.hypot(v.x, v.z), sp = v.length(); let dF = pl.face; if (hs > .6) dF = Math.atan2(v.x, v.z); else if (danceOn && club?.djSpot) dF = Math.atan2(club.djSpot.x - p.x, club.djSpot.z - p.z); let da = ((dF - pl.face + Math.PI) % 6.28318 + 6.28318) % 6.28318 - Math.PI; pl.face += da * Math.min(1, dt * 9); pl.walk += hs * dt * (hs > 7 ? 1.75 : 2.9); const q = poseT; let spin = 0; let lift = 0; q.fill(0); q[1] = .12; q[4] = -.12; const wv = pl.walk;
+  if (battle.active) { const o = battle.pose(q); spin = o.spin; lift = o.lift; }
+  else if (sitting) { q[0] = q[3] = dangle ? -.35 : .55; q[1] = .28; q[4] = -.28; q[2] = q[5] = dangle ? -.35 : -.05; const swing = dangle && !perch?.feet ? Math.sin(t * 1.4) * .12 : 0; q[6] = q[8] = dangle ? -1.5 : -2; q[7] = (dangle ? 1.45 : 1.3) + swing; q[9] = (dangle ? 1.45 : 1.45) - swing; q[10] = pl.fly ? -.3 : -.74; q[11] = dangle ? .02 : -.14; }
   else if (conga.active) congaPose(q, congaBeat(), pl.fly, true);
   else if (pl.fly && danceOn) spin = dancePose(q, true);
   else if (swimming && pl.fly) { const k = clamp(sp / 10, 0, 1), f = Math.sin(t * (3 + 5 * k)) * (.18 + .24 * k), a = Math.sin(t * 1.9); q[0] = lerp(-.4 + a * .25, -2.75, k); q[3] = lerp(-.4 - a * .25, -2.75, k); q[1] = lerp(.8, .16, k); q[4] = -q[1]; q[2] = q[5] = lerp(-.4, -.08, k); q[6] = f; q[8] = -f; q[7] = .12 + Math.max(0, -f) * .9; q[9] = .12 + Math.max(0, f) * .9; }
   else if (pl.fly) { const k = clamp(sp / 24, 0, 1), fl = Math.sin(t * 1.6) * .1; q[0] = lerp(-.25 + fl, .32, k); q[1] = lerp(.7, .26, k) + fl; q[2] = -.2; q[3] = lerp(-.25 - fl, sp > 40 ? -2.95 : .32, k); q[4] = lerp(-.7, -.26, k) - fl; q[5] = -.2; q[6] = lerp(-.35 + fl, .06, k); q[7] = lerp(.7, .12, k); q[8] = lerp(-.05 - fl, .1, k); q[9] = lerp(.35, .3, k); }
+  else if (moves.pose(q, wv)) { }
   else if (!pl.ground) { q[0] = -.8; q[1] = .7; q[3] = -.8; q[4] = -.7; q[2] = q[5] = -.5; q[6] = -.6; q[7] = 1; q[8] = .15; q[9] = .5; }
   else if (hs > .5) { const a = hs > 7 ? .95 : .58, s = Math.sin(wv), c = Math.cos(wv); /* positive hip angles swing back; each knee bends as its leg comes forward */ q[6] = -s * a; q[8] = s * a; q[7] = Math.max(0, c) * a * 1.5 + .05; q[9] = Math.max(0, -c) * a * 1.5 + .05; q[0] = s * a * .9; q[3] = -s * a * .9; q[2] = q[5] = hs > 7 ? -1.5 : -.35; q[10] = Math.abs(c) * .05 - .03; q[11] = hs > 7 ? .22 : .05; }
   else if (danceOn) dancePose(q, false);
   else { q[0] = Math.sin(t * 1.3) * .04 - .05; q[3] = -q[0] - .1; q[2] = q[5] = -.2; q[7] = q[9] = .04; }
+  if (loot.holding && !sitting && !moves.state && !battle.active) loot.pose(q);
   if (bump > 0) { q[10] -= bump; q[6] -= bump * 1.6; q[8] -= bump * 1.6; q[7] += bump * 3; q[9] += bump * 3; bump = Math.max(0, bump - dt * 1.6); } const kk = 1 - Math.exp(-dt * (danceOn || pl.ground ? 22 : 8)); for (let i = 0; i < 12; i++) pose[i] += (q[i] - pose[i]) * kk;
-  const tl = pl.fly ? clamp(hs / 24, 0, 1) * 1.25 - clamp(v.y / 40, -1, 1) * .9 * clamp(hs / 10, 0, 1) : 0; pl.tilt += (tl * (danceOn ? .3 : 1) - pl.tilt) * Math.min(1, dt * 4); pl.roll += ((pl.fly ? clamp(-da * 1.6, -.8, .8) : 0) - pl.roll) * Math.min(1, dt * 4);
-  hero.position.copy(p); if (pl.fly) hero.position.y += Math.sin(t * 1.7) * .06; heroMesh.position.y = -.95; hero.position.y += .95; hero.rotation.set(0, 0, 0); hero.rotation.order = 'YXZ'; hero.rotation.y = pl.face + spin; hero.rotation.x = pl.tilt; hero.rotation.z = pl.roll;
+  const tl = pl.fly ? clamp(hs / 24, 0, 1) * 1.25 - clamp(v.y / 40, -1, 1) * .9 * clamp(hs / 10, 0, 1) : 0; pl.tilt += (tl * (danceOn ? .3 : 1) - pl.tilt) * Math.min(1, dt * 4); pl.roll += ((pl.fly ? clamp(-da * 1.6, -.8, .8) : moves.roll) - pl.roll) * Math.min(1, dt * (pl.fly ? 4 : 12));
+  hero.position.copy(p); hero.position.y += lift; if (pl.fly) hero.position.y += Math.sin(t * 1.7) * .06; heroMesh.position.y = -.95; hero.position.y += .95; hero.rotation.set(0, 0, 0); hero.rotation.order = 'YXZ'; hero.rotation.y = pl.face + spin; hero.rotation.x = pl.tilt; hero.rotation.z = pl.roll;
   { const fl = pl.ground ? p.y : W.floor(p.x, p.z, p.y), up = p.y - fl, k = 1 + up * .3; heroShade.visible = !first && !sunk && !swimming && !sitting && up < 5; if (heroShade.visible) { if (heroShade.parent !== hero.parent) hero.parent.add(heroShade); heroShade.position.set(p.x, fl, p.z); heroShade.scale.set(k, 1, k); } }
   // light trails from the float pack
   hero.updateMatrixWorld(); const pa = trail.m.geometry.attributes.position, tk = trail.m.material.uniforms.k; tk.value = lerp(tk.value, pl.fly ? clamp((sp - 5) / 30, 0, 1) * .9 : 0, Math.min(1, dt * 3)); for (let s = 0; s < 2; s++) { tmp.set(s ? .1 : -.1, .05, -.2).applyMatrix4(hero.matrixWorld); const a = trail.pts[s]; if (!a.length || a[0].distanceTo(tmp) > .5) { a.unshift(tmp.clone()); if (a.length > trailN) a.pop(); } for (let i = 0; i < trailN; i++) { const q2 = i ? a[Math.min(i, a.length - 1)] : tmp, w = .055 * (1 - i / trailN), b = (i * 2 + s * trailN * 2); pa.setXYZ(b, q2.x, q2.y + w, q2.z); pa.setXYZ(b + 1, q2.x, q2.y - w, q2.z); } } pa.needsUpdate = true; trail.m.visible = tk.value > .01;
@@ -1081,8 +1124,9 @@ function tunnelLoop(p) {
   });
 }
 function camera(dt) {
+  if (battle.active) { heroVis = !first; return battle.view(cam, dt, first); }
   const p = pl.p, sp = pl.v.length(), cp = Math.cos(pl.pitch), hx = -Math.sin(pl.yaw) * cp, hy = Math.sin(pl.pitch), hz = -Math.cos(pl.yaw) * cp; const fov = 62 + (pl.fly ? clamp(sp / 62, 0, 1) * (calm ? 6 : 22) : 0) + (cam.aspect < .8 ? 10 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix(); }
-  camera.h = lerp(camera.h ?? 1.6, sitting ? (pl.fly ? 1.25 : .95) : pl.fly ? 1.25 : 1.6, sitting || camera.low ? Math.min(1, dt * 5) : 1); camera.low = sitting || (camera.low && Math.abs(camera.h - (pl.fly ? 1.25 : 1.6)) > .02); tgt.set(p.x, p.y + camera.h, p.z); heroVis = !first; if (first) { cam.position.copy(tgt); if (danceOn) cam.position.y += pose[10]; } else { const D = Math.min(cd, (club && !club.roof) || tight(p) ? 4.2 : 99) + (pl.fly ? clamp(sp / 62, 0, 1) * 3.5 : 0); off.set(-hx, -hy + .1, -hz).normalize(); const sx = Math.cos(pl.yaw) * .5, sz = -Math.sin(pl.yaw) * .5; let d = .5; for (; d < D; d += .18) { const x = tgt.x + off.x * d + sx * d / D, y = tgt.y + off.y * d, z = tgt.z + off.z * d + sz * d / D; if (W.solid(x, y, z) || y < W.base(x, z, y) + .22) break; } d = Math.max(.6, d - .25); camera.d = camSnap || d < camera.d ? d : lerp(camera.d, d, Math.min(1, dt * 4)); d = camera.d; tmp.set(tgt.x + off.x * d + sx * d / D, tgt.y + off.y * d, tgt.z + off.z * d + sz * d / D); if (camSnap) camP.copy(tmp); else camP.lerp(tmp, 1 - Math.exp(-dt * 26)); cam.position.copy(camP); if (d < 1.1) heroVis = false; } camSnap = false;
+  camera.h = lerp(camera.h ?? 1.6, sitting ? (pl.fly ? 1.25 : .95) : pl.fly ? 1.25 : 1.6, sitting || camera.low ? Math.min(1, dt * 5) : 1); camera.low = sitting || (camera.low && Math.abs(camera.h - (pl.fly ? 1.25 : 1.6)) > .02); camera.duck = lerp(camera.duck ?? 0, moves.down, Math.min(1, dt * 12)); tgt.set(p.x, p.y + camera.h - camera.duck, p.z); heroVis = !first; if (first) { cam.position.copy(tgt); if (danceOn) cam.position.y += pose[10]; } else { const D = Math.min(cd, (club && !club.roof) || tight(p) ? 4.2 : 99) + (pl.fly ? clamp(sp / 62, 0, 1) * 3.5 : 0); off.set(-hx, -hy + .1, -hz).normalize(); const sx = Math.cos(pl.yaw) * .5, sz = -Math.sin(pl.yaw) * .5; let d = .5; for (; d < D; d += .18) { const x = tgt.x + off.x * d + sx * d / D, y = tgt.y + off.y * d, z = tgt.z + off.z * d + sz * d / D; if (W.blocks(x, y, z) || y < W.base(x, z, y) + .22) break; } d = Math.max(.6, d - .25); camera.d = camSnap || d < camera.d ? d : lerp(camera.d, d, Math.min(1, dt * 4)); d = camera.d; tmp.set(tgt.x + off.x * d + sx * d / D, tgt.y + off.y * d, tgt.z + off.z * d + sz * d / D); if (camSnap) camP.copy(tmp); else camP.lerp(tmp, 1 - Math.exp(-dt * 26)); cam.position.copy(camP); if (d < 1.1) heroVis = false; } camSnap = false;
   tmp.set(cam.position.x + hx, cam.position.y + hy, cam.position.z + hz); cam.up.set(0, 1, 0); cam.lookAt(tmp); if (!calm) cam.rotateZ(-pl.roll * .16);
 }
 camera.d = 4; let driftT = .055; const path = [[-42, 34, 140, 0, 60, 0], [-42, 10, 62, -4, 20, -10], [-14, 7, 42, 4, 24, -10], [38, 8, 34, 10, 30, -60], [42, 9, -30, 0, 20, -150], [38, 24, -108, 0, 16, -168], [-20, 27, -126, -10, 16, -168], [-42, 22, -112, -70, 10, -84], [-42, 9, -50, -84, 12, -84], [-42, 8, 26, -66, 8, 84], [-42, 30, 100, -90, 40, 84], [-42, 112, 190, -168, 60, 344], [-110, 130, 262, -100, 50, 200], [0, 150, 275, 0, 70, 0], [-30, 100, 210, 0, 70, 0]];
@@ -1210,7 +1254,7 @@ function wheelView() {
 }
 function isIdle(m) { return m === 'drift' || m === 'wheel'; }
 function setMode(m) {
-  if (m !== 'play') { race.stop(); stand(); }
+  if (m !== 'play') { race.stop(); stand(); loot?.stop(true); }
   const was = mode;
   if (was === 'drift' && m !== 'drift') restoreSky();
   $('channelHud').hidden = m !== 'channel';
@@ -1270,6 +1314,7 @@ function step(dt) {
     findDeck(); shafts2(pl.p); seaLock(pl.p); if (!basement && swimming && Math.hypot(pl.p.x - PIPE.x, pl.p.z - PIPE.mouth) < 45) openBasement(); if (!basement && !ride && inWarren(pl.p) && warren.lower.shaftAt(pl.p)) openBasement();
     if (!ride) { const y = below ? B1 : 0; pl.p.y -= y; if (!streaking() && !deck && oldShove(now2002, pl.p, below, berth.on && berth.kind === 'old' && berth.open > PASS ? berth : null)) W.push(pl.p, .36, 1.75); pl.p.y += y; }
     if (race.active && !held) race.update(dt);
+    if (!document.querySelector('.sheet:not([hidden])')) loot.update(dt, t, { W, hidden: below || !!ride || !!(club && !club.roof) || swimming || loot.inside(pl.p) });
     camera(dt); if (ride) { outOfCarriage(); redecorate(dt); ride.club.name = ride.car.name(ride.look); }
     club = ride ? ride.club : below ? (basement.inside(pl.p) ? basement.club : null) : (eras.at < .5 && CLUBS.find(c => c.inside(pl.p))) || (den?.inside(pl.p) ? den : null);
     if (club && club === den && !denFound) { denFound = true; store.set('den', true); seen.add('inden'); listPlaces(); hint('You found NINE DRAGONS. It is on your map now.', 6); }
@@ -1278,17 +1323,19 @@ function step(dt) {
     if ((spotAge -= dt) <= 0) { spotAge = .12; resting = seatHere(); }
     showLift(); const call = !lift && liftCall(), calling = call && call[0].at !== call[1];
     const seat = resting && !sitting && !lift && !(club?.lift && club.lift.some(q => pl.p.distanceTo(q) < 3.2));
-    const contest = !ride && !below && runs.near(pl.p);
+    const prize = !ride && !below && loot.near(pl.p), contest = !ride && !below && (runs.near(pl.p) || (!pl.fly && roofs.near(pl.p)));
     $('congaButton').hidden = !(conga.active || (danceOn && club && !ride)) || race.active; $('congaButton').textContent = (pad.using ? '\u2191' : 'K') + (conga.active ? ' / End the line' : ' / Conga line');
-    $('hatchAction').hidden = !(flyer.asking || (ride ? door || seat : contest || lift || calling || seat || hatch || stop || old || tubeStop || atRunner())) || race.active;
+    $('hatchAction').hidden = !(flyer.asking || (ride ? door || seat : prize || contest || lift || calling || seat || hatch || stop || old || tubeStop || atRunner())) || race.active;
     if (flyer.asking) $('hatchAction').textContent = press + (flyer.trip.kind === 'tag' ? ' / Play tag' : flyer.trip.kind === 'race' ? ' / Race the ' + flyer.trip.c.name : ' / Follow to ' + flyer.trip.name);
     else if (lift) { const i = lift.want; $('hatchAction').textContent = lift.moving ? 'Going to: ' + lift.stops[lift.to].name : press + (i >= 0 ? ' / ' + lift.stops[i].name : ' / Pick a floor'); tip('car', say3('Tap a floor to go there.', 'Press E until the floor you want lights up, or click it.', `Press ${pad.face(2)} until the floor you want lights up.`), 6); }
-    else if (contest) $('hatchAction').textContent = press + ' / Race the ' + contest.name;
+    else if (prize) $('hatchAction').textContent = press + ' / ' + prize.label;
+    else if (contest) $('hatchAction').textContent = press + (contest.along ? ' / Roof run: ' : ' / Race the ') + contest.name;
     else if (door) $('hatchAction').textContent = press + ' / Get off'; else if (old) $('hatchAction').textContent = press + (upstairs(old) ? ' / Up to the platform' : ' / Ride the Rust Line'); else if (tubeStop || stop) $('hatchAction').textContent = press + ' / Up to the platform';
     else if (atRunner()) { $('hatchAction').textContent = press + (endless ? ' / Endless sewer run' : ' / Sewer run'); tip('runner', say3('Tap the button to get in and start the sewer run. Endless is in the menu.', 'Press E to get in and start the sewer run. L switches endless on or off.', `Press ${pad.face(2)} to get in and start the sewer run. Endless is in the menu.`)); }
     else if (calling) $('hatchAction').textContent = call[0].moving ? 'The lift is coming' : press + ' / Call the lift';
     else if (hatch) $('hatchAction').textContent = (pad.using ? pad.face(2) : 'E') + (below ? ' / Street' : ' / Underground');
     else if (seat) $('hatchAction').textContent = press + ' / Sit';
+    $('battleButton').hidden = !club || !!ride || race.active || sitting || conga.active; if (!$('battleButton').hidden) $('battleButton').textContent = (pad.using ? '\u2193' : touch ? '' : 'Enter') + (touch && !pad.using ? 'Dance battle' : ' / Dance battle');
     const l = CLUBS.find(c => c.lift).lift; if (l.some(q => pl.p.distanceTo(q) < 3.2)) tip('lift' + (t / 12 | 0), say3('Tap Dance to ride the lift', 'Press E to ride the lift', `Press ${pad.face(2)} to ride the lift`), 2.5); if (club && !ride) tip('in' + club.id, `${club.name}. ${say3('Tap Dance', 'Press E', 'Press ' + pad.face(2))} to dance.`, 4); } else { if (mode === 'wheel') wheelView(); else if (inTunnels()) driftTunnels(dt); else drift(dt); club = null; }
   if (mode !== 'play') berth.on = false;
   warpBeats();
@@ -1303,7 +1350,7 @@ function step(dt) {
       cam.position.y += Math.sin(t * 47) * shake; cam.position.x += Math.sin(t * 39) * shake * .6;
     }
   }
-  rain.visible = rainV > .02 && !(club && !club.roof) && !(inMall(cam.position) && cam.position.y < 48) && !(inWarren(cam.position) && city.world.ceil(cam.position.x, cam.position.z, cam.position.y) < 1e8); const lighting = below && mode === 'play' && !ride ? (warren.lower.inside(pl.p) || pl.p.y > -3 ? null : basement.club) : club || (mode === 'play' && !ride && eras.at < .5 && inMall(pl.p) && pl.p.y < 47.5 ? mall.room : null);
+  rain.visible = rainV > .02 && !loot.inside(cam.position) && !(club && !club.roof) && !(inMall(cam.position) && cam.position.y < 48) && !(inWarren(cam.position) && city.world.ceil(cam.position.x, cam.position.z, cam.position.y) < 1e8); const lighting = below && mode === 'play' && !ride ? (warren.lower.inside(pl.p) || pl.p.y > -3 ? null : basement.club) : club || (mode === 'play' && !ride && eras.at < .5 && inMall(pl.p) && pl.p.y < 47.5 ? mall.room : null);
   // First person looks through a visor: rain on it, blur at speed, a hint of lens.
   { const eyes = first && mode === 'play' && G.uDetail.value > 0, K = k => 1 - Math.exp(-dt * k), sp = ride ? 0 : pl.v.length(), wet = eyes && rain.visible && !inTunnels() && !ride && !sunk ? rainV : 0; uFin.lens.value = eyes ? 1 : 0; uFin.drops.value += (wet - uFin.drops.value) * K(wet ? 1.2 : .7); if (!eyes || sunk) uFin.drops.value = 0; uFin.rush.value = eyes && !calm ? lerp(uFin.rush.value, clamp((sp - 12) / 45, 0, 1), K(4)) : 0; }
   { const on = first && mode === 'play' && display && !eras.to && !eras.on && !ride && !below && !sunk && !club && inMall(cam.position) && cam.position.y < 47.5 && !document.querySelector('.sheet:not([hidden])'); if (on) visor ||= createVisor(mall.adverts, mall.fronts); visor?.update(dt, on, cam, pl, calm); }
@@ -1312,16 +1359,16 @@ function step(dt) {
   if (conga.active && (mode !== 'play' || ride)) endConga();
   conga.update(dt, pl.p, pl.face, pl.fly, conga.active ? congaBeat() : 0, crew, lighting?.env || null);
   runs.others(dt, t, cam.position, scene, !inTunnels() && life.air > .5);
-  if (tag.active && (mode !== 'play' || below || ride)) race.stop(); tag.draw(dt, t, CLUBS);
-  { const here = mode === 'play' && !eras.to && !eras.on && !below && !ride && !race.active && !fadeFn, open = here && !!document.querySelector('.sheet:not([hidden])'); if (!open) flyer.update(dt, t, W, pl, club, here && pl.fly && !club && !conga.active && !swimming, here || (mode === 'play' && !!fadeFn)); }
-  heroMesh.material = lighting ? (lighting.heroM ||= heroMat(lighting.env, pose)) : matOut;
+  if (tag.active && (mode !== 'play' || below || ride)) race.stop(); tag.draw(dt, t, CLUBS); battle.show(dt, club?.env || null); roofs.draw(dt, t); loot.draw(dt, t, cam, !inTunnels() && !sunk);
+  { const here = mode === 'play' && !eras.to && !eras.on && !below && !ride && !race.active && !loot.active && !fadeFn, open = here && !!document.querySelector('.sheet:not([hidden])'); if (!open) flyer.update(dt, t, W, pl, club, here && pl.fly && !club && !conga.active && !swimming, here || (mode === 'play' && !!fadeFn)); }
+  heroMesh.material = battle.active && lighting?.env ? (lighting.stageM ||= heroMat(battle.light(lighting.env), pose)) : lighting ? (lighting.heroM ||= heroMat(lighting.env, pose)) : matOut;
   if (fadeFn) { fadeT -= 0; uFin.fade.value = Math.max(0, uFin.fade.value - dt * 6); if (uFin.fade.value <= 0) { fadeFn(); fadeFn = null; } } else uFin.fade.value = Math.min(1, uFin.fade.value + dt * 1.8);
   uFin.dim.value = ride && mode === 'play' ? ride.dim ?? 1 : 1;
   const bt = snd.beat(activeTrack('city')); G.uBeat.value = bt % 4096;
   if (!inTunnels()) {
     city.update(now2002, dt * pace, mode === 'play' ? pl.p : cam.position, cam.position, riding && ride && !ride.old ? ride.train : -1, riding && ride?.old ? ride.train : -1);
     warren.update(dt * pace, cam.position); mall.update(dt * pace, now2002, cam.position);
-    clutter.update(cam.position); papers(pl.p, W.floor(pl.p.x, pl.p.z, pl.p.y), mode === 'play' && !ride && !club && !inMall(pl.p) && !inWarren(pl.p) && !eras.to && G.uDetail.value > 0);
+    clutter.update(cam.position); papers(pl.p, W.floor(pl.p.x, pl.p.z, pl.p.y), mode === 'play' && !ride && !club && !inMall(pl.p) && !inWarren(pl.p) && !loot.inside(pl.p) && !eras.to && G.uDetail.value > 0);
     den?.update(t, clubBeat('den'), snd.section(activeTrack('den')), calm, cam.position, clubMove('den'));
     clubs.update(t, cam.position, {beat:clubBeat,move:clubMove,section:id=>snd.section(activeTrack(id))}, calm);
   }
@@ -1346,18 +1393,19 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
 /* ---------- boot ---------- */
 (async () => {
   window.__up = 1; const say = s => { $('load').textContent = s; }; size(); say('Loading lettering'); try { await Promise.race([Promise.all(['Michroma', 'Audiowide', 'Dela Gothic One', '700 20px Saira'].map(f => document.fonts.load(/px/.test(f) ? f : `20px "${f}"`, 'AZaz09')).concat(document.fonts.load('20px "Dela Gothic One"', 'レコードカラオケラーメンゲームクラブ音楽ホテル未来'))), new Promise(r => setTimeout(r, 3500))]); } catch { }
-  say('Raising towers'); await wait(); await wait(); applySky(1); city = buildCity(scene); W = city.world; warren = buildWarren(scene, city); mall = buildMall(scene, city); warren.lifts.push(...mall.lifts); G.uTall.value = tallMap(city.world); ocean = buildOcean(city.world, BRIDGES); pipeOutdoors(ocean.scene); const float = buoy(scene); city.world.extra = deckFloor; den = warren.den && buildDen(scene, city, warren.den); listPlaces(); clutter = buildClutter(scene, city, [...shafts, ...STOPS.map(s => [s.px, s.pz]), ...OLD_STOPS.filter(s => !s.under && !s.py).map(s => [s.px, s.pz])], warren.wallMat); papers = buildPapers(scene); streetHatches(scene); for (const r of RUNS) hatchRing(scene, r.pad.x, r.pad.y, r.pad.z, true, 'RACE / ' + r.name.toUpperCase(), r.near); for (const s of STOPS) hatchRing(scene, s.px, .15, s.pz, true, 'TRAIN / ' + s.name.replace(' station', '').toUpperCase(), '#c9f02e'); for (const s of OLD_STOPS) if (!s.under) hatchRing(scene, s.px, s.py || .15, s.pz, true, 'RUST LINE / ' + s.name.replace('The ', '').toUpperCase(), '#ff9a3a'); $('hatchAction').onclick = use; 
+  say('Raising towers'); await wait(); await wait(); applySky(1); city = buildCity(scene); W = city.world; warren = buildWarren(scene, city); mall = buildMall(scene, city); warren.lifts.push(...mall.lifts); G.uTall.value = tallMap(city.world); ocean = buildOcean(city.world, BRIDGES); pipeOutdoors(ocean.scene); const float = buoy(scene); city.world.extra = deckFloor; den = warren.den && buildDen(scene, city, warren.den); listPlaces(); clutter = buildClutter(scene, city, [...lootPoints().filter(p => p[1] > 40 && p[1] < 47).map(p => [p[0], p[2]]), ...shafts, ...STOPS.map(s => [s.px, s.pz]), ...OLD_STOPS.filter(s => !s.under && !s.py).map(s => [s.px, s.pz])], warren.wallMat); papers = buildPapers(scene); streetHatches(scene); roofs = createRoofs(scene, city.world, pl, store, { hint, snap: () => { moves.stop(); snapCam(); }, chime: () => snd.chime() }); for (const r of ROUTES) for (const q of [r.at.ring, r.at.street]) hatchRing(scene, q.x, q.y, q.z, true, 'ROOF RUN / ' + r.name.toUpperCase(), r.near); for (const r of RUNS) hatchRing(scene, r.pad.x, r.pad.y, r.pad.z, true, 'RACE / ' + r.name.toUpperCase(), r.near); for (const s of STOPS) hatchRing(scene, s.px, .15, s.pz, true, 'TRAIN / ' + s.name.replace(' station', '').toUpperCase(), '#c9f02e'); for (const s of OLD_STOPS) if (!s.under) hatchRing(scene, s.px, s.py || .15, s.pz, true, 'RUST LINE / ' + s.name.replace('The ', '').toUpperCase(), '#ff9a3a'); $('hatchAction').onclick = use; 
   { const open = [], along = (x, y, z, u, v, w, r) => { const n = Math.ceil(Math.hypot(u - x, v - y, w - z) / 6); for (let i = 0; i <= n; i++) open.push([lerp(x, u, i / n), lerp(y, v, i / n), lerp(z, w, i / n), r]); };
     skyline.forEach((p, i) => { const q = skyline[(i + 1) % skyline.length]; along(p.x, p.y, p.z, q.x, q.y, q.z, 11); });
     for (const { side, z } of BRIDGES) along(side * 330, 6, z, side * GATE, 16, z, 9);
     for (const s of STOPS) { const ew = Math.abs(s.pz - s.z) > Math.abs(s.px - s.x), k = ew ? Math.sign(s.pz - s.z) : Math.sign(s.px - s.x); for (const e of [-16, -8, 0, 8, 16]) open.push(ew ? [s.x + e, 17, s.z + k * 5, 7] : [s.x + k * 5, 17, s.z + e, 7]); open.push([s.px, 2, s.pz, 7]); }
     for (const s of OLD_STOPS) if (!s.under && !s.py) { for (const e of [-14, -7, 0, 7, 14]) open.push(Math.abs(s.z) > 299 ? [s.x + e, 8, s.z, 7] : [s.x, 8, s.z + e, 7]); open.push([s.px, 2, s.pz, 6]); }
-    for (const [x, z] of shafts) open.push([x, 2, z, 4]); for (const p of PLACES) if (!p.down) open.push([p.p[0], p.p[1] + 2, p.p[2], 4]);
+    open.push(...roofPoints(), ...lootPoints()); for (const [x, z] of shafts) open.push([x, 2, z, 4]); for (const p of PLACES) if (!p.down) open.push([p.p[0], p.p[1] + 2, p.p[2], 4]);
     eras = createEras(scene, city, { clear: open, sinks: [float], prepare(root) { const at = rd.getRenderTarget(); rd.setRenderTarget(rt); const p = rd.compileAsync(root, cam, scene); rd.setRenderTarget(at); return p; } }); markEra(); }
+  loot = createLoot(scene, city.world, pl, hero, store, { hint, snd, eras, open: () => sheet('loftS'), home: lootHome, near3: say3 });
   storm = createStorm(scene, city.world, (late, loud) => { if (!inTunnels() && !below) snd.thunder(late, loud * (sunk ? .3 : club || ride ? .25 : 1)); });
   say('Getting everybody dressed'); await wait(); sew(); say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose); heroMesh = new THREE.Mesh(figure(OUTFITS[outfitId]), matOut); scene.add(heroShade); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
   baseMap(); const enter = snds => { if (snds) startSound(); $('title').classList.add('gone'); setTimeout(() => $('title').hidden = true, 800); uFin.fade.value = 0; setMode('play'); canvas.focus(); hint(say3('Stick to move, drag to look, Fly to take off.', 'W A S D to move, mouse to look, F to fly. Switch Day / Night any time. Follow the music to MOTION.', `Left stick to move, right stick to look, ${pad.face(3)} to fly. ${pad.face(4)} opens the menu and controls.`), 8); };
   step(.016); say('Switching on the lights'); await wait(); render(); say(''); $('enter').textContent = 'Enter the city'; $('enter').disabled = false; $('silent').hidden = false; $('enter').onclick = () => enter(true); $('silent').onclick = () => enter(false);
-  window.__city = { G, life, get storm() { return storm; }, get eras() { return eras; }, timeLapse, get city() { return city; }, get warren() { return warren; }, get den() { return den; }, get mall() { return mall; }, get visor() { return visor; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get lift() { return lift; }, get deck() { return deck; }, get timing() { return timing; }, cross, ocean, get sunk() { return sunk; }, get swimming() { return swimming; }, uFin, flyer, tag, toggleTag, startTag, runs, RUNS, startRun, conga, toggleConga, warp, liftCall, readDecks, decks, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, berth, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
+  window.__city = { G, life, get storm() { return storm; }, get eras() { return eras; }, timeLapse, get city() { return city; }, get warren() { return warren; }, get den() { return den; }, get mall() { return mall; }, get visor() { return visor; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, battle, toggleBattle, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get lift() { return lift; }, get deck() { return deck; }, get timing() { return timing; }, moves, keys, get loot() { return loot; }, sheet, closeSheets, get roofs() { return roofs; }, startRoof, ROUTES, cross, ocean, get sunk() { return sunk; }, get swimming() { return swimming; }, uFin, flyer, tag, toggleTag, startTag, runs, RUNS, startRun, conga, toggleConga, warp, liftCall, readDecks, decks, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, berth, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
   requestAnimationFrame(loop);
 })().catch(e => { console.error(e); $('load').textContent = 'Something failed while building the city: ' + e.message; });

@@ -1,0 +1,95 @@
+// Moving on foot without the float pack: vaults, ledge grabs, wall runs, wall jumps and slides. It starts by itself when you
+// run at something. It only reads the colliders, so it works on whatever stands there in each era.
+import { clamp, lerp, v3 } from './core.js';
+
+const R = .36, smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+// The side of a collider you are standing at: how far, and which way it faces.
+function side(c, p) {
+  if (c.r) { const dx = p.x - c.x, dz = p.z - c.z, l = Math.hypot(dx, dz) || 1; return { d: l - c.r, nx: dx / l, nz: dz / l, c }; }
+  const dx = p.x - c.x, dz = p.z - c.z, ex = Math.abs(dx) - c.hx, ez = Math.abs(dz) - c.hz; if (ex > .12 && ez > .12) return null;
+  const o = ex > ez ? { d: ex, nx: Math.sign(dx) || 1, nz: 0, c } : { d: ez, nx: 0, nz: Math.sign(dz) || 1, c }, b = c.buried; if (b && (o.nx > 0 && b.e || o.nx < 0 && b.w || o.nz > 0 && b.s || o.nz < 0 && b.n)) return null;
+  return o;
+}
+export function createParkour(pl) {
+  let state = null, T = 0, long = 1, n = null, along = v3(), from = v3(), to = v3(), hump = 0, keep = v3(), cool = 0, lastN = null, used = false, air = 0, soon = 0, roll = 0, hand = 1, hang = 0, dropped = 0;
+  const p = pl.p, v = pl.v;
+  // Walls beside you, tall enough to run along.
+  function wall(W, reach, facing) {
+    let best = null; for (const c of W.near(p.x, p.z)) { if (c.y1 < p.y + 1.5 || c.y0 > p.y + .5) continue; const s = side(c, p); if (!s || s.d > R + reach || s.d < -.1 || (facing && s.nx * facing.x + s.nz * facing.z < .85)) continue; if (!best || s.d < best.d) best = s; }
+    return best;
+  }
+  const room = (W, x, y, z) => !W.solid(x, y + .3, z) && !W.solid(x, y + 1, z) && !W.solid(x, y + 1.65, z);
+  // Something in the way whose top is within reach, with room to stand on it.
+  function ledge(W, w, low, high, reach) {
+    let best = null; for (const c of W.near(p.x, p.z)) {
+      const up = c.y1 - p.y; if (up < low || up > high || c.y0 > p.y + 1.7) continue; const s = side(c, p); if (!s || s.d > R + reach || s.d < -.2 || s.nx * w.x + s.nz * w.z > -.55) continue;
+      const x = p.x - s.nx * (s.d + .5), z = p.z - s.nz * (s.d + .5); if (!room(W, x, c.y1, z) || W.floor(x, z, c.y1 + .1) < c.y1 - .1 || W.solid(p.x, c.y1 + .4, p.z)) continue; if (!best || up > best.up) best = { ...s, up, x, y: c.y1, z };
+    }
+    return best;
+  }
+  function start(name, t) { state = name; T = 0; long = t; }
+  function over(W, l, w, speed) { // up on top, or across if it is thin
+    from.copy(p); to.set(l.x, l.y, l.z); keep.set(w.x, 0, w.z).multiplyScalar(Math.max(speed, 4)); hump = l.y; hang = 0; const quick = l.up < 1.4;
+    if (quick && speed > 6) for (let d = l.d + .9; d < l.d + 2.6; d += .2) { const x = p.x - l.nx * d, z = p.z - l.nz * d, f = W.floor(x, z, p.y + .4); if (Math.abs(f - p.y) < .45 && room(W, x, f, z)) { to.set(x, f, z); hump = l.y + .05; break; } if (f > p.y + .45 && d > l.d + 1.6) break; }
+    n = l; start('climb', quick ? .3 : .3 + (l.up - 1.4) * .17); hang = quick ? 0 : .28;
+  }
+  function jump() { // Space. False: nothing to push off from
+    if (state === 'wall' || (!pl.ground && !state && cool <= 0 && n && T < .001 && dropped > 0)) { v.x = along.x * 9 + n.nx * 6.4; v.z = along.z * 9 + n.nz * 6.4; v.y = 6.3; lastN = { x: n.nx, z: n.nz }; state = null; dropped = 0; cool = .2; return true; }
+    if (state === 'climb') return true;
+    if (state === 'slide' && !low) { state = null; v.y = 6.4; pl.ground = false; return true; }
+    if (!pl.ground && air < .13 && v.y <= 0) { v.y = 6.4; air = 1; return true; } // just off the edge
+    soon = .16; return false;
+  }
+  let low = false;
+  return {
+    get state() { return state; }, get roll() { return roll; }, get height() { return state === 'slide' ? .9 : 1.75; }, get down() { return state === 'slide' ? .62 : 0; }, jump,
+    stop() { state = null; roll = 0; },
+    // w: where you push, as a flat direction. Returns 'hold' when it moves you itself, 'free' when gravity is its business.
+    step(dt, W, w, push, run, crouch, on, hopping) {
+      cool -= dt; soon -= dt; dropped -= dt; air = pl.ground ? 0 : air + dt; if (pl.ground && state !== 'wall') { lastN = null; used = false; }
+      const speed = Math.hypot(v.x, v.z); let lean = 0;
+      if (!on) { state = null; roll += (0 - roll) * Math.min(1, dt * 9); return ''; }
+      if (hopping && soon > 0 && pl.ground && !state) { v.y = 6.4; pl.ground = false; soon = 0; } // pressed a moment before landing
+      if (state === 'up' && push > .3) { const l = ledge(W, w, .3, 2.3, .4); if (l) over(W, l, w, speed); }
+      if (!state && cool <= 0 && push > .3) {
+        if (pl.ground) {
+          if (run) { const l = ledge(W, w, .5, 2.35, speed > 6 ? .3 + speed * .03 : .12); if (l) over(W, l, w, speed); }
+          if (!state && crouch && speed > 6) { start('slide', .75); keep.set(v.x / speed, 0, v.z / speed); }
+        } else {
+          const l = v.y < 4.5 && ledge(W, w, .3, 2.3, .4); if (l) over(W, l, w, speed);
+          else if (run) {
+            const s = wall(W, .32), into = s ? s.nx * w.x + s.nz * w.z : 0; if (s) {
+              if (into < -.78) { if (!used && v.y > -3) { v.y = Math.max(v.y, 6.5); used = true; start('up', .5); n = s; } }
+              else if (into < .25 && speed > 5 && v.y < 5 && v.y > -9 && p.y - W.floor(p.x, p.z, p.y) > .35 && !(lastN && lastN.x * s.nx + lastN.z * s.nz > .9)) {
+                along.set(-s.nz, 0, s.nx); if (along.x * v.x + along.z * v.z < 0) along.negate(); if (along.x * v.x + along.z * v.z > 4.2) { n = s; hand = Math.sign(s.nx * along.z - s.nz * along.x) || 1; start('wall', 1.35); v.y = clamp(v.y * .4 + 2.4, 2.2, 4); }
+              }
+            }
+          }
+        }
+      }
+      T += state ? dt : 0;
+      if (state === 'climb') {
+        const k = clamp(T / long, 0, 1), h = hang ? smooth((k - .12) / .88) : k; if (hang) { const a = clamp(h * 1.5, 0, 1), b = clamp((h - .55) / .45, 0, 1); p.y = lerp(from.y, to.y, smooth(a)); p.x = lerp(from.x, to.x, smooth(b)); p.z = lerp(from.z, to.z, smooth(b)); }
+        else { p.x = lerp(from.x, to.x, k); p.z = lerp(from.z, to.z, k); const base = lerp(from.y, to.y, smooth(k)); p.y = to.y > from.y + .45 ? lerp(from.y, to.y, smooth(k * 1.9)) : base + Math.sin(k * Math.PI) ** .7 * (hump - Math.min(from.y, to.y)); }
+        v.set(0, 0, 0); if (k >= 1) { v.copy(keep).multiplyScalar(hang ? .55 : 1); state = null; pl.ground = true; cool = .05; lastN = null; used = false; } roll *= .8; return 'hold';
+      }
+      if (state === 'wall') {
+        const s = wall(W, .55, { x: n.nx, z: n.nz }); if (!s || T > long || !run || push < .2 || w.x * along.x + w.z * along.z < -.2 || pl.ground && T > .1) { lastN = { x: n.nx, z: n.nz }; state = null; dropped = .16; T = 0; }
+        else { n = s; const go = lerp(speed, 10.8, Math.min(1, dt * 5)); v.x = along.x * go - n.nx * (n.d > R + .04 ? 2.5 : .3); v.z = along.z * go - n.nz * (n.d > R + .04 ? 2.5 : .3); v.y -= 4.6 * dt; lean = -hand * .42; }
+      } else if (state === 'up') { v.x *= .6; v.z *= .6; if (T > long || v.y < .5) state = null; }
+      else if (state === 'slide') {
+        low = W.ceil(p.x, p.z, p.y + .5) < p.y + 1.85 || W.ceil(p.x + keep.x * .5, p.z + keep.z * .5, p.y + .5) < p.y + 1.85; if (!pl.ground && air > .1 || T > long && !low) { state = null; low = false; }
+        else { if (low && T > 1 && Math.hypot(p.x - from.x, p.z - from.z) < .02) keep.negate(); from.copy(p); const go = low ? Math.max(6, 12.5 - T * 6) : 12.5 - T * 6; v.x = keep.x * go; v.z = keep.z * go; }
+      }
+      roll += (lean - roll) * Math.min(1, dt * 10); return state === 'wall' ? 'free' : state === 'slide' ? 'slide' : '';
+    },
+    // The body: hands on the edge, one hand to the wall, or low along the ground.
+    pose(q, walk) {
+      if (state === 'climb') { const k = clamp(T / long, 0, 1); if (hang) { const a = smooth((k - .15) / .7); q[0] = q[3] = lerp(-3, .35, a); q[1] = .25; q[4] = -.25; q[2] = q[5] = lerp(-.1, -.5, a); q[6] = lerp(.1, -1.5, smooth(k * 2.5 - 1.2)); q[7] = lerp(.3, 1.9, smooth(k * 2 - .5)); q[8] = .15; q[9] = .5; q[11] = .3 * a; } else { q[0] = -.9; q[1] = .25; q[2] = -.2; q[3] = .5; q[4] = -.7; q[6] = -1.5; q[7] = 1.5; q[8] = -1.1; q[9] = 1.7; q[11] = .35; } return true; }
+      if (state === 'up') { const s = Math.sin(T * 22); q[0] = -2.6 + s * .4; q[3] = -2.6 - s * .4; q[1] = .2; q[4] = -.2; q[2] = q[5] = -.4; q[6] = -.7 - s * .5; q[8] = -.7 + s * .5; q[7] = q[9] = 1.2; return true; }
+      if (state === 'wall') { const s = Math.sin(walk), c = Math.cos(walk), i = hand > 0 ? 0 : 3; q[6] = -s * .95; q[8] = s * .95; q[7] = Math.max(0, c) * 1.4 + .1; q[9] = Math.max(0, -c) * 1.4 + .1; q[0] = s * .6; q[3] = -s * .6; q[2] = q[5] = -1.1; q[i] = -.7; q[i + 1] = i ? -1.25 : 1.25; q[i + 2] = -.15; q[11] = .16; return true; }
+      if (state === 'slide') { q[6] = -1.45; q[7] = .12; q[8] = -1.15; q[9] = 1.75; q[10] = -.66; q[11] = -.62; q[0] = .7; q[1] = .6; q[2] = -.25; q[3] = -.9; q[4] = -.5; q[5] = -.5; return true; }
+      return false;
+    }
+  };
+}

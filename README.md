@@ -194,6 +194,30 @@ Press **Y** or choose **Menu → Play tag** to play against three other flyers, 
 
 Names float over the others, even behind buildings, and dots on the small map show where they are. **Shift** gives a short burst that needs time to recharge. Stay in the air, within about 150 metres of the start and out of the clubs, or you become it. Press **Y** again to stop.
 
+## Dance battles
+
+Press **Enter** in any club, SUMP or NINE DRAGONS. The crowd walks over and makes a ring, and someone steps up. They show a round of moves, then you repeat it: press **W A S D** or the arrow keys as each arrow reaches the line (tap the lanes on a phone; D-pad or the four buttons on a controller). There are five rounds, and each win brings a better rival, up to the fourth level. The arrows follow the beat of the song that is playing. **Enter** or **Esc** leaves.
+
+## Parkour and roof runs
+
+On foot, hold **Shift** and run at things. You vault boxes, pull yourself up ledges, run along walls when you jump beside them, and slide under bars with **C**. **Space** jumps off a wall. This works everywhere, in every era.
+
+Two timed routes cross the rooftops without the float pack. Start from the rings on the street or the roof, or from the menu. Fall and you go back to the last mark. Your best run comes along beside you as a second runner.
+
+- **South roofs:** 440 metres over roofs, along two facades and up a round tower. Gold: 56 seconds.
+- **West side:** 385 metres, through the gap between two towers. Gold: 50 seconds.
+
+## The loft, heists and courier shifts
+
+The loft is your place on a roof north-east of Halo Plaza. **Enter** outside a club opens its page, and it is on the map.
+
+- **Heists:** nine relics stand on plinths around the city, three each in 1982, 2002 and 2602. Press **E** to take one. Drones chase you, and three hits lose it. Break their line of sight, or hide in a club, a tunnel or a train. Bring it to the loft to keep it.
+- **Era heists:** a relic from 1982 or 2602 has to come home through the years. Press **B** until you are back in 2002. The drones follow you through.
+- **Courier shifts:** pick up and drop off parcels against the clock, in any era. Every delivery adds time, and thieves turn up after the second.
+- **Credits:** heists and shifts pay for furniture, plants, arcade machines and more for the loft.
+
+Boost runs dry while you carry something, and you cannot travel by map with a relic.
+
 ## Company in the air
 
 Float in one spot above the city for 15 to 30 seconds and someone with a jetpack flies over to ask you along, to one of the six surface clubs, a casual race or a game of tag. Their clothes match the place they want to go and change every time: tracksuits and chains for MOTION, black harnesses for WERK 9, fluffy leg warmers for ORBITAL, straw hats for SOFT RESET, helmets for a race.

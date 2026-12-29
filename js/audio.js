@@ -332,6 +332,16 @@ export class Sound {
     to(R.out.gain, level); to(R.far.frequency, 180 + 5200 * level * level); to(R.pan.pan, pan);
     to(R.roar.gain, 1.9 * speed); to(R.clack.gain, .16 * speed); to(R.swing.gain, .15 * speed); to(R.beat.frequency, .4 + 4.2 * speed); to(R.brake.gain, braking ? .5 * Math.min(1, speed * 3) : 0, .3);
   }
+  // A room full of people who liked that. No recording: breath and hands out of filtered noise.
+  cheer(k = 1) {
+    const c = this.c; if (!c) return; const now = c.currentTime, puff = (at, long, f0, q, loud) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.hiss; s.loop = true; f.type = 'bandpass'; f.Q.value = q; f.frequency.value = f0; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + long * .15); g.gain.exponentialRampToValueAtTime(.0008, at + long); s.connect(f); f.connect(g); g.connect(this.master); s.start(at, Math.random()); s.stop(at + long + .05); };
+    for (const f of [620, 1050, 1700]) puff(now + Math.random() * .1, 1.5 + k, f, 2.2, .09 * k);
+    for (let i = 0; i < 34 * k; i++) puff(now + .15 + Math.random() * (1.2 + k), .05, 1100 + Math.random() * 1300, 1.4, .1 * k * Math.random());
+  }
+  // Alarm: three soft falling notes. Zap: a drone has got hold of you.
+  notes(list, type, loud) { const c = this.c; if (!c) return; for (const [f, to, d, long] of list) { const at = c.currentTime + d, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(to, at + long); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + .015); g.gain.exponentialRampToValueAtTime(.001, at + long); o.connect(g); g.connect(this.master); o.start(at); o.stop(at + long + .05); } }
+  alarm() { this.notes([[880, 620, 0, .42], [880, 620, .5, .42], [880, 620, 1, .6]], 'triangle', .1); }
+  zap() { this.notes([[420, 70, 0, .3], [640, 90, .03, .22]], 'sawtooth', .07); }
   chime() { // two notes as the doors open
     if (!this.c) return;
     [[740, 0], [587, .32]].forEach(([f, d]) => { const c = this.c, at = c.currentTime + d, o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.11, at + .02); g.gain.exponentialRampToValueAtTime(.001, at + .9); o.connect(g); g.connect(this.master); o.start(at); o.stop(at + 1); });
