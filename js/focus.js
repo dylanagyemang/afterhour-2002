@@ -17,10 +17,10 @@ export function createFocus({ hint, snd, near3, usingPad, held, button }) {
   const push = { v: new THREE.Vector3(), t: 0 };
   function end(word) { if (!mode) return; const was = mode; mode = null; snd.tick?.(false); if (word) hint(word, 2.2); return was; }
   function close(ok, how) {
-    const a = ask; if (!a) return; ask = null; wait = 3.4 + Math.random() * 3; after = .55; tries++; box.dataset.end = ok ? 'yes' : 'no'; word.textContent = ok ? a.combo ? 'Finisher!' : a.save ? a.done || 'Saved!' : how : a.combo ? 'Combo broken' : 'Too late';
-    if (ok) { wins++; slip = a.save ? .8 : 1.15; store = Math.min(1, store + (how === 'Perfect' ? .45 : .3)); snd.dodge?.(how === 'Perfect'); a.win(how === 'Perfect'); }
+    const a = ask; if (!a) return; ask = null; wait = 3.4 + Math.random() * 3; after = .55; tries++; box.dataset.end = ok ? 'yes' : 'no'; word.textContent = ok ? a.combo ? a.done || 'Finisher!' : a.save ? a.done || 'Saved!' : how : a.combo ? a.fail || 'Combo broken' : 'Too late';
+    if (ok) { wins++; slip = a.save ? .8 : 1.15; store = Math.min(1, store + (how === 'Perfect' ? .45 : .3)); snd.dodge?.(how === 'Perfect'); a.win(how === 'Perfect'); } else a.lose?.();
   }
-  function call(k) { ask.key = k[0]; ask.pad = padOf(k[2]); badge.textContent = near3(ask.combo ? 'Hit' : ask.save ? ask.badge || 'Save' : 'Dodge', keyFor(k[1]), btnAt(ask.pad)); if (ask.combo) word.textContent = `Combo ${ask.combo - ask.steps + 1} / ${ask.combo}`; badge.classList.toggle('long', badge.textContent.length > 2); }
+  function call(k) { ask.key = k[0]; ask.pad = padOf(k[2]); badge.textContent = near3(ask.combo ? ask.badge || 'Hit' : ask.save ? ask.badge || 'Save' : 'Dodge', keyFor(k[1]), btnAt(ask.pad)); if (ask.combo) word.textContent = `${ask.title || 'Combo'} ${ask.combo - ask.steps + 1} / ${ask.combo}`; badge.classList.toggle('long', badge.textContent.length > 2); }
   const api = {
     get mode() { return mode; }, get store() { return store; }, get prompt() { return ask; }, get rate() { return rate; }, get self() { return self; }, get cloaked() { return mode === 'sloth'; }, get wins() { return wins; }, get tries() { return tries; }, push, set wait(v) { wait = v; }, set store(v) { store = v; },
     get prompts() { return on; }, set prompts(v) { on = v; if (!v) close(false); },
@@ -39,10 +39,11 @@ export function createFocus({ hint, snd, near3, usingPad, held, button }) {
     drop() { if (ask?.save || ask?.combo) { ask = null; box.hidden = true; } },
     // combo: a run of so many keys that are blows of your own; the first moment forgives a wrong one, since you may still be hitting.
     // A blow is coming in `long` seconds of its own time. win runs if the player gets out of the way.
-    // more: save (what the ring says when it is about somebody else), real (seconds to press), steps (how many keys), step (after each).
+    // more: save (what the ring says when it is about somebody else), real (seconds to press), steps (how many keys), step (after each),
+    // title, done, fail (words of its own), lose (runs if it fails), skip (moves that never light up, because they do something else meanwhile).
     offer(long, win, more = {}) {
-      const set = more.combo ? RUN : KEYS; if (!on || ask || !more.save && !more.combo && (wait > 0 || mode || slip > 0)) return false; const free = set.filter(k => usingPad() ? padOf(k[2]) >= 0 && !button(padOf(k[2])) : keyOf(k[1]) && !held(keyOf(k[1]))); if (!free.length) return false; const k = free[Math.random() * free.length | 0], real = more.real || clamp(long / .3 * .92, .65, 1.35);
-      ask = { t: 0, long: real, win, steps: 1, set, ...more }; if (!more.combo) word.textContent = more.save || 'Dodge!'; call(k); box.classList.toggle('save', !!more.save); box.classList.toggle('combo', !!more.combo); box.hidden = false; delete box.dataset.end; box.setAttribute('aria-label', (more.save || 'Dodge') + ': ' + badge.textContent); snd.warn?.(); if (!told.q) told.q = 1; return true;
+      const set = (more.combo ? RUN : KEYS).filter(k => !more.skip?.includes(k[1])); if (!on || ask || !more.save && !more.combo && (wait > 0 || mode || slip > 0)) return false; const free = set.filter(k => usingPad() ? padOf(k[2]) >= 0 && !button(padOf(k[2])) : keyOf(k[1]) && !held(keyOf(k[1]))); if (!free.length) return false; const k = free[Math.random() * free.length | 0], real = more.real || clamp(long / .3 * .92, .65, 1.35);
+      ask = { t: 0, long: real, win, steps: 1, set, ...more }; if (!more.combo) word.textContent = more.save || 'Dodge!'; call(k); box.classList.toggle('save', !!more.save); box.classList.toggle('combo', !!more.combo); box.classList.toggle('low', !!more.title); box.hidden = false; delete box.dataset.end; box.setAttribute('aria-label', (more.save || 'Dodge') + ': ' + badge.textContent); snd.warn?.(); if (!told.q) told.q = 1; return true;
     },
     // true: the key belonged to the dodge. A wrong one gives the dodge away but still does what it always does.
     key(code) { if (!ask) return false; if (code === ask.key) { api.hit(); return true; } if (ask.set.some(k => k[0] === code)) { if (ask.combo && ask.t < .4) return true; close(false); } return false; },

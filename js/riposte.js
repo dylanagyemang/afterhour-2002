@@ -31,9 +31,10 @@ export function createRiposte({ me, pl, live, world, base, plan, grade, focus, s
   const sense = a => wits() ? READ : (SENSE[a.kind] || 0) ? Math.min(.45, (SENSE[a.kind] + (a.d.hard ? .12 : 0)) * [.85, 1.05, 1.3][grade()]) : 0;
 
   // One of your blows is about to land on them. True if it does not.
-  function read(a, far) {
-    if (a.slipped === me.go) return true; if (now || a.rolled === me.go || a.wary > 0 || focus.prompt || a.open > 0 || a.air || me.tower || !['chase', 'wind', 'strike', 'hurt'].includes(a.st)) return false;
-    a.rolled = me.go; const pit = wits(), level = grade(), man = a.man, slips = SLIP.includes(a.kind); if (!pit && gap > 0 || Math.random() >= sense(a)) return false; const q = new V(), back = pl.face + Math.PI, near = !far || FAR.includes(a.kind), hit = !slips && near && Math.random() < (far ? .5 : .7);
+  // sure: they are busy and you stand behind them, so this is the only chance they have of noticing.
+  function read(a, far, sure = 0) {
+    if (a.slipped === me.go) return true; if (now || a.rolled === me.go || a.wary > 0 || focus.prompt || a.open > 0 && !sure || a.air || me.tower || !['chase', 'wind', 'strike', 'hurt'].includes(a.st)) return false;
+    a.rolled = me.go; const pit = wits(), level = grade(), man = a.man, slips = SLIP.includes(a.kind); if (!pit && gap > 0 && !sure || Math.random() >= (sure || sense(a))) return false; const q = new V(), back = pl.face + Math.PI, near = !far || FAR.includes(a.kind), hit = !slips && near && (sure || Math.random() < (far ? .5 : .7));
     if (a.big) { if (far || !hit) return false; q.copy(a.p); } else if (!near || slips) { if (!beside(a.p, 2.6, turn(a.p, pl.p), [1.5, -1.5, 2.1, -2.1, 2.8], q, a.swat)) return false; } else if (!beside(pl.p, hit ? a.r + .85 : a.r + 2.4, back, hit ? [0, .5, -.5, 1, -1, 1.5, -1.5] : [1.5, -1.5, 1, -1, 2.2, -2.2, 0], q, a.swat)) return false; if (!pit) gap = GAP[level] * (hit ? 1 : .6);
     a.slipped = me.go; a.wary = 2.4; a.prey = null; if (!a.big) { gone(a.p); a.p.copy(q); gone(a.p); } a.face = turn(a.p, pl.p); snd.noise?.('bandpass', 3000, 700, .13, .2, 2); if (!far) { me.atk = me.chase = null; me.str = ''; me.chainT = me.buf = 0; }
     if (!hit) { halt(a, 'chase'); a.cd = .45; a.duck = .3; say(`${nameOf(a)} slips away`); return true; }

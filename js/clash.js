@@ -1,0 +1,112 @@
+// Those you fight can hold back a blast of their own. You see the ball grow, then a thin line shows where it will go: step off it, stop them with
+// a blow, or warp behind them and let go of yours, which goes wrong for them unless they notice. If your beam meets theirs the two of you push against
+// each other: keys light up one after another. Get them right and an ordinary one gives way. A big or powerful one gives way only when a tower comes
+// down on it, so there the keys are good for a draw. Against the rest rubble is enough to make them look away.
+import * as THREE from 'three';
+import { clamp, lerp } from './core.js';
+import { key, btn } from './binds.js';
+import { nameOf } from './riposte.js';
+
+const V = THREE.Vector3, UP = new V(0, 1, 0);
+// Who can do it. odds: how often they do when they could strike from far off, hit: what it takes from you, wide: how thick it is, col: its light.
+const WHO = { man: { odds: .24, hit: 17, wide: .36, col: '#ff7a1c' }, stalker: { odds: .26, hit: 16, wide: .34, col: '#5a5cff' }, rifle: { odds: .17, hit: 13, wide: .3, col: '#ffa01c' }, captain: { odds: .3, hit: 20, wide: .42, col: '#ffb81c' }, warden: { odds: .36, hit: 19, wide: .55, col: '#ff3a14' }, elder: { odds: .44, hit: 23, wide: .7, col: '#ff3a14' }, colossus: { odds: .46, hit: 26, wide: 1, col: '#ff3a14' } };
+const MORE = [.85, 1, 1.25], LONG = [1.7, 1.45, 1.25], GAP = [9, 7, 5.5], NOTICE = [.25, .35, .45], BURN = .85, NEAR = 6, CLOSE = 4.2, FAR = 36, LOCK = .78; // the first four: Normal, Hard, Brutal
+
+export function createClash({ me, pl, live, hard, ray, world, base, wits, inside, grade, focus, snd, soft, near3, hint, say, freeze, burst, pop, ring, damage, hurt, films, bang, dent, slip, clearShot, busy, lamp, ballG, tubeG, glow, tower, toss, rock, aim }) {
+  const m = glow(), g = lamp(tubeG, m, .5), seed = lamp(ballG, m, .6), knot = lamp(ballG, m, .7), tmp = new V(), to = new V(), e = new V(), o = new V(); let now = null, held = null, gap = 4, told = 0, taught = 0;
+  const from = (a, q) => q.set(a.p.x + Math.sin(a.face) * (a.r + .35), a.p.y + a.h * (a.big ? .58 : .62), a.p.z + Math.cos(a.face) * (a.r + .35));
+  // The beam is over for them. How: they go back to what they were doing.
+  function end(a) { if (now === a) now = null; if (!a.beam) return; a.beam = null; gap = GAP[grade()] * (.8 + Math.random() * .5); }
+  function over(a, st, stay = 0) { end(a); a.st = st; a.t = 0; a.stay = stay; a.move = ''; }
+  function begin(a, far) {
+    const w = WHO[a.kind]; if (!w) return false; if (a.cd > 0) return a.beamed = false; if (a.beamed || now || held || gap > 0 || a.air && !a.swat || a.t < .3 || a.open > 0 || busy() || focus.prompt || far > FAR) return false; const hops = a.man || a.kind === 'stalker'; if (!hops && far < (a.big ? CLOSE * a.d.size : NEAR)) return false;
+    a.beamed = true; if (Math.random() > w.odds * MORE[grade()] * (a.who?.wild ? .5 : 1) || !clearShot(a) || hops && far < NEAR && !hop(a)) return false;
+    now = a; a.st = 'wind'; a.t = 0; a.move = 'beam'; a.mark = null; a.stay = LONG[grade()] + (a.big ? .25 : 0); a.beam = { st: 'charge', w, d: new V(Math.sin(a.face), 0, Math.cos(a.face)), len: 0, t: 0 }; snd.warn?.(); snd.notes?.([[70, 330, 0, a.stay]], 'sawtooth', .06); say(`${nameOf(a)} charges a blast`);
+    if (told++ < 2) hint(near3('They are charging a blast! Step off the line, or hold Blast and let go to meet it.', `They are charging a blast! Step off the line, or hold ${key('blast')} and let go to meet it.`, `They are charging a blast! Step off the line, or hold ${btn('blast')} and let go to meet it.`), 4); return true;
+  }
+  // Out of reach first: gone, and back where there is room and a clear shot.
+  function hop(a) { const W = world(), b = base(), w0 = Math.atan2(a.p.x - pl.p.x, a.p.z - pl.p.z); for (const R of [10, 8.5, 7]) for (const w of [0, .6, -.6, 1.3, -1.3, 2.1, -2.1, 3.1]) { to.set(pl.p.x + Math.sin(w0 + w) * R, pl.p.y, pl.p.z + Math.cos(w0 + w) * R); to.y = W.floor(to.x, to.z, pl.p.y + .8); if (Math.abs(to.y - pl.p.y) > 1.2 || wits() && Math.max(Math.abs(to.x - b.x), Math.abs(to.z - b.z)) > 12 || W.solid(to.x, to.y + .9, to.z) || W.solid(to.x, to.y + .2, to.z) || !clearShot({ p: to })) continue; for (const p of [a.p, to]) { burst(tmp.copy(p).setY(p.y + 1), 8, '#dffaff', 4, 3, .8); pop(tmp, .8, '#bff4ff', .2); } a.p.copy(to); a.v.set(0, 0, 0); a.face = Math.atan2(pl.p.x - to.x, pl.p.z - to.z); snd.noise?.('bandpass', 3000, 700, .13, .2, 2); return true; } return false; }
+  // Along the beam until something solid. It grows by `more` metres at most.
+  function reach(q, d, len, more) { const W = world(), most = Math.min(70, len + more); let l = .6; for (; l < most; l += .5) { const x = q.x + d.x * l, y = q.y + d.y * l, z = q.z + d.z * l; if (W.solid(x, y, z) || y < W.floor(x, z, y + .5)) return [l, true]; } return [l, false]; }
+  const off = (q, d, len, p) => { tmp.copy(p).sub(q); const u = clamp(tmp.dot(d), 0, len); return tmp.addScaledVector(d, -u).length(); }, chest = () => o.copy(pl.p).setY(pl.p.y + 1);
+  // One of them, while the blast is theirs to look after. False: they are free again.
+  function run(a, dt) {
+    const b = a.beam; if (!b) return false; if (held?.a === a) { a.v.multiplyScalar(1 - Math.min(1, dt * 9)); return true; } if (a.st !== 'wind' && a.st !== 'strike' || a.move !== 'beam') { burst(from(a, e), 10, b.w.col, 5, 4); end(a); return false; }
+    a.v.multiplyScalar(1 - Math.min(1, dt * 8));
+    if (b.st === 'charge') {
+      const u = a.t / a.stay, left = a.stay - a.t; if (u < LOCK || !b.set) { const w = Math.atan2(pl.p.x - a.p.x, pl.p.z - a.p.z) - a.face, t = Math.atan2(Math.sin(w), Math.cos(w)), k = 2.4 * dt; a.face += clamp(t, -k, k); from(a, e); chest(); const l = Math.max(2, Math.hypot(o.x - e.x, o.z - e.z)); b.d.set(Math.sin(a.face) * l, clamp(o.y - e.y, -l * 1.2, l * 1.2), Math.cos(a.face) * l).normalize(); b.set = u >= LOCK; }
+      from(a, e); b.len = reach(e, b.d, 0, 70)[0]; if (left < .34 && me.charge < .2 && ray.t <= 0 && off(e, b.d, b.len, chest()) < 2) { slip(a, left + .08); if (a.st !== 'wind') return true; }
+      if (a.t >= a.stay) loose(a);
+    } else {
+      b.t -= dt; from(a, e); const [l, wall] = reach(e, b.d, b.len, dt * 170); b.len = l; if (wall && !b.broke) { b.broke = true; to.copy(e).addScaledVector(b.d, l); const W = world(); if (W.solid(to.x, to.y, to.z)) { const n = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => new V(x, 0, z)).filter(n => n.dot(b.d) < 0 && !W.solid(to.x + n.x * 1.4, to.y, to.z + n.z * 1.4)).sort((x, y) => x.dot(b.d) - y.dot(b.d))[0]; if (n) bang(to.clone(), n, 1.2 + b.w.wide); } else dent(to.clone(), 1.6 + b.w.wide); burst(to, 18, b.w.col, 8, 6, 1.3); snd.boom?.(.5); }
+      if (!b.spent && off(e, b.d, l, chest()) < b.w.wide + .45 && hurt(b.w.hit, a.p, 15)) { b.spent = true; pop(chest(), 1.4, b.w.col, .25); }
+      if (b.t <= 0) { over(a, 'chase'); a.cd = 1.6 + Math.random(); }
+    } return true;
+  }
+  function loose(a) { const b = a.beam; b.st = 'burn'; b.t = BURN; b.len = 1; a.st = 'strike'; a.t = 0; a.stay = BURN; if (!soft()) freeze(.02, .12); snd.boom?.(.6); snd.noise?.('bandpass', 520, 180, BURN + .2, .35, .8); }
+
+  /* ---- beam against beam ---- */
+  // Asked while yours burns: do the two meet? A blast that has barely begun is too weak to answer yours.
+  function meets() {
+    if (held) return true; const a = now, b = a?.beam; if (!b || ray.lost || focus.prompt || busy() || b.st === 'charge' && a.t < a.stay * .35) return false; from(a, e); to.copy(e).sub(ray.o); const l = to.length(); if (l < 2.5) return false; to.divideScalar(l);
+    if (to.dot(ray.d) < .93 || -(to.x * Math.sin(a.face) + to.z * Math.cos(a.face)) < .4 || !clearShot(a)) return false;
+    ray.w = lerp(.4, .72, ray.k); b.st = 'held'; a.st = 'strike'; a.t = 0; a.stay = 99; a.open = 0; held = { a, big: hard(a), u: .5, want: .5, st: 'wait', next: .5, tries: 0, miss: 0, done: 0, t: 0, all: hard(a) ? 5 : 4 }; aim.set(a, true); held.eye = films() ? side() : null; a.beam.d.copy(to).negate(); me.go++;
+    freeze(.05, .22); snd.boom?.(1); snd.noise?.('bandpass', 300, 900, 1.2, .4, .7); mid(tmp); pop(tmp, 2.4, '#ffffff', .4); burst(tmp, 24, '#dff6ff', 9, 6, 1.2); say('Beam struggle'); const name = nameOf(a), T = me.power >= 1, R = !held.big && me.cool.rubble <= 0, way = (n, id) => near3(n, key(id), btn(id) || n);
+    hint(held.big ? T ? `${name} is too strong to push back. Hit the keys to hold on, or drop a tower on it: ${way('Tower', 'tower')}.` : `${name} is too strong to push back. Hit the keys to hold on for a draw.` : `Hit the keys to push it back!${R || T ? ` Or make them look away: ${[R && `rubble (${way('Rubble', 'rubble')})`, T && `a tower (${way('Tower', 'tower')})`].filter(Boolean).join(' or ')}.` : ''}`, taught++ < 3 ? 6 : 3); return true;
+  }
+  // From the side, where both can be seen: the first angle with nothing in the way. Seen from upright screens it is more from behind you.
+  function side() {
+    const W = world(), a = held.a, w0 = Math.atan2(pl.p.x - a.p.x, pl.p.z - a.p.z), l = pl.p.distanceTo(a.p), tall = innerWidth < innerHeight, R = clamp(l * .56 + 3 + (a.big ? a.h * .8 : 0), 5.5, 18) * (tall ? 1.7 : 1), c = pl.p.clone().add(a.p).multiplyScalar(.5).setY(Math.min(pl.p.y, a.p.y) + Math.abs(pl.p.y - a.p.y) * .5 + Math.max(1.2, a.h * .36));
+    for (const w of tall ? [.62, -.62, .85, -.85, .4, -.4] : [1.35, -1.35, 1.1, -1.1, .85, -.85, .6, -.6]) { const p = new V(c.x + Math.sin(w0 + w) * R, c.y + .5 + R * .09, c.z + Math.cos(w0 + w) * R); let ok = true; for (let i = 1; i <= 24 && ok; i++) { tmp.copy(c).lerp(p, i / 23); ok = !W.solid(tmp.x, tmp.y, tmp.z) && tmp.y > W.floor(tmp.x, tmp.z, tmp.y + .4) + .3; } if (ok) return { w: w0 + w, R, c, tall }; } return null;
+  }
+  function frame(cam) { const f = held.eye, w = f.w + Math.min(held.t, 6) * .02; cam.position.set(f.c.x + Math.sin(w) * f.R, f.c.y + .5 + f.R * .09, f.c.z + Math.cos(w) * f.R); cam.up.set(0, 1, 0); cam.lookAt(tmp.copy(f.c).setY(f.c.y + (f.tall ? .2 : f.R * .13))); const fov = f.tall ? 66 : 52; if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); } }
+  const mid = q => { from(held.a, e); return q.copy(ray.o).lerp(e, held.u); };
+  function ask() {
+    const h = held, left = Math.max(2, h.all - h.done), step = () => { if (!held) return focus.drop(); h.done++; h.want = .5 + (h.big ? .14 : .36) * h.done / h.all; snd.hit?.(.3); mid(tmp); pop(tmp, 1.2, '#dff6ff', .2); };
+    if (focus.offer(1, () => { if (held !== h) return; h.big ? draw() : won(); }, { combo: left, steps: left, real: [1.2, 1.05, .9][grade()], step, title: 'Push', badge: 'Push', done: h.big ? 'Held!' : 'Overpowered!', fail: 'You slip', skip: ['rubble'], lose() { if (held !== h) return; h.miss++; h.want -= .2; snd.hit?.(.5); if (h.miss > 1) return lost(); h.st = 'wait'; h.next = .7; h.tries = 0; } })) { h.st = 'ask'; return; }
+    if (focus.prompts && h.tries++ < 5) { h.next = .3; return; } h.st = 'auto'; h.next = 1; h.want = ray.k > .9 && !h.big ? .85 : .55; // no quick prompts: a full charge decides it
+  }
+  // real: seconds on your own clock.
+  function update(dt, real) {
+    gap -= dt; if (!held) return; const h = held, a = h.a; if (!live(a) || a.hp <= 0 || a.st !== 'strike' || a.move !== 'beam') return won(true);
+    h.t += real; me.safe = Math.max(me.safe, .35); me.cast = .35; me.kind = 'beam'; me.atk = me.chase = null; me.buf = me.holdP = me.charge = me.stun = me.knockT = me.dash = 0; me.str = ''; ray.t = .5; ray.long = 1;
+    from(a, e); to.copy(e).sub(ray.o); const l = to.length() || 1; ray.d.copy(to).divideScalar(l); pl.face = Math.atan2(to.x, to.z); a.face = pl.face + Math.PI; a.beam.d.copy(ray.d).negate(); h.u += (h.want + Math.sin(h.t * 7) * .012 - h.u) * (1 - Math.exp(-real * 5)); ray.len = l * h.u; a.beam.len = l * (1 - h.u);
+    if (Math.random() < real * (soft() ? 6 : 22)) burst(mid(tmp), 2, Math.random() < .5 ? '#8fe0ff' : a.beam.w.col, 6, 5, .8);
+    if (h.st === 'ask') { if (!focus.prompt) { h.st = 'auto'; h.next = .4; } return; } h.next -= h.st === 'fall' || h.st === 'rock' ? dt : real;
+    if (h.st === 'lift') { const G = tower.grip; if (!G || h.next < -4) { h.st = 'fall'; h.next = .1; return; } tower.carry(pl.p, tmp.set(-Math.sin(pl.yaw), 0, -Math.cos(pl.yaw)), dt); if (G.ready && h.next <= 0) { h.st = 'fall'; h.next = 2.3; toss(); say('Look up!'); } return; }
+    if (h.next > 0) return; if (h.st === 'wait') ask(); else if (h.st === 'auto') { if (h.big) draw(); else if (ray.k > .9) won(); else draw(); } else won(true);
+  }
+  // Something heavy from the side, and they are no longer looking at you. True: it was meant for this, whatever came of it.
+  function distract(k) {
+    const h = held; if (!h) return false; if (h.st === 'lift' || h.st === 'fall' || h.st === 'rock') return true; const name = nameOf(h.a);
+    if (k === 'rubble') { if (h.big) hint(`${name} does not even blink. That takes a tower.`, 2.5); else if (me.cool.rubble > 0) hint('Rubble is not ready yet.', 1.5); else { focus.drop(); h.st = 'rock'; h.next = 1.2; h.want = .55; rock(false); say('Distraction'); } return true; }
+    if (me.power < 1) { hint('Not enough power for a tower.', 1.8); return true; } focus.drop(); h.want = .55;
+    if (!inside() && tower.grab(pl.p, tmp.set(-Math.sin(pl.yaw), 0, -Math.cos(pl.yaw)))) { h.st = 'lift'; h.next = 1; me.power = 0; ring(pl.p, .4, 5, .6, '#a57bff', false); snd.notes?.([[60, 190, 0, 1.4]], 'sawtooth', .08); say('Tower!'); }
+    else { h.st = 'rock'; h.next = 1.2; me.power = 0; rock(true); say('Boulder!'); } return true; // as always, when there is no tower to be had
+  }
+  function let_() { const h = held; held = null; focus.drop(); aim.tight(); return h; }
+  // They give way, and the whole of it goes over them. look: because something else had their attention.
+  function won(look) {
+    const h = let_(), a = h.a; me.cast = ray.t = ray.long = .5; ray.lost = 0; me.safe = Math.max(me.safe, .9); end(a); focus.fill(.25); from(a, e); burst(e, 34, '#bfeaff', 11, 7, 1.5); pop(e, 3, '#dff6ff', .45); snd.boom?.(1); freeze(.09, .3); say(look ? 'Broken through' : 'Overpowered');
+    if (!live(a)) return; if (a.move === 'beam') { a.st = 'hurt'; a.t = 0; a.stay = 1.1; a.move = ''; } a.wary = 2.4; a.open = Math.max(a.open || 0, 1.2); damage(a, h.big ? 90 : 70, pl.p, 'away', 1.7);
+  }
+  // Neither gives way, and it blows up between you.
+  function draw() {
+    const h = let_(), a = h.a, q = new V(); from(a, e); q.copy(ray.o).lerp(e, h.u); ray.t = 0; me.cast = 0; me.safe = Math.max(me.safe, 1); over(a, 'hurt', 1); a.cd = Math.max(a.cd, 1.2); a.wary = 1.5; to.copy(pl.p).sub(a.p).setY(0).normalize(); me.knock.copy(to).multiplyScalar(15); me.knockT = .28; me.stun = .3; a.v.copy(to).multiplyScalar(a.big ? -7 : -12);
+    burst(q, 40, '#dff6ff', 13, 8, 1.7); burst(q, 24, WHO[a.kind].col, 11, 8, 1.5); pop(q, 4.5, '#ffffff', .5); ring(q, .6, 8, .5, '#dff6ff', false); if (q.y - world().floor(q.x, q.z, q.y) < 4) dent(q.clone().setY(world().floor(q.x, q.z, q.y)), 3.2); snd.boom?.(1); freeze(.1, .32); say('A draw');
+  }
+  function lost() { const h = let_(), a = h.a, b = a.beam; ray.t = 0; me.cast = 0; b.st = 'burn'; b.t = .4; b.spent = true; b.len = 1; a.t = 0; a.stay = .4; me.safe = 0; say('Pushed back'); snd.boom?.(1); hurt(b.w.hit * 1.3, a.p, 20); }
+
+  return {
+    begin, run, meets, update, distract, get holds() { return held; }, get seen() { return !!held?.eye; }, frame, get now() { return now; }, get lifting() { return held?.st === 'lift'; }, set gap(v) { gap = v; }, start(a) { gap = 0; const w = WHO[a.kind], was = w.odds; w.odds = 99; a.cd = a.open = 0; a.beamed = false; a.t = 1; try { return begin(a, Math.hypot(pl.p.x - a.p.x, pl.p.z - a.p.z)); } finally { w.odds = was; } },
+    // You stand at their back while they charge. notice: how likely they are to counter all the same.
+    behind: a => !!a.beam && a.beam.st !== 'held' && (pl.p.x - a.p.x) * Math.sin(a.face) + (pl.p.z - a.p.z) * Math.cos(a.face) < -.1 * Math.hypot(pl.p.x - a.p.x, pl.p.z - a.p.z), notice: () => NOTICE[grade()],
+    // Your blast in their back: theirs goes off in their hands.
+    burstOut(a) { from(a, e); burst(e, 26, a.beam.w.col, 9, 6, 1.4); pop(e, 2.2, a.beam.w.col, .35); snd.boom?.(.8); freeze(.06, .2); say('Caught from behind'); over(a, 'hurt', 1.5); a.open = 1.5; a.wary = 1.5; a.cd = Math.max(a.cd, 1); return 45; },
+    show(t) {
+      const a = now, b = a?.beam, on = !!b; seed.visible = on; g.visible = on && (b.st !== 'charge' || a.t > a.stay * .45); knot.visible = !!held; if (!on) return; m.color.set(b.w.col); from(a, e); const u = b.st === 'charge' ? clamp(a.t / a.stay, 0, 1) : 1, W = b.w.wide; seed.position.copy(e); seed.scale.setScalar(b.st === 'charge' ? W * (.25 + u * .95) * (1 + .06 * Math.sin(t * 24)) : W * 1.15);
+      if (g.visible) { const w = b.st === 'charge' ? .018 + .03 * u : W * (b.st === 'held' ? 1 : Math.min(1, (BURN - b.t) * 9 + .2, b.t * 7)) * (1 + .05 * Math.sin(t * 26)); g.position.copy(e); g.lookAt(tmp.copy(e).add(b.d)); g.scale.set(w, w, b.len); } if (held) { knot.position.copy(e).lerp(ray.o, 1 - held.u); knot.scale.setScalar((W + ray.w) * (soft() ? .5 : .68) * (1 + .08 * Math.sin(t * 19))); }
+    },
+    clear() { if (held?.st === 'lift' && tower.grip) tower.hurl(tower.grip.p.clone()); if (now) now.beam = null; now = held = null; gap = 4; g.visible = seed.visible = knot.visible = false; }
+  };
+}

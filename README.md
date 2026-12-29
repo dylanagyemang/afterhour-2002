@@ -374,6 +374,22 @@ The same list is in the menu under **Fight combos**. The combos are the list `KA
 - **Tower (Y):** landing blows fills your power. When it is full, you tear the top off a nearby tower. Keep holding to aim, let go to throw. It comes down on whoever is in front of you, or goes straight through flyers, and the shock never hurts you. The robots put it back afterwards. Indoors, or while another tower is down, you throw a boulder for about half the power.
 - **On a controller:** left bumper for the blast, right stick for the tower, D-pad down for the style. On a phone the three are buttons in the fight panel.
 
+#### Their blasts, and beam against beam
+
+Some of those you fight charge a blast too: wardens, elders, colossi, stalkers, riflemen and captains of the special unit, fighters in the Pit and, less often, the possessed. Only one does it at a time. A ball of light grows in front of them, then a thin line shows where it will go. From then on they no longer turn, so step or dash off the line. Any blow stops an ordinary one, and a big one needs a heavy blow.
+
+- **From behind:** charge your own blast all the way, press punch to warp behind them and let go. Theirs goes off in their hands and yours hits much harder. About one time in four on Normal, one in three on Hard and nearly every other time on Brutal they notice and counter.
+- **Beam against beam:** let go of a beam (not a bolt) while you face them and the two meet. The view moves to the side and keys light up one after another: four, or five against the strong. You may miss once. Miss twice and you are hit. On a touch screen, tap the ring.
+
+| Against | All keys right | Rubble (T) | Tower (Y), with full power |
+| --- | --- | --- | --- |
+| Ordinary ones | You win | You win | You win |
+| Big or powerful ones: warden, elder, colossus, captain, champions | A draw, and you are both thrown back | Nothing | You win |
+
+Where no tower can be had, such as in the Pit, a boulder takes its place. With quick prompts switched off, a full charge beats an ordinary one and everything else is a draw. With **Short films in fights** off, the view stays behind you.
+
+This is `js/clash.js`. Who can do it, how often and how hard it hits is the list `WHO` at the top.
+
 The styles are the list `STYLES` at the top of `js/xeno.js`. Holding and throwing a tower is `grab`, `carry` and `hurl` in `js/wreck.js`.
 
 ## The Pit and the rankings
