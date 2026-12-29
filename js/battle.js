@@ -80,6 +80,8 @@ export function createBattle(scene, pl, { hint, store, snd, groove, words }) {
     return null;
   }
 
+  let who = null; const clothe = () => { let look; try { look = dressed(club.id === 'sump' ? 'rave' : club.id, Math.random); } catch { look = dressed('street', Math.random); } rival.wear(figure({ ...look, ink: { ...look.ink, glow: look.ink.trim } })); };
+
   /* ---- the steps ---- */
   function write() {
     const r = Math.random; notes = [];
@@ -112,7 +114,7 @@ export function createBattle(scene, pl, { hint, store, snd, groove, words }) {
     const T = (s, X, Y, size, c, al = 'center', font = 'Saira', wt = 700) => { x.font = `${wt} ${size}px ${font},sans-serif`; x.textAlign = al; x.lineWidth = 4; x.strokeStyle = '#03101ccc'; x.lineJoin = 'round'; x.strokeText(s, X, Y); x.fillStyle = c; x.fillText(s, X, Y); };
     // whose room it is
     const bw = L * 4, bx = X0; T('You ' + me.score, bx, 14, 15, '#c9f02e', 'left'); T(them.score + ' ' + name, bx + bw, 14, 15, '#ff8ad0', 'right'); plate(bx, 22, [bw, 9], '#ff5fc0cc', 5); plate(bx, 22, [bw * share, 9], '#c9f02e', 5); plate(bx + bw / 2 - 1, 19, [2, 15], '#ffffff', 1);
-    const wait = -b, head = end ? (won ? 'You win' : name + ' wins') : b < 0 ? (wait > 4 ? 'Dance battle' : ['Go', '1', '2', '3', '4'][Math.ceil(wait)]) : mine ? 'Your turn' : name + ' shows you'; T(head, w / 2, 55, 18, mine || b < 0 || (end && won) ? '#ffffff' : '#ffb4e2', 'center', 'Michroma', 400);
+    const wait = -b, head = end ? (won ? 'You win' : name + ' wins') : b < 0 ? (wait > 4 ? who?.title || 'Dance battle' : ['Go', '1', '2', '3', '4'][Math.ceil(wait)]) : mine ? 'Your turn' : name + ' shows you'; T(head, w / 2, 55, 18, mine || b < 0 || (end && won) ? '#ffffff' : '#ffb4e2', 'center', 'Michroma', 400);
     if (end) return;
     x.save(); x.beginPath(); x.rect(X0 - 4, top, L * 4 + 8, h - top); x.clip();
     for (let i = 0; i < 4; i++) { x.globalAlpha = 1; const g = x.createLinearGradient(0, top, 0, h); g.addColorStop(0, '#04121f00'); g.addColorStop(.35, '#04121fa8'); g.addColorStop(1, '#04121fd8'); plate(X0 + i * L + 2, top, [L - 4, h - top], g, 10); if (flash[i] > 0) { x.globalAlpha = flash[i] * .3; plate(X0 + i * L + 2, hitY - 60, [L - 4, 106], COLOURS[i], 10); } }
@@ -122,20 +124,22 @@ export function createBattle(scene, pl, { hint, store, snd, groove, words }) {
     x.restore(); if (saidT > 0) T(said, w / 2, hitY - 52, 22, said === 'Perfect' ? '#c9f02e' : said === 'Miss' || said === 'Off beat' ? '#ff8ad0' : '#ffffff'); if (me.streak > 3 && turn === 1) T(me.streak + ' in a row', w / 2, hitY - 78, 14, '#c9f02e');
   }
   function finish() {
-    end = 1e-6; won = me.score > them.score; if (won) { wins[club.id] = (wins[club.id] || 0) + 1; store.set('battles', wins); } best = store.get('battleBest', 0); if (me.score > best) store.set('battleBest', me.score); snd.cheer?.(won ? 1 : .55);
-    const mineAll = notes.filter(n => n.who).length; hint(`${won ? 'The room is yours' : name + ' takes this one'}. You hit ${me.hit} of ${mineAll}, ${me.top} in a row.${me.score > best && best ? ' Your best score yet!' : ''}${won && level < 3 ? ' The next one will be better.' : ''}`, 7);
+    end = 1e-6; won = me.score > them.score; if (won) { wins[club.id] = (wins[club.id] || 0) + 1; store.set('battles', wins); } best = store.get('battleBest', 0); if (me.score > best) store.set('battleBest', me.score); snd.cheer?.(won ? 1 : .55); const more = who?.done?.(won, me.score) || '';
+    const mineAll = notes.filter(n => n.who).length; hint(`${won ? 'The room is yours' : name + ' takes this one'}. You hit ${me.hit} of ${mineAll}, ${me.top} in a row.${me.score > best && best ? ' Your best score yet!' : ''}${more}`, 7);
   }
   function stop(slow) { if (!on) return; on = false; box.hidden = true; document.body.classList.remove('battling'); if (slow) { home = true; bye = WALK; spots.mesh.visible = false; } else { ring(0); room = null; home = null; spots.mesh.visible = false; rival.hide(); } }
   box.addEventListener('pointerdown', e => { if (!on) return; e.preventDefault(); if (e.target.tagName === 'BUTTON') return; const w = cv.getBoundingClientRect(), L = Math.min(76, (w.width - 24) / 4); step(clamp(Math.floor((e.clientX - (w.left + w.width / 2 - L * 2)) / L), 0, 3)); });
   return {
     get active() { return on; }, get turn() { return turn; }, get notes() { return notes; }, get clock() { return beat - start; }, get me() { return me; }, get them() { return them; }, get level() { return level; }, get room() { return room; }, get ending() { return end; }, at, rival, wins, step, stop,
     pad: i => { if (PADS[i] !== undefined) step(PADS[i]); },
-    launch(world, here, group, calm) { // false if there is nowhere to dance
+    room4(world, here) { if (room) { ring(0); room = null; } W = world; club = { ...here, bps: 2 }; return !!find(pl.p); },
+    // against: who you meet and what comes of it, { name, level, title, done(won), next() }. next() keeps a tournament going.
+    launch(world, here, group, calm, against) { // false if there is nowhere to dance
       if (room) { ring(0); room = null; } home = null; bye = 0; W = world; club = { ...here, bps: 2 }; if (!find(pl.p)) return false; parent = group; soft = calm;
       // The camera looks from the most open side, towards the DJ if there is a choice.
       let far = -1; for (let k = 0; k < 16; k++) { const a = k / 16 * TAU; let d = .5; for (; d < 6; d += .3) if (W.solid(at.x + Math.sin(a) * d, at.y + 1.7, at.z + Math.cos(a) * d)) break; const dj = club.djSpot ? -Math.cos(a - Math.atan2(club.djSpot.x - at.x, club.djSpot.z - at.z)) : 0, s = Math.min(d, 5) + dj * .8; if (s > far) { far = s; view = a; } }
-      level = Math.min(3, total()); on = true; end = 0; turn = -1; start = 1e9; beat = 0; me = fresh(); them = fresh(); name = NAMES[Math.random() * NAMES.length | 0]; said = ''; first = true; write(); gather();
-      let look; try { look = dressed(here.id === 'sump' ? 'rave' : here.id, Math.random); } catch { look = dressed('street', Math.random); } rival.wear(figure({ ...look, ink: { ...look.ink, glow: look.ink.trim } })); const s = Math.cos(view), c = Math.sin(view); rival.p.set(at.x + s * SIDE, at.y, at.z - c * SIDE); rival.face = view; rival.pose.fill(0);
+      who = against || null; level = who ? who.level : Math.min(3, total()); on = true; end = 0; turn = -1; start = 1e9; beat = 0; me = fresh(); them = fresh(); name = who?.name || NAMES[Math.random() * NAMES.length | 0]; said = ''; first = true; write(); gather();
+      clothe(); const s = Math.cos(view), c = Math.sin(view); rival.p.set(at.x + s * SIDE, at.y, at.z - c * SIDE); rival.face = view; rival.pose.fill(0);
       pl.p.set(at.x - s * SIDE, at.y, at.z + c * SIDE); pl.v.set(0, 0, 0); pl.face = view; pl.yaw = view + Math.PI / 2 + Math.PI; pl.pitch = -.05; dim = 1; sway = 0; box.hidden = false; document.body.classList.add('battling'); hint(words(), 6); return true;
     },
     update(dt, now, raw) { // now: from pulse()
@@ -143,7 +147,7 @@ export function createBattle(scene, pl, { hint, store, snd, groove, words }) {
       if (first) { first = false; beat = now.at - Math.floor(now.at / 4) * 4; start = 12; } const b = beat - start; saidT -= dt; for (let i = 0; i < 4; i++) flash[i] = Math.max(0, flash[i] - dt * 5); for (const d of [me, them]) { d.age += dt * now.bps; d.slip += dt; }
       turn = b < -.5 ? -1 : Math.floor((b + .5) / BAR) % 2; const late = .16 * now.bps;
       for (const n of notes) { if (n.done || n.b > b) continue; if (!n.who) { n.done = 1; if (n.good) dance(them, n.lane, Math.random() < SKILL[level] ? 100 : 60); else { n.done = 2; slip(them); } } else if (b - n.b > Math.min(late, .42)) { n.done = 2; slip(me); say('Miss'); } }
-      if (!end && b > ROUNDS * BAR * 2 - .4) finish(); if (end && (end += dt) > 5.5) { stop(true); return 'end'; }
+      if (!end && b > ROUNDS * BAR * 2 - .4) finish(); if (end && (end += dt) > 5.5) { const go = won && who?.next?.(); if (go) { who = go; level = go.level; name = go.name; end = 0; turn = -1; me = fresh(); them = fresh(); start = Math.ceil(beat / 4) * 4 + 8; write(); clothe(); hint(`${go.title}: ${name}.`, 4); return; } stop(true); return 'end'; }
     },
     // Your own pose while it runs. Both face each other, and turn to the camera for their own turn.
     pose(q) { const o = groovy(q, me, true); pl.face += wrap(view + (turn === 1 || end ? .25 : 1.15) - pl.face) * .1; return o; },

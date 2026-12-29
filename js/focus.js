@@ -12,14 +12,15 @@ const KEYS = [['KeyQ', 'dash', 'dash'], ['KeyF', 'fly', 'kick'], ['KeyR', 'shock
 
 export function createFocus({ hint, snd, near3, usingPad, held, button }) {
   const box = document.getElementById('qte'), badge = box.querySelector('b'), word = box.querySelector('span'), hoop = box.querySelector('i');
+  const RUN = [['KeyE', 'punch', 'punch'], ['KeyG', 'kick', 'kick'], ['KeyQ', 'dash', 'dash'], ['KeyT', 'rubble', 'rubble'], ['KeyB', 'blast', 'blast']]; // a combo is made of moves
   let field = 1, store = 1, mode = null, slip = 0, ask = null, wait = 5, after = 0, rate = 1, self = 1, told = {}, on = true, wins = 0, tries = 0;
   const push = { v: new THREE.Vector3(), t: 0 };
   function end(word) { if (!mode) return; const was = mode; mode = null; snd.tick?.(false); if (word) hint(word, 2.2); return was; }
   function close(ok, how) {
-    const a = ask; if (!a) return; ask = null; wait = 3.4 + Math.random() * 3; after = .55; tries++; box.dataset.end = ok ? 'yes' : 'no'; word.textContent = ok ? a.save ? 'Saved!' : how : 'Too late';
+    const a = ask; if (!a) return; ask = null; wait = 3.4 + Math.random() * 3; after = .55; tries++; box.dataset.end = ok ? 'yes' : 'no'; word.textContent = ok ? a.combo ? 'Finisher!' : a.save ? 'Saved!' : how : a.combo ? 'Combo broken' : 'Too late';
     if (ok) { wins++; slip = a.save ? .8 : 1.15; store = Math.min(1, store + (how === 'Perfect' ? .45 : .3)); snd.dodge?.(how === 'Perfect'); a.win(how === 'Perfect'); }
   }
-  function call(k) { ask.key = k[0]; ask.pad = padOf(k[2]); badge.textContent = near3(ask.save ? 'Save' : 'Dodge', keyFor(k[1]), btnAt(ask.pad)); badge.classList.toggle('long', badge.textContent.length > 2); }
+  function call(k) { ask.key = k[0]; ask.pad = padOf(k[2]); badge.textContent = near3(ask.combo ? 'Hit' : ask.save ? 'Save' : 'Dodge', keyFor(k[1]), btnAt(ask.pad)); if (ask.combo) word.textContent = `Combo ${ask.combo - ask.steps + 1} / ${ask.combo}`; badge.classList.toggle('long', badge.textContent.length > 2); }
   const api = {
     get mode() { return mode; }, get store() { return store; }, get prompt() { return ask; }, get rate() { return rate; }, get self() { return self; }, get cloaked() { return mode === 'sloth'; }, get wins() { return wins; }, get tries() { return tries; }, push, set wait(v) { wait = v; }, set store(v) { store = v; },
     get prompts() { return on; }, set prompts(v) { on = v; if (!v) close(false); },
@@ -33,17 +34,18 @@ export function createFocus({ hint, snd, near3, usingPad, held, button }) {
     // How fast the city runs while nothing special happens. Below 1 a whole battle goes by in bullet time.
     get field() { return field; }, set field(v) { field = v; },
     // The danger has passed some other way.
-    drop() { if (ask?.save) { ask = null; box.hidden = true; } },
+    drop() { if (ask?.save || ask?.combo) { ask = null; box.hidden = true; } },
+    // combo: a run of so many keys that are blows of your own; the first moment forgives a wrong one, since you may still be hitting.
     // A blow is coming in `long` seconds of its own time. win runs if the player gets out of the way.
     // more: save (what the ring says when it is about somebody else), real (seconds to press), steps (how many keys), step (after each).
     offer(long, win, more = {}) {
-      if (!on || ask || !more.save && (wait > 0 || mode || slip > 0)) return false; const free = KEYS.filter(k => usingPad() ? padOf(k[2]) >= 0 && !button(padOf(k[2])) : keyOf(k[1]) && !held(keyOf(k[1]))); if (!free.length) return false; const k = free[Math.random() * free.length | 0], real = more.real || clamp(long / .3 * .92, .65, 1.35);
-      ask = { t: 0, long: real, win, steps: 1, ...more }; call(k); word.textContent = more.save || 'Dodge!'; box.classList.toggle('save', !!more.save); box.hidden = false; delete box.dataset.end; box.setAttribute('aria-label', (more.save || 'Dodge') + ': ' + badge.textContent); snd.warn?.(); if (!told.q) told.q = 1; return true;
+      const set = more.combo ? RUN : KEYS; if (!on || ask || !more.save && !more.combo && (wait > 0 || mode || slip > 0)) return false; const free = set.filter(k => usingPad() ? padOf(k[2]) >= 0 && !button(padOf(k[2])) : keyOf(k[1]) && !held(keyOf(k[1]))); if (!free.length) return false; const k = free[Math.random() * free.length | 0], real = more.real || clamp(long / .3 * .92, .65, 1.35);
+      ask = { t: 0, long: real, win, steps: 1, set, ...more }; if (!more.combo) word.textContent = more.save || 'Dodge!'; call(k); box.classList.toggle('save', !!more.save); box.classList.toggle('combo', !!more.combo); box.hidden = false; delete box.dataset.end; box.setAttribute('aria-label', (more.save || 'Dodge') + ': ' + badge.textContent); snd.warn?.(); if (!told.q) told.q = 1; return true;
     },
     // true: the key belonged to the dodge. A wrong one gives the dodge away but still does what it always does.
-    key(code) { if (!ask) return false; if (code === ask.key) { api.hit(); return true; } if (KEYS.some(k => k[0] === code)) close(false); return false; },
-    press(i) { if (!ask) return false; if (i === ask.pad) { api.hit(); return true; } if (KEYS.some(k => padOf(k[2]) === i)) close(false); return false; },
-    hit() { if (ask?.steps > 1) { ask.steps--; ask.t = 0; ask.step?.(); snd.tick?.(true); const next = KEYS.filter(k => usingPad() ? padOf(k[2]) >= 0 && padOf(k[2]) !== ask.pad : k[0] !== ask.key && keyOf(k[1])); if (next.length) call(next[Math.random() * next.length | 0]); return; } if (ask) close(true, ask.t > ask.long * .55 ? 'Perfect' : 'Dodged'); },
+    key(code) { if (!ask) return false; if (code === ask.key) { api.hit(); return true; } if (ask.set.some(k => k[0] === code)) { if (ask.combo && ask.t < .4) return true; close(false); } return false; },
+    press(i) { if (!ask) return false; if (i === ask.pad) { api.hit(); return true; } if (ask.set.some(k => padOf(k[2]) === i)) { if (ask.combo && ask.t < .4) return true; close(false); } return false; },
+    hit() { if (ask?.steps > 1) { ask.steps--; ask.t = 0; ask.step?.(); if (!ask) return; snd.tick?.(true); const next = ask.set.filter(k => usingPad() ? padOf(k[2]) >= 0 && padOf(k[2]) !== ask.pad : k[0] !== ask.key && keyOf(k[1])); if (next.length) call(next[Math.random() * next.length | 0]); return; } if (ask) close(true, ask.t > ask.long * .55 ? 'Perfect' : 'Dodged'); },
     shove(x, z, speed, time) { push.v.set(x, 0, z).normalize().multiplyScalar(speed); push.t = time; },
     drive(dt, v) { if (push.t <= 0) return false; push.t -= dt; v.x = push.v.x; v.z = push.v.z; v.y = Math.max(v.y, 0); return true; },
     // kind: what X does here ('slow', 'sloth' or null). still: not moving. seen: someone is looking right at you.
@@ -52,7 +54,7 @@ export function createFocus({ hint, snd, near3, usingPad, held, button }) {
       if (mode && mode !== kind) end(); if (mode === 'sloth') { if (!still) end('You moved. They can notice you again.'); else if (seen) end('Someone walked right into you!'); }
       if (mode) { store -= dt / (LAST[mode] * gear.focus); if (store <= 0) { store = 0; end(mode === 'slow' ? 'Time catches up.' : 'You cannot hold it any longer.'); } } else store = Math.min(1, store + dt / REFILL * (fight ? 1 : .8));
       if (ask) { ask.t += dt; if (ask.t >= ask.long) close(false); else hoop.style.transform = `scale(${1 + 1.25 * (1 - ask.t / ask.long)})`; box.classList.toggle('now', !!ask && ask.t > ask.long * .55); } else if (after > 0 && (after -= dt) <= 0) box.hidden = true;
-      const k = 1 - Math.exp(-dt * 12), to = ask ? ask.save ? .1 : .3 : slip > 0 ? .35 * (field < 1 ? .7 : 1) : mode === 'slow' ? field < 1 ? .18 : .3 : mode === 'sloth' ? 2.4 : field, me = ask ? ask.save ? .3 : .42 : slip > 0 ? .85 : 1; rate += (to - rate) * k; self += (me - self) * k; if (Math.abs(rate - 1) < .01 && to === 1) rate = 1; if (Math.abs(self - 1) < .01 && me === 1) self = 1;
+      const k = 1 - Math.exp(-dt * 12), to = ask ? ask.save ? .1 : ask.combo ? .14 : .3 : slip > 0 ? .35 * (field < 1 ? .7 : 1) : mode === 'slow' ? field < 1 ? .18 : .3 : mode === 'sloth' ? 2.4 : field, me = ask ? ask.save ? .3 : ask.combo ? .5 : .42 : slip > 0 ? .85 : 1; rate += (to - rate) * k; self += (me - self) * k; if (Math.abs(rate - 1) < .01 && to === 1) rate = 1; if (Math.abs(self - 1) < .01 && me === 1) self = 1;
     },
     reset() { end(); ask = null; box.hidden = true; slip = after = push.t = 0; rate = self = 1; wait = 5; }
   };

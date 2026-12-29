@@ -14,7 +14,7 @@ const V = THREE.Vector3, UP = new V(0, 1, 0), FAST = 47, LOW = 52;
 const FORCE = [null, { drones: 2, cops: 1, bribe: 40 }, { drones: 3, cops: 2, bribe: 70 }, { drones: 4, cops: 3, bribe: 110 }];
 const ASKS = ['I saw you on the news. %n credits and I never did.', 'They are looking for someone just like you. %n credits, and I say nothing.', 'You hide badly. %n credits and I hide it better.', 'My memory gets poor at about %n credits.', 'Nice pack. Shame if I shouted. %n credits?'], KIND = ['They went the other way. Good luck.', 'I saw nothing. I never do.', 'Keep your head down. They hate stairs.'];
 
-export function createHeat(scene, pl, store, { hint, snd, purse, pay, go, near3, focus, special }) {
+export function createHeat(scene, pl, store, { hint, snd, purse, pay, go, near3, focus, special, fair = () => 1 }) {
   const hud = document.getElementById('race'), panel = document.getElementById('deal'), tmp = new V(), dir = new V(), eye = new V(), chest = new V(), skin = mat({ side: THREE.DoubleSide });
   let on = store.get('police', true), mode = null, stars = 0, fast = 0, warned = 0, smashed = 0, swat = false, swatT = 1e9, unseen = 0, cold = 0, grab = 0, long = 0, fuel = 1, dry = false, slowed = 0, sirenT = 0, level = false, arrive = 0, deal = null, nosy = null, nosyT = 0, W = null, place = scene, env = null, hidden = false, soft = false, spin = 0, clock = 0, told = '', nearT = 0, found = 0, grace = 0, playing = false, under = false, cover = '', raid = null; // raid: somebody gave you away and the special unit is coming: { t, p, told }
 
@@ -77,7 +77,7 @@ export function createHeat(scene, pl, store, { hint, snd, purse, pay, go, near3,
 
   function somebody() { // walks up to where you are hiding
     if (nosy) return; let at = null; for (let k = 0; k < 40 && !at; k++) { const a = Math.random() * 6.28, d = 6 + Math.random() * 7; tmp.set(pl.p.x + Math.sin(a) * d, pl.p.y, pl.p.z + Math.cos(a) * d); tmp.y = W.floor(tmp.x, tmp.z, pl.p.y + .5); if (Math.abs(tmp.y - pl.p.y) < .5 && free(tmp) && sees(W, up(tmp, eye), up(pl.p, chest))) at = tmp.clone(); } if (!at) return nosyT = 3;
-    const w = dressed('street'), jet = nosy0 ||= new Jet(30); jet.wear(figure({ ...w, pack: false })); jet.p.copy(at); jet.face = Math.atan2(pl.p.x - at.x, pl.p.z - at.z); const nice = Math.random() < .25; nosy = { jet, nice, asked: false, leave: false, walk: 0, out: 0, wait: 0, line: ASKS[Math.random() * ASKS.length | 0], cost: Math.round((12 + stars * 8 + Math.random() * 14) / 5) * 5 };
+    const w = dressed('street'), jet = nosy0 ||= new Jet(30); jet.wear(figure({ ...w, pack: false })); jet.p.copy(at); jet.face = Math.atan2(pl.p.x - at.x, pl.p.z - at.z); const nice = Math.random() < .25; nosy = { jet, nice, asked: false, leave: false, walk: 0, out: 0, wait: 0, line: ASKS[Math.random() * ASKS.length | 0], cost: Math.max(5, Math.round((12 + stars * 8 + Math.random() * 14) * fair() / 5) * 5) };
   } let nosy0 = null;
   function neighbour(dt) {
     const n = nosy, j = n.jet, d = j.p.distanceTo(pl.p); let sp = 0; dir.copy(pl.p).sub(j.p).setY(0).normalize();

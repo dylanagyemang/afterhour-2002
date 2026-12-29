@@ -103,9 +103,9 @@ export function createInvasion(scene, world, pl, store, { hint, snd, xeno, focus
   // The view drifts to what is about to happen, a little beside it so that the ring does not cover it. Look round yourself and it lets go.
   const panel = document.getElementById('fight'); let hands = 0, yaw = 0, pitch = 0, watch = null;
   function eyes(real) {
-    if (Math.abs(pl.yaw - yaw) + Math.abs(pl.pitch - pitch) > .006) hands = 1; hands = Math.max(0, hands - real); if (watch?.sink) watch.p.y -= watch.sink * real; panel.classList.toggle('awe', !!watch?.tower); if (watch && (watch.t -= real) <= 0) watch = null;
-    const p = soft() ? null : focus.prompt?.save ? plan?.threat?.p : watch?.p; if (p && hands <= 0 && !zip) { tmp.copy(p).sub(pl.p); tmp.y -= 1.6; const far = Math.hypot(tmp.x, tmp.z), k = 1 - Math.exp(-real * 5), w = Math.atan2(-tmp.x, -tmp.z) + (watch ? 0 : .22) - pl.yaw; if (far > 3) { pl.yaw += Math.atan2(Math.sin(w), Math.cos(w)) * k; pl.pitch += (clamp(Math.atan2(tmp.y, far), -.3, .75) - pl.pitch) * k; } }
-    else if (p === null || !p) { if (level > 0 && hands <= 0) { level -= real; pl.pitch += (0 - pl.pitch) * (1 - Math.exp(-real * 4)); } } if (p) level = .8; yaw = pl.yaw; pitch = pl.pitch;
+    const by = xeno.aim.turned; if (Math.abs(pl.yaw - by.yaw - yaw) + Math.abs(pl.pitch - by.pitch - pitch) > .006) hands = 1; hands = Math.max(0, hands - real); if (watch?.sink) watch.p.y -= watch.sink * real; panel.classList.toggle('awe', !!watch?.tower); if (watch && (watch.t -= real) <= 0) watch = null;
+    const p = soft() ? null : focus.prompt?.save ? plan?.threat?.p : watch?.p; if (p && hands <= 0 && !zip) { xeno.aim.wait(.4); tmp.copy(p).sub(pl.p); tmp.y -= 1.6; const far = Math.hypot(tmp.x, tmp.z), k = 1 - Math.exp(-real * 5), w = Math.atan2(-tmp.x, -tmp.z) + (watch ? 0 : .22) - pl.yaw; if (far > 3) { pl.yaw += Math.atan2(Math.sin(w), Math.cos(w)) * k; pl.pitch += (clamp(Math.atan2(tmp.y, far), -.3, .75) - pl.pitch) * k; } }
+    else if (p === null || !p) { if (level > 0 && hands <= 0) { level -= real; pl.pitch += (0 - pl.pitch) * (1 - Math.exp(-real * 4)); } } if (p) level = .8; yaw = pl.yaw - by.yaw; pitch = pl.pitch - by.pitch;
   }
   let level = 0;
 
@@ -126,7 +126,7 @@ export function createInvasion(scene, world, pl, store, { hint, snd, xeno, focus
   const api = {
     get on() { return on; }, set on(v) { on = v; store.set('raids', v); omen = 0; }, get active() { return !!plan; }, get plan() { return plan; }, get awe() { return !!watch?.tower; }, get folk() { return folk; }, balls, get bill() { return bill; }, get save() { return save; }, set wait(v) { wait = v; }, get wait() { return wait; }, get omen() { return omen; }, pounce, spit, fall, set eventT(v) { eventT = v; },
     // From the menu: it starts at once. Says no if there is nowhere to fight.
-    call() { omen = 2.4; tear = .01; rift.position.set(pl.p.x - Math.sin(pl.yaw) * 44, HIGH, pl.p.z - Math.cos(pl.yaw) * 44); rift.rotation.set(.75, pl.yaw, .2); hands = 0; yaw = pl.yaw; pitch = pl.pitch; watch = { p: rift.position.clone(), t: 2.6 }; },
+    call() { omen = 2.4; tear = .01; rift.position.set(pl.p.x - Math.sin(pl.yaw) * 44, HIGH, pl.p.z - Math.cos(pl.yaw) * 44); rift.rotation.set(.75, pl.yaw, .2); hands = 0; yaw = pl.yaw - xeno.aim.turned.yaw; pitch = pl.pitch - xeno.aim.turned.pitch; watch = { p: rift.position.clone(), t: 2.6 }; },
     // Something broke while they were here, whoever did it.
     broke(what) { if (!plan) return; what === 'tower' ? plan.broke.towers++ : plan.broke.fronts++; },
     ended(how) { if (plan) settle(how); },

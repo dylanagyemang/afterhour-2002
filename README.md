@@ -254,12 +254,16 @@ Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaz
 ### Fighting
 
 - **Punch** with the mouse button or **E**, **kick** with **G** or the wheel button. Mix them into combos: which blow comes next depends on what you press. The last blow of a combo sends them flying. Hold **Space** on it to launch them and follow them up. Off the ground, a combo that ends in a punch drives them into the street.
+- **Your target** has yellow brackets round it, and the camera turns to it. **4**, the mouse wheel or a flick of the right stick picks the next one, and on a touch screen you tap them or the **Target** button. If the target is out of view, an arrow points to it. Look well away by hand and the camera lets go until you strike again, so you can still run. Hold **4** to have the camera to yourself, or switch off **Camera follows your target** in the menu.
+- **Warp:** hold punch and you vanish and come out behind your target with a blow. Hold **Back** as well to come out in front. With a fully charged blast in your hands, press punch to warp and let go of the blast at their back. It works again after a second and a half, and only if you can see them.
 - **Vanish:** press punch or kick again while they are flying. You disappear, come out in front of them and hit them once more, up to three times. Behind something too big to throw it works once.
 - **Point Blank:** press **B** after two or more blows for a blast at arm's length.
 - **Q** dashes, and nothing hits you for a moment. **R** is a shockwave for when they crowd you. **T** throws rubble at the nearest one.
 - Skitters lunge, two or three at a time. The others are in the table below. Wardens raise both arms first: get off the red circle, or jump. If you stay far away or in the air, they throw shards.
 - **X** slows time for everyone but you, for about four seconds. It runs on focus, which fills with time, hits and dodges.
 - **Quick dodges:** as a blow is about to land, time may drag and a key lights up in the middle. Press it before the ring closes and you slip past, leaving the attacker open to harder hits. Wait until the ring turns green for a perfect dodge.
+- **Quick-key combos:** land the last blow of a combo on somebody strong and four to six keys light up one after the other. Each one you press in time is another blow, and the last counts most.
+- **Taunt:** after three rounds won, press **U** (hold the style button on a controller) and something stronger comes, for more credits. It also works for 15 seconds after a fight.
 - In first person your visor cracks as your health drops below 60, 44, 30 and 16, and mends as you recover.
 - **Enter** or **Esc** leaves the fight. Every monster you beat pays credits.
 - On a controller: **X** punches, **Y** kicks, holding **Y** is the shockwave, **B** dashes, **RB** throws and **View** leaves, pressing the left stick slows time, and dodges show **A**, **B** or **Y**. On a touch screen the buttons change their names for the fight.
@@ -369,6 +373,57 @@ The same list is in the menu under **Fight combos**. The combos are the list `KA
 - **On a controller:** left bumper for the blast, right stick for the tower, D-pad down for the style. On a phone the three are buttons in the fight panel.
 
 The styles are the list `STYLES` at the top of `js/xeno.js`. Holding and throwing a tower is `grab`, `carry` and `hurl` in `js/wreck.js`.
+
+## The Pit and the rankings
+
+A cage in B1, north-east of SUMP. Walk up to the gate, or open **Rankings** in the menu.
+
+- **One against one:** beat whoever stands one place above you and their place is yours. Ten named fighters, each with a style.
+- **Free for all:** four, five or six others, who fight each other as well. The last one standing gets 50, 70 or 95 credits.
+- **Tournament:** three rounds. It costs 30 credits to enter and pays 200, or 60 for second place.
+- Quick dodges come up only half as often down here, and there is no flying.
+- Dancers have a list and a tournament of their own, danced in the clubs: 20 credits to enter, 120 for first place, 35 for second.
+
+The fighters, prizes and lists are at the top of `js/pit.js`.
+
+## Flyers in trouble
+
+Every few minutes somebody flies past with the police or monsters after them, below an amber light. Get close and choose. Helping the flyer pays 20 credits and makes you more popular. Helping the police pays 60 and makes you less popular. You can also let them sort it out. The more popular you are, the less people ask to keep quiet about you. Switch it off with **Flyers in trouble** in the menu. It lives in `js/trouble.js`.
+
+### Friends who come when you call
+
+Once people like you, they help you in fights. Press **5**, tap **Call your friends**, or hold the adrenaline button on a controller.
+
+| Popularity | Who comes | For how long |
+| --- | --- | --- |
+| Under 10 | Nobody yet | |
+| 10 | One flyer | 28 seconds |
+| 30 | Two flyers | 34 seconds |
+| 60 | Three flyers, also uncalled when your health is under 35 | 42 seconds |
+
+They dive at whoever is after you and draw some of them away. One who takes too much pulls out. You can call again after 75 seconds. The flyers you helped yourself come first. They stay away from the Pit, training and the mission in the old mall. It lives in `js/crew.js`.
+
+## Possessed clubs
+
+Now and then in 2002 something gets into one of the five indoor clubs. The music drowns, the lights turn red and everybody stops dancing and stares at you. A short film shows you running out faster than anyone can see, with some of them right behind. **Space**, **Enter** or a tap skips it.
+
+Outside, knock it out of them. Five come after you, then five more, and then whatever was in them. Beaten, they are themselves again. It pays 110 credits and makes you more popular. You can also get away from them.
+
+In 2602 the clubs have been dark for centuries, but in one of the five people are standing, facing the stage. You get a warning at the door. Go in and wait a moment, and it begins. More of them come than in 2002, the last one brings skitters, and it pays 150 credits. A few minutes later it is another club.
+
+Start one yourself with **Possessed club** in the menu, or switch them off with **Possession in clubs**. With **Softer light shows** on, the film has no blur. It lives in `js/possessed.js`.
+
+## Siege of the Warren
+
+Everyone left in 2602 lives in the Warren, behind a shield that runs on three generators in the street. Now and then a red flare goes up over it: get there within 100 seconds and hold the street. If you do not, they manage without you. You can also start it with **Siege of the Warren** in the menu.
+
+- **Six waves.** The third and the sixth bring something big. You lose when all three generators are out, when you go down, or when you leave.
+- **Most of them go for the generators.** Hit one and it turns on you. Between waves people patch the generators up.
+- **You are not alone.** Two flyers from the Warren are always with you, three more join for each boss wave, and you can call your friends.
+- **The sun and the poison** cannot hurt you there while the fight is on.
+- Winning pays 345 credits and 15 popularity.
+
+Flares only go up while **Dangers of 2602** is on. It lives in `js/siege.js`.
 
 ## The visor guide
 

@@ -120,11 +120,12 @@ export function buildClubs(scene, city) {
     const T = c.id === 'techno', pw = c.roof ? 1.3 : 1.65;
     for (let i = 0; i < 4; i++) { const on = T ? (i === bar % 4 ? 1 : .15) : .35 + .65 * (.5 + .5 * Math.sin(b * Math.PI / 2 + i * 1.57)); e.uPC.value[i].copy(c.pc[(i + (dr ? bar : 0)) % 4]).multiplyScalar(pw * (c.id === 'chill' ? .8 : on * (.45 + .75 * pulse + .35 * (1 - dr)))); }
     e.uCA.value.copy(c.amb0).multiplyScalar(.68 + pulse * .09 + (1 - dr) * .12); if (c.roof) e.uCA.value.lerp(G.uAmbSky.value, .7); e.uCF.value.copy(c.fog0).multiplyScalar(.44 + .12 * pulse + .14 * (1 - dr) * soft); if (c.roof) e.uCF.value.copy(G.uSkyHor.value).multiplyScalar(.8); if (c.ball) e.uBallAmt.value = c.ball * (dr ? .35 : .55);
-    const E = G.uEra.value, old = Math.max(E, 0), fresh = Math.max(-E, 0); e.uOld.value = E; c.folk.count = Math.ceil(c.count * life.people);
+    const E = G.uEra.value, old = Math.max(E, 0), fresh = Math.max(-E, 0); e.uOld.value = E; c.folk.count = Math.ceil(c.count * Math.max(life.people, c.wake || 0) * (1 - (c.gone || 0))); const evil = c.haunt || 0;
     if (E) { // long shut, or open for the first time with every light up
       const day = .35 + .65 * (1 - Math.min(1, G.uLamp.value)); for (const p of e.uPC.value) p.multiplyScalar(1 - old).lerp(tc.setRGB(.42, .45, .5), fresh * .8);
       e.uCA.value.lerp(tc.setRGB(.86, .92, .82).multiplyScalar(day), old).lerp(tc.setRGB(.8, .84, .9), fresh); e.uCF.value.lerp(tc.setRGB(.2, .235, .2).multiplyScalar(day), old).lerp(tc.setRGB(.72, .8, .88), fresh); e.uBallAmt.value *= 1 - old;
     }
+    if (evil) { for (const p of e.uPC.value) p.lerp(tc.setRGB(1.1, .02, .05), evil * .85); e.uCA.value.lerp(tc.setRGB(.1, .012, .03), evil * .8); e.uCF.value.lerp(tc.setRGB(.12, .006, .02), evil * .85); e.uBallAmt.value *= 1 - evil; if (c.scr) c.scr.uniforms.uAmt.value *= 1 - evil * .8; if (c.floorScr) c.floorScr.uniforms.uAmt.value *= 1 - evil * .8; }
     for (let i = 0; i < c.nB; i++) { const h = c.heads[i]; if (c.roof) { dir.set(Math.sin(t * .3 + i * 3) * .4, 1, Math.cos(t * .25 + i) * .4 - .2); } else { const m = ph % 2 ? mv * .393 : mv * .196, s = i % 2 ? 1 : -1; dir.set(Math.sin(m + i * (ph > 1 ? .8 : .2)) * .85 * (ph % 2 ? s : 1), -1, Math.cos(m * .7 + i * .5) * .7); } dir.normalize().applyQuaternion(c.q); c.W(h.x, h.y, h.z, org); tc.copy(c.pc[(i + bar) % 4]); const chase = dr ? (ph === 2 ? ((i + Math.floor(b)) % 3 === 0 ? 1 : .12) : .55 + .5 * pulse) : .55 + .3 * soft;
       if (!c.roof && i >= 8) {
         const slot = i - 8;
@@ -132,7 +133,7 @@ export function buildClubs(scene, city) {
         e.uAim.value[slot].copy(dir);
         tc.copy(e.uPC.value[slot]);
       }
-      c.beams.set(i, org, dir, c.roof ? 34 : 13, .085, c.roof ? 1.25 : 1.65, tc, .34 * chase * life.show);
+      c.beams.set(i, org, dir, c.roof ? 34 : 13, .085, c.roof ? 1.25 : 1.65, tc, .34 * chase * life.show * (1 - evil * .8));
     }
     // Three banks cross over the dancers. Each ray has a narrow core and a soft halo.
     const phase = mv * (calm ? .14 : .32);
@@ -147,7 +148,7 @@ export function buildClubs(scene, city) {
       dir.normalize().applyQuaternion(c.q);
       const source = c.fans[bank];
       c.W(source.x, source.y, source.z, org);
-      const power = (calm ? .48 : .76 + .24 * pulse) * (bank === 2 && ph === 1 ? .22 : 1) * life.show;
+      const power = (calm ? .48 : .76 + .24 * pulse) * (bank === 2 && ph === 1 ? .22 : 1) * life.show * (1 - evil * .9);
       tc.copy(c.pc[bank === 2 ? 2 : bank === 1 ? 3 : 0]);
       c.beams.set(c.nB + i, org, dir, 46, .066, .096, tc, power);
       c.beams.set(c.nB + c.nL + i, org, dir, 46, .11, .58, tc, power * .18);

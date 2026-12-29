@@ -13,6 +13,8 @@ import { PIPE, pipeIndoors } from './ocean.js';
 import { METRO, PARTY, SPACING, drawn, metro, railLanes, shell } from './train.js';
 
 export const B1 = -24;
+// The Pit: a caged ring in what used to be a solid block, with doors to the west and the south.
+export const PIT = { x: 84, z: -84, r: 15, gate: [84 - 15, -84] };
 const Y = B1;
 export const shafts = [[0,30,0,32],[0,-30,0,-32],[30,0,32,0],[-30,0,-32,0]];
 for (const s of [-1,1]) for (const d of [-1,1])
@@ -22,6 +24,7 @@ for (const s of [-1,1]) for (const d of [-1,1])
 // Many tubes are dead or failing. Red beacons turn at every junction and SUMP lights up the middle.
 const LIGHT = COMMON + `
 uniform float time,beat,flash,soft; uniform vec3 rave,metro,old; // metro and old line: tail, nose, brightness
+const vec2 PITAT=vec2(${PIT.x.toFixed(1)},${PIT.z.toFixed(1)});
 float tube(vec2 id){
   float h=hash(id+.37);
   if(h<.46)return 0.;
@@ -56,6 +59,12 @@ vec3 lightAt(vec3 p,vec3 n){ // p.y is height above the floor
     c+=vec3(1.,.74,.42)*step(0.,ahead)*exp(-ahead*.045)*(1.-smoothstep(3.,8.,abs(p.z-127.6)))*.6;
   }
   c+=vec3(.62,.95,.12)*exp(-abs(298.-abs(p.x))*.13)*(1.-smoothstep(3.,12.,abs(p.z-42.)))*.75; // loop gates
+  vec2 inPit=p.xz-PITAT;
+  if(max(abs(inPit.x),abs(inPit.y))<36.){ // a rig of work lamps over the ring, and little else
+    vec2 q=inPit-clamp(inPit,-7.,7.);vec3 d=vec3(-q.x,7.7-p.y,-q.y);float r2=dot(d,d);
+    c+=vec3(1.5,1.12,.66)*(.22+.78*max(dot(n,d/sqrt(r2+.01)),0.))/(1.+r2*.035);
+    c+=vec3(.5,.07,.035)*exp(-length(vec2(35.-max(abs(inPit.x),abs(inPit.y)),p.y-6.))*.3);
+  }
   if(p.x<-190.&&p.z>110.){ // warm light spills out of the lower Warren's doorways
     float spill=0.;
     ${DOORS.map(d => `spill+=exp(-length(p.xz-vec2(${d.x.toFixed(1)},${d.z.toFixed(1)}))*.17);`).join('')}
@@ -146,7 +155,7 @@ function graffiti(root) {
       const face=Math.floor(r()*4),along=(Math.floor(r()*5)-2)*12,out=37.14;
       o.rotation.y=face*Math.PI/2;
       o.position.set(bx*P+Math.sin(o.rotation.y)*out+Math.cos(o.rotation.y)*along,2.3+r()*.5,bz*P+Math.cos(o.rotation.y)*out-Math.sin(o.rotation.y)*along);
-      o.scale.setScalar(bx===-3&&bz===2?0:1); // that block has doorways now
+      o.scale.setScalar(bx===-3&&bz===2||bx*P===PIT.x&&bz*P===PIT.z?0:1); // those blocks have doorways now
       o.updateMatrix();mesh.setMatrixAt(i,o.matrix);
     }
     mesh.renderOrder=1;root.add(mesh);
@@ -277,7 +286,7 @@ export function buildBasement(lower) {
     }
   }
   for(let i=-4;i<=4;i++) for(let j=-3;j<=3;j++){
-    if((i||j)&&!(i<-2&&j>1)) wall(i*P,j*P,74,74);
+    if((i||j)&&!(i<-2&&j>1)&&!(i*P===PIT.x&&j*P===PIT.z)) wall(i*P,j*P,74,74);
   }
   for(const s of [-1,1]){
     if(s>0){wall(300,0,2,430);continue;}
@@ -286,6 +295,27 @@ export function buildBasement(lower) {
     block(PIPE.x,7.9,-216,8.8,1.1,2,'#132d42');world.box(PIPE.x,-216,8.8,2,Y+7.6,Y+10);
   }
   for(const s of [-1,1]) for(const d of [-1,1]) wall(27*s,27*d,20,20);
+  { // the hall of the Pit: outer walls, a cage round the ring and steps for the crowd on three sides
+    const {x,z,r}=PIT,lean='#3c4448',rail='#c9862e',board='#3a2a1c';
+    wall(x+36,z,2,74);wall(x,z-36,70,2);
+    for(const s of [-1,1]){wall(x-36,z+s*20.5,2,33);wall(x+s*19.5,z+36,31,2);}
+    for(const [a,b,w,d] of [[x-36,z,2,8],[x,z+36,8,2]]){block(a,6,b,w,3,d,'#132d42');world.box(a,b,w,d,Y+6,Y+9);}
+    for(const s of [-1,1]){block(x-36,0,z+s*3.95,2.6,6.1,.24,'#ff5a2c');block(x+s*3.95,0,z+36,.24,6.1,2.6,'#ff5a2c');}
+    const side=(ew,s,a,b)=>{ // one straight length of cage
+      const m=(a+b)/2,l=b-a;if(ew)world.box(x+s*(r+.75),z+m,1.5,l,Y,Y+9);else world.box(x+m,z+s*(r+.75),l,1.5,Y,Y+9);
+      const put=(u,y,w,h,t,c)=>ew?block(x+s*(r+.1),y,z+u,t,h,w,c):block(x+u,y,z+s*(r+.1),w,h,t,c);
+      put(m,0,l,1.05,.22,board);put(m,1.05,l,.09,.3,rail);put(m,2.35,l,.06,.08,lean);put(m,3.7,l,.12,.14,lean);
+      for(let u=a;u<=b+.01;u+=1) put(u,1.1,.05,2.6,.05,lean);
+    };
+    side(true,1,-r,r);side(false,-1,-r,r);side(false,1,-r,r);side(true,-1,-r,-2);side(true,-1,2,r);
+    for(const a of [-1,1])for(const b of [-1,1]){block(x+a*(r+.1),0,z+b*(r+.1),.5,4.3,.5,lean);block(x+a*(r+.1),4.3,z+b*(r+.1),.36,.3,.36,'#ff5a2c');}
+    for(const s of [-1,1]){block(x-r-.1,0,z+s*2,.4,4.3,.4,rail);}
+    for(let k=0;k<2;k++){const o=r+5+k*3.4,h=.85*(k+1); // the steps
+      for(const s of [-1,1]){block(x+2,0,z+s*o,2*r+4,h,3.4,'#2b2723');world.box(x+2,z+s*o,2*r+4,3.4,Y,Y+h);block(x+2,h,z+s*(o-1.6),2*r+4,.05,.2,rail);}
+      block(x+o,0,z,3.4,h,2*r,'#2b2723');world.box(x+o,z,3.4,2*r,Y,Y+h);block(x+o-1.6,h,z,.2,.05,2*r,rail);}
+    for(const u of [-7,0,7]){block(x+u,7.95,z,.7,.2,16,'#ffe2b0');block(x+u,8.15,z,1.1,.3,16.6,'#1a1d20');} // the lamps
+    for(const s of [-1,1])for(let k=-2;k<=2;k++)block(x+34.8,0,z+k*12+s*2.4,.5,8.6,.6,'#1a1512');
+  }
   // Walls with doorways, 6 metres high.
   function gated(fixed,from,to,thick,ew){
     const gaps=DOORS.filter(d=>!!d.ew===ew&&(ew?d.x:d.z)===fixed).map(d=>[ew?d.z:d.x,d.w/2]).sort((a,b)=>a[0]-b[0]),at=fixed+(thick===1?(fixed===HALL.x0||fixed===HALL.z0?.5:-.5):0);let a=from;
@@ -364,7 +394,7 @@ export function buildBasement(lower) {
   }
   block(0,.01,125.1,30,.03,.16,'#d98a3a');
   label(root,'RUST LINE',0,6.2,125,5,'#ff9a3a');
-  const LAMPS={'#49cdda':1,'#ff8144':2,'#bb237d':3,'#ffd23a':4,'#d98a3a':4,'#c9f02e':5,[pink]:3}; // tubes, wall markers, rave lights, loop gates
+  const LAMPS={'#ffe2b0':4,'#ff5a2c':4,'#49cdda':1,'#ff8144':2,'#bb237d':3,'#ffd23a':4,'#d98a3a':4,'#c9f02e':5,[pink]:3}; // tubes, wall markers, rave lights, loop gates
   const cube=new THREE.BoxGeometry();
   for(const [color,matrices] of batches){
     const mesh=new THREE.InstancedMesh(cube,grime(color,LAMPS[color]||0),matrices.length);
@@ -373,7 +403,7 @@ export function buildBasement(lower) {
   }
   // What people have dumped or bolted up down here: dead dishes and aerials, meters, cable, weeds, bags and paper.
   { const r=rng(5150),any=a=>a[r()*a.length|0],kit=pieces(),lists={dish:[],yagi:[],meters:[],loom:[],weeds:[],bags:[],heap:[],dangle:[]},stuck=new GB();
-    const free=(x,z)=>Math.max(Math.abs(x),Math.abs(z))>44&&!(Math.abs(x-METRO.stop)<26&&Math.abs(z-45.5)<4)&&!(Math.abs(x)<21&&z>116&&z<132)&&Math.abs(x)<296&&Math.abs(z)<213&&!(z<-205&&Math.abs(x-PIPE.x)<9);
+    const door=(x,z)=>Math.abs(x-PIT.x+37)<3&&Math.abs(z-PIT.z)<7||Math.abs(z-PIT.z-37)<3&&Math.abs(x-PIT.x)<7,free=(x,z)=>!door(x,z)&&Math.max(Math.abs(x),Math.abs(z))>44&&!(Math.abs(x-METRO.stop)<26&&Math.abs(z-45.5)<4)&&!(Math.abs(x)<21&&z>116&&z<132)&&Math.abs(x)<296&&Math.abs(z)<213&&!(z<-205&&Math.abs(x-PIPE.x)<9);
     for(let i=-4;i<=4;i++) for(let j=-3;j<=3;j++) if((i||j)&&!(i<-2&&j>1)) for(let f=0;f<4;f++) for(let s=-30;s<=30;s+=6){
       if(s%12===0&&s%24&&r()<.3) continue; const a=f*Math.PI/2,sx=Math.round(Math.sin(a)),sz=Math.round(Math.cos(a));
       if(s%12) { // on the pillars
@@ -426,7 +456,16 @@ export function buildBasement(lower) {
             float bit=step(.972,hash(floor(p*3.1)))*step(max(abs(fract(p.x*3.1)-.5),abs(fract(p.y*3.1)-.5)),.16+.2*hash(floor(p*3.1)+4.));
             c+=dry*bit*(1.-far)*vec3(.1,.095,.075)*(.13+lamps*1.6);
           }
-          float scum=smoothstep(.1,.0,abs(channel-1.72+.1*wave))*(.4+.6*stain);
+          vec2 ring=abs(p-PITAT);float inRing=max(ring.x,ring.y);
+          if(inRing<35.){ // boards on the ring, bare concrete round it
+            float in15=1.-step(15.,inRing);vec2 b=vec2(p.x/.34,p.y/3.1+floor(p.x/.34)*.37);
+            float gap=smoothstep(.42,.49,abs(fract(b.x)-.5))+.7*smoothstep(.485,.497,abs(fract(b.y)-.5)),wear=vnoise(p*.8)*.6+vnoise(p*5.)*.4;
+            vec3 wood=vec3(.19,.115,.062)*(.6+.6*hash(floor(b)))*(.6+.7*wear)*(1.-.6*gap*(1.-far));
+            float mark=max(1.-smoothstep(.07,.12,abs(length(p-PITAT)-6.)),1.-smoothstep(.07,.12,abs(inRing-13.6)))*smoothstep(.3,.5,wear);
+            wood=mix(wood,vec3(.5,.14,.06),mark*.7);wood*=1.-.55*smoothstep(.62,.75,vnoise(p*.55+40.)); // old stains
+            c=mix(vec3(.12,.115,.105)*(.5+wear)*(.8+.4*grain*(1.-far)),wood,in15)*(vec3(.1,.11,.11)+lamps*1.9);
+          }
+          float scum=(inRing<35.?0.:1.)*smoothstep(.1,.0,abs(channel-1.72+.1*wave))*(.4+.6*stain);
           c+=vec3(.07,.08,.035)*scum*(.3+lamps);
           float guide=exp(-abs(min(abs(p.x),abs(p.y))-5.+wave*.23)*1.5);
           c+=rave*.4*guide*(1.-smoothstep(40.,46.,max(abs(p.x),abs(p.y))));
@@ -440,6 +479,9 @@ export function buildBasement(lower) {
     }));
   root.add(floor);
   label(root,'SUMP / B1',0,5.6,-12,10,pink);
+  label(root,'THE PIT',PIT.x-37.2,6.9,PIT.z,5,'#ff7a3c');label(root,'THE PIT',PIT.x,6.9,PIT.z+37.2,5,'#ff7a3c');
+  hatch(root,PIT.gate[0]-3.4,0,PIT.gate[1],false,'THE PIT / FIGHTS','#ff7a3c');
+  map.fillStyle='#ff7a3c';map.fillRect(PIT.x-15,PIT.z-15,30,30);map.fillStyle='#35788b';map.fillRect(PIT.x-38,PIT.z-4,3,8);map.fillRect(PIT.x-4,PIT.z+35,8,3);
   map.fillStyle=pink;map.fillRect(-17,-17,34,34);
   for(const [,,x,z] of shafts){
     hatch(root,x,0,z,false);
@@ -515,6 +557,15 @@ export function buildBasement(lower) {
     people.setMatrixAt(i,obj.matrix);people.userData.iA.setY(i,1+i%3);
   }
   root.add(people);
+  // The people round the Pit, on the steps and along the cage. They watch, and dance about when somebody goes down.
+  const pitEnv={...env,uCA:{value:col('#3a2a1c')},uCF:{value:col('#14100c')},uPL:{value:[[-7,-7],[7,-7],[-7,7],[7,7]].map(([a,b])=>v3(PIT.x+a,Y+7.6,PIT.z+b))},uPC:{value:['#ffd9a0','#ffcf8c','#ffd9a0','#ff9a5a'].map(col)}};
+  const fans=crowd(64,{env:pitEnv,beat,seed:77,style:'street'}),seatsOf=rng(4711);
+  for(let i=0;i<64;i++){const row=i%2,s=i%3,u=(Math.floor(i/6)+.5)/11*27-13.5+(seatsOf()-.5)*1.4,o=PIT.r+5+row*3.4+(seatsOf()-.5)*1.2,[a,b]=s===0?[u+2,-o]:s===1?[u+2,o]:[o,u];
+    obj.position.set(PIT.x+a,.85*(row+1),PIT.z+b);obj.rotation.set(0,Math.atan2(-a,-b)+(seatsOf()-.5)*.3,0);obj.scale.setScalar(.93+seatsOf()*.14);obj.updateMatrix();fans.setMatrixAt(i,obj.matrix);fans.userData.iA.setY(i,i%4?4:1);}
+  root.add(fans);let cheering=0;
+  const pit={...PIT,y:Y,env:pitEnv,inside:p=>p.y<Y+8.9&&Math.max(Math.abs(p.x-PIT.x),Math.abs(p.z-PIT.z))<36,near:p=>p.y<Y+3&&Math.hypot(p.x-PIT.gate[0]+3.4,p.z-PIT.gate[1])<3.4,cheer(s){cheering=Math.max(cheering,s);},
+    gate:{x:PIT.x-PIT.r-.75,z:PIT.z,hx:.75,hz:2,y0:Y-2,y1:Y-1},bars:new THREE.Group(),shut(on){pit.gate.y0=on?Y:Y-2;pit.gate.y1=on?Y+9:Y-1;pit.closing=on;}};
+  world.add(pit.gate);{const m=grime('#c9862e');for(let u=-1.8;u<=1.81;u+=.6){const b=new THREE.Mesh(new THREE.BoxGeometry(.09,4,.09),m);b.position.set(0,2,u);pit.bars.add(b);}for(const h of [.5,2.2,3.9]){const b=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,3.9),m);b.position.set(0,h,0);pit.bars.add(b);}pit.bars.position.set(PIT.x-PIT.r-.1,4.2,PIT.z);root.add(pit.bars);}
   graffiti(root);
   const mist=fogBank(lit);
   scene.add(mist);
@@ -533,6 +584,8 @@ export function buildBasement(lower) {
       craft.position.y=.1+.05*Math.sin(t*1.5);craft.rotation.z=.012*Math.sin(t*1.1);
       glow.value=calm?.85:.72+.28*Math.sin(t*2.6);
     }
+    if(eye){const at=pit.inside(eye)||Math.hypot(eye.x-PIT.x,eye.z-PIT.z)<60;fans.visible=at;pit.bars.position.y+=((pit.closing?.05:4.3)-pit.bars.position.y)*(1-Math.exp(-5*dt));
+      if(cheering>0||pit.up){cheering-=dt;const up=cheering>0;if(up!==pit.up){pit.up=up;for(let i=0;i<64;i++)fans.userData.iA.setY(i,up?1+i%3:i%4?4:1);fans.userData.iA.needsUpdate=true;}}}
     beat.value=b;clock.value=t;lit.soft.value=calm||streak.k>.05?1:0; // passing trains would strobe at speed
     const bar=Math.floor(b/4),f=b%1;
     tone.copy(hues[bar%hues.length]).lerp(hues[(bar+1)%hues.length],Math.max(0,b/4%1*4-3));
@@ -594,5 +647,5 @@ export function buildBasement(lower) {
     lasers.done();
     if(eye){mist.material.uniforms.eye.value.set(eye.x,eye.y-Y,eye.z);mist.visible=!lower.inside(eye);}
   }
-  return {scene,world,layout,env,update,skins,folk:people,runner:RUN,atRunner,y:Y,inside:p=>Math.max(Math.abs(p.x),Math.abs(p.z))<17};
+  return {scene,world,layout,env,update,skins,folk:people,pit,runner:RUN,atRunner,y:Y,inside:p=>Math.max(Math.abs(p.x),Math.abs(p.z))<17};
 }
