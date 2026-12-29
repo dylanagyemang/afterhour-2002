@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GB, clamp } from './core.js';
 
-const V = THREE.Vector3, CW = 1.5, CH = 1.42, THICK = .3, DEEP = 4.2, FLOOR = 3.4, MOST = 5, BLOCKS = 200;
+const V = THREE.Vector3, CW = 1.5, CH = 1.42, THICK = .3, DEEP = 4.2, FLOOR = 3.4, MOST = 5, BLOCKS = 360;
 // A polygon either side of a line: f says how far a corner is on the good side.
 function split(poly, f) {
   const a = [], b = [], n = poly.length; for (let i = 0; i < n; i++) {
@@ -19,8 +19,8 @@ export function createBreaches(scene, world, { rough, own, solidMesh, dusty, lum
   const blockM = own(new THREE.InstancedMesh((() => { const g = new GB(); g.box(0, -.5, 0, 1, 1, 1, [.44, .43, .41]).box(.28, -.62, .1, .3, .3, .8, [.36, .35, .34]).box(-.3, .36, -.1, .34, .28, .8, [.5, .49, .47]); return g.geo(); })(), rough, BLOCKS));
 
   // R is how many blocks across, from the middle. Gives back the hole, or null where there is no proper wall to break.
-  function open(p, n, R, era) {
-    if (list.length >= MOST) return null; const N = n.clone().setY(0).normalize(); for (const k of ['x', 'z']) if (Math.abs(N[k]) > .985) { N.set(0, 0, 0); N[k] = Math.sign(n[k]); }
+  function open(p, n, R, era, most = MOST) {
+    if (list.length >= most) return null; const N = n.clone().setY(0).normalize(); for (const k of ['x', 'z']) if (Math.abs(N[k]) > .985) { N.set(0, 0, 0); N[k] = Math.sign(n[k]); }
     const U = new V(-N.z, 0, N.x), inside = (u, y, w) => world.solid(p.x + U.x * u + N.x * w, y, p.z + U.z * u + N.z * w), base = world.base(p.x, p.z);
     const reach = s => { let u = 0; while (u < (R + 1.5) * CW && inside(s * (u + .3), p.y, -1.1)) u += .3; return u; }, left = reach(-1), right = reach(1); if (left + right < 2.4 || !inside(0, p.y, -1.1)) return null;
     if (list.some(b => Math.hypot(b.p.x - p.x, b.p.z - p.z) < (b.R + R) * CW && Math.abs(b.p.y - p.y) < (b.R + R) * CH)) return null;
@@ -30,7 +30,7 @@ export function createBreaches(scene, world, { rough, own, solidMesh, dusty, lum
     const half = (K + .5) * CW, y1 = y0 + wide * CH, X = q => (q[0] - p.x) * U.x + (q[2] - p.z) * U.z, D = q => (q[0] - p.x) * N.x + (q[2] - p.z) * N.z, lim = [q => X(q) + half, q => half - X(q), q => q[1] - y0, q => y1 - q[1], q => D(q) + 1.3, q => .95 - D(q)];
     const box = new THREE.Box3(); for (const s of [-half, half]) for (const w of [-1.3, .95]) box.expandByPoint(tmp.set(p.x + U.x * s + N.x * w, y0, p.z + U.z * s + N.z * w)).expandByPoint(tmp.clone().setY(y1));
     const cuts = [], sown = []; scene.traverseVisible(o => {
-      if (!o.isMesh || o.userData.wreck || !o.geometry.attributes.aCol || !o.geometry.index) return; const e = o.matrixWorld.elements; if (e[0] !== 1 || e[5] !== 1 || e[10] !== 1 || e[12] || e[13] || e[14]) return;
+      if (!o.isMesh || o.userData.wreck && !o.userData.rest || !o.geometry.attributes.aCol || !o.geometry.index) return; const e = o.matrixWorld.elements; if (e[0] !== 1 || e[5] !== 1 || e[10] !== 1 || e[12] || e[13] || e[14]) return;
       if (o.isInstancedMesh) { if (o.userData.far) sown.push(o); return; } if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (!o.geometry.boundingSphere.intersectsBox(box)) return;
       const A = o.geometry.attributes, a = o.geometry.index.array, P = A.position.array, names = ['position', ...Object.keys(A).filter(k => k !== 'position')], keep = [], gone = [], vert = i => { const v = []; for (const k of names) { const q = A[k], s = q.itemSize; for (let j = 0; j < s; j++) v.push(q.array[i * s + j]); } return v; };
       for (let t = 0; t < a.length; t += 3) {
@@ -42,8 +42,8 @@ export function createBreaches(scene, world, { rough, own, solidMesh, dusty, lum
       if (gone.length) cuts.push({ o, a, ix: o.geometry.index, keep, gone });
     });
     const area = [...cells.values()].reduce((s, c) => s + Math.min(c.area, CW * CH), 0); if (area < cells.size * CW * CH * .55) return null; // a railing or a sign, not a wall
-    const b = { p: p.clone(), n: N, U, R, era, cells: [], undo: [], g: new THREE.Group(), t: 0 }; b.g.userData.wreck = true;
-    for (const { o, a, ix, keep, gone } of cuts) { let lo = 1e9, hi = 0; for (let i = 0; i < gone.length; i += 4) { const t = gone[i]; a[t + 1] = a[t + 2] = a[t]; lo = Math.min(lo, t); hi = Math.max(hi, t + 3); } const send = () => { ix.addUpdateRange(lo, hi - lo); ix.needsUpdate = true; }; send(); b.undo.push(() => { for (let i = 0; i < gone.length; i += 4) { a[gone[i]] = gone[i + 1]; a[gone[i] + 1] = gone[i + 2]; a[gone[i] + 2] = gone[i + 3]; } send(); }); if (keep.length) b.g.add(solidMesh(o, keep, tmp.set(0, 0, 0))); }
+    const b = { p: p.clone(), n: N, U, R, era, cells: [], kids: new Set(), undo: [], g: new THREE.Group(), t: 0 }; b.g.userData.wreck = true;
+    for (const { o, a, ix, keep, gone } of cuts) { let lo = 1e9, hi = 0; for (let i = 0; i < gone.length; i += 4) { const t = gone[i]; a[t + 1] = a[t + 2] = a[t]; lo = Math.min(lo, t); hi = Math.max(hi, t + 3); } const send = () => { ix.addUpdateRange(lo, hi - lo); ix.needsUpdate = true; }; send(); b.undo.push(() => { for (let i = 0; i < gone.length; i += 4) { a[gone[i]] = gone[i + 1]; a[gone[i] + 1] = gone[i + 2]; a[gone[i] + 2] = gone[i + 3]; } send(); }); if (o.userData.rest) o.userData.rest.kids.add(b); if (!keep.length) continue; const m = solidMesh(o, keep, tmp.set(0, 0, 0)); m.geometry.setIndex(new THREE.BufferAttribute(Uint32Array.from(keep, (_, i) => i), 1)); m.userData.rest = b; b.g.add(m); } // a later hole may be cut out of what this one leaves
     for (const o of sown) { const m = o.instanceMatrix.array, was = []; for (let i = 0; i < m.length; i += 16) { const q = [m[i + 12], m[i + 13], m[i + 14]]; if (!m[i + 5] || Math.abs(X(q)) > R * CW || Math.abs(q[1] - p.y) > (R + .6) * CH || Math.abs(D(q)) > 1.6) continue; was.push([i / 16, new THREE.Matrix4().fromArray(m, i)]); o.setMatrixAt(i / 16, NONE); } if (was.length) { o.instanceMatrix.needsUpdate = true; b.undo.push(() => { for (const [i, M] of was) o.setMatrixAt(i, M); o.instanceMatrix.needsUpdate = true; }); } }
     for (const c of cells.values()) {
       c.w = c.area > .2 ? clamp(c.sum / c.area, -1.2, .6) : 0; const home = new V(p.x + U.x * c.u + N.x * c.w, c.y, p.z + U.z * c.u + N.z * c.w), g = new THREE.Group(); for (const [o, l] of c.bits) g.add(solidMesh(o, l, home)); g.position.copy(home); b.g.add(g);
@@ -70,7 +70,8 @@ export function createBreaches(scene, world, { rough, own, solidMesh, dusty, lum
     const m = g.mesh(rough); m.position.copy(p); m.rotation.y = Math.atan2(b.n.x, b.n.z); return m;
   }
 
-  function close(b) { for (const u of b.undo) u(); scene.remove(b.g); b.g.traverse(m => m.geometry && m.geometry.dispose()); for (const c of b.cells) { c.size = 0; c.group = null; } const i = list.indexOf(b); if (i >= 0) list.splice(i, 1); }
+  // Holes that were cut out of what this one left have to go first.
+  function close(b) { for (const k of [...b.kids]) close(k); for (const q of list) q.kids.delete(b); for (const u of b.undo) u(); scene.remove(b.g); b.g.traverse(m => m.geometry && m.geometry.dispose()); for (const c of b.cells) { c.size = 0; c.group = null; } const i = list.indexOf(b); if (i >= 0) list.splice(i, 1); }
   return {
     list, open, close, blockM, on: (x0, x1, z0, z1) => list.filter(b => b.p.x > x0 - 2 && b.p.x < x1 + 2 && b.p.z > z0 - 2 && b.p.z < z1 + 2),
     update(dt) {
@@ -79,7 +80,7 @@ export function createBreaches(scene, world, { rough, own, solidMesh, dusty, lum
           const f = world.floor(c.at.x, c.at.z, c.at.y + 1) + .24; if (c.at.y < f) { const hard = -c.v.y; c.at.y = f; if (hard > 9 && Math.random() < .5) { dusty(c.at, 1, 1.5, 2.2); if (Math.random() < .6) lumps(c.at, 2, .5, 4, .45); } c.v.y = hard * .24; c.v.x *= .5; c.v.z *= .5; c.spin *= .4; if (hard < 2.2) { c.still = true; tmp.set(0, 0, 1).applyQuaternion(Q.setFromAxisAngle(UP, c.face).premultiply(c.q)); c.q.premultiply(Q.setFromUnitVectors(tmp, S.set(tmp.x * .12, tmp.y < 0 ? -1 : 1, tmp.z * .12).normalize())); } } // most end up flat
           else if (world.solid(c.at.x, c.at.y, c.at.z) && b.t > .3) { c.v.x *= -.3; c.v.z *= -.3; c.at.addScaledVector(b.n, .3); } }
         else if (c.back < 1) { left++; c.back = Math.min(1, c.back + dt / .6); const u = c.back, k = u * u * (3 - 2 * u); c.at.lerpVectors(c.from, c.home, k); c.at.addScaledVector(b.n, Math.sin(Math.PI * u) * 1.6); c.q.slerpQuaternions(c.q0, Q.identity(), k); } }
-        if (!left) close(b); }
+        if (!left && !b.kids.size) close(b); }
     },
     draw() { let n = 0; for (const b of list) for (const c of b.cells) { c.g.position.copy(c.at); c.g.quaternion.copy(c.q); if (n < BLOCKS) blockM.setMatrixAt(n++, M4.compose(tmp.copy(c.inner).applyQuaternion(c.q).add(c.at), Q.setFromAxisAngle(UP, c.face).premultiply(c.q), c.box)); } blockM.count = n; blockM.visible = n > 0; if (n) blockM.instanceMatrix.needsUpdate = true; },
     reset() { while (list.length) close(list[0]); }

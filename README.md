@@ -315,6 +315,20 @@ At two stars or more, SWAT flyers sometimes take over from the ordinary police w
 - To get away, hold boost until all of them are more than 42 metres behind you, or stay out of their sight for six seconds. The ordinary police then carry on. **Enter** does the same.
 - If they beat you, it ends in the usual bribe or fine.
 
+## Mach boost
+
+Tap **Shift** twice and keep holding it the second time. You take off faster than sound for up to two and a half seconds.
+
+- Every window you pass bursts, and no building stops you: you leave a hole where you go in and another where you come out. Steer by looking.
+- Go through the same tower again while it still has a hole, and its top comes down.
+- It needs about 7 seconds to charge again. A bar shows how far it is.
+- The police notice: windows or a building make you wanted, and more buildings or a tower bring more of them.
+- It works under open sky, and in a police chase too. Not in races, heists, courier shifts, tunnels, clubs or under water.
+
+**In a fight it is a strike.** It goes for the strongest enemy within 75 metres. Wardens, elders, rams, the colossus and the SWAT captain get the full treatment: you ram them, carry them through the front of a building and out again higher up, and drive them into the street, where the big ones lie open to harder hits for two seconds. You fly straight through smaller ones and whoever else is in the way. It takes 13 seconds to charge again, and in an invasion the building counts as damage.
+
+On a controller, tap the right trigger twice. On a phone, tap **Boost** twice, or **Mach** in the fight panel. Windows may ask about Sticky Keys after five quick taps of Shift: you can turn that off in its accessibility settings. It lives in `js/mach.js`.
+
 ## Invasions in 1982 and 2002
 
 Every few minutes, while you are out in the open and nothing else is going on, the sky may tear open and the monsters of 2602 drop into the street. **Menu → Invasion** starts one at once, and **Random invasions in 1982 and 2002** turns the random ones off.
