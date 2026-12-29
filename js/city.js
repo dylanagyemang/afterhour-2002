@@ -247,12 +247,39 @@ export function buildCity(scene) {
   const ground = GR.mesh(streetMaterial()), marks = MK.mesh(streetMaterial()); marks.material.polygonOffset = true; marks.material.polygonOffsetFactor = -2; marks.material.polygonOffsetUnits = -4; ground.layers.set(1); marks.layers.set(1);
   const sg = new THREE.PlaneGeometry(6000, 6000, 1, 1).rotateX(-Math.PI / 2); sg.setAttribute('aCol', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3)); sg.setAttribute('aGlow', new THREE.Float32BufferAttribute(new Float32Array(4), 1)); const sea = new THREE.Mesh(sg, mat({ defs: ['SEA'] })); sea.position.y = -1.3; sea.layers.set(1); scene.add(ground, marks, sea);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: { ...G, uWorld: { value: 0 } }, vertexShader: `varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}`,
-    fragmentShader: COMMON + `varying vec3 d;void main(){vec3 n=normalize(d);vec3 c=skyCol(n);float a=atan(n.x,n.z)*50.;
+    fragmentShader: COMMON + `varying vec3 d;
+     // The planet in 2602. Its core burst: the crust hangs in plates round a hollow, with rubble drifting off one side. p: 1 at the old edge.
+     vec3 ruin(vec3 sky,vec2 p,vec3 sun,float k){
+      const vec3 RED=vec3(1.,.085,.03);const vec2 core=vec2(.12,-.06),side=vec2(.82,.572);
+      float R=length(p),out1=dot(p,side),push=k*(.06+.34*smoothstep(-.1,1.1,out1)),glowing=.88+.12*sin(uTime*.45);vec3 lit=uSkyHor*.9+.09,c=sky;
+      vec2 q=core+(p-core)/(1.+push),x=q*2.7+7.,g=floor(x),f=fract(x),near=vec2(0.),mc=vec2(0.);float best=9.,edge=9.;
+      for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 o=vec2(i,j),h=vec2(hash(g+o),hash(g+o+31.7))*.86+.07,v=o+h-f;float l=dot(v,v);if(l<best){best=l;near=v;mc=g+o;}}
+      for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){vec2 o=mc-g+vec2(i,j),h=vec2(hash(g+o),hash(g+o+31.7))*.86+.07,v=o+h-f;if(dot(near-v,near-v)>1e-4)edge=min(edge,dot(.5*(near+v),normalize(v-near)));}
+      vec2 at=(x+near-7.)/2.7;float id=hash(mc+3.3),r=length(q),deep=length(q-core),off=dot(at,side);edge=edge/2.7-(vnoise(q*17.)-.5)*.035;
+      float gap=k*(.018+.035*id+.07*smoothstep(0.,.9,off)),here=step(.3*k,length(at-core))*(1.-k*step(.42,off)*step(id,.5)),ball=1.-smoothstep(.985,1.,r+(vnoise(p*9.)-.5)*.05*k);
+      float plate=smoothstep(gap,gap+.012,edge)*here*ball,heat=exp(-deep*1.5);
+      c+=RED*.16*k*glowing*exp(-R*1.5); // dust lit from inside
+      // the hollow: burnt black, a few embers left where the core was
+      float hollow=(1.-smoothstep(.9,.95,r+.5*k*smoothstep(.2,1.,out1)+(vnoise(q*6.)-.5)*.24+(vnoise(q*23.)-.5)*.07))*min(1.,k*4.);
+      vec3 pit=vec3(.035,.012,.012)+RED*(.7*exp(-deep*4.)*smoothstep(.5,.85,vnoise(q*13.+uTime*.02))+.17*exp(-deep*2.6))*glowing;c=mix(c,pit,hollow*.94);
+      // plates of dead crust, scorched and split
+      float z=sqrt(max(0.,1.-r*r)),rough=vnoise(q*8.+id*9.)*.6+vnoise(q*21.)*.4,day=max(dot(normalize(vec3(q+(vec2(id,hash(mc+9.))-.5)*.5*k,z+.05)),sun),0.);
+      vec3 rock=lit*mix(vec3(.62,.55,.5),vec3(.34,.27,.25),smoothstep(.3,.75,vnoise(vec2(q.x*1.5+q.y*.4,q.y*8.))))*(.55+.7*rough)*(.2+1.05*day);
+      float w=vnoise(q*3.6+vnoise(q*9.)*.9+2.)-.5,w2=vnoise(q*8.5+vnoise(q*17.)*.7+8.)-.5,crack=(1.-smoothstep(.008,.034,abs(w)))+(1.-smoothstep(.01,.05,abs(w2)))*.55*smoothstep(.9,.2,deep);
+      rock*=1.-.5*smoothstep(.12,.0,abs(w));rock+=RED*(crack*(.4+1.25*heat)+exp(-max(edge-gap,0.)*58.)*(.15+1.1*heat))*glowing*k;c=mix(c,rock,plate*.96);
+      // rubble, thinning out as it drifts away
+      for(int e=0;e<2;e++){float n1=e==0?5.5:11.;vec2 y=p*n1+float(e)*19.+vec2(uTime*.004,0.),b=floor(y),v=fract(y)-.5-(vec2(hash(b+1.),hash(b+2.))-.5)*.5;vec2 mid=p-v/n1;float far=length(mid),on=step(hash(b+5.),k*(e==0?.5:.6)*smoothstep(.1,.8,dot(normalize(mid),side))*smoothstep(2.5,1.1,far))*step(1.02,far),an=atan(v.y,v.x),rad=(.12+.2*hash(b+6.))*(.75+.5*vnoise(vec2(an*1.6+hash(b)*40.,3.)));
+       float lump=on*(1.-smoothstep(rad-.05,rad,length(v)));c=mix(c,lit*(.2+.35*smoothstep(-.2,.25,dot(v,sun.xy)))+RED*.55*glowing*smoothstep(.0,.3,dot(v,normalize(core-mid)))*exp(-(far-1.)*1.3),lump*.95);}
+      return c;}
+     void main(){vec3 n=normalize(d);vec3 c=skyCol(n);float a=atan(n.x,n.z)*50.;
      if(n.y>0.){vec2 q=n.xz/(n.y+.12);float t=uWorld*.006;float f=vnoise(q*1.3+t)*.5+vnoise(q*2.9-t)*.28+vnoise(q*6.1+t*2.)*.15+vnoise(q*13.)*.07;float m=smoothstep(.62-uCloud*.32,.9-uCloud*.2,f)*smoothstep(.0,.16,n.y);c=mix(c,mix(uSkyHor*1.12,uSkyMid*1.5,smoothstep(.4,.85,f))+uSunCol*.12,m*.75);
       vec2 s=vec2(atan(n.x,n.z)*70.,n.y*90.);vec2 i=floor(s);float h=hash(i);c+=uStars*step(.965,h)*smoothstep(.2,.02,length(fract(s)-.5))*smoothstep(.12,.5,n.y)*(1.-m)*(.6+.4*sin(uTime*2.+h*900.));
-      vec3 pd=normalize(vec3(.62,.34,-.7));float pr=acos(clamp(dot(n,pd),-1.,1.));if(pr<.115){float sh=smoothstep(-.09,.09,dot(n-pd,normalize(vec3(-.6,.6,.2)))*1.);vec3 pc=mix(c,uSkyHor*1.25+.12,.25+.6*sh);pc*=.93+.14*vnoise(n.xy*46.+vec2(0.,n.y*90.));c=mix(pc,c,smoothstep(.111,.115,pr));}
-      vec3 pu=cross(pd,normalize(vec3(.25,1.,.1)));vec3 pn=normalize(cross(pd,pu)+pd*.2);float dn=dot(n,pn);vec3 on=n/max(dot(n,pd),.01)-pd;float er=length(vec2(dot(on,pu),dot(on,cross(pu,pd))*5.));float rg=smoothstep(.15,.155,er)*smoothstep(.235,.23,er)*(.55+.45*step(.3,fract(er*52.)));if(dot(n,pd)>0.&&(pr>.115||dot(on,cross(pu,pd))<0.))c=mix(c,uSkyHor*1.3+.15,rg*.55);}
-     for(int k=0;k<2;k++){float e=a*(k==0?1.:.63)+float(k)*31.;float id=floor(e),h=hash(vec2(id,float(k)+2.)),ht=.008+(k==0?.05:.032)*h*h*step(.25,hash(vec2(floor(e*.09),4.)));if(n.y<ht&&n.y>-.02){vec3 b=mix(uSkyHor,uSkyTop,k==0?.42:.6);vec2 w=vec2(fract(e)*7.,n.y*420.);b+=step(.8,hash(floor(w)+id))*vec3(1.,.8,.5)*.5*uWin;c=b;}}
+      vec3 pd=normalize(vec3(.62,.34,-.7));float pr=acos(clamp(dot(n,pd),-1.,1.));vec3 clear=c;if(pr<.115){float sh=smoothstep(-.09,.09,dot(n-pd,normalize(vec3(-.6,.6,.2)))*1.);vec3 pc=mix(c,uSkyHor*1.25+.12,.25+.6*sh);pc*=.93+.14*vnoise(n.xy*46.+vec2(0.,n.y*90.));c=mix(pc,c,smoothstep(.111,.115,pr));}
+      vec3 pu=cross(pd,normalize(vec3(.25,1.,.1)));vec3 pn=normalize(cross(pd,pu)+pd*.2);float dn=dot(n,pn);vec3 on=n/max(dot(n,pd),.01)-pd;float broke=smoothstep(.2,.95,uEra);vec2 pq=vec2(dot(on,pu),dot(on,cross(pu,pd)));
+      if(uEra>.01&&pr<.36){vec3 sl=vec3(-.6,.6,.2);c=mix(c,ruin(clear,pq/.1155,normalize(vec3(dot(sl,pu),dot(sl,cross(pu,pd)),.45)),broke),smoothstep(.02,.35,uEra));}
+      float er=length(vec2(dot(on,pu),dot(on,cross(pu,pd))*5.));float rg=smoothstep(.15,.155,er)*smoothstep(.235,.23,er)*(.55+.45*step(.3,fract(er*52.)));if(broke>0.){float ra=atan(pq.y*5.,pq.x);rg*=mix(1.,smoothstep(.42,.5,vnoise(vec2(ra*2.2+9.,er*14.)))*(.35+.65*step(.4,hash(floor(vec2(ra*70.,er*150.))))),broke);} // the ring is down to stretches of gravel
+      if(dot(n,pd)>0.&&(pr>.115||dot(on,cross(pu,pd))<0.))c=mix(c,uSkyHor*1.3+.15,rg*.55);}
+     for(int k=0;k<2;k++){float e=a*(k==0?1.:.63)+float(k)*31.;float id=floor(e),h=hash(vec2(id,float(k)+2.)),ht=.008+(k==0?.05:.032)*h*h*step(.25,hash(vec2(floor(e*.09),4.)));if(n.y<ht&&n.y>-.02){vec3 b=mix(uSkyHor,uSkyTop,k==0?.42:.6);vec2 w=vec2(fract(e)*7.,n.y*420.);b+=step(.8,hash(floor(w)+id))*vec3(1.,.8,.5)*.5*uWin;c=mix(b,c,uMist*.88);}}
      gl_FragColor=vec4(c,1.);}` })); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
 
   const buildLight = () => { const Z = 2048, [c, x] = cv(Z, Z), k = Z / LM_SIZE; x.fillStyle = '#000'; x.fillRect(0, 0, Z, Z); x.globalCompositeOperation = 'lighter'; for (const [a, b, r, h, i] of lights) { if (!r) continue; const X = (a + LM_SIZE / 2) * k, Y = (b + LM_SIZE / 2) * k, q = r * k, g = x.createRadialGradient(X, Y, 0, X, Y, q), t = col(h), s = v => `rgba(${t.r * 255 | 0},${t.g * 255 | 0},${t.b * 255 | 0},${v * i * .62})`; g.addColorStop(0, s(1)); g.addColorStop(.3, s(.55)); g.addColorStop(.65, s(.16)); g.addColorStop(1, s(0)); x.fillStyle = g; x.fillRect(X - q, Y - q, q * 2, q * 2); } const t = tex(c); t.flipY = false; G.uLM.value = t; };

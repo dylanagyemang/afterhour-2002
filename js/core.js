@@ -21,6 +21,7 @@ export const G = {
   uKey: U(col('#000')), uNight: U(0), uLamp: U(1), uWin: U(.4), uFog: U(.0023), uStars: U(1), uCloud: U(.5), uWet: U(1),
   uLM: U(null), uUnder: U(null), uHoles: U(Array.from({ length: 6 }, () => new THREE.Vector4(1e6, 1e6, 1e6, 1e6))), uRefl: U(null), uReflMat: U(new THREE.Matrix4()), uBeat: U(0), uCrowd: U(0), uPulse: U(0),
   uTall: U(null), uEnvA: U(null), uEnvB: U(null), uEnvPA: U(v3()), uEnvPB: U(v3()), uEnvMix: U(1), uEnvOn: U(0),
+  uMist: U(0), uFlash: U(0), uBolt: U(v3(0, .3, 1)), // the storm of 1982: fog in the streets, the light of a strike and where it came from
   uEra: U(0), uOld: U(0), // the super time lapse: -1 the clean past, 0 now, 1 the far future. uOld is the same for rooms, which only change if they ask to
 };
 
@@ -28,14 +29,14 @@ export const G = {
 export const life = { people: 1, cars: 1, air: 1, show: 1, sound: 1 }; // air: flying traffic, ferries and couriers. show, sound: club lights and music
 
 export const COMMON = /* glsl */`
-uniform float uDetail,uTime,uWorld,uLamp,uWin,uFog,uWet,uStars,uCloud,uBeat,uPulse,uNight,uEra;
+uniform float uDetail,uTime,uWorld,uLamp,uWin,uFog,uWet,uStars,uCloud,uBeat,uPulse,uNight,uEra,uMist,uFlash; uniform vec3 uBolt;
 uniform vec3 uSkyTop,uSkyMid,uSkyHor,uSunDir,uSunCol,uAmbSky,uAmbGnd,uKey;
 float hash(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 vec3 skyCol(vec3 d){float h=max(d.y,0.);
  vec3 c=mix(uSkyHor,uSkyMid,smoothstep(0.,.24,h));c=mix(c,uSkyTop,smoothstep(.12,.8,h));
- float s=max(dot(d,uSunDir),0.);return c+uSunCol*(pow(s,5.)*.35+pow(s,40.)*.35);}
+ float s=max(dot(d,uSunDir),0.);c+=uFlash*vec3(.42,.54,.8)*(.16+.75*pow(max(dot(d,uBolt),0.),7.));return c+uSunCol*(pow(s,5.)*.35+pow(s,40.)*.35);}
 vec3 chromeCol(vec3 r){
  vec3 up=skyCol(normalize(vec3(r.x,abs(r.y),r.z)))*1.15+vec3(.75,.9,1.)*exp(-abs(r.y-.16)*9.)*.75+smoothstep(.55,1.,r.y)*.35;
  vec3 dn=mix(vec3(.03,.06,.12),vec3(1.,.62,.3)*uLamp*.5+uSkyHor*.35,exp(r.y*5.));
@@ -292,7 +293,7 @@ void main(){
   float er=eraAt(vW)*(1.-under),fut=max(er,0.)*(1.-kin),past=max(-er,0.);
   #endif
   float deep=kin*(1.-smoothstep(16.,150.,vW.y))*(.6+.4*smoothstep(9.,17.,kd));
-  L=(mix(uAmbGnd,uAmbSky,N.y*.5+.5)+uKey*max(dot(N,uSunDir),0.))*(1.-.78*deep);
+  L=(mix(uAmbGnd,uAmbSky,N.y*.5+.5)+uKey*max(dot(N,uSunDir),0.)+uFlash*vec3(.5,.62,.88)*(.2+.8*max(dot(N,uBolt),0.)))*(1.-.78*deep);
   vec3 lm=texture2D(uLM,vW.xz/${LM_SIZE.toFixed(1)}+.5).rgb;
   lm=mix(lm,vec3(lm.r*.24+lm.g*.08,lm.g*.7+lm.r*.32,max(lm.b,lm.r*.85)),uNight*(1.-kin)); // the city turns blue at night, the walled city keeps its own lamps
   lm*=1.-fut; lm=mix(lm,vec3(dot(lm,vec3(.33)))*vec3(.92,1.,1.08),past);
@@ -607,6 +608,11 @@ void main(){
     float layer=exp(-abs(vW.y-14.)*.033);
     haze+=vec3(.015,.067,.17)*layer*uNight;
     fg=clamp(fg*(1.+layer*.24*uNight),0.,1.);
+  }
+  if(uMist>.01){ // fog that lies in the streets, thinner higher up, and drifts
+    float y0=max(cameraPosition.y,0.),y1=max(vW.y,0.),dy=y1-y0,lie=abs(dy)<.5?exp(-(y0+y1)/36.):18.*(exp(-y0/18.)-exp(-y1/18.))/dy;
+    float bank=.55+.9*vnoise(mix(cameraPosition.xz,vW.xz,min(1.,60./dist))*.035+vec2(uTime*.07,uTime*.03));
+    fg=1.-(1.-fg)*exp(-uMist*(1.-kin)*lie*bank*min(dist,320.)*.0125);
   }
   vec2 ke=abs(cameraPosition.xz-vec2(${WARREN.x.toFixed(1)},${WARREN.z.toFixed(1)}));
   float inside=(1.-smoothstep(66.,72.,max(ke.x,ke.y)))*(1.-smoothstep(70.,150.,cameraPosition.y))*kin;

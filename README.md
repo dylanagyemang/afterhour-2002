@@ -65,10 +65,10 @@ The bodies and clothes are drawn by code in `js/people.js`, so they add no downl
 
 Press **B**, tap **Era**, or pick a year under **Menu → Sound and picture** to run the city through the centuries around you. Day and night roll over while the years count by, which takes 10 to 13 seconds. **B** goes on to the far future, then back to the opening year, then home to 2002.
 
-- **2602, the far future:** nature has the city. Concrete brutalist blocks, bridges and terraces grow over the old towers, hung with vines, moss and trees. The sea has dropped by 15 metres, so you can climb down and walk out over the dry bed to the wrecks. Cars rust in the streets and the surface clubs are dead. PRISM is a ruin with its lights off. The people who are left live in the Warren and B1, where the lamps and the music are still on.
-- **1982, the opening year:** the same city on the day it opened. Everything is white and spotless with a few blocks of red, yellow and blue, and red pipes and ramps cross the roofs. There is hardly anyone about.
+- **2602, the far future:** nature has the city. Concrete brutalist blocks, bridges and terraces grow over the old towers, hung with vines, moss and trees. The sea has dropped by 15 metres, so you can climb down and walk out over the dry bed to the wrecks. Cars rust in the streets and the surface clubs are dead. PRISM is a ruin with its lights off. The people who are left live in the Warren and B1, where the lamps and the music are still on. The ringed planet in the sky has broken up: its core is gone, red cracks run through what is left of the crust, and rubble drifts away from it. Midnight brings a thunderstorm with rain.
+- **1982, the opening year:** the same city on the day it opened. Everything is white and spotless with a few blocks of red, yellow and blue, and red pipes and ramps cross the roofs. There is hardly anyone about. It never rains: midnight (**T**, or **Night**) brings a dry storm instead, with fog lying in the streets, forked lightning over the water and the towers, and thunder rolling in after it.
 
-You need to be above ground, on foot or flying, to travel. Races, trains, the Warren and B1 work in every era. Reloading the page brings you back to 2002. **Softer light shows** keeps the sky steady on the way.
+You need to be above ground, on foot or flying, to travel. Races, trains, the Warren and B1 work in every era. Reloading the page brings you back to 2002. **Softer light shows** keeps the sky steady on the way and turns the lightning into a slow, dim glow.
 
 ## Party train
 

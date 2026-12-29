@@ -21,12 +21,12 @@ const NIGHT = { ni: .15, win: 0, wet: .5 };
 const SKIES = {
   '1': [
     { top: '#16262b', mid: '#3f6263', hor: '#a9a88a', sun: '#ffb46a', sk: .5, as: '#68807a', ag: '#39453a', lamp: .7, fog: .0032, st: 1, cl: .7, ...NIGHT },
-    { top: '#050d12', mid: '#10242a', hor: '#2c4a4a', as: '#5b7a7c', ag: '#223029', lamp: 1.2, fog: .0048, st: .35, cl: .8, ...NIGHT },
+    { top: '#050d12', mid: '#10242a', hor: '#2c4a4a', as: '#5b7a7c', ag: '#223029', lamp: 1.2, fog: .0048, st: 0, cl: 1, wet: 1.5, ...NIGHT, storm: 1, mist: .12 },
     { top: '#6f8f98', mid: '#b9c2ae', hor: '#ecc791', sun: '#ffb870', sk: .6, as: '#96a096', ag: '#6c6853', key: '#8f6f45', lamp: .4, win: 0, fog: .0036, cl: .9, wet: .4 },
     { top: '#6d9db2', mid: '#b4cbc4', hor: '#e9e6cd', sun: '#fff0c4', sk: .45, sd: [.42, .6, .38], as: '#aebaae', ag: '#83886f', key: '#a3966e', lamp: .05, win: 0, fog: .0020, cl: .85, wet: .25 }],
   '-1': [
     { top: '#0f4a92', mid: '#5fa6d8', hor: '#dfeaf0', sun: '#ffc890', sk: .4, as: '#9db4cc', ag: '#7d8ea2', lamp: .7, win: .16, fog: .0010, st: .3, cl: .2, wet: .3, ni: .1 },
-    { top: '#071f45', mid: '#1c5088', hor: '#86b2d0', as: '#7f9cc0', ag: '#4e6480', lamp: 1, win: .2, fog: .0014, st: .9, cl: .15, wet: .4, rain: 0, ni: .3 },
+    { top: '#0b1b30', mid: '#1f3c56', hor: '#4d6f86', as: '#6e88a4', ag: '#43566c', lamp: 1, win: .22, fog: .0038, st: 0, cl: 1, wet: .6, rain: 0, ni: .3, storm: 1, mist: 1 },
     { top: '#3f94e0', mid: '#a5d8f2', hor: '#ffe6c8', sun: '#ffc070', sk: .5, as: '#b2c2d2', ag: '#a89a90', key: '#7a5a38', lamp: .1, win: .05, fog: .0011, cl: .3, wet: .2 },
     { top: '#0a62d2', mid: '#46a8f4', hor: '#d2f0fc', sun: '#fffbe8', sk: .5, sd: [.4, .72, .35], as: '#c6d3e0', ag: '#aab8c6', key: '#8d897c', lamp: 0, win: .02, fog: .0008, cl: .28, wet: .15 }]
 };

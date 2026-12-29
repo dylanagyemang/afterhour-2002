@@ -58,7 +58,7 @@ void main(){vec4 t=texture2D(map,q);vec3 m=normalize(n),v=normalize(cameraPositi
   vec3 h=normalize(v+normalize(vec3(0.,1.,0.)+m*.3));float gloss=step(q.y,.09)*.35+.12;vec3 e=c*lt+uLampC*lamp*in1*pow(max(dot(m,h),0.),40.)*gloss*.6;
   if(uIn<.5){vec3 r=reflect(-v,m);e+=skyCol(vec3(r.x,abs(r.y),r.z))*pow(1.-max(dot(m,v),0.),4.)*.22*(1.-uOld*.6);}
   e=mix(e,c*1.12,clamp(g,0.,1.))+c*max(g-1.,0.);
-  vec3 z=p-cameraPosition;vec3 fog=uIn>.5?vec3(.05,.066,.062):skyCol(normalize(vec3(z.x,max(z.y,0.)*.6,z.z)));float ff=uIn>.5?1.-exp(-d*d*.0005):min(.78,1.-exp(-d*uFog*.55));gl_FragColor=vec4(mix(e,fog,ff*(1.-.4*min(g,1.))),1.);}`;
+  vec3 z=p-cameraPosition;vec3 fog=uIn>.5?vec3(.05,.066,.062):skyCol(normalize(vec3(z.x,max(z.y,0.)*.6,z.z)));float ff=uIn>.5?1.-exp(-d*d*.0005):min(.78+.19*uMist,1.-exp(-d*uFog*(.55+.6*uMist)));gl_FragColor=vec4(mix(e,fog,ff*(1.-.4*min(g,1.))),1.);}`;
 const make = (map, u) => new THREE.ShaderMaterial({ uniforms: { ...G, uSlide: { value: 0 }, map: { value: map }, ...u }, vertexShader: VERT, fragmentShader: COMMON + FRAG, side: THREE.DoubleSide });
 
 /* ---------- the kit ---------- */

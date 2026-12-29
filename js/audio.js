@@ -318,6 +318,12 @@ export class Sound {
   // Under water everything above a low hum is lost. The plunge itself is a short burst of noise.
   deep(on) { if (this.c && on !== this.isDeep) { this.isDeep = on; this.deepF.frequency.setTargetAtTime(on ? 520 : 20000, this.c.currentTime, on ? .12 : .2); } }
   splash(loud = .3) { const c = this.c; if (!c) return; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), now = c.currentTime; s.buffer = this.hiss; s.loop = true; f.type = 'bandpass'; f.Q.value = .6; f.frequency.setValueAtTime(1900, now); f.frequency.exponentialRampToValueAtTime(240, now + .7); g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(loud, now + .02); g.gain.exponentialRampToValueAtTime(.001, now + .9); s.connect(f); f.connect(g); g.connect(this.master); s.start(); s.stop(now + 1); }
+  // Thunder: a crack if it was close, then a long low roll that comes and goes.
+  thunder(late = 1, loud = 1) {
+    const c = this.c; if (!c) return; const at = c.currentTime + late, near = Math.max(0, 1 - late / 2.2), s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), long = 4.5 + late * .6; s.buffer = this.hiss; s.loop = true; s.playbackRate.value = .5; f.type = 'lowpass'; f.Q.value = .4;
+    f.frequency.setValueAtTime(180 + near * 1500, at); f.frequency.exponentialRampToValueAtTime(120, at + .9); f.frequency.exponentialRampToValueAtTime(60, at + long); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud * (.3 + near * .15), at + .05 + (1 - near) * .35);
+    for (let t = .7; t < long - 1; t += .35 + Math.random() * .5) g.gain.linearRampToValueAtTime(loud * (.1 + Math.random() * .26) * (1 - t / long), at + t); g.gain.linearRampToValueAtTime(0, at + long); s.connect(f); f.connect(g); g.connect(this.master); s.start(at, Math.random()); s.stop(at + long + .1);
+  }
   section(id) { const {form,sectionBeats=32} = TRACKS[id]; return form[Math.floor(this.beat(id) / sectionBeats) % form.length] || 'dbml'; }
   // level 0 to 1 by distance, speed 0 to 1, pan -1 to 1
   rail(level, speed = 0, braking = false, pan = 0) {

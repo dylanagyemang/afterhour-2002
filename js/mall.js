@@ -147,7 +147,7 @@ vec3 outdoors(vec3 n){return uAmbSky*(.75+.35*n.y)+uAmbGnd*.35+uKey*max(dot(n,uS
 vec3 air(vec3 c,vec3 p,float glow){ // the haze between you and it: tinted indoors, sky outside
   vec3 v=p-cameraPosition;float d=length(v);bool in1=outside(cameraPosition.xz-MID)<.5&&cameraPosition.y<TOP+1.;
   float day=1.-min(uLamp,1.);vec3 fog=in1?mix(vec3(.012,.011,.022),vec3(.10,.12,.16),day*.6)+tint(p.y)*.022:skyCol(normalize(vec3(v.x,max(v.y,0.)*.6,v.z)));
-  float f=in1?1.-exp(-d*.0065):min(.78,1.-exp(-d*uFog*.55));return mix(c,fog,f*(1.-.45*glow));}
+  float f=in1?1.-exp(-d*.0065):min(.78+.19*uMist,1.-exp(-d*uFog*(.55+.6*uMist)));return mix(c,fog,f*(1.-.45*glow));}
 `;
 const VERT = `attribute vec3 aCol;attribute float aGlow;varying vec3 p,n,k;varying vec2 q;varying float g;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;n=mat3(modelMatrix)*normal;k=aCol;q=uv;g=aGlow;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const HEAD = `varying vec3 p,n,k;varying vec2 q;varying float g;`;
@@ -164,7 +164,7 @@ void main(){body();float e=eraAt(p);if(e==0.)return;vec3 c=gl_FragColor.rgb,m=no
   float in1=1.-max(outside(s),step(TOP-.5,p.y)),open=1.-smoothstep(12.,52.,length(s));vec3 l=uAmbSky*(.75+.35*m.y)+uAmbGnd*.35+uKey*max(dot(m,uSunDir),0.);
   if(e>0.){l=mix(l,uAmbSky*(.28+.5*open+.16*m.y)+.04,in1);r=${AGES[age][0]};
     ${age === 'plant' ? '' : 'vec4 v=wilds(p,m,d);r=mix(r,v.rgb*l*1.1,v.a);'}
-    bool here=outside(cameraPosition.xz-MID)<.5&&cameraPosition.y<TOP+1.;vec3 to=p-cameraPosition;r=mix(r,here?uAmbSky*.34:skyCol(normalize(vec3(to.x,max(to.y,0.)*.6,to.z))),here?1.-exp(-d*.006):min(.78,1.-exp(-d*uFog*.55)));
+    bool here=outside(cameraPosition.xz-MID)<.5&&cameraPosition.y<TOP+1.;vec3 to=p-cameraPosition;r=mix(r,here?uAmbSky*.34:skyCol(normalize(vec3(to.x,max(to.y,0.)*.6,to.z))),here?1.-exp(-d*.006):min(.78+.19*uMist,1.-exp(-d*uFog*(.55+.6*uMist))));
     ${age === 'glass' ? 'if(hash(floor(vec2(p.x+p.z,p.y)*vec2(.9,1.3)))<.62*e)discard;r=vec3(.5,.56,.48)*l;' : ''}c=mix(c,r,e);
   }else{l=mix(l,vec3(.92,.95,1.)*(.9+.1*m.y),in1);r=${AGES[age][1]};c=mix(c,r,-e);}
   gl_FragColor.rgb=${age === 'holo' ? 'gl_FragColor.rgb*(1.-max(e,0.))*(1.+.6*min(e,0.))' : 'c'};}`;

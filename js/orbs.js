@@ -14,7 +14,7 @@ vec3 surface(vec3 d,float t,float k){ // where the skin of the globe is in this 
 const LIGHT = `vec3 steel(vec3 n,vec3 d,vec3 v,float b){float day=1.-min(uLamp,1.),top=smoothstep(-.75,.95,d.y);vec3 r=reflect(-v,n);
   vec3 c=vec3(.74,.86,1.)*(.30+.22*n.y+1.7*top*top*(.45+.55*n.y))*mix(1.,.8,day)+uAmbSky*(.3+.3*n.y)+uKey*max(dot(n,uSunDir),0.)*.6;
   c+=mix(vec3(.25,.45,.7),skyCol(vec3(r.x,abs(r.y),r.z)),.5)*pow(1.-max(dot(n,v),0.),2.)*.9;return c*(.30+.95*b*b)*mix(1.4,1.05,day);}
-vec3 hazed(vec3 c,vec3 p){vec3 v=p-cameraPosition;return mix(c,skyCol(normalize(vec3(v.x,max(v.y,0.)*.6,v.z))),min(.78,1.-exp(-length(v)*uFog*.55)));}
+vec3 hazed(vec3 c,vec3 p){vec3 v=p-cameraPosition;return mix(c,skyCol(normalize(vec3(v.x,max(v.y,0.)*.6,v.z))),min(.78+.19*uMist,1.-exp(-length(v)*uFog*(.55+.6*uMist))));}
 `;
 
 export function buildOrbs(scene, list) { // list: x, z, radius
