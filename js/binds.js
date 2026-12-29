@@ -16,7 +16,7 @@ export const ACTIONS = [
   ['view', 'First or third person', 'Moving', 'KeyV', 'KeyV', 1, 'all', 'city'],
   ['punch', 'Punch (hold: warp to the target)', 'Fighting', 'KeyE', 'KeyE', 2, 'fight', 'fight'],
   ['kick', 'Kick', 'Fighting', 'KeyG', 'KeyG', 3, 'fight', 'fight'],
-  ['dash', 'Dash', 'Fighting', 'KeyQ', 'KeyQ', 1, 'fight', 'fight'],
+  ['dash', 'Dash (twice: at the target)', 'Fighting', 'KeyQ', 'KeyQ', 1, 'fight', 'fight'],
   ['shock', 'Shockwave', 'Fighting', 'KeyR', 'KeyR', null, 'fight', 'fight'],
   ['rubble', 'Throw rubble', 'Fighting', 'KeyT', 'KeyT', 5, 'fight', 'fight'],
   ['blast', 'Blast (hold for a beam)', 'Fighting', 'KeyB', 'KeyB', 4, 'fight', 'fight'],

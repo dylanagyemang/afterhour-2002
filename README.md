@@ -209,7 +209,7 @@ Two timed routes cross the rooftops without the float pack. Start from the rings
 
 ## The loft, heists and courier shifts
 
-The loft is your place on a roof north-east of Halo Plaza. **Enter** outside a club opens its page, and it is on the map.
+The loft is your place on a roof north-east of Halo Plaza. **Enter** outside a club opens its page. To go there, pick it on the map or in the games list (hold **`** or LB on the ground).
 
 - **Heists:** nine relics stand on plinths around the city, three each in 1982, 2002 and 2602. Press **E** to take one. Drones chase you, and three hits lose it. Break their line of sight, or hide in a club, a tunnel or a train. Bring it to the loft to keep it.
 - **Era heists:** a relic from 1982 or 2602 has to come home through the years. Press **B** until you are back in 2002. The drones follow you through.
@@ -258,7 +258,7 @@ Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaz
 - **Warp:** hold punch and you vanish and come out behind your target with a blow. Hold **Back** as well to come out in front. With a fully charged blast in your hands, press punch to warp and let go of the blast at their back. It works again after a second and a half, and only if you can see them.
 - **Vanish:** press punch or kick again while they are flying. You disappear, come out in front of them and hit them once more, up to three times. Behind something too big to throw it works once.
 - **Point Blank:** press **B** after two or more blows for a blast at arm's length.
-- **Q** dashes, and nothing hits you for a moment. **R** is a shockwave for when they crowd you. **T** throws rubble at the nearest one.
+- **Q** dashes, and nothing hits you for a moment. Tap it twice and you shoot straight up to your target, face to face, on the ground or in the air. Press punch on the way and it lands as you arrive. It works on a controller (**B** twice) and with the **Dash** button too. **R** is a shockwave for when they crowd you. **T** throws rubble at the nearest one.
 - Skitters lunge, two or three at a time. The others are in the table below. Wardens raise both arms first: get off the red circle, or jump. If you stay far away or in the air, they throw shards.
 - **X** slows time for everyone but you, for about four seconds. It runs on focus, which fills with time, hits and dodges.
 - **Quick dodges:** as a blow is about to land, time may drag and a key lights up in the middle. Press it before the ring closes and you slip past, leaving the attacker open to harder hits. Wait until the ring turns green for a perfect dodge.
@@ -327,7 +327,7 @@ At two stars or more, SWAT flyers sometimes take over from the ordinary police w
 
 Tap **Shift** twice and keep holding it the second time. You take off faster than sound for up to two and a half seconds.
 
-- Time all but stops as you set off: a shock wave spreads out from you and the windows around you burst as it reaches them. **Slow-motion shots at mach boost** in the menu turns these shots off.
+- Time all but stops as you set off: a shock wave spreads out from you and the windows around you burst as it reaches them. **Short films in fights and at mach boost** in the menu turns these shots off.
 - Every window you pass bursts, and no building stops you: you leave a hole where you go in and another where you come out, with a way right through between them that you can see and fly along until the robots mend it. If a wall cannot take a proper hole, the tower comes down instead, where it can. Steer by looking.
 - Go through the same tower again while it still has a hole, and its top comes down.
 - It needs about 7 seconds to charge again. A bar shows how far it is.
@@ -381,10 +381,44 @@ A cage in B1, north-east of SUMP. Pick a fight under **Fights** (in the top bar,
 - **One against one:** beat whoever stands one place above you and their place is yours. Ten named fighters, each with a style.
 - **Free for all:** four, five or six others, who fight each other as well. The last one standing gets 50, 70 or 95 credits.
 - **Tournament:** three rounds. It costs 30 credits to enter and pays 200, or 60 for second place.
+- **How hard:** pick it above the fights. This is for the Pit only; for all other fights see [How hard the other fights are](#how-hard-the-other-fights-are).
+
+| | Normal | Hard | Brutal |
+| --- | --- | --- | --- |
+| Pay | 1 × | 1.5 × | 2.5 × |
+| Their blows | As they were | 25% stronger, quicker, less warning | 40% stronger, quicker still |
+| Health back between rounds | 35 | 15 | 15 |
+| Medi-gel in the cage | Yes | No | No |
+| At you at once in a free for all | 2 | 3 | 3 |
+
+- **They read you.** Each time you start an attack there is a 40% chance that they see it coming and vanish. Mostly they come out behind you with a blow of their own.
+- **Counter their counter.** Seven times in ten a key lights up then. Press it in time and you hit them first. Now and then that becomes a short film instead: the two of you dodge, vanish and strike until you stand apart again. **Space** or **Enter** skips it, and **Short films in fights and at mach boost** in the menu turns it off. If no key lights up, dash.
+- **Same combo again?** They block it more often each time, and may hit back after a block.
+- **They break free:** beat on one for too long and they shove you off and swing. On Normal that takes about three seconds, on Brutal one.
+- **Second wind:** the top five get faster and angrier once they are down to a third of their health.
 - Quick dodges come up only half as often down here, and there is no flying.
 - Dancers have a list and a tournament of their own, danced in the clubs: 20 credits to enter, 120 for first place, 35 for second.
 
-The fighters, prizes and lists are at the top of `js/pit.js`.
+### How hard the other fights are
+
+Police, xenoforms, raids, possessed clubs and the siege draw a level each time, and the panel shows which one you got. **Fights outside the Pit** in the menu fixes it instead.
+
+| | Normal | Hard | Brutal |
+| --- | --- | --- | --- |
+| How often | 30% | 45% | 25% |
+| Their health | + 5% | + 20% | + 40% |
+| Their blows | + 10% | + 30% | + 50% |
+| Between their attacks | A little shorter | Shorter | A third shorter, and one more comes at you at once |
+| Credits per wave | 1 × | 1.25 × | 1.6 × |
+
+- **At the highest wanted level** Hard and Brutal SWAT are more likely (45% and 43%). SWAT also hits harder on every level and fires longer bursts, and on Brutal the captain always comes with the second wave.
+- **Milder:** the scavenger mission is Brutal only 15% of the time, the siege never, and training stays on Normal. After a defeat the next fight is a step easier.
+- **They read you here too**, but less often than in the Pit: a rifle or a warden about one blow in five, a captain up to one in two. Strong ones hit back out of a red ring: press the key for a counter of your own, or dash. Skitters, spitters, drifters and rays only get out of the way.
+- **They break free** if you beat on one for too long, and captains, elders, colossi and The Passenger find a second wind. The possessed can end up in a short film with you as well.
+
+The levels are at the top of `js/xeno.js`, how often each kind reads you at the top of `js/riposte.js`.
+
+The fighters, prizes, levels and lists are at the top of `js/pit.js`, the counters and the film in `js/riposte.js`.
 
 ## Flyers in trouble
 
@@ -493,7 +527,7 @@ Connect an Xbox, PlayStation or similar controller by USB or Bluetooth and press
 - Left stick: move, right stick: look
 - A / Cross: jump or rise, Y / Triangle: fly, RT / R2: boost, LT / L2: sink, or held while standing on the ground: heists and deliveries, or a dance battle in a club
 - X / Square: dance, lift or hatch, B / Circle: change view, or go back in menus
-- LB / L1 held while you stand on the ground: a short list of the games and fights of the year you are in. Stick or D-pad picks, A / Cross starts, B / Circle or LB / L1 closes
+- LB / L1 held while you stand on the ground: a short list of the games and fights of the year you are in, and the way to the loft. Stick or D-pad picks, A / Cross starts, B / Circle or LB / L1 closes
 - RB / R1: station, D-pad left and right: previous and next song, D-pad up: sky (conga line in a club), held: change the era, D-pad down: drift camera
 - Menu / Options: menu, View / Create: map. In menus, the stick or D-pad moves, A / Cross selects
 - Sewer run: steer in all four directions with the left stick or D-pad, A or RT boosts, LT brakes, Y / Triangle retries, X / Square switches endless on or off, B / Circle leaves

@@ -17,10 +17,10 @@ export function createFocus({ hint, snd, near3, usingPad, held, button }) {
   const push = { v: new THREE.Vector3(), t: 0 };
   function end(word) { if (!mode) return; const was = mode; mode = null; snd.tick?.(false); if (word) hint(word, 2.2); return was; }
   function close(ok, how) {
-    const a = ask; if (!a) return; ask = null; wait = 3.4 + Math.random() * 3; after = .55; tries++; box.dataset.end = ok ? 'yes' : 'no'; word.textContent = ok ? a.combo ? 'Finisher!' : a.save ? 'Saved!' : how : a.combo ? 'Combo broken' : 'Too late';
+    const a = ask; if (!a) return; ask = null; wait = 3.4 + Math.random() * 3; after = .55; tries++; box.dataset.end = ok ? 'yes' : 'no'; word.textContent = ok ? a.combo ? 'Finisher!' : a.save ? a.done || 'Saved!' : how : a.combo ? 'Combo broken' : 'Too late';
     if (ok) { wins++; slip = a.save ? .8 : 1.15; store = Math.min(1, store + (how === 'Perfect' ? .45 : .3)); snd.dodge?.(how === 'Perfect'); a.win(how === 'Perfect'); }
   }
-  function call(k) { ask.key = k[0]; ask.pad = padOf(k[2]); badge.textContent = near3(ask.combo ? 'Hit' : ask.save ? 'Save' : 'Dodge', keyFor(k[1]), btnAt(ask.pad)); if (ask.combo) word.textContent = `Combo ${ask.combo - ask.steps + 1} / ${ask.combo}`; badge.classList.toggle('long', badge.textContent.length > 2); }
+  function call(k) { ask.key = k[0]; ask.pad = padOf(k[2]); badge.textContent = near3(ask.combo ? 'Hit' : ask.save ? ask.badge || 'Save' : 'Dodge', keyFor(k[1]), btnAt(ask.pad)); if (ask.combo) word.textContent = `Combo ${ask.combo - ask.steps + 1} / ${ask.combo}`; badge.classList.toggle('long', badge.textContent.length > 2); }
   const api = {
     get mode() { return mode; }, get store() { return store; }, get prompt() { return ask; }, get rate() { return rate; }, get self() { return self; }, get cloaked() { return mode === 'sloth'; }, get wins() { return wins; }, get tries() { return tries; }, push, set wait(v) { wait = v; }, set store(v) { store = v; },
     get prompts() { return on; }, set prompts(v) { on = v; if (!v) close(false); },
@@ -33,6 +33,8 @@ export function createFocus({ hint, snd, near3, usingPad, held, button }) {
     fill(k) { store = Math.min(1, store + k); },
     // How fast the city runs while nothing special happens. Below 1 a whole battle goes by in bullet time.
     get field() { return field; }, set field(v) { field = v; },
+    // Back to full speed at once.
+    wake() { slip = 0; rate = self = 1; },
     // The danger has passed some other way.
     drop() { if (ask?.save || ask?.combo) { ask = null; box.hidden = true; } },
     // combo: a run of so many keys that are blows of your own; the first moment forgives a wrong one, since you may still be hitting.
