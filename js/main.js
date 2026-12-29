@@ -18,6 +18,7 @@ import { RUNS, createRuns } from './runs.js';
 import { congaPose, createConga } from './jets.js';
 import { createFlyer } from './flyer.js';
 import { createTag } from './tag.js';
+import { createVisor } from './visor.js';
 import { createMirror, tallMap } from './mirror.js';
 import { PIPE, SEA, buildOcean, buoy, inPipe, openSea, pipeOutdoors } from './ocean.js';
 import { createPad } from './gamepad.js';
@@ -50,10 +51,10 @@ const refl = new THREE.WebGLRenderTarget(512, 288); G.uRefl.value = refl.texture
 const mirror = createMirror(rd, scene, hdr);
 const fsq = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), fsc = new THREE.Scene(), ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); fsq.frustumCulled = false; fsc.add(fsq);
 const pass = (u, fs) => new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 vUv;' + fs });
-const uBright = { t: { value: null } }, uBlur = { t: { value: null }, d: { value: new THREE.Vector2() } }, uFin = { t: { value: null }, b: { value: null }, b2: { value: null }, drops: { value: 0 }, rush: { value: 0 }, lens: { value: 0 }, deep: { value: 0 }, res: { value: new THREE.Vector2() }, detail: G.uDetail, mode: { value: 0 }, uTime: G.uTime, fade: { value: 0 } };
+const uBright = { t: { value: null } }, uBlur = { t: { value: null }, d: { value: new THREE.Vector2() } }, uFin = { t: { value: null }, b: { value: null }, b2: { value: null }, drops: { value: 0 }, rush: { value: 0 }, lens: { value: 0 }, deep: { value: 0 }, res: { value: new THREE.Vector2() }, detail: G.uDetail, mode: { value: 0 }, uTime: G.uTime, fade: { value: 0 }, dim: { value: 1 } };
 const mBright = pass(uBright, 'uniform sampler2D t;void main(){vec3 c=texture2D(t,vUv).rgb;float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.62,1.,l),1.);}');
 const mBlur = pass(uBlur, 'uniform sampler2D t;uniform vec2 d;void main(){vec3 c=texture2D(t,vUv).rgb*.227;c+=(texture2D(t,vUv+d*1.38).rgb+texture2D(t,vUv-d*1.38).rgb)*.316;c+=(texture2D(t,vUv+d*3.23).rgb+texture2D(t,vUv-d*3.23).rgb)*.0703;gl_FragColor=vec4(c,1.);}');
-const mFin = pass(uFin, `uniform sampler2D t,b,b2;uniform vec2 res;uniform float mode,uTime,fade,detail,drops,rush,lens,deep;
+const mFin = pass(uFin, `uniform sampler2D t,b,b2;uniform vec2 res;uniform float mode,uTime,fade,dim,detail,drops,rush,lens,deep;
  float bay(vec2 p){p=mod(floor(p),4.);float x=p.x,y=p.y;return (mod(x*2.+y*3.,4.)*4.+mod(x*3.+y,4.))/16.-.47;}
  float h1(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
  vec3 bead(vec2 d,float r){float l=length(d)/r;return vec3(d/r,1.)*(1.-smoothstep(.82,1.,l));} // xy: where in the drop, z: how much of it is there
@@ -81,7 +82,7 @@ const mFin = pass(uFin, `uniform sampler2D t,b,b2;uniform vec2 res;uniform float
    c=c*(1.+c*.18)/(1.+c*.72);
  }else c+=g*.62;c=1.-(1.-min(c,1.4)/1.4)*(1.-min(c,1.4)/1.4);c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.08);
  if(lens>0.){vec2 d=vUv-.5;c*=1.-lens*.75*dot(d,d);c+=(h1(gl_FragCoord.xy+fract(uTime)*91.)-.5)*.018*lens;}
- if(mode>.5){c+=bay(u*res)/26.;c=floor(c*31.+.5)/31.;}if(mode>1.5)c*=.9+.1*step(.5,fract(u.y*res.y*.5));gl_FragColor=vec4(c*fade,1.);}`);
+ if(mode>.5){c+=bay(u*res)/26.;c=floor(c*31.+.5)/31.;}if(mode>1.5)c*=.9+.1*step(.5,fract(u.y*res.y*.5));gl_FragColor=vec4(c*fade*dim,1.);}`);
 function size() {
   const p = PICS[pic], w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
   const ratio = Math.min(devicePixelRatio, p.ratio, p.height / h, p.height * 16 / (9 * w));
@@ -133,11 +134,12 @@ function render() {
   hero.visible = heroVis; rd.setRenderTarget(rt); rd.clear(); rd.render(scene, cam);
   finishFrame();
 }
-const blitCopy = (from, to) => { uBlur.t.value = from.texture; uBlur.d.value.set(1 / from.width, 1 / from.height); blit(mBlur, to); };
+let visor; const blitCopy = (from, to) => { uBlur.t.value = from.texture; uBlur.d.value.set(1 / from.width, 1 / from.height); blit(mBlur, to); };
 function finishFrame() {
   uBright.t.value = rt.texture; blit(mBright, b1); for (let i = 0; i < 2; i++) { uBlur.t.value = b1.texture; uBlur.d.value.set((1 + i) / b1.width, 0); blit(mBlur, b2); uBlur.t.value = b2.texture; uBlur.d.value.set(0, (1 + i) / b1.height); blit(mBlur, b1); }
   if (G.uDetail.value) { blitCopy(b1, w1); for (let i = 0; i < 2; i++) { uBlur.t.value = w1.texture; uBlur.d.value.set((1 + i) / w1.width, 0); blit(mBlur, w2); uBlur.t.value = w2.texture; uBlur.d.value.set(0, (1 + i) / w1.height); blit(mBlur, w1); } }
   uFin.b2.value = w1.texture; uFin.t.value = rt.texture; uFin.b.value = b1.texture; blit(mFin, null);
+  visor?.draw(rd, uFin.fade.value);
 }
 
 /* ---------- skies ---------- */
@@ -345,6 +347,7 @@ function board(x = pl.p.x, z = pl.p.z, under = false) {
     changeLevel(under);
     partyCar ||= buildPartyCar(scene);
     ride = { train: under ? -1 : nearestTrain(now2002, x, z), metro: under, car: partyCar };
+    partyCar.warm(rd, cam, scene);
     settle(-3.6);
     seen.delete('train'); tip('train', `Change the station and the carriage changes with it. ${say3('Fly', 'F', pad.face(3))} gets you off.`, 7);
   });
@@ -414,6 +417,11 @@ const atDoor = () => ride && ride.local.z < (ride.old ? -4.6 : -5);
 // Midnight Rain has a lineup of its own. A ride keeps the lineup it set off with, so a change of sky never swaps the song and the carriage.
 const nightList = () => ride && mode === 'play' ? ride.night : skyI === 1;
 const trainLook = () => !ride?.old && partyCar.look(station === 'auto' ? stationOf(activeTrack('city')) : station === 'disc' ? 'garage' : station);
+// A new genre: the lights dip for a moment, the carriage changes, and they come straight back up. Nothing waits for it.
+function redecorate(dt) {
+  const next = trainLook(), change = (ride.look ??= next) !== next, low = calm ? .5 : .2; ride.dim = clamp((ride.dim ?? 1) + (change ? -dt * 9 : dt * (calm ? 1.5 : 4)), low, 1);
+  if (change && ride.dim <= low) ride.look = next;
+}
 // The metro surfaces at the end of the tunnel and carries on as a city train.
 function climbOut() {
   if (!ride?.metro) return;
@@ -1139,7 +1147,7 @@ function step(dt) {
     findDeck(); shafts2(pl.p); seaLock(pl.p); if (!basement && swimming && Math.hypot(pl.p.x - PIPE.x, pl.p.z - PIPE.mouth) < 45) openBasement(); if (!basement && !ride && inWarren(pl.p) && warren.lower.shaftAt(pl.p)) openBasement();
     if (!ride) { const y = below ? B1 : 0; pl.p.y -= y; if (!streaking() && !deck && oldShove(now2002, pl.p, below)) W.push(pl.p, .36, 1.75); pl.p.y += y; }
     if (race.active && !held) race.update(dt);
-    camera(dt); if (ride) { outOfCarriage(); { const next = trainLook(); if ((ride.look ??= next) !== next && !fadeFn) flash(() => { if (ride) ride.look = trainLook(); }); } /* redecorate in the dark */ ride.club.name = ride.car.name(ride.look); }
+    camera(dt); if (ride) { outOfCarriage(); redecorate(dt); ride.club.name = ride.car.name(ride.look); }
     club = ride ? ride.club : below ? (basement.inside(pl.p) ? basement.club : null) : CLUBS.find(c => c.inside(pl.p)) || (den?.inside(pl.p) ? den : null);
     if (club && club === den && !denFound) { denFound = true; store.set('den', true); seen.add('inden'); listPlaces(); hint('You found NINE DRAGONS. It is on your map now.', 6); }
     const hatch = nearbyHatch(pl.p,below);
@@ -1173,6 +1181,7 @@ function step(dt) {
   rain.visible = rainV > .02 && !(club && !club.roof) && !(inMall(cam.position) && cam.position.y < 48) && !(inWarren(cam.position) && city.world.ceil(cam.position.x, cam.position.z, cam.position.y) < 1e8); const lighting = below && mode === 'play' && !ride ? (warren.lower.inside(pl.p) || pl.p.y > -3 ? null : basement.club) : club || (mode === 'play' && !ride && inMall(pl.p) && pl.p.y < 47.5 ? mall.room : null);
   // First person looks through a visor: rain on it, blur at speed, a hint of lens.
   { const eyes = first && mode === 'play' && G.uDetail.value > 0, K = k => 1 - Math.exp(-dt * k), sp = ride ? 0 : pl.v.length(), wet = eyes && rain.visible && !inTunnels() && !ride && !sunk ? rainV : 0; uFin.lens.value = eyes ? 1 : 0; uFin.drops.value += (wet - uFin.drops.value) * K(wet ? 1.2 : .7); if (!eyes || sunk) uFin.drops.value = 0; uFin.rush.value = eyes && !calm ? lerp(uFin.rush.value, clamp((sp - 12) / 45, 0, 1), K(4)) : 0; }
+  { const on = first && mode === 'play' && display && !ride && !below && !sunk && !club && inMall(cam.position) && cam.position.y < 47.5 && !document.querySelector('.sheet:not([hidden])'); if (on) visor ||= createVisor(mall.adverts, mall.fronts); visor?.update(dt, on, cam, pl, calm); }
   tide(dt);
   const crew = mode === 'play' ? hero.parent : inTunnels() ? basement.scene : scene;
   if (conga.active && (mode !== 'play' || ride)) endConga();
@@ -1182,6 +1191,7 @@ function step(dt) {
   { const here = mode === 'play' && !below && !ride && !race.active && !fadeFn, open = here && !!document.querySelector('.sheet:not([hidden])'); if (!open) flyer.update(dt, t, W, pl, club, here && pl.fly && !club && !conga.active && !swimming, here || (mode === 'play' && !!fadeFn)); }
   heroMesh.material = lighting ? (lighting.heroM ||= heroMat(lighting.env, pose)) : matOut;
   if (fadeFn) { fadeT -= 0; uFin.fade.value = Math.max(0, uFin.fade.value - dt * 6); if (uFin.fade.value <= 0) { fadeFn(); fadeFn = null; } } else uFin.fade.value = Math.min(1, uFin.fade.value + dt * 1.8);
+  uFin.dim.value = ride && mode === 'play' ? ride.dim ?? 1 : 1;
   const bt = snd.beat(activeTrack('city')); G.uBeat.value = bt % 4096;
   if (!inTunnels()) {
     city.update(now2002, dt * pace, mode === 'play' ? pl.p : cam.position, cam.position, riding && ride && !ride.old ? ride.train : -1, riding && ride?.old ? ride.train : -1);
@@ -1209,6 +1219,6 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
   say('Raising towers'); await wait(); await wait(); applySky(1); city = buildCity(scene); W = city.world; warren = buildWarren(scene, city); mall = buildMall(scene, city); warren.lifts.push(...mall.lifts); G.uTall.value = tallMap(city.world); ocean = buildOcean(city.world, BRIDGES); pipeOutdoors(ocean.scene); buoy(scene); city.world.extra = deckFloor; den = warren.den && buildDen(scene, city, warren.den); listPlaces(); clutter = buildClutter(scene, city, [...shafts, ...STOPS.map(s => [s.px, s.pz]), ...OLD_STOPS.filter(s => !s.under && !s.py).map(s => [s.px, s.pz])], warren.wallMat); papers = buildPapers(scene); streetHatches(scene); for (const r of RUNS) hatchRing(scene, r.pad.x, r.pad.y, r.pad.z, true, 'RACE / ' + r.name.toUpperCase(), r.near); for (const s of STOPS) hatchRing(scene, s.px, .15, s.pz, true, 'TRAIN / ' + s.name.replace(' station', '').toUpperCase(), '#c9f02e'); for (const s of OLD_STOPS) if (!s.under) hatchRing(scene, s.px, s.py || .15, s.pz, true, 'RUST LINE / ' + s.name.replace('The ', '').toUpperCase(), '#ff9a3a'); $('hatchAction').onclick = use; say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose); heroMesh = new THREE.Mesh(bodyGeo(true), matOut); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
   baseMap(); const enter = snds => { if (snds) startSound(); $('title').classList.add('gone'); setTimeout(() => $('title').hidden = true, 800); uFin.fade.value = 0; setMode('play'); canvas.focus(); hint(say3('Stick to move, drag to look, Fly to take off.', 'W A S D to move, mouse to look, F to fly. Switch Day / Night any time. Follow the music to MOTION.', `Left stick to move, right stick to look, ${pad.face(3)} to fly. ${pad.face(4)} opens the menu and controls.`), 8); };
   step(.016); say('Switching on the lights'); await wait(); render(); say(''); $('enter').textContent = 'Enter the city'; $('enter').disabled = false; $('silent').hidden = false; $('enter').onclick = () => enter(true); $('silent').onclick = () => enter(false);
-  window.__city = { get warren() { return warren; }, get den() { return den; }, get mall() { return mall; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get lift() { return lift; }, get deck() { return deck; }, get timing() { return timing; }, cross, ocean, get sunk() { return sunk; }, get swimming() { return swimming; }, uFin, flyer, tag, toggleTag, startTag, runs, RUNS, startRun, conga, toggleConga, warp, liftCall, readDecks, decks, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
+  window.__city = { get warren() { return warren; }, get den() { return den; }, get mall() { return mall; }, get visor() { return visor; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get lift() { return lift; }, get deck() { return deck; }, get timing() { return timing; }, cross, ocean, get sunk() { return sunk; }, get swimming() { return swimming; }, uFin, flyer, tag, toggleTag, startTag, runs, RUNS, startRun, conga, toggleConga, warp, liftCall, readDecks, decks, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
   requestAnimationFrame(loop);
 })().catch(e => { console.error(e); $('load').textContent = 'Something failed while building the city: ' + e.message; });

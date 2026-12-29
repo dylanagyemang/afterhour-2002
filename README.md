@@ -116,6 +116,8 @@ A mega mall fills four blocks by the north-east shore: eight floors round an ope
 
 - **Getting around:** walk in from any side. 32 moving escalators and two lifts connect the floors, and the lifts go on to the roof. Stand still on an escalator and it carries you.
 - **Things to find:** an arcade, an aquarium, a food court, a cinema, sleep pods, a holographic dance floor and more, two to a floor. There are more than 200 seats.
+- **Visor adverts:** in first person (**V**) the mall beams small adverts onto the edges of your visor. Many are for the nearest shops, with an arrow and the distance. They stop when you leave the mall, open a menu or turn the display off (**O**). **Softer light shows** removes the glitches.
+- **Roof garden:** lawns with real blades of grass and flowers, leafy trees and bushes.
 - **Music:** on **Auto / Nearby** the mall plays its own synthwave and chill lineup. It starts at the doors and the street fades out.
 
 Press **M** and choose **PRISM**, or **Roof of PRISM** to land in the garden. The mall's mirror floor needs reflections, so it looks best on High or Ultra.

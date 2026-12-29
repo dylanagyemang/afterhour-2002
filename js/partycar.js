@@ -72,10 +72,16 @@ export function buildPartyCar(scene) {
     return c;
   }
 
-  const org = v3(), dir = v3(), tone = col('#fff'), white = col('#fff');
+  let ready = false; const org = v3(), dir = v3(), tone = col('#fff'), white = col('#fff');
   return {
     world, env, root, name: id => 'Party car / ' + LOOKS[id].name,
     look: id => LOOKS[id] ? id : 'garage',
+    // Build every look at once, behind the fade of the first boarding, so that a change of station never has to wait.
+    warm(rd, cam, scene) {
+      if (ready) return; ready = true; for (const id in LOOKS) (built[id] ||= fit(id)).group.visible = true;
+      rd.compile(root, cam, scene);
+      root.traverse(o => { for (const u of Object.values(o.material?.uniforms || {})) if (u.value?.isTexture && u.value.image && !u.value.isRenderTargetTexture) rd.initTexture(u.value); });
+    },
     attach(to) { to.add(root, beams.mesh); },
     hide() { root.visible = beams.mesh.visible = false; },
     // Call with the carriage's position and heading for this frame.
