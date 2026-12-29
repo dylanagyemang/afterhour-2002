@@ -26,7 +26,9 @@ import { LOFT, createLoot, lootPoints } from './loot.js';
 import { cracks, createFocus } from './focus.js';
 import { createGuide } from './guide.js';
 import { createHeat } from './heat.js';
-import { NEST, createXeno, nestPoints } from './xeno.js';
+import { createWreck } from './wreck.js';
+import { createXeno, nestPoints } from './xeno.js';
+import { createWastes } from './wastes.js';
 import { createParkour } from './parkour.js';
 import { ROUTES, createRoofs, roofPoints } from './roofs.js';
 import { createVisor } from './visor.js';
@@ -62,10 +64,10 @@ const refl = new THREE.WebGLRenderTarget(512, 288); G.uRefl.value = refl.texture
 const mirror = createMirror(rd, scene, hdr);
 const fsq = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), fsc = new THREE.Scene(), ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); fsq.frustumCulled = false; fsc.add(fsq);
 const pass = (u, fs) => new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 vUv;' + fs });
-const uBright = { t: { value: null } }, uBlur = { t: { value: null }, d: { value: new THREE.Vector2() } }, uFin = { t: { value: null }, b: { value: null }, b2: { value: null }, drops: { value: 0 }, rush: { value: 0 }, lens: { value: 0 }, deep: { value: 0 }, cracked: { value: new THREE.Vector4() }, glass: { value: cracks() }, res: { value: new THREE.Vector2() }, detail: G.uDetail, mode: { value: 0 }, uTime: G.uTime, fade: { value: 0 }, dim: { value: 1 } };
+const uBright = { t: { value: null } }, uBlur = { t: { value: null }, d: { value: new THREE.Vector2() } }, uFin = { t: { value: null }, b: { value: null }, b2: { value: null }, drops: { value: 0 }, rush: { value: 0 }, lens: { value: 0 }, deep: { value: 0 }, cracked: { value: new THREE.Vector4() }, harm: { value: new THREE.Vector4() }, glass: { value: cracks() }, res: { value: new THREE.Vector2() }, detail: G.uDetail, mode: { value: 0 }, uTime: G.uTime, fade: { value: 0 }, dim: { value: 1 } };
 const mBright = pass(uBright, 'uniform sampler2D t;void main(){vec3 c=texture2D(t,vUv).rgb;float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.62,1.,l),1.);}');
 const mBlur = pass(uBlur, 'uniform sampler2D t;uniform vec2 d;void main(){vec3 c=texture2D(t,vUv).rgb*.227;c+=(texture2D(t,vUv+d*1.38).rgb+texture2D(t,vUv-d*1.38).rgb)*.316;c+=(texture2D(t,vUv+d*3.23).rgb+texture2D(t,vUv-d*3.23).rgb)*.0703;gl_FragColor=vec4(c,1.);}');
-const mFin = pass(uFin, `uniform sampler2D t,b,b2;uniform vec2 res;uniform float mode,uTime,fade,dim,detail,drops,rush,lens,deep;uniform vec4 cracked;uniform sampler2D glass;
+const mFin = pass(uFin, `uniform sampler2D t,b,b2;uniform vec2 res;uniform float mode,uTime,fade,dim,detail,drops,rush,lens,deep;uniform vec4 cracked,harm;uniform sampler2D glass;
  float bay(vec2 p){p=mod(floor(p),4.);float x=p.x,y=p.y;return (mod(x*2.+y*3.,4.)*4.+mod(x*3.+y,4.))/16.-.47;}
  float h1(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
  vec3 bead(vec2 d,float r){float l=length(d)/r;return vec3(d/r,1.)*(1.-smoothstep(.82,1.,l));} // xy: where in the drop, z: how much of it is there
@@ -95,6 +97,7 @@ const mFin = pass(uFin, `uniform sampler2D t,b,b2;uniform vec2 res;uniform float
    c=c*(1.+c*.18)/(1.+c*.72);
  }else c+=g*.62;c=1.-(1.-min(c,1.4)/1.4)*(1.-min(c,1.4)/1.4);c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.08);
  if(lens>0.){vec2 d=vUv-.5;c*=1.-lens*.75*dot(d,d);c+=(h1(gl_FragCoord.xy+fract(uTime)*91.)-.5)*.018*lens;}
+ if(harm.w>.003){float edge=smoothstep(.12,.62,length((vUv-.5)*vec2(1.,.86)))*harm.w;c=mix(c,c*harm.rgb+harm.rgb*.1,edge);} // sun or poison creeping in from the sides
  if(broken>0.||shine!=0.)c=mix(c,vec3(.82,.93,.96),clamp(broken,0.,1.)*.34)+clamp(shine,-.5,.7)*.3;
  if(mode>.5){c+=bay(u*res)/26.;c=floor(c*31.+.5)/31.;}if(mode>1.5)c*=.9+.1*step(.5,fract(u.y*res.y*.5));gl_FragColor=vec4(c*fade*dim,1.);}`);
 function size() {
@@ -164,10 +167,10 @@ const SKY = [
   { n: 'Sunrise', top: '#4f86b8', mid: '#a9cfdc', hor: '#f0b286', sun: '#ff9a50', sk: .55, sd: [.75, .14, .55], as: '#8fa3b4', ag: '#75645a', key: '#8a5a38', ni: 0, lamp: .45, win: .2, fog: .0023, st: 0, cl: .75, wet: .8, rain: 0, storm: 0, mist: 0 },
   { n: 'Clear noon', top: '#1c78d0', mid: '#5fb6ee', hor: '#b4e0ee', sun: '#fff6d8', sk: .45, sd: [.4, .72, .35], as: '#98b0bf', ag: '#7c878f', key: '#6f6a58', ni: 0, lamp: .06, win: .07, fog: .0014, st: 0, cl: 1, wet: .3, rain: 0, storm: 0, mist: 0 }];
 let skyI = clamp(store.get('mergedSky', 1), 0, 3), rainV = 0, stormV = 0; const cc = new THREE.Color(), sd = v3();
-const skyName = i => i === 1 && eras?.to ? eras.to < 0 ? 'Midnight fog' : 'Midnight storm' : SKY[i].n; // it never rained in the opening year
+const skyName = i => i === 1 && eras?.to ? eras.to < 0 ? 'Midnight fog' : 'Poison storm' : i === 0 && eras?.to === 1 ? 'Toxic dusk' : SKY[i].n; // it never rained in the opening year
 let eras, storm, skyHome = null; // skyHome: the sky to come back to in 2002
 function applySky(k) { const s = eras ? eras.sky(SKY, skyI, calm) : SKY[skyI], C = (u, h, m = 1) => u.value.lerp(cc.set(h).multiplyScalar(m), k), F = (u, x) => u.value = lerp(u.value, x, k); C(G.uSkyTop, s.top); C(G.uSkyMid, s.mid); C(G.uSkyHor, s.hor); C(G.uSunCol, s.sun, s.sk); C(G.uAmbSky, s.as); C(G.uAmbGnd, s.ag); C(G.uKey, s.key); G.uSunDir.value.lerp(sd.set(...s.sd).normalize(), k).normalize(); F(G.uLamp, s.lamp); F(G.uWin, s.win); F(G.uFog, s.fog); F(G.uStars, s.st); F(G.uCloud, s.cl); F(G.uWet, s.wet); F(G.uNight, s.ni); rainV = lerp(rainV, s.rain, k); F(G.uMist, s.mist); stormV = lerp(stormV, s.storm, k); }
-const rain = (() => { const n = 1600, g = new THREE.BufferGeometry(), p = new Float32Array(n * 6), e = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const a = [Math.random(), Math.random(), Math.random()]; p.set([...a, ...a], i * 6); e[i * 2 + 1] = 1; } g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('e', new THREE.BufferAttribute(e, 1)); const m = new THREE.LineSegments(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: G.uTime, a: { value: 0 } }, vertexShader: 'uniform float uTime;attribute float e;varying float v;void main(){vec3 s=vec3(44.,26.,44.);vec3 p=position*s;p.y-=uTime*24.;p.x+=uTime*2.;p=mod(p-cameraPosition,s)-s*.5+cameraPosition;p.y-=e*.75;p.x+=e*.06;v=1.-e;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}', fragmentShader: 'uniform float a;varying float v;void main(){gl_FragColor=vec4(vec3(.5,.75,.85)*v*a*.38,1.);}' })); m.frustumCulled = false; m.renderOrder = 7; return m; })();
+const rain = (() => { const n = 1600, g = new THREE.BufferGeometry(), p = new Float32Array(n * 6), e = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const a = [Math.random(), Math.random(), Math.random()]; p.set([...a, ...a], i * 6); e[i * 2 + 1] = 1; } g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('e', new THREE.BufferAttribute(e, 1)); const m = new THREE.LineSegments(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: G.uTime, a: { value: 0 }, foul: { value: 0 } }, vertexShader: 'uniform float uTime;attribute float e;varying float v;void main(){vec3 s=vec3(44.,26.,44.);vec3 p=position*s;p.y-=uTime*24.;p.x+=uTime*2.;p=mod(p-cameraPosition,s)-s*.5+cameraPosition;p.y-=e*.75;p.x+=e*.06;v=1.-e;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}', fragmentShader: 'uniform float a,foul;varying float v;void main(){gl_FragColor=vec4(mix(vec3(.5,.75,.85),vec3(.62,1.,.2),foul)*v*a*.38,1.);}' })); m.frustumCulled = false; m.renderOrder = 7; return m; })();
 
 /* ---------- avatar ---------- */
 const pose = new Float32Array(12), poseT = new Float32Array(12), hero = new THREE.Group(); let heroVis = false, heroMesh, matOut, outfitId = store.get('outfit', 'float'); if (!OUTFITS[outfitId]) outfitId = 'float'; const heroShade = footShadow(); const trailN = 46;
@@ -587,7 +590,7 @@ function use() {
   stand();
   if (race.active || fadeFn) return;
   if (flyer.asking) { danceOn = false; return flyer.accept(W); }
-  if (!ride && !below && xeno.near(pl.p, eraNow())) return toggleFight();
+  if (!ride && !pl.fly && wastes.near(below)) return startMission();
   if (lift) { const s = lift.press(); return hint(s.name, 1.6); }
   if (ride) { if (atDoor()) getOff(); else if (resting) sit(resting); else danceOn = !danceOn; return; }
   if (!below && loot.near(pl.p)) return heat.busy() || loot.use(loot.near(pl.p));
@@ -644,16 +647,24 @@ const race = {
   update(dt) { if (xeno.active) xeno.update(dt * focus.self, { punch: keys.KeyE || pad.down(2), up: keys.Space || pad.down(0) }, dt * focus.rate); else if (battle.active) { const id = activeTrack(heard()); if (battle.update(dt, pulse(snd, id, TRACKS[id].bpm)) === 'end') { pl.yaw = pl.face + Math.PI; snapCam(); } } else if (roofs.active) { if (roofs.update(dt) === 'end') snd.chime(); } else if (trial.active) trial.update(dt); else if (tag.active) tag.update(dt, t, W, !!club); else { const now = runs.update(dt, first); if (now === 'back') snapCam(); } }
 };
 let roofs = null; // built with the city
-/* The fight with what came out of the planet. Only 2602 has it. */
+/* Fighting: what came out of the planet in 2602, and the special unit of the police before that. */
 let xeno = null; const eraNow = () => eras.on ? null : eras.to, FIGHT = { KeyE: 'punch', KeyQ: 'dash', KeyR: 'shock', KeyT: 'rubble', Enter: 'leave', NumpadEnter: 'leave', Escape: 'leave' }, FIGHTPAD = { 1: 'dash', 2: 'punch', 3: 'shock', 5: 'rubble', 8: 'leave' };
 function toggleFight() {
-  closeSheets(); if (xeno.active) return xeno.stop('You leave them to it.');
+  closeSheets(); if (xeno.active) return xeno.stop(xeno.kind === 'swat' ? 'You break away. The rest are still after you.' : 'You leave them to it.');
   if (mode !== 'play' || fadeFn || race.active || tied()) return;
   if (eras.on) return hint('The years are still going by.', 2);
-  if (eras.to !== 1) { timeLapse(1); if (eras.on) hint('They hatched in 2602. When you get there, the nest is the red ring in Halo Plaza.', 7); return; }
-  const begin = () => { stand(); endConga(); flyer.gone(); setTiming('normal', true); danceOn = false; raceStart = snd.c?.currentTime || 0; shift.race = 0; xeno.launch(); };
-  if (!below && !ride && Math.hypot(pl.p.x - NEST.x, pl.p.z - NEST.z) < NEST.r) return begin();
-  flash(() => { changeLevel(false); pl.p.set(NEST.x, W.floor(NEST.x, NEST.z, 3), NEST.z); pl.v.set(0, 0, 0); pl.fly = false; $('t-fly').classList.remove('on'); begin(); snapCam(); });
+  if (eras.to !== 1) { timeLapse(1); if (eras.on) hint('When you get to 2602, look for the scavengers in the Warren or down in the tunnels.', 7); return; }
+  startMission();
+}
+function startMission() { // off to the old mall with them
+  if (mode !== 'play' || fadeFn || race.active || tied()) return; if (ride) return hint('Get off the train first.', 2.5);
+  flash(() => { changeLevel(false); ready4it(); wastes.begin(); $('t-fly').classList.remove('on'); snapCam(); });
+}
+const ready4it = () => { stand(); endConga(); flyer.gone(); setTiming('normal', true); danceOn = false; raceStart = snd.c?.currentTime || 0; shift.race = 0; };
+let wastes = null; // the dangers of 2602
+function surviving(dt) {
+  const p = pl.p, out = !below && !ride && !club && !swimming && !loot.inside(p) && !(inMall(p) && p.y < 47) && !(inWarren(p) && p.y < 180);
+  wastes.update(dt * focus.rate, { W, era: eraNow(), sky: skyI, below, out, open: out && !race.active && !loot.active && !fadeFn && Math.abs(p.x) < 385 && Math.abs(p.z) < 300 });
 }
 function fightLabels(on) { document.body.classList.toggle('fighting', on); for (const [id, a, b] of [['act', 'Punch', 'Dance'], ['fly', 'Dash', 'Fly'], ['view', 'Shock', 'View'], ['sit', 'Rubble', 'Sit']]) $('t-' + id).textContent = on ? a : b; if (on) $('t-fly').classList.remove('on'); else $('t-fly').classList.toggle('on', pl.fly); }
 function startRoof(r) {
@@ -678,6 +689,10 @@ function startTag(friend) {
 // A dance battle needs a dance floor. From anywhere else the menu takes you to the nearest club that is open.
 let loot = null; // heists and courier shifts, built with the city
 let heat = null; // the police
+let wreck = null, noFall = []; // broken windows and fallen towers. noFall: places that must stay as they are
+function sendSwat(n) { stand(); endConga(); flyer.gone(); setTiming('normal', true); danceOn = false; xeno.launch('swat', n); }
+// You flew into something. What broke decides who comes.
+function crash(n, k) { const chase = heat.active && !heat.deal, broke = wreck.ram(W, pl, n, k, eraNow(), chase); if (!broke) return; if (broke === 'tower' && (eraNow() === 1 || !heat.on || loot.active)) hint('Timber! The repair robots are on their way.', 4); heat.crime(broke, eraNow()); }
 /* Focus: slow time in a fight or a chase, sloth time in hiding, and quick dodges. */
 const focus = createFocus({ hint, snd, near3: say3f, padName: i => pad.face(i), usingPad: () => pad.using, held: keys, button: i => pad.down(i) }), ghost = { value: 0 };
 $('quick').checked = focus.prompts = store.get('quick', true); $('quick').onchange = e => { focus.prompts = e.target.checked; store.set('quick', e.target.checked); };
@@ -689,14 +704,18 @@ function useFocus() {
   if (kind === 'sloth' && !focus.mode) { if (pl.v.length() > 1.6) { hint('Stop first. Sloth time only hides you while you keep still.', 2.4); return true; } if (heat.seen || loot.seen) { hint('Not while they are looking at you.', 2); return true; } }
   focus.toggle(kind); return true;
 }
-let hurtGlass = 0;
+let hurtGlass = 0; const SCORCH = [[1, .62, .2], [.5, 1, .22]];
+function harming(dt) { // the picture takes on the colour of what is eating at you
+  const h = uFin.harm.value, on = mode === 'play' && wastes.on && eraNow() === 1, hot = wastes.state.h?.sun, c = SCORCH[hot ? 0 : 1], low = xeno.me.hp < 40 ? (40 - xeno.me.hp) / 40 : 0, to = on ? Math.min(1, wastes.harm * (.42 + .5 * low)) * (calm ? .6 : 1) : 0; h.w += (to - h.w) * Math.min(1, dt * 2); if (h.w < .003) h.w = 0; h.x = c[0]; h.y = c[1]; h.z = c[2];
+  rain.material.uniforms.foul.value = clamp(eras?.at || 0, 0, 1);
+}
 function focusing(dt, held) {
   const kind = focusKind(), b = $('focusButton'); if (!held) focus.update(dt, { kind: focus.mode === 'sloth' && kind === 'slow' ? 'sloth' : kind, still: pl.v.length() < 1.8, seen: heat.hot || heat.seen || loot.seen, fight: xeno.active });
   if (kind && !sitting && timing !== 'normal') setTiming('normal', true);
   ghost.value += ((focus.cloaked ? .56 : 0) - ghost.value) * Math.min(1, dt * 5); if (ghost.value < .01) ghost.value = 0;
   b.hidden = !kind || xeno.active; if (!b.hidden) { b.style.setProperty('--k', focus.store * 100 + '%'); b.classList.toggle('low', focus.store < .3 && !focus.mode); b.textContent = (touch && !pad.using ? '' : pad.using ? 'Stick / ' : 'X / ') + (focus.mode ? 'Back to normal time' : kind === 'slow' ? 'Slow time' : 'Hide in sloth time'); }
   // Your visor takes the knocks: a crack for each stage of bad health, and it mends as you do.
-  const hp = xeno.active ? xeno.me.hp : 100, c = uFin.cracked.value, eyes = first && mode === 'play' && !sunk, at = hp < 16 ? 4 : hp < 30 ? 3 : hp < 44 ? 2 : hp < 60 ? 1 : 0; if (at > hurtGlass && eyes) snd.crack(); hurtGlass = at;
+  const hp = xeno.active || eraNow() === 1 ? xeno.me.hp : 100, c = uFin.cracked.value, eyes = first && mode === 'play' && !sunk, at = hp < 16 ? 4 : hp < 30 ? 3 : hp < 44 ? 2 : hp < 60 ? 1 : 0; if (at > hurtGlass && eyes) snd.crack(); hurtGlass = at;
   ['x', 'y', 'z', 'w'].forEach((k, i) => { const to = at > i && eyes ? 1 : 0; c[k] = eyes ? c[k] + (to - c[k]) * Math.min(1, dt * (to ? 22 : 1.4)) : 0; if (c[k] < .004) c[k] = 0; });
 }
 const tied = () => loot.busy() || heat.busy();
@@ -707,7 +726,7 @@ const guide = createGuide(), NOWHERE = { goal: null, danger: [] }, wayOn = v3();
 $('guide').checked = guided; $('guide').onchange = e => { guided = e.target.checked; store.set('guide', guided); };
 function guidance() {
   let goal = null; const danger = [], to = (p, name) => p && (goal = { p, name }), beware = (list, reach) => { for (const p of list) danger.push({ p, reach }); };
-  if (xeno.active) beware(xeno.foes.filter(f => f.st !== 'dead').map(f => f.p), 16);
+  if (xeno.active) { beware(xeno.foes.filter(f => f.st !== 'dead').map(f => f.p), 16); const g = wastes.goal(); if (g) to(g.p, g.name); }
   else if (roofs.active) to(roofs.goal, 'NEXT');
   else if (trial.active) to(trial.goal, 'RING');
   else if (runs.active) to(runs.ahead(30, wayOn), 'PATH');
@@ -721,7 +740,7 @@ function guidance() {
 }
 function policing(dt) {
   const p = pl.p, cover = below ? 'under' : club && danceOn ? 'crowd' : inWarren(p) && p.y < 180 ? 'warren' : inMall(p) && p.y < 47 ? 'mall' : '';
-  heat.update(dt * focus.rate, { W, below, hidden: !!ride || !!(club && !club.roof && !below) || swimming || loot.inside(p), cover, riding: !!ride, swimming, low: !below && !swimming && p.y < 52 && Math.abs(p.x) < 385 && Math.abs(p.z) < 300, era: eraNow(), idle: !race.active && !loot.active, soft: calm });
+  heat.update(dt * focus.rate, { W, below, hidden: !!ride || !!(club && !club.roof && !below) || swimming || loot.inside(p), cover, riding: !!ride, swimming, low: !below && !swimming && p.y < 52 && Math.abs(p.x) < 385 && Math.abs(p.z) < 300, era: eraNow(), idle: (!race.active || (xeno.active && xeno.kind === 'swat')) && !loot.active, open: !below && !ride && !club && !swimming && !cover && !sitting, soft: calm });
 }
 function toggleBattle() {
   if (!battle.active && tied()) return closeSheets();
@@ -965,7 +984,7 @@ function ui(dt) { if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.add('
     }
   }
   eqx.clearRect(0, 0, 360, 20); for (let i = 0; i < 40; i++) { const v = snd.bins[1 + (i ** 1.32 / 2.6 | 0)] / 255, h = Math.round(v * 6) * 3; eqx.fillStyle = i < 30 ? '#6fe4ff' : '#ff8a3a'; for (let y = 0; y < h; y += 3) eqx.fillRect(4 + i * 8.9, 18 - y - 2, 7, 2); }
-  const k = 900 / 820; if (!mapImg) baseMap(); mx.fillStyle = seaInk(); mx.fillRect(0, 0, 272, 272); mx.save(); mx.translate(136, 136); mx.rotate(pl.yaw); mx.scale(1.15, 1.15); mx.translate(-(pl.p.x + 410) * k, -(pl.p.z + 410) * k); mx.drawImage(below ? basement.layout : mapImg, 0, 0); if (!below) for (const c of venues()) { mx.fillStyle = c.trim; mx.strokeStyle = '#0b2230'; mx.lineWidth = 3; mx.beginPath(); mx.arc((c.x + 410) * k, (c.z + 410) * k, 13, 0, 7); mx.fill(); mx.stroke(); } const marks = below ? [] : [flyer.dot, ...tag.dots(), ...loot.dots(), ...xeno.dots(), ...heat.dots()]; for (const guide of marks) if (guide) { mx.fillStyle = guide.col; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.arc((guide.p.x + 410) * k, (guide.p.z + 410) * k, 8, 0, 7); mx.fill(); mx.stroke(); } mx.restore(); mx.save(); mx.translate(136, 136); mx.fillStyle = '#ff6410'; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.moveTo(0, -16); mx.lineTo(11, 12); mx.lineTo(0, 6); mx.lineTo(-11, 12); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
+  const k = 900 / 820; if (!mapImg) baseMap(); mx.fillStyle = seaInk(); mx.fillRect(0, 0, 272, 272); mx.save(); mx.translate(136, 136); mx.rotate(pl.yaw); mx.scale(1.15, 1.15); mx.translate(-(pl.p.x + 410) * k, -(pl.p.z + 410) * k); mx.drawImage(below ? basement.layout : mapImg, 0, 0); if (!below) for (const c of venues()) { mx.fillStyle = c.trim; mx.strokeStyle = '#0b2230'; mx.lineWidth = 3; mx.beginPath(); mx.arc((c.x + 410) * k, (c.z + 410) * k, 13, 0, 7); mx.fill(); mx.stroke(); } const marks = below ? [] : [flyer.dot, ...tag.dots(), ...loot.dots(), ...xeno.dots(), ...wastes.dots(), ...heat.dots()]; for (const guide of marks) if (guide) { mx.fillStyle = guide.col; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.arc((guide.p.x + 410) * k, (guide.p.z + 410) * k, 8, 0, 7); mx.fill(); mx.stroke(); } mx.restore(); mx.save(); mx.translate(136, 136); mx.fillStyle = '#ff6410'; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.moveTo(0, -16); mx.lineTo(11, 12); mx.lineTo(0, 6); mx.lineTo(-11, 12); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
   const x = pl.p.x, z = pl.p.z, ax = Math.round(x / P), az = Math.round(z / P); let nm = club ? club.name : swimming ? (inPipe(x, z) ? 'The outfall' : 'Under the sea') : below && warren.lower.inside(pl.p) ? 'Lower Warren' : below ? 'B1 / Storm drains' : onBridge(pl.p) ? (x > 0 ? 'East bridge' : 'West bridge') : Math.abs(x) > EDGE_X || Math.abs(z) > 304 ? (z > 290 && x > PIER.x0 && x < PIER.x1 && pl.p.y > -1 ? 'The pier' : eras.level < -6 ? 'The dry sea' : 'Open water') : ax === 0 && az === 0 ? 'Halo Plaza' : ax === -1 && az === -1 ? 'Glass Garden' : ax === 2 && az === 2 ? 'Mirrorball Park' : inWarren(pl.p, 3) ? 'The Warren' : inMall(pl.p, 4) ? 'PRISM' : ax === -3 && az === -3 ? 'Blue Hour Park' : z > 180 ? 'Southbank' : z < -180 ? 'North Quay' : x > 180 ? 'East Dock' : x < -180 ? 'West Yards' : 'Midtown'; const sub = ride ? TRACKS[activeTrack(heard())].genre : club ? (below || club === den ? TRACKS[activeTrack(club.id)].genre : TRACKS[club.id].genre) : below ? (warren.lower.inside(pl.p) ? (pl.p.y < -22 ? 'Market / Way out to B1' : `${Math.max(1, Math.round(-pl.p.y / 3))} floors down`) : 'Cyan exits / Pink rave') : swimming ? `${Math.max(1, Math.round(SEA - pl.p.y))} m down / ${Math.max(0, Math.round(pl.p.y - W.base(x, z, pl.p.y)))} m to the bottom` : inMall(pl.p) && pl.p.y < 56 ? mallName(pl.p.y) : pl.p.y > 6 ? `${Math.round(pl.p.y)} m up` : skyName(skyI); $('place').firstChild.textContent = nm; $('place').lastChild.textContent = sub + (eras.on || eras.to ? ` / ${eras.year}` : ''); }
 
 /* ---------- sound placement ---------- */
@@ -1145,7 +1164,7 @@ function move(dt) {
   if (g) turn(pad.lookX * 1020 * dt, pad.lookY * 780 * dt);
   let ix = (K('KeyD') || K('ArrowRight') ? 1 : 0) - (K('KeyA') || K('ArrowLeft') ? 1 : 0) + stick.x + (g?.x || 0), iz = (K('KeyS') || K('ArrowDown') ? 1 : 0) - (K('KeyW') || K('ArrowUp') ? 1 : 0) + stick.y + (g?.y || 0); const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; } const run = K('ShiftLeft') || K('ShiftRight') || g?.run, moving = l > .1; if (moving && !pl.fly && !conga.active) danceOn = false; if (conga.active && !danceOn && !sitting) danceOn = true; if (sitting && (moving || K('Space') || K('KeyC') || g?.up || g?.dn)) stand();
   const sy = Math.sin(pl.yaw), cy = Math.cos(pl.yaw); rgt.set(cy, 0, -sy); const p = pl.p, v = pl.v;
-  if (pl.fly) { const cp = Math.cos(pl.pitch); fwd.set(-sy * cp, Math.sin(pl.pitch), -cy * cp); const s = Math.min(loot.limit(run && moving, dt), xeno.limit(), heat.limit(run && moving, dt), runs.active ? runs.speed(run) : tag.active ? tag.speed(run && moving, dt, tight(p)) : tight(p) ? (run ? 23 : 10) : swimming ? (run ? 30 : 11) : run ? 62 : club ? 7 : 21); want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s * .7); if (K('Space') || g?.up) want.y += s * .55; if (K('KeyC') || K('ControlLeft') || g?.dn) want.y -= s * .55; v.lerp(want, 1 - Math.exp(-dt * (moving ? 2.3 : 1.5))); runs.guide(dt, iz < -.3); }
+  if (pl.fly) { const cp = Math.cos(pl.pitch); fwd.set(-sy * cp, Math.sin(pl.pitch), -cy * cp); const s = Math.min(loot.limit(run && moving, dt), xeno.limit(run && moving), heat.limit(run && moving, dt), runs.active ? runs.speed(run) : tag.active ? tag.speed(run && moving, dt, tight(p)) : tight(p) ? (run ? 23 : 10) : swimming ? (run ? 30 : 11) : run ? 62 : club ? 7 : 21); want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s * .7); if (K('Space') || g?.up) want.y += s * .55; if (K('KeyC') || K('ControlLeft') || g?.dn) want.y -= s * .55; v.lerp(want, 1 - Math.exp(-dt * (moving ? 2.3 : 1.5))); runs.guide(dt, iz < -.3); }
   const fall = !pl.fly && !pl.ground && v.y <= 0 ? Math.min(1, pace) : 1; // bullet time slows a fall too, but not the jump before it
   if (!pl.fly) { fwd.set(-sy, 0, -cy); const s = run ? 11 : 4.6, vy = v.y; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s); v.lerp(want, 1 - Math.exp(-dt * (pl.ground ? 12 : 3))); v.y = vy; }
   focus.drive(dt, v);
@@ -1153,7 +1172,7 @@ function move(dt) {
   const push = Math.min(1, l), doing = moves.step(dt, W, tmp.copy(fwd).multiplyScalar(-iz).addScaledVector(rgt, ix).setY(0).normalize(), push, run, K('KeyC') || K('ControlLeft') || g?.dn, !pl.fly && !ride && !club && !swimming && !sitting && !perch && !battle.active, roofs.active), held = doing === 'hold';
   if (!pl.fly && !held && doing !== 'free') { v.y -= 15 * dt * fall; if (v.y < -34) v.y = -34; }
   const n = held ? 0 : Math.ceil(v.length() * dt / .3) || 1, h = dt / n; const w0 = W.base(p.x, p.z);
-  for (let i = 0; i < n; i++) { const fl0 = W.floor(p.x, p.z, p.y); p.addScaledVector(v, h); p.y -= v.y * h * (1 - fall); const bore = inBore(), px = p.x, pz = p.z; if (!bore) W.push(p, .36, moves.height); if (pl.fly && !below && !ride && !race.active && (p.x !== px || p.z !== pz)) { tmp.set(p.x - px, 0, p.z - pz).normalize(); const k = -(v.x * tmp.x + v.z * tmp.z); if (k > 20) heat.ram(W, p, tmp.clone(), k, eraNow()); } const fl = race.active && !tag.active && !below && !city.world.dry && p.y < .5 && openSea(p.x, p.z) ? -1.25 : W.floor(p.x, p.z, p.y + .05), ce = bore || doing === 'slide' ? 1e9 : W.ceil(p.x, p.z, p.y + .9); if (p.y + 1.85 > ce) { p.y = Math.min(p.y, Math.max(fl, ce - 1.85)); if (v.y > 0) v.y = 0; } if (p.y <= fl) { p.y = fl; if (v.y < -9) bump = Math.min(.5, -v.y * .02); v.y = Math.max(0, v.y); if (!pl.fly) pl.ground = true; else if (K('KeyC') && (!race.active || xeno.active) && (below || fl > -1)) { setFly(false); pl.ground = true; } } else if (!pl.fly) { if (pl.ground && v.y <= 0 && p.y - fl < .5) p.y = Math.max(fl, p.y - 5 * h); else pl.ground = p.y - fl < .02; } }
+  for (let i = 0; i < n; i++) { const fl0 = W.floor(p.x, p.z, p.y); p.addScaledVector(v, h); p.y -= v.y * h * (1 - fall); const bore = inBore(), px = p.x, pz = p.z; if (!bore) W.push(p, .36, moves.height); if (pl.fly && !below && !ride && !race.active && (p.x !== px || p.z !== pz)) { tmp.set(p.x - px, 0, p.z - pz).normalize(); const k = -(v.x * tmp.x + v.z * tmp.z); if (k > 20) crash(tmp.clone(), k); } const fl = race.active && !tag.active && !below && !city.world.dry && p.y < .5 && openSea(p.x, p.z) ? -1.25 : W.floor(p.x, p.z, p.y + .05), ce = bore || doing === 'slide' ? 1e9 : W.ceil(p.x, p.z, p.y + .9); if (p.y + 1.85 > ce) { p.y = Math.min(p.y, Math.max(fl, ce - 1.85)); if (v.y > 0) v.y = 0; } if (p.y <= fl) { p.y = fl; if (v.y < -9) bump = Math.min(.5, -v.y * .02); v.y = Math.max(0, v.y); if (!pl.fly) pl.ground = true; else if (K('KeyC') && (!race.active || xeno.active) && (below || fl > -1)) { setFly(false); pl.ground = true; } } else if (!pl.fly) { if (pl.ground && v.y <= 0 && p.y - fl < .5) p.y = Math.max(fl, p.y - 5 * h); else pl.ground = p.y - fl < .02; } }
   if (!below && !pl.fly && !city.world.dry && p.y < -.6 && !warren.lower.shaftAt(p)) { setFly(true); if (p.y > -2) p.y = -1.1; } if (!below) edge(p); else if (!ride) tunnelLoop(p); if (p.y > 330) { p.y = 330; v.y = Math.min(0, v.y); }
   if (perch) { p.copy(perch.at); v.set(0, 0, 0); pl.ground = true; }
   // pose
@@ -1210,7 +1229,7 @@ function camera(dt) {
   if (battle.active) { heroVis = !first; return battle.view(cam, dt, first); }
   const p = pl.p, sp = pl.v.length(), cp = Math.cos(pl.pitch), hx = -Math.sin(pl.yaw) * cp, hy = Math.sin(pl.pitch), hz = -Math.cos(pl.yaw) * cp; const fov = 62 + (pl.fly ? clamp(sp / 62, 0, 1) * (calm ? 6 : 22) : 0) + (cam.aspect < .8 ? 10 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix(); }
   camera.h = lerp(camera.h ?? 1.6, sitting ? (pl.fly ? 1.25 : .95) : pl.fly ? 1.25 : 1.6, sitting || camera.low ? Math.min(1, dt * 5) : 1); camera.low = sitting || (camera.low && Math.abs(camera.h - (pl.fly ? 1.25 : 1.6)) > .02); camera.duck = lerp(camera.duck ?? 0, moves.down, Math.min(1, dt * 12)); tgt.set(p.x, p.y + camera.h - camera.duck, p.z); heroVis = !first; if (first) { cam.position.copy(tgt); if (danceOn) cam.position.y += pose[10]; } else { const D = Math.min(xeno.view(cd), (club && !club.roof) || tight(p) ? 4.2 : 99) + (pl.fly ? clamp(sp / 62, 0, 1) * 3.5 : 0); off.set(-hx, -hy + xeno.lift(), -hz).normalize(); const sx = Math.cos(pl.yaw) * .5, sz = -Math.sin(pl.yaw) * .5; let d = .5; for (; d < D; d += .18) { const x = tgt.x + off.x * d + sx * d / D, y = tgt.y + off.y * d, z = tgt.z + off.z * d + sz * d / D; if (W.blocks(x, y, z) || y < W.base(x, z, y) + .22) break; } d = Math.max(.6, d - .25); camera.d = camSnap || d < camera.d ? d : lerp(camera.d, d, Math.min(1, dt * 4)); d = camera.d; tmp.set(tgt.x + off.x * d + sx * d / D, tgt.y + off.y * d, tgt.z + off.z * d + sz * d / D); if (camSnap) camP.copy(tmp); else camP.lerp(tmp, 1 - Math.exp(-dt * 26)); cam.position.copy(camP); if (d < 1.1) heroVis = false; } camSnap = false;
-  tmp.set(cam.position.x + hx, cam.position.y + hy, cam.position.z + hz); cam.up.set(0, 1, 0); cam.lookAt(tmp); if (!calm) cam.rotateZ(-pl.roll * .16); xeno.shake(cam, now2002);
+  tmp.set(cam.position.x + hx, cam.position.y + hy, cam.position.z + hz); cam.up.set(0, 1, 0); cam.lookAt(tmp); if (!calm) cam.rotateZ(-pl.roll * .16); xeno.shake(cam, now2002); wreck.jar(cam, now2002);
 }
 camera.d = 4; let driftT = .055; const path = [[-42, 34, 140, 0, 60, 0], [-42, 10, 62, -4, 20, -10], [-14, 7, 42, 4, 24, -10], [38, 8, 34, 10, 30, -60], [42, 9, -30, 0, 20, -150], [38, 24, -108, 0, 16, -168], [-20, 27, -126, -10, 16, -168], [-42, 22, -112, -70, 10, -84], [-42, 9, -50, -84, 12, -84], [-42, 8, 26, -66, 8, 84], [-42, 30, 100, -90, 40, 84], [-42, 112, 190, -168, 60, 344], [-110, 130, 262, -100, 50, 200], [0, 150, 275, 0, 70, 0], [-30, 100, 210, 0, 70, 0]];
 const cPos = new THREE.CatmullRomCurve3(path.map(a => v3(a[0], a[1], a[2])), true, 'centripetal'), cLook = new THREE.CatmullRomCurve3(path.map(a => v3(a[3], a[4], a[5])), true, 'centripetal');
@@ -1397,7 +1416,7 @@ function step(dt) {
     findDeck(); shafts2(pl.p); seaLock(pl.p); if (!basement && swimming && Math.hypot(pl.p.x - PIPE.x, pl.p.z - PIPE.mouth) < 45) openBasement(); if (!basement && !ride && inWarren(pl.p) && warren.lower.shaftAt(pl.p)) openBasement();
     if (!ride) { const y = below ? B1 : 0; pl.p.y -= y; if (!streaking() && !deck && oldShove(now2002, pl.p, below, berth.on && berth.kind === 'old' && berth.open > PASS ? berth : null)) W.push(pl.p, .36, 1.75); pl.p.y += y; }
     if (race.active && !held) race.update(dt);
-    if (!document.querySelector('.sheet:not([hidden])')) loot.update(dt, t, { W, hidden: below || !!ride || !!(club && !club.roof) || swimming || loot.inside(pl.p) }), policing(dt);
+    if (!document.querySelector('.sheet:not([hidden])')) loot.update(dt, t, { W, hidden: below || !!ride || !!(club && !club.roof) || swimming || loot.inside(pl.p) }), policing(dt), surviving(dt), wreck.update(dt * Math.min(pace, 1.3), pl, cam, glows.h.value);
     camera(dt); if (ride) { outOfCarriage(); redecorate(dt); ride.club.name = ride.car.name(ride.look); }
     club = ride ? ride.club : below ? (basement.inside(pl.p) ? basement.club : null) : (eras.at < .5 && CLUBS.find(c => c.inside(pl.p))) || (den?.inside(pl.p) ? den : null);
     if (club && club === den && !denFound) { denFound = true; store.set('den', true); seen.add('inden'); listPlaces(); hint('You found NINE DRAGONS. It is on your map now.', 6); }
@@ -1406,13 +1425,13 @@ function step(dt) {
     if ((spotAge -= dt) <= 0) { spotAge = .12; resting = seatHere(); }
     showLift(); const call = !lift && liftCall(), calling = call && call[0].at !== call[1];
     const seat = resting && !sitting && !lift && !(club?.lift && club.lift.some(q => pl.p.distanceTo(q) < 3.2));
-    const prize = !ride && !below && loot.near(pl.p), contest = !ride && !below && (runs.near(pl.p) || (!pl.fly && roofs.near(pl.p))), nest = !ride && !below && xeno.near(pl.p, eraNow());
+    const prize = !ride && !below && loot.near(pl.p), contest = !ride && !below && (runs.near(pl.p) || (!pl.fly && roofs.near(pl.p))), nest = !ride && !pl.fly && wastes.near(below);
     $('congaButton').hidden = !(conga.active || (danceOn && club && !ride)) || race.active; $('congaButton').textContent = (pad.using ? '\u2191' : 'K') + (conga.active ? ' / End the line' : ' / Conga line');
     $('hatchAction').hidden = !(flyer.asking || (ride ? door || seat : prize || nest || contest || lift || calling || seat || hatch || stop || old || tubeStop || atRunner())) || race.active;
     if (flyer.asking) $('hatchAction').textContent = press + (flyer.trip.kind === 'tag' ? ' / Play tag' : flyer.trip.kind === 'race' ? ' / Race the ' + flyer.trip.c.name : ' / Follow to ' + flyer.trip.name);
     else if (lift) { const i = lift.want; $('hatchAction').textContent = lift.moving ? 'Going to: ' + lift.stops[lift.to].name : press + (i >= 0 ? ' / ' + lift.stops[i].name : ' / Pick a floor'); tip('car', say3('Tap a floor to go there.', 'Press E until the floor you want lights up, or click it.', `Press ${pad.face(2)} until the floor you want lights up.`), 6); }
     else if (prize) $('hatchAction').textContent = press + ' / ' + prize.label;
-    else if (nest) $('hatchAction').textContent = press + ' / Fight the xenoforms';
+    else if (nest) $('hatchAction').textContent = press + ' / Guard the scavengers';
     else if (contest) $('hatchAction').textContent = press + (contest.along ? ' / Roof run: ' : ' / Race the ') + contest.name;
     else if (door) $('hatchAction').textContent = press + ' / Get off'; else if (old) $('hatchAction').textContent = press + (upstairs(old) ? ' / Up to the platform' : ' / Ride the Rust Line'); else if (tubeStop || stop) $('hatchAction').textContent = press + ' / Up to the platform';
     else if (atRunner()) { $('hatchAction').textContent = press + (endless ? ' / Endless sewer run' : ' / Sewer run'); tip('runner', say3('Tap the button to get in and start the sewer run. Endless is in the menu.', 'Press E to get in and start the sewer run. L switches endless on or off.', `Press ${pad.face(2)} to get in and start the sewer run. Endless is in the menu.`)); }
@@ -1444,7 +1463,7 @@ function step(dt) {
   if (conga.active && (mode !== 'play' || ride)) endConga();
   conga.update(dt, pl.p, pl.face, pl.fly, conga.active ? congaBeat() : 0, crew, lighting?.env || null);
   runs.others(dt, t, cam.position, scene, !inTunnels() && life.air > .5);
-  if (tag.active && (mode !== 'play' || below || ride)) race.stop(); tag.draw(dt, t, CLUBS); battle.show(dt, club?.env || null); roofs.draw(dt, t); heat.draw(dt, t, cam, crew, lighting?.env || null, !inTunnels() && !sunk, eraNow()); loot.draw(dt, t, cam, !inTunnels() && !sunk); if (xeno.active && (mode !== 'play' || below || ride)) xeno.stop(); xeno.draw(dt, t, cam, !inTunnels() && !sunk && eras.at > .5);
+  if (tag.active && (mode !== 'play' || below || ride)) race.stop(); tag.draw(dt, t, CLUBS); battle.show(dt, club?.env || null); roofs.draw(dt, t); heat.draw(dt, t, cam, crew, lighting?.env || null, !inTunnels() && !sunk); if (wreck.busy && (eras.on || (race.active && !xeno.active && wreck.job))) wreck.reset(); wreck.draw(dt * Math.min(pace, 1.3), t, !inTunnels() && !sunk); loot.draw(dt, t, cam, !inTunnels() && !sunk); if (xeno.active && (mode !== 'play' || below || ride)) xeno.stop(); xeno.draw(dt, t, cam); wastes.draw(dt * focus.rate, t, cam, crew, lighting?.env || null, below); harming(dt);
   { const here = mode === 'play' && !eras.to && !eras.on && !below && !ride && !race.active && !loot.active && !heat.active && !fadeFn, open = here && !!document.querySelector('.sheet:not([hidden])'); if (!open) flyer.update(dt, t, W, pl, club, here && pl.fly && !club && !conga.active && !swimming, here || (mode === 'play' && !!fadeFn)); }
   heroMesh.material = battle.active && lighting?.env ? (lighting.stageM ||= heroMat(battle.light(lighting.env), pose, ghost)) : lighting ? (lighting.heroM ||= heroMat(lighting.env, pose, ghost)) : matOut;
   if (fadeFn) { fadeT -= 0; uFin.fade.value = Math.max(0, uFin.fade.value - dt * 6); if (uFin.fade.value <= 0) { fadeFn(); fadeFn = null; } } else uFin.fade.value = Math.min(1, uFin.fade.value + dt * 1.8);
@@ -1485,15 +1504,18 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
     for (const s of STOPS) { const ew = Math.abs(s.pz - s.z) > Math.abs(s.px - s.x), k = ew ? Math.sign(s.pz - s.z) : Math.sign(s.px - s.x); for (const e of [-16, -8, 0, 8, 16]) open.push(ew ? [s.x + e, 17, s.z + k * 5, 7] : [s.x + k * 5, 17, s.z + e, 7]); open.push([s.px, 2, s.pz, 7]); }
     for (const s of OLD_STOPS) if (!s.under && !s.py) { for (const e of [-14, -7, 0, 7, 14]) open.push(Math.abs(s.z) > 299 ? [s.x + e, 8, s.z, 7] : [s.x, 8, s.z + e, 7]); open.push([s.px, 2, s.pz, 6]); }
     open.push(...roofPoints(), ...lootPoints(), ...nestPoints()); for (const [x, z] of shafts) open.push([x, 2, z, 4]); for (const p of PLACES) if (!p.down) open.push([p.p[0], p.p[1] + 2, p.p[2], 4]);
-    eras = createEras(scene, city, { clear: open, sinks: [float], prepare(root) { const at = rd.getRenderTarget(); rd.setRenderTarget(rt); const p = rd.compileAsync(root, cam, scene); rd.setRenderTarget(at); return p; } }); markEra(); }
+    noFall = open; eras = createEras(scene, city, { clear: open, sinks: [float], prepare(root) { const at = rd.getRenderTarget(); rd.setRenderTarget(rt); const p = rd.compileAsync(root, cam, scene); rd.setRenderTarget(at); return p; } }); markEra(); }
   loot = createLoot(scene, city.world, pl, hero, store, { hint, snd, eras, open: () => sheet('loftS'), home: lootHome, near3: say3, focus });
-  heat = createHeat(scene, pl, store, { hint, snd, purse: () => loot.save.credits, pay: n => loot.pay(n), near3: say3, focus, go: s => { const h = PLACES[1]; go(h.p, h.y, h.n); hint(s, 7); } });
+  heat = createHeat(scene, pl, store, { hint, snd, purse: () => loot.save.credits, pay: n => loot.pay(n), near3: say3, focus, special: sendSwat, go: s => { const h = PLACES[1]; go(h.p, h.y, h.n); hint(s, 7); } });
   $('police').checked = heat.on; $('police').onchange = e => { heat.on = e.target.checked; };
-  xeno = createXeno(scene, city.world, pl, store, { hint, snd, pay: n => loot.pay(n), soft: () => calm, changed: fightLabels, near3: say3, focus });
+  xeno = createXeno(scene, city.world, pl, { hint, snd, pay: n => loot.pay(n), soft: () => calm, changed: fightLabels, near3: say3, focus, over: (how, kind) => kind === 'swat' ? heat.swatOver(how) : wastes.ended(how, kind), bang: (p, n) => wreck.smash(p, n, 0, 0) });
+  wastes = createWastes(scene, city.world, pl, store, { hint, snd, xeno, pay: n => loot.pay(n), purse: () => loot.save.credits, near3: say3, ready: ready4it, collapse: s => { const h = PLACES.find(p => p.n === 'The Warren'); go(h.p, h.y, h.n); hint(s, 7); } }); $('hazards').checked = wastes.on; $('hazards').onchange = e => { wastes.on = e.target.checked; };
+  wreck = createWreck(scene, city, { snd, soft: () => calm, open: noFall, crush: (p, r) => heat.crush(p, r), shove: from => { if (xeno.active) xeno.hurt(22, from, 16); hint('Mind your head!', 2); } });
+  { const at = rd.getRenderTarget(); rd.setRenderTarget(rt); rd.compileAsync(wreck.root, cam, scene).catch(() => { }); rd.setRenderTarget(at); }
   storm = createStorm(scene, city.world, (late, loud) => { if (!inTunnels() && !below) snd.thunder(late, loud * (sunk ? .3 : club || ride ? .25 : 1)); });
   say('Getting everybody dressed'); await wait(); sew(); say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose, ghost); heroMesh = new THREE.Mesh(figure(OUTFITS[outfitId]), matOut); scene.add(heroShade); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
   baseMap(); const enter = snds => { if (snds) startSound(); $('title').classList.add('gone'); setTimeout(() => $('title').hidden = true, 800); uFin.fade.value = 0; setMode('play'); canvas.focus(); hint(say3('Stick to move, drag to look, Fly to take off.', 'W A S D to move, mouse to look, F to fly. Switch Day / Night any time. Follow the music to MOTION.', `Left stick to move, right stick to look, ${pad.face(3)} to fly. ${pad.face(4)} opens the menu and controls.`), 8); };
   step(.016); say('Switching on the lights'); await wait(); render(); say(''); $('enter').textContent = 'Enter the city'; $('enter').disabled = false; $('silent').hidden = false; $('enter').onclick = () => enter(true); $('silent').onclick = () => enter(false);
-  window.__city = { G, life, get storm() { return storm; }, get eras() { return eras; }, timeLapse, get city() { return city; }, get warren() { return warren; }, get den() { return den; }, get mall() { return mall; }, get visor() { return visor; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, battle, toggleBattle, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get lift() { return lift; }, get deck() { return deck; }, get timing() { return timing; }, moves, keys, get loot() { return loot; }, get xeno() { return xeno; }, get heat() { return heat; }, guide, guidance, focus, useFocus, toggleFight, sheet, closeSheets, get roofs() { return roofs; }, startRoof, ROUTES, cross, ocean, get sunk() { return sunk; }, get swimming() { return swimming; }, uFin, flyer, tag, toggleTag, startTag, runs, RUNS, startRun, conga, toggleConga, warp, liftCall, readDecks, decks, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, berth, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
+  window.__city = { G, life, get wreck() { return wreck; }, get wastes() { return wastes; }, get storm() { return storm; }, get eras() { return eras; }, timeLapse, get city() { return city; }, get warren() { return warren; }, get den() { return den; }, get mall() { return mall; }, get visor() { return visor; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, battle, toggleBattle, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get lift() { return lift; }, get deck() { return deck; }, get timing() { return timing; }, moves, keys, get loot() { return loot; }, get xeno() { return xeno; }, get heat() { return heat; }, guide, guidance, focus, useFocus, toggleFight, sheet, closeSheets, get roofs() { return roofs; }, startRoof, ROUTES, cross, ocean, get sunk() { return sunk; }, get swimming() { return swimming; }, uFin, flyer, tag, toggleTag, startTag, runs, RUNS, startRun, conga, toggleConga, warp, liftCall, readDecks, decks, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, berth, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
   requestAnimationFrame(loop);
 })().catch(e => { console.error(e); $('load').textContent = 'Something failed while building the city: ' + e.message; });

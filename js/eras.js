@@ -20,8 +20,8 @@ const ease = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (
 const NIGHT = { ni: .15, win: 0, wet: .5 };
 const SKIES = {
   '1': [
-    { top: '#16262b', mid: '#3f6263', hor: '#a9a88a', sun: '#ffb46a', sk: .5, as: '#68807a', ag: '#39453a', lamp: .7, fog: .0032, st: 1, cl: .7, ...NIGHT },
-    { top: '#050d12', mid: '#10242a', hor: '#2c4a4a', as: '#5b7a7c', ag: '#223029', lamp: 1.2, fog: .0048, st: 0, cl: 1, wet: 1.5, ...NIGHT, storm: 1, mist: .12 },
+    { top: '#16262b', mid: '#3f6263', hor: '#a3ab78', sun: '#ffb46a', sk: .5, as: '#68806e', ag: '#39452f', lamp: .7, fog: .0044, st: .6, cl: .8, ...NIGHT, mist: .5 },
+    { top: '#050d12', mid: '#12271f', hor: '#355139', as: '#5e7c6c', ag: '#233022', lamp: 1.2, fog: .0048, st: 0, cl: 1, wet: 1.5, ...NIGHT, storm: 1, mist: .12 },
     { top: '#6f8f98', mid: '#b9c2ae', hor: '#ecc791', sun: '#ffb870', sk: .6, as: '#96a096', ag: '#6c6853', key: '#8f6f45', lamp: .4, win: 0, fog: .0036, cl: .9, wet: .4 },
     { top: '#6d9db2', mid: '#b4cbc4', hor: '#e9e6cd', sun: '#fff0c4', sk: .45, sd: [.42, .6, .38], as: '#aebaae', ag: '#83886f', key: '#a3966e', lamp: .05, win: 0, fog: .0020, cl: .85, wet: .25 }],
   '-1': [

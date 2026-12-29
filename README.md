@@ -218,9 +218,28 @@ The loft is your place on a roof north-east of Halo Plaza. **Enter** outside a c
 
 Boost runs dry while you carry something, and you cannot travel by map with a relic.
 
-## The xenoform fight
+## Surviving 2602
 
-Something hatched when the planet broke open. In **2602**, step into the red ring in Halo Plaza, called the nest, and press **E**, or choose **Xenoform fight** in the menu. Five waves land around you, and the last brings an elder.
+Above ground, 2602 is out to get you. A bar at the top left shows your health and what is hurting you.
+
+- **By day the sun burns.** Shade from a tower, a bridge or a roof stops it, so move from shadow to shadow.
+- **At night it is poison:** toxic fog in the blue hour, poison rain at midnight. Shade is no use then. You need a roof.
+- **You heal** out of harm's way, slowly outdoors and faster indoors. The Warren, the mall, the clubs and the tunnels are safe.
+- **If your health runs out** you wake up in the Warren, up to 15 credits poorer.
+- **Monsters find you.** After half a minute or so above ground something attacks, and again every half minute to minute after you beat it. The groups get bigger. Fly, or stand on a high roof, and winged ones called drifters come instead. Get far enough away, or press **Enter**, and you have left the fight.
+
+**Dangers of 2602** in the menu turns all of this off. The scavenger mission still works.
+
+### Guarding the scavengers
+
+Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaza, below a green sign. Press **E** next to one, or choose **Guard the scavengers** in the menu. Three of them go into the ruined mall to empty nine crates while monsters come at them from all sides.
+
+- Hit a monster that is after a scavenger and it turns on you.
+- When someone goes down, stand next to them for a couple of seconds to help them up. If all three are down, the mission is lost.
+- Your visor points at whoever needs you most, and they are green on the map, or yellow when down.
+- You get 8 credits a crate and 25 for everyone still standing, and they patch you up.
+
+### Fighting
 
 - **Punch** with the mouse button or **E**. Four in a row make a chain, and the last one sends them flying. Hold **Space** on it to launch them and follow them up. Off the ground, the last punch drives them into the street.
 - **Q** dashes, and nothing hits you for a moment. **R** is a shockwave for when they crowd you. **T** throws rubble at the nearest one.
@@ -228,14 +247,14 @@ Something hatched when the planet broke open. In **2602**, step into the red rin
 - **X** slows time for everyone but you, for about four seconds. It runs on focus, which fills with time, hits and dodges.
 - **Quick dodges:** as a blow is about to land, time may drag and a key lights up in the middle. Press it before the ring closes and you slip past, leaving the attacker open to harder hits. Wait until the ring turns green for a perfect dodge.
 - In first person your visor cracks as your health drops below 60, 44, 30 and 16, and mends as you recover.
-- **Enter** or **Esc** leaves, and so does going more than 60 metres from the nest. Every wave you clear pays credits, 200 for all five.
+- **Enter** or **Esc** leaves the fight. Every monster you beat pays credits.
 - On a controller: **X** punches, **B** dashes, **Y** is the shockwave, **RB** throws and **View** leaves, pressing the left stick slows time, and dodges show **A**, **B** or **Y**. On a touch screen the buttons change their names for the fight.
 
-The creatures and moves live in `js/xeno.js`, slow time and dodges in `js/focus.js`. **Quick dodge prompts** in the menu turns the prompts off. **Softer light shows** turns off the camera shake.
+The weather, attacks and missions live in `js/wastes.js`, the creatures and moves in `js/xeno.js`, slow time and dodges in `js/focus.js`. **Quick dodge prompts** in the menu turns the prompts off. **Softer light shows** turns off the camera shake.
 
 ## The police
 
-In 1982 and 2002, flying flat out between the buildings for about ten seconds, or going through two windows, makes you wanted. You get a warning first. Drones and officers with float packs come after you, and more of them the longer it lasts or the more you break. They never bother you during races, games, heists or shifts, and nobody is left to do the job in 2602. **City police** in the menu turns them off.
+In 1982 and 2002, flying flat out between the buildings for about ten seconds, or going through two windows, makes you wanted. You get a warning first, unless you take out a whole front or a tower. Drones and officers with float packs come after you, and more of them the longer it lasts or the more you break. They never bother you during races, games, heists or shifts, and nobody is left to do the job in 2602. **City police** in the menu turns them off.
 
 - **Get out of sight.** Your boost runs dry during a chase, so turn corners. Once they lose you, stay hidden until the search ends. The Warren, the mall and the tunnels work best. Clubs, trains and the sea are safe, and so is dancing in a crowd.
 - **Slow time and quick dodges** work here too, and against the drones that chase you on a heist. A good dodge throws you clear and leaves them reeling.
@@ -244,6 +263,29 @@ In 1982 and 2002, flying flat out between the buildings for about ten seconds, o
 - **If they hold on to you**, pay a bribe (40, 70 or 110 credits) or go with them, which costs a fine and puts you back in Halo Plaza. Some officers who find you underground would rather have the money than the arrest.
 - **People talk.** Someone may walk up to your hiding place and ask for credits to keep quiet. Refuse and they might shout. Some just wish you luck.
 - **E** pays and **Q** refuses, or **X** and **B** on a controller. Travelling through time shakes them off.
+
+## Crashing into buildings
+
+How much breaks depends on how hard you hit.
+
+- **Above 20 m/s** a window goes. **Above 33 m/s** a whole patch of the front shatters.
+- **Flat out and head-on (52 m/s, or 34 on boost during a chase)** the top of the tower breaks off, leans over the street and comes down in pieces. Only one tower falls at a time, and the others lose their windows meanwhile. Towers with a club, a roof run, a delivery stop or the loft on them never fall, nor do the ones with no clear street beside them.
+- Police under a falling piece are stunned. You get thrown clear, and in a fight it costs health.
+- **Repair robots** arrive about five seconds later for windows and six for a tower. They glaze the panes one by one and carry the storeys back up with tractor beams.
+- A tower gets you two stars at once, or three if you were already wanted. In 2602 nobody comes after you, but the robots still work.
+
+It lives in `js/wreck.js`. The falling pieces are cut from the city's own meshes and given back afterwards.
+
+## The special unit
+
+At two stars or more, SWAT flyers sometimes take over from the ordinary police while you are out in the open. They fight by the rules of the fights in 2602, on the ground or in the air, with the same keys. **Space** and **C** move you up and down, and punches and dashes go wherever you look or steer.
+
+- **Riflemen** keep their distance. Their red aiming line stops moving just before they fire, so move then.
+- **Shield bearers** charge. Three punches, the last punch of a chain, the shockwave or rubble breaks the shield.
+- **The captain** comes with the second lot at three stars and does both.
+- Beaten, they float off under a parachute. Beat both lots for 70 credits, and the search that follows is short.
+- To get away, hold boost until all of them are more than 42 metres behind you, or stay out of their sight for six seconds. The ordinary police then carry on. **Enter** does the same.
+- If they beat you, it ends in the usual bribe or fine.
 
 ## The visor guide
 

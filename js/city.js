@@ -46,6 +46,7 @@ export class World { // colliders in a coarse grid
   put(c, x0, x1, z0, z1) { for (let i = Math.floor(x0 / 16); i <= Math.floor(x1 / 16); i++) for (let j = Math.floor(z0 / 16); j <= Math.floor(z1 / 16); j++) { const k = i * 4096 + j; let a = this.g.get(k); a || this.g.set(k, a = []); a.push(c); } }
   // A ready-made collider. The same one can stand in two worlds, and its y0 and y1 may change later (lifts).
   add(c) { const a = c.r || c.hx, b = c.r || c.hz; this.put(c, c.x - a - 1, c.x + a + 1, c.z - b - 1, c.z + b + 1); return c; }
+  take(c) { for (const a of this.g.values()) { const i = a.indexOf(c); if (i >= 0) a.splice(i, 1); } }
   // buried: sides (e, w, s, n) that continue into another collider, so they never push
   box(x, z, w, d, y0, y1, buried) { this.put({ x, z, hx: w / 2, hz: d / 2, y0, y1, buried }, x - w / 2 - 1, x + w / 2 + 1, z - d / 2 - 1, z + d / 2 + 1); }
   cyl(x, z, r, y0, y1) { this.put({ x, z, r, y0, y1 }, x - r - 1, x + r + 1, z - r - 1, z + r + 1); }
