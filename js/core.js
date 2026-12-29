@@ -586,7 +586,11 @@ void main(){
    #ifdef SWAYTREE
     base=mix(base,mix(vec3(dot(base,vec3(.4))+.42),vec3(.86,.93,.84),.55),past);
    #else
+    #ifdef RAW
+    base=mix(base,vC*1.15,past); // broken concrete is grey in any year
+    #else
     base=mix(base,fresh(vC),past);
+    #endif
     #ifdef MAP
     base=mix(base,mix(vec3(.96),t.rgb*1.05,.4),past);glow=mix(glow,glow*.35,past);
     #endif

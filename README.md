@@ -63,7 +63,7 @@ The bodies and clothes are drawn by code in `js/people.js`, so they add no downl
 
 ## Super time lapse
 
-Press **B**, tap **Era**, or pick a year under **Menu → Sound and picture** to run the city through the centuries around you. Day and night roll over while the years count by, which takes 10 to 13 seconds. **B** goes on to the far future, then back to the opening year, then home to 2002.
+Press **B**, hold **T** or the **Sky** button for half a second, tap **Era**, or pick a year under **Menu → Sound and picture** to run the city through the centuries around you. Day and night roll over while the years count by, which takes 10 to 13 seconds. Each press or hold goes on to the far future, then back to the opening year, then home to 2002.
 
 - **2602, the far future:** nature has the city. Concrete brutalist blocks, bridges and terraces grow over the old towers, hung with vines, moss and trees. The sea has dropped by 15 metres, so you can climb down and walk out over the dry bed to the wrecks. Cars rust in the streets and the surface clubs are dead. PRISM is a ruin with its lights off. The people who are left live in the Warren and B1, where the lamps and the music are still on. The ringed planet in the sky has broken up: its core is gone, red cracks run through what is left of the crust, and rubble drifts away from it. Midnight brings a thunderstorm with rain.
 - **1982, the opening year:** the same city on the day it opened. Everything is white and spotless with a few blocks of red, yellow and blue, and red pipes and ramps cross the roofs. There is hardly anyone about. It never rains: midnight (**T**, or **Night**) brings a dry storm instead, with fog lying in the streets, forked lightning over the water and the towers, and thunder rolling in after it.
@@ -287,7 +287,7 @@ In 1982 and 2002, flying flat out between the buildings for about ten seconds, o
 - **Hide in sloth time.** Once they have lost you, stop and press **X**. You turn faint, they look straight past you, and the search runs by faster. Moving gives you away, and so does someone walking right into you. It lasts about eleven seconds on full focus.
 - **They search.** Officers walk the way you went, then look round with torches, underground too. Move on before they arrive.
 - **If they hold on to you**, pay a bribe (40, 70 or 110 credits) or go with them, which costs a fine and puts you back in Halo Plaza. Some officers who find you underground would rather have the money than the arrest.
-- **People talk.** Someone may walk up to your hiding place and ask for credits to keep quiet. Refuse and they might shout. Some just wish you luck.
+- **People talk.** Someone may walk up to your hiding place and ask for credits to keep quiet. Refuse and they might shout, and then SWAT is there about five seconds later. Move on at once and they storm an empty corner. Stay and you have a fight on your hands, in the Warren and the mall too. In the tunnels there is no room for one: three of them come to grab you. If you are in a club or on a train they wait outside. Some people just wish you luck.
 - **E** pays and **Q** refuses, or **X** and **B** on a controller. Travelling through time shakes them off.
 
 ## Crashing into buildings
@@ -308,7 +308,7 @@ It lives in `js/wreck.js`, and the holes in walls in `js/breach.js`. The falling
 
 ## The special unit
 
-At two stars or more, SWAT flyers sometimes take over from the ordinary police while you are out in the open. They fight by the rules of the fights in 2602, on the ground or in the air, with the same keys. **Space** and **C** move you up and down, and punches and dashes go wherever you look or steer.
+At two stars or more, SWAT flyers sometimes take over from the ordinary police while you are out in the open. They also come when somebody gives your hiding place away. They fight by the rules of the fights in 2602, on the ground or in the air, with the same keys. **Space** and **C** move you up and down, and punches and dashes go wherever you look or steer.
 
 - **Riflemen** keep their distance. Their red aiming line stops moving just before they fire, so move then.
 - **Shield bearers** charge. Three punches, the last punch of a chain, the shockwave or rubble breaks the shield.
@@ -321,13 +321,14 @@ At two stars or more, SWAT flyers sometimes take over from the ordinary police w
 
 Tap **Shift** twice and keep holding it the second time. You take off faster than sound for up to two and a half seconds.
 
-- Every window you pass bursts, and no building stops you: you leave a hole where you go in and another where you come out. Steer by looking.
+- Time all but stops as you set off: a shock wave spreads out from you and the windows around you burst as it reaches them. **Slow-motion shots at mach boost** in the menu turns these shots off.
+- Every window you pass bursts, and no building stops you: you leave a hole where you go in and another where you come out, with a way right through between them that you can see and fly along until the robots mend it. If a wall cannot take a proper hole, the tower comes down instead, where it can. Steer by looking.
 - Go through the same tower again while it still has a hole, and its top comes down.
 - It needs about 7 seconds to charge again. A bar shows how far it is.
 - The police notice: windows or a building make you wanted, and more buildings or a tower bring more of them.
 - It works under open sky, and in a police chase too. Not in races, heists, courier shifts, tunnels, clubs or under water.
 
-**In a fight it is a strike.** It goes for the strongest enemy within 75 metres. Wardens, elders, rams, the colossus and the SWAT captain get the full treatment: you ram them, carry them through the front of a building and out again higher up, and drive them into the street, where the big ones lie open to harder hits for two seconds. You fly straight through smaller ones and whoever else is in the way. It takes 13 seconds to charge again, and in an invasion the building counts as damage.
+**In a fight it is a strike.** It goes for the strongest enemy within 75 metres. Wardens, elders, rams, the colossus and the SWAT captain get the full treatment: you see the blow land in slow motion, then you ram them, carry them through the front of a building and out again higher up, and drive them into the street, where the big ones lie open to harder hits for two seconds. You fly straight through smaller ones and whoever else is in the way. It takes 13 seconds to charge again, and in an invasion the building counts as damage.
 
 On a controller, tap the right trigger twice. On a phone, tap **Boost** twice, or **Mach** in the fight panel. Windows may ask about Sticky Keys after five quick taps of Shift: you can turn that off in its accessibility settings. It lives in `js/mach.js`.
 
@@ -411,13 +412,14 @@ These are the keys you start with. The rest of this page uses them too.
 
 - WASD / mouse: walk and look
 - F: fly, Space: rise, C: descend, Shift: boost
+- C held for half a second while you stand still on the ground: heists and deliveries, or a dance battle in a club (**Enter** does the same)
 - Z: sit down or stand up
 - X: change how fast time runs, sitting (slow, normal, fast) or moving (bullet time, sloth time)
 - B: super time lapse to the far future, the opening year or back to 2002
 - Y: start or stop a game of tag
 - K: start or end a conga line in a club
 - V or the touch View button toggles first-person and third-person views, including during jetpack races. You can also select **Menu → Sound and picture → First-person view**. The browser remembers your choice.
-- T: cycle blue hour, midnight rain, sunrise, and clear noon; direct Day/Night buttons select noon or midnight
+- T: cycle blue hour, midnight rain, sunrise, and clear noon, or hold it to change the era; direct Day/Night buttons select noon or midnight
 - P: drift camera (hands-off). Choose the city in its current sky, by day or by night, the underground or the sewer in **Menu → Drift camera**, or press V while drifting to change place. Your own sky returns when you stop
 - I: ride the Ferris wheel in a hands-free skyline view, also available from **Menu → Ferris wheel view**. Press I again or tap the scene to return to your previous location.
 - M: map, quick-travel to venues and landmarks
@@ -431,9 +433,9 @@ These are the keys you start with. The rest of this page uses them too.
 Connect an Xbox, PlayStation or similar controller by USB or Bluetooth and press any button. Browsers hide controllers until then. The game names the controller it found, and on-screen prompts switch to its buttons. If it disconnects mid-race, the race pauses.
 
 - Left stick: move, right stick: look
-- A / Cross: jump or rise, Y / Triangle: fly, RT / R2: boost, LT / L2: sink
+- A / Cross: jump or rise, Y / Triangle: fly, RT / R2: boost, LT / L2: sink, or held while standing on the ground: heists and deliveries, or a dance battle in a club
 - X / Square: dance, lift or hatch, B / Circle: change view, or go back in menus
-- RB / R1: station, D-pad left and right: previous and next song, D-pad up: sky (conga line in a club), D-pad down: drift camera
+- RB / R1: station, D-pad left and right: previous and next song, D-pad up: sky (conga line in a club), held: change the era, D-pad down: drift camera
 - Menu / Options: menu, View / Create: map. In menus, the stick or D-pad moves, A / Cross selects
 - Sewer run: steer in all four directions with the left stick or D-pad, A or RT boosts, LT brakes, Y / Triangle retries, X / Square switches endless on or off, B / Circle leaves
 

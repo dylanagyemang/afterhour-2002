@@ -12,7 +12,7 @@ const LEAN = 2.1, REST = 6, LIFT = 2.4, TALLEST = 56, HOLES = 300, BITS = 480, R
 const ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 
 export function createWreck(scene, city, { snd, soft, open, shove, crush, slam }) {
-  const world = city.world, tmp = new V(), dir = new V(), side = new V(), Q = new THREE.Quaternion(), QI = new THREE.Quaternion(), E = new THREE.Euler(), S = new V(), M4 = new THREE.Matrix4(), C = new THREE.Color(), skin = mat({ side: THREE.DoubleSide }), rough = mat({ defs: ['GRIT'], side: THREE.DoubleSide });
+  const world = city.world, tmp = new V(), dir = new V(), side = new V(), Q = new THREE.Quaternion(), QI = new THREE.Quaternion(), E = new THREE.Euler(), S = new V(), M4 = new THREE.Matrix4(), C = new THREE.Color(), skin = mat({ side: THREE.DoubleSide }), rough = mat({ defs: ['GRIT', 'RAW'], side: THREE.DoubleSide });
   let W = world, era = 0, shake = 0, clock = 0, busy = 0; const own = m => { m.userData.wreck = true; m.frustumCulled = false; m.visible = false; root.add(m); return m; }, root = new THREE.Group(); scene.add(root);
 
   /* ---- broken windows ---- */
@@ -116,7 +116,7 @@ export function createWreck(scene, city, { snd, soft, open, shove, crush, slam }
   }
   const breaches = createBreaches(scene, world, { rough, own, solidMesh, lumps, dusty: (p, n, s, z) => smoke(p, n, s, z, 1.4, 1) });
   // A hole through a wall. R: how many blocks from the middle to the edge.
-  function blast(p, n, R, most) { const b = breaches.open(p, n, R, era, most); if (!b) return false; const g = { list: b.cells, breach: b, t: 0, at: 0, every: clamp(7 / b.cells.length, .1, .4), crew: [], p: p.clone(), n: b.n }; for (const c of b.cells) c.group = g; groups.push(g); lumps(p, 4 + R * 2 | 0, R, 7, .5); smoke(p, 3 + R | 0, 2 + R, 3 + R, 2.4); if (era !== 1) splash(p, b.n, 14 + R * 8 | 0, 9, R); sparks(p, 8 + R * 5 | 0, 8); return true; }
+  function blast(p, n, R) { const b = breaches.open(p, n, R, era, eyes); if (!b || groups.some(g => g.breach === b)) return b; const g = { list: b.cells, breach: b, t: 0, at: 0, every: clamp(7 / b.cells.length, .1, .4), crew: [], p: p.clone(), n: b.n }; for (const c of b.cells) c.group = g; groups.push(g); lumps(p, 4 + R * 2 | 0, R, 7, .5); smoke(p, 3 + R | 0, 2 + R, 3 + R, 2.4); if (era !== 1) splash(p, b.n, 14 + R * 8 | 0, 9, R); sparks(p, 8 + R * 5 | 0, 8); return b; }
 
   own(new THREE.Mesh(botG, rough)); // never seen: it gets the torn floors' shader ready in good time
   let job = null;
@@ -222,26 +222,30 @@ export function createWreck(scene, city, { snd, soft, open, shove, crush, slam }
     groups.push(g);
   }
 
-  // Faster than sound. A hole through a wall, however many there are already: the oldest ones close up behind you.
-  function pierce(p, n, R, now) { W = world; era = now ?? era; while (breaches.list.length >= 10) breaches.close(breaches.list[0]); if (blast(p, n, R, 12)) return true; if (era !== 1) splash(p, n, 24, 9, 1.5); sparks(p, 12, 8); return false; }
+  // Faster than sound. A hole through a wall. Gives back the hole.
+  function pierce(p, n, R, now) { W = world; era = now ?? era; const b = blast(p, n, R); if (b) return b; if (era !== 1) splash(p, n, 24, 9, 1.5); sparks(p, 12, 8); return null; }
   // The bang bursts the windows it passes. d: where you are going, rays: how many ways to look (2: left and right). Gives back how many broke.
-  function sonic(p, d, reach, now, rays = 2) {
+  // wave: a list to put the windows in instead, { l: how far, p, go() to break them }, for a wave that takes its time.
+  function sonic(p, d, reach, now, rays = 2, wave) {
     W = world; era = now ?? era; let got = 0; const g = { list: [], t: 0, at: 0, every: .14, crew: [], p: p.clone(), n: new V() }, a0 = Math.atan2(d.x, d.z) + Math.PI / 2;
     for (let i = 0; i < rays; i++) {
-      const a = a0 + i / rays * TAU + (Math.random() - .5) * .5, x = Math.sin(a), z = Math.cos(a), y = Math.max(2.4, p.y + (Math.random() - .4) * 14); for (let l = 1.5; l < reach; l += .6) {
+      const a = a0 + i / rays * TAU + (Math.random() - .5) * (wave ? .1 : .5), x = Math.sin(a), z = Math.cos(a), y = Math.max(2.4, p.y + (wave ? [-2, 5, 12, -7][i & 3] + Math.random() * 3 : (Math.random() - .4) * 14)); for (let l = 1.5; l < reach; l += .6) {
         if (!world.solid(p.x + x * l, y, p.z + z * l)) continue; const q = new V(p.x + x * (l - .6), y - 1, p.z + z * (l - .6)), n = q.clone(); world.push(n, .8, 1.7); n.sub(q).setY(0); if (n.lengthSq() < 1e-4) n.set(-x, 0, -z); n.normalize(); if (Math.abs(n.x) > .97) n.set(Math.sign(n.x), 0, 0); if (Math.abs(n.z) > .97) n.set(0, 0, Math.sign(n.z));
         const c = new V(p.x + x * l, y, p.z + z * l); let k = 0; while (world.solid(c.x, c.y, c.z) && k++ < 20) c.addScaledVector(n, .05); c.addScaledVector(n, -.13); side.set(-n.z, 0, n.x); if (![-1.6, 1.6].every(s => world.solid(c.x - n.x * .8 + side.x * s, y, c.z - n.z * .8 + side.z * s)) || !world.solid(c.x - n.x * 1.5, y + 1.6, c.z - n.z * 1.5)) break; // a wall, not a tree
-        if (era === 1) { lumps(c, 2, 1, 5, .5); if (i % 2) smoke(c, 1, 2, 3, 1.6); got++; break; }
-        const s0 = side.clone(); for (const u of [-1, 0, 1]) for (const v of [0, 1]) { if (Math.random() < .14) continue; const q = c.clone().addScaledVector(s0, u * 3.1 + (Math.random() - .5)); q.y += v * 3.4 + (Math.random() - .5) * .7; if (q.y < 1.5 || !world.solid(q.x - n.x * .5, q.y, q.z - n.z * .5) || world.solid(q.x + n.x * .6, q.y, q.z + n.z * .6)) continue; pane(q, n, .75 + Math.random() * .5, l * .006 + Math.random() * .05, g); splash(q, n, 3, 8, .9); got++; } break;
+        const s0 = side.clone(), go = () => { if (era === 1) { lumps(c, 2, 1, 5, .5); if (i % 2) smoke(c, 1, 2, 3, 1.6); got++; return; } for (const u of [-1, 0, 1]) for (const v of [0, 1]) { if (Math.random() < .14) continue; const q = c.clone().addScaledVector(s0, u * 3.1 + (Math.random() - .5)); q.y += v * 3.4 + (Math.random() - .5) * .7; if (q.y < 1.5 || !world.solid(q.x - n.x * .5, q.y, q.z - n.z * .5) || world.solid(q.x + n.x * .6, q.y, q.z + n.z * .6)) continue; pane(q, n, .75 + Math.random() * .5, wave ? Math.random() * .03 : l * .006 + Math.random() * .05, g); splash(q, n, wave ? 5 : 3, 8, .9); got++; } }; if (wave) wave.push({ l, p: c.clone(), go: () => { const n = got; go(); return got - n; } }); else go(); break;
       }
     }
+    if (wave) { g.p.copy(p); g.n.copy(d).negate(); wave.done = () => { if (g.list.length) { g.t = 0; g.p.copy(g.list[0].p); g.n.copy(g.list[0].n); groups.push(g); } }; return 0; }
     if (g.list.length) { g.p.copy(g.list[0].p); g.n.copy(g.list[0].n); groups.push(g); } return got;
   }
   // Through the same tower twice, and it has had enough.
   function twice(p, v, now) { if (job || now === null) return false; const q = plots.find(q => within(q.rect, p.x, p.z) && p.y < q.h); if (!q || !breaches.on(...q.rect).some(b => b.t > 2.5 && b.p.y < q.h)) return false; W = world; era = now; return topple(q, p.clone(), v.clone()); }
 
+  // No way to leave a proper hole in it: then its top comes down.
+  function fell(p, v, now) { if (job || now === null) return false; const q = plots.find(q => within(q.rect, p.x, p.z) && p.y < q.h + 3); if (!q) return false; W = world; era = now; return topple(q, p.clone(), v.clone()); }
+
   const api = {
-    pierce, sonic, twice,
+    pierce, sonic, twice, fell, join: (a, b) => breaches.join(a, b), tunnel: p => breaches.through(p), ground: (x, z, y) => breaches.tunnels.length ? breaches.ground(x, z, y) : -1e9, get tunnels() { return breaches.tunnels; },
     root, holes, bots, rockM, rocks, plateM, plates, craters, plots, groups, get job() { return job; }, get busy() { return !!job || groups.length > 0 || breaches.list.length > 0 || bots.some(b => b.on); }, get towers() { return plots.length; }, smash, smoke, rubble: lumps, blast(p, n, R, now) { W = world; era = now ?? era; return blast(p, n, R); }, crater, jolt, breaches, topple(plot, p, v, now = 0) { W = world; era = now; return !job && topple(plot, p, v); },
     grab(p, f, now) { W = world; era = now ?? era; return grab(p, f); }, carry, hurl, get grip() { return job?.st === 'grip' ? job.grip : null; },
     // Called when a wall pushes you back. n points out of the wall, k is how hard you met it. Says what broke.
@@ -253,7 +257,7 @@ export function createWreck(scene, city, { snd, soft, open, shove, crush, slam }
     },
     update(dt, pl, cam, h) { // city time. h: height of the picture, for the dust
       eyes.copy(cam.position); clock += dt; if (busy > 0) busy -= dt; shake = Math.max(0, shake - dt * .8); dust.material.uniforms.uH.value = h; if (job) fallen(dt, pl); breaches.update(dt); for (const c of craters) if (c.t < c.long) c.t += dt;
-      for (let i = groups.length - 1; i >= 0; i--) { const g = groups[i]; g.t += dt; g.list = g.list.filter(h => h.group === g && h.size > 0); if (!g.list.length) { groups.splice(i, 1); continue; } if (g.breach && g.t < 4 && Math.random() < dt * 1.5) sparks(tmp.copy(g.list[Math.random() * g.list.length | 0].p).addScaledVector(g.n, -.4).clone(), 5, 3); if (g.t < WAIT || g.crew.some(b => b.job === g)) continue; if (g.p.distanceTo(pl.p) > 260) { for (const h of g.list) h.size = 0; continue; } g.crew = []; for (let k = 0; k < (g.list.length > 5 ? 2 : 1); k++) { const b = hire(g.p, g.n); if (b) { b.job = g; g.crew.push(b); } } }
+      for (let i = groups.length - 1; i >= 0; i--) { const g = groups[i]; g.t += dt; if (g.breach?.tun && g.breach.tun === breaches.last) g.t = Math.min(g.t, WAIT - 1); g.list = g.list.filter(h => h.group === g && h.size > 0); if (!g.list.length) { groups.splice(i, 1); continue; } if (g.breach && g.t < 4 && Math.random() < dt * 1.5) sparks(tmp.copy(g.list[Math.random() * g.list.length | 0].p).addScaledVector(g.n, -.4).clone(), 5, 3); if (g.t < WAIT || g.crew.some(b => b.job === g)) continue; if (g.p.distanceTo(pl.p) > 260) { for (const h of g.list) h.size = 0; continue; } g.crew = []; for (let k = 0; k < (g.list.length > 5 ? 2 : 1); k++) { const b = hire(g.p, g.n); if (b) { b.job = g; g.crew.push(b); } } }
       for (const b of bots) if (b.on) work(b, dt);
     },
     draw(dt, t, out) { // out: outdoors

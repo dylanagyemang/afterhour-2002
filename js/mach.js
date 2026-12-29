@@ -6,10 +6,10 @@ import { Beams, GB, clamp, lerp, mat } from './core.js';
 import { btn, key } from './binds.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), TAU = Math.PI * 2;
-const SPEED = 175, LONG = 2.6, LEAST = .4, STEP = .5, REFILL = 7, REST = 13; // metres and seconds. REST: to the next strike in a fight
+const SHOVE = .8, SPEED = 175, LONG = 2.6, LEAST = .4, STEP = .5, REFILL = 7, REST = 13; // metres and seconds. REST: to the next strike in a fight
 const REACH = 75, STRONG = 90; // how far away somebody can be, and how much health makes them worth a building
 
-export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, near3, era, broke, done, gear, fly }) {
+export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, near3, era, broke, done, gear, fly, cars }) {
   const tmp = new V(), dir = new V(), look = new V(), side = new V(), Q = new THREE.Quaternion(), M4 = new THREE.Matrix4(), S = new V();
   let on = null, charge = 1, rest = REFILL, tapped = -9, clock = 0, told = false, cone = 0, dark = 0; // on: { kind: 'free' or 'strike', ... }
 
@@ -25,6 +25,31 @@ export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, nea
   function ring(p, n, r, long = .55) { const m = rings[ringN++ % rings.length]; m.position.copy(p); m.quaternion.setFromUnitVectors(tmp.set(0, 0, 1), side.copy(n).normalize()); Object.assign(m.userData, { t: 0, long, r }); m.visible = true; }
   function thunder(k = 1) { snd.boom?.(k); snd.noise?.('lowpass', 1800, 60, .9, .5 * k); snd.noise?.('bandpass', 500, 2400, .5, .2 * k, .9); }
 
+  /* ---- the shot: time nearly stops, and you see it from outside ---- */
+  // kind: 'burst', the wave as you set off, or 'hit', as you meet somebody big. It runs on real time.
+  let shot = null, films = true; const wave = { r: 0, on: false, t: 0, long: 1, far: 34, p: new V(), list: [], done: null, k: 1 };
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 26), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { k: { value: 0 }, c: { value: new THREE.Color('#e2f5ff') } }, vertexShader: 'varying vec3 n,v,q;void main(){q=position;vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-p.xyz;gl_Position=projectionMatrix*p;}',
+    fragmentShader: 'uniform float k;uniform vec3 c;varying vec3 n,v,q;void main(){float e=1.-abs(dot(normalize(n),normalize(v))),r=.5+.5*sin(q.y*26.);gl_FragColor=vec4(c,k*(pow(e,3.5)*.85+pow(e,1.4)*.16*r+.03+(gl_FrontFacing?0.:.05+.13*r)));}' }));
+  const skirt = new THREE.Mesh(new THREE.TorusGeometry(1, .02, 6, 72).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#e8f7ff', transparent: true, depthWrite: false })); for (const m of [shell, skirt]) { m.visible = false; m.frustumCulled = false; m.userData.wreck = true; m.renderOrder = 7; scene.add(m); }
+  // far: how far it goes, long: how long it takes. rays: how many ways it looks for windows
+  function blow(p, d, far, long, rays, k = 1) { flush(); Object.assign(wave, { on: true, t: 0, r: .5, far, long, k, list: [], ground: world.floor(p.x, p.z, p.y + .5), puff: 0 }); wave.p.copy(p); const l = []; wave.film = false; if (rays) wreck().sonic(tmp.copy(p).setY(p.y - 1).clone(), d, far, era(), rays, l); wave.done = l.done || null; wave.list = l.sort((a, b) => a.l - b.l); }
+  const flush = () => { let n = 0; for (const w of wave.list) n += w.go(); wave.list = []; wave.done?.(); wave.done = null; if (on) on.panes += n; };
+  function spread(dt) {
+    const w = wave; if (!w.on) return; w.t += dt; const u = Math.min(1, w.t / w.long); w.r = w.film ? .7 + w.far * u ** 1.9 : .6 + w.far * (1 - (1 - u) ** 2.2); let n = 0; while (w.list.length && w.list[0].l <= w.r) n += w.list.shift().go(); if (n) { if (on) on.panes += n; if (era() !== 1) snd.glass?.(); } if (!w.list.length && w.done) { w.done(); w.done = null; }
+    const drop = w.p.y - w.ground; if (drop < w.r && w.r < 26 && (w.puff -= dt) <= 0) { w.puff = .07; const R = Math.sqrt(w.r * w.r - drop * drop); for (let i = 0; i < 5; i++) { const a = Math.random() * TAU; wreck().smoke(new V(w.p.x + Math.sin(a) * R, w.ground + .3, w.p.z + Math.cos(a) * R), 1, 1.5, 2.2, 1.3, .8); } }
+    if (u >= 1) { flush(); w.on = false; }
+  }
+  // Somewhere to see it from: a clear view of the middle and as many of the windows about to go as possible.
+  function stand(mid, d, spots, near, see = [], low = .7) {
+    const road = cars(), free = (a, b) => { for (let i = 0; i <= 14; i++) { tmp.lerpVectors(a, b, i / 14); if (world.solid(tmp.x, tmp.y, tmp.z)) return false; for (const c of road) if (Math.abs(c.x - tmp.x) + Math.abs(c.z - tmp.z) < 3.4 && tmp.y > (c.y || 0) - .5 && tmp.y < (c.y || 0) + 1.9) return false; } return true; };
+    const side = new V().crossVectors(d, UP); if (side.lengthSq() < .01) side.set(1, 0, 0); side.normalize(); const f = new V().crossVectors(UP, side).normalize(); let best = null, s = -1e9;
+    for (const [a, up, k] of spots) for (const m of [1, -1]) for (const far of [near, near * .72]) {
+      const e = mid.clone().addScaledVector(f, Math.cos(a) * far).addScaledVector(side, Math.sin(a) * far * m); e.y += up; e.y = Math.max(e.y, world.floor(e.x, e.z, e.y + .5) + low); if (![mid, ...see].every(q => free(e, q))) continue; const look = mid.clone().sub(e).normalize(); let v = k + (far === near ? 1.5 : 0) + Math.random() * .3; for (const w of wave.list) { tmp.copy(w.p).sub(e); const l = tmp.length(); if (tmp.dot(look) / l > .72 && l < 46) v += .7; } if (v > s) { s = v; best = { e, m }; }
+    }
+    return best;
+  }
+  function roll(kind, mid, d, long, near, spots, slow, see, low) { if (!films) return false; const at = stand(mid, d, spots, near, see, low); if (!at) return false; shot = { kind, t: 0, long, slow, mid: mid.clone(), eye: at.e, turn: at.m * (kind === 'hit' ? .3 : .3), d: d.clone() }; snd.noise?.('lowpass', 260, 40, long, .5); return true; }
+
   /* ---- walls ---- */
   const at = p => world.solid(p.x, p.y + 1, p.z);
   // Which way the wall faces here. from: a point just outside it.
@@ -34,7 +59,9 @@ export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, nea
     const now = at(b); if (now === !!o.inside) return false; const out = !now, u = a.clone(), v = b.clone(), way = b.clone().sub(a).normalize(); for (let i = 0; i < 5; i++) { tmp.lerpVectors(u, v, .5); (at(tmp) === now ? v : u).copy(tmp); }
     if (!out) { let deep = 0; while (deep < 3.5 && at(tmp.copy(v).addScaledVector(way, deep + .5))) deep += .5; o.thin = deep < 2.5; } o.inside = now; if (o.thin) { if (!out) { wreck().rubble(v.clone(), 3, .6, 8, .4); snd.hit?.(.5); } return false; }
     const free = (out ? v : u).clone(), n = facing(free, out ? way : tmp.copy(way).negate()), p = free.clone().addScaledVector(n, -.14); p.y += 1; const flat = Math.abs(way.y) < .86;
-    if (!(flat && wreck().pierce(p, n, R, era()))) { wreck().rubble(p.clone(), 8, 1.5, 10, .8); wreck().smoke(p.clone(), 5, 4, 5, 2); } ring(p, way, R * 2.6, .6); wreck().jolt(.4, p); snd.boom?.(.8); if (era() !== 1) snd.glass?.(); snd.hit?.(1); o.walls++; if (!out) { o.houses++; broke(); } else if (o.kind === 'free' && wreck().twice(u, tmp.copy(o.d).multiplyScalar(60).setY(0), era())) o.towers++; return true;
+    const hole = flat && wreck().pierce(p, n, R, era()); if (!hole) { wreck().rubble(p.clone(), 8, 1.5, 10, .8); wreck().smoke(p.clone(), 5, 4, 5, 2); if (!flat) wreck().crater(free, 3.4, era()); } ring(p, way, R * 2.6, .6); wreck().jolt(.4, p); snd.boom?.(.8); if (era() !== 1) snd.glass?.(); snd.hit?.(1); o.walls++; if (!out) { o.houses++; o.door = hole || null; broke(); return true; }
+    // Out again: you can look right through, or the tower comes down.
+    const push = tmp.copy(o.d).multiplyScalar(60).setY(0).clone(), door = o.door; o.door = null; if (o.kind === 'free' && (wreck().twice(u, push, era()) || !(hole && door) && wreck().fell(u, push, era()))) o.towers++; else if (hole && door) wreck().join(door, hole); return true;
   }
   // The rooms you see on the way, from where you went in.
   function rooms(p, d) { let l = 0; while (l < 64 && at(tmp.copy(p).addScaledVector(d, l + 1))) l++; const n = Math.min(18, Math.floor((l - 1) / 4)); bore.count = Math.max(0, n); if (n < 1) return; Q.setFromUnitVectors(tmp.set(0, 0, 1), d); if (Math.abs(d.y) < .9) { M4.lookAt(S.set(0, 0, 0), side.copy(d).negate(), UP); Q.setFromRotationMatrix(M4); } for (let i = 0; i < n; i++) bore.setMatrixAt(i, M4.compose(tmp.copy(p).addScaledVector(d, 2.6 + i * 4).setY(p.y + 1 + d.y * (2.6 + i * 4)), Q, S.set(1, 1, 1))); bore.instanceMatrix.needsUpdate = true; bore.visible = true; dark = .1; }
@@ -42,7 +69,7 @@ export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, nea
   /* ---- free flight ---- */
   const ahead = out => { const c = Math.cos(pl.pitch); return out.set(-Math.sin(pl.yaw) * c, Math.sin(pl.pitch), -Math.cos(pl.yaw) * c); };
   function free() {
-    const d = ahead(new V()); if (pl.p.y - world.floor(pl.p.x, pl.p.z, pl.p.y + .3) < 1.5 && d.y < .03) d.setY(.03).normalize(); fly(true); on = { kind: 'free', towers: 0, t: 0, d, inside: at(pl.p), thin: false, walls: 0, houses: 0, panes: 0, run: 0 }; pl.p.y += .4; thunder(); ring(tmp.copy(pl.p).setY(pl.p.y + 1).clone(), d, 11, .7); wreck().jolt(.5, pl.p); on.panes += wreck().sonic(pl.p, d, 26, era(), 5);
+    const d = ahead(new V()); if (pl.p.y - world.floor(pl.p.x, pl.p.z, pl.p.y + .3) < 1.5 && d.y < .03) d.setY(.03).normalize(); fly(true); on = { kind: 'free', towers: 0, t: 0, d, inside: at(pl.p), thin: false, walls: 0, houses: 0, panes: 0, run: 0 }; pl.p.y += .4; thunder(); const c = pl.p.clone().setY(pl.p.y + 1); wreck().jolt(.5, pl.p); blow(c, d, 34, .4, 44); if (roll('burst', c, d, 1.5, 6.4, [[.5, .7, 2], [.85, 1.2, 1.7], [1.3, .6, 1.1], [2.3, 1.6, .4]], .15)) { wave.film = true; wave.long = 1.4; } else ring(c, d, 11, .7);
     if (!told) { told = true; hint(near3('Faster than sound! Keep holding Boost and steer. Nothing stops you, but the police will hear about it.', `Faster than sound! Keep holding ${key('run')} and steer with the mouse. Nothing stops you, but the police will hear about it.`, `Faster than sound! Keep holding ${btn('run') || 'boost'} and steer. Nothing stops you, but the police will hear about it.`), 5); }
   }
   function cruise(dt, held) {
@@ -57,7 +84,7 @@ export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, nea
   /* ---- the strike ---- */
   const strong = a => a.big || a.kind === 'captain' || a.d.hp >= STRONG;
   function target() { let best = null, s = -1e9; ahead(look); for (const a of xeno().foes) { if (!xeno().live(a) || a.st === 'led') continue; const d = tmp.copy(a.p).sub(pl.p).length(); if (d > REACH) continue; const w = (strong(a) ? 160 + a.hp * .4 : 0) - d + 45 * tmp.dot(look) / (d || 1); if (w > s) { s = w; best = a; } } return best; }
-  function strike(a) { fly(true); on = { kind: 'strike', part: 'in', a, t: 0, d: a.p.clone().sub(pl.p).normalize(), inside: at(pl.p), thin: false, walls: 0, houses: 0, panes: 0, run: 0, hit: new Set() }; thunder(.9); ring(tmp.copy(pl.p).setY(pl.p.y + 1).clone(), on.d, 7, .5); snd.whoosh?.(true); }
+  function strike(a) { shot = null; fly(true); on = { kind: 'strike', part: 'in', a, t: 0, d: a.p.clone().sub(pl.p).normalize(), inside: at(pl.p), thin: false, walls: 0, houses: 0, panes: 0, run: 0, hit: new Set() }; thunder(.9); const c = pl.p.clone().setY(pl.p.y + 1); snd.whoosh?.(true); blow(c, on.d, 24, .35, 28, .8); if (roll('burst', c, on.d, .8, 5.6, [[.6, .6, 2], [1, 1, 1.6], [1.5, .6, 1], [2.4, 1.4, .4]], .15)) { wave.film = true; wave.long = .8; } else ring(c, on.d, 7, .5); }
   // In through a front, up inside, out again and down. Or, with no house in reach, up and down. Or along the floor under a roof.
   function route(a) {
     const F = a.p.clone(), g = world.floor(F.x, F.z, F.y + .5), high = F.y - g > 12, low = high ? F.y : g; let best = null, s = -1e9;
@@ -75,14 +102,16 @@ export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, nea
   // Somewhere to watch it from.
   function seat(r) { const S1 = r.pts.at(-1), n = r.n || on.d.clone().setY(0).normalize().negate(), l = new V(n.z, 0, -n.x), aim = r.E ? r.E.clone().setY(S1.y + 9) : S1.clone().setY(S1.y + 9); for (const k of [18, 14, 22, 10]) for (const m of [13, -13, 20, -20, 6, -6]) { const e = S1.clone().addScaledVector(n, r.E ? Math.max(4, k - S1.distanceTo(r.E) * .35) : k).addScaledVector(l, m); e.y = world.floor(e.x, e.z, S1.y + 1.5) + 2.6; let ok = e.y - S1.y < 6 && !world.solid(e.x, e.y, e.z); for (const to of [aim, S1.clone().setY(S1.y + 1.5)]) for (let i = 1; i < 14 && ok; i++) { tmp.lerpVectors(e, to, i / 15); if (world.solid(tmp.x, tmp.y, tmp.z)) ok = false; } if (ok) return e; } return null; }
   function hitAll(o, R) { for (const b of [...xeno().foes]) if (b !== o.a && xeno().live(b) && !o.hit.has(b) && b.p.distanceTo(pl.p) < R + b.r) { o.hit.add(b); xeno().damage(b, 34, pl.p, 'away', 1.5); } }
+  // While the picture stands still: fist against armour, and both of you creep forward.
+  function hold(dt) { const o = on, a = o.a, u = shot.t / shot.long, k = SHOVE * u * u; a.st = 'led'; a.p.copy(o.from).addScaledVector(o.way, k); a.v.set(0, 0, 0); a.face = Math.atan2(-o.way.x, -o.way.z); pl.p.copy(a.p).addScaledVector(o.way, -(a.r + .8)); pl.p.y = a.p.y + a.h * .55 - 1; pl.v.copy(o.way).multiplyScalar(30); xeno().me.safe = Math.max(xeno().me.safe, .6); }
   function charge1(dt) {
     const o = on, a = o.a, p = pl.p, X = xeno(); if (!X.active || !X.foes.includes(a) || !X.live(a) && o.part !== 'past') return stop(); X.me.safe = Math.max(X.me.safe, .6); X.me.atk = null; X.me.next = 0; o.t += dt;
     if (o.part === 'in' || o.part === 'past') {
-      if (o.part === 'in') o.d.copy(a.p).sub(p).normalize(); const left = o.part === 'in' ? a.p.distanceTo(p) : 9 - o.run, go = Math.min(150 * dt, Math.max(0, left - (o.part === 'in' ? a.r * .8 : 0))), n = Math.ceil(go / STEP) || 1; for (let i = 0; i < n; i++) { const u = p.clone(); p.addScaledVector(o.d, go / n); const f = world.base(p.x, p.z, p.y); if (p.y < f) p.y = f; through(o, u, p, 2); } o.run += go; pl.v.copy(o.d).multiplyScalar(110); hitAll(o, 2.2);
+      const aim = look.copy(a.p); aim.y += Math.max(0, a.h * .55 - 1); if (o.part === 'in') o.d.copy(aim).sub(p).normalize(); const left = o.part === 'in' ? aim.distanceTo(p) : 9 - o.run, go = Math.min(150 * dt, Math.max(0, left - (o.part === 'in' ? a.r * .8 : 0))), n = Math.ceil(go / STEP) || 1; for (let i = 0; i < n; i++) { const u = p.clone(); p.addScaledVector(o.d, go / n); const f = world.base(p.x, p.z, p.y); if (p.y < f) p.y = f; through(o, u, p, 2); } o.run += go; pl.v.copy(o.d).multiplyScalar(110); hitAll(o, 2.2);
       if (o.part === 'past') { if (left < .6 && !o.inside || o.run > 40) { world.push(p, .4, 1.8); stop(); } return; } if (o.t > 1.5) return stop(); if (left > a.r + 1.2) return;
-      const big = strong(a); a.guard = 0; X.burst(tmp.copy(a.p).setY(a.p.y + a.h * .6), 34, '#ffd9a0', 14, 8, 1.8); ring(tmp.copy(a.p).setY(a.p.y + a.h * .5).clone(), o.d, 8, .6); thunder(.8); X.jolt(.13, .4); o.panes += wreck().sonic(p, o.d, 22, era(), 5);
+      const big = strong(a); a.guard = 0; X.burst(tmp.copy(a.p).setY(a.p.y + a.h * .6), 34, '#ffd9a0', 14, 8, 1.8); thunder(.8); const way = o.d.clone().setY(o.d.y * .4).normalize(), mid = a.p.clone().setY(a.p.y + a.h * .55).addScaledVector(way, -(a.r + .2)), me = mid.clone().addScaledVector(way, -.9), size = Math.max(4, a.h * .95 + a.r), film = big && roll('hit', mid, way, 1.6, size, [[1.57, .5, 2], [1.75, .8, 1.9], [2, 1, 1.6], [1.4, 1, 1.5], [2.3, 1.6, 1], [1.57, 3, .8], [2, 4, .6]], .035, [me], 1.1); if (!film) ring(mid, o.d, 8, .6); X.jolt(film ? 0 : .13, .4); blow(mid, o.d, film ? 24 : 18, .4, film ? 26 : 12); if (film) { wave.film = true; wave.long = 1.5; o.way = way; o.from = a.p.clone(); a.v.set(0, 0, 0); }
       if (!big) { X.damage(a, 60, p, 'away', 2); o.part = 'past'; o.run = 0; return; }
-      const r = route(a); bite(a, 40); if (!X.live(a)) return stop(); o.part = 'carry'; o.t = 0; o.path = new THREE.CatmullRomCurve3(r.pts, false, 'centripetal'); o.size = o.path.getLength(); o.long = clamp(o.size / 44, .35, 1.9); o.r = r; o.eye = seat(r); o.q = a.p.clone(); o.inside = at(a.p); o.thin = false; a.st = 'led'; a.lead = b => on?.a === b; return;
+      const r = route(a); bite(a, 40); if (!X.live(a)) return stop(); o.part = 'carry'; o.t = 0; if (film) r.pts[0] = r.pts[0].clone().addScaledVector(way, SHOVE); o.path = new THREE.CatmullRomCurve3(r.pts, false, 'centripetal'); o.size = o.path.getLength(); o.long = clamp(o.size / 44, .35, 1.9); o.r = r; o.eye = seat(r); o.q = a.p.clone(); o.inside = at(a.p); o.thin = false; a.st = 'led'; a.lead = b => on?.a === b; return;
     }
     const was = o.q.clone(), u = Math.min(1, o.t / o.long), n = Math.max(1, Math.ceil(o.size / o.long * dt / STEP)), u0 = o.u || 0; for (let i = 1; i <= n; i++) { o.path.getPointAt(lerp(u0, u, i / n), o.q); if (through(o, was, o.q, a.big ? 2.7 : 2.1)) { bite(a, 24); X.jolt(.06, .3); } was.copy(o.q); } o.u = u;
     o.path.getTangentAt(u, o.d); a.p.copy(o.q); a.v.set(0, 0, 0); a.st = 'led'; a.face = Math.atan2(-o.d.x, -o.d.z); p.copy(o.q).addScaledVector(o.d, -(a.r + .5)); p.y += a.h * .25; pl.v.copy(o.d).multiplyScalar(60);
@@ -94,11 +123,19 @@ export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, nea
   // Hurt it, but never so much that it is gone before it lands.
   function bite(a, n) { const hp = a.hp; xeno().damage(a, n, pl.p); if (a.hp <= 0) { if (hp <= 0) return; a.hp = 1; } a.st = 'led'; }
   function stop() {
-    const o = on; if (!o) return; on = null; if (o.a?.st === 'led') { o.a.lead = null; o.a.st = 'chase'; o.a.t = 0; o.a.cd = 1; o.a.air = true; } charge = 0; rest = o.kind === 'free' ? REFILL : REST;
+    const o = on; if (!o) return; if (o.kind === 'free') flush(); shot = null; on = null; if (o.a?.st === 'led') { o.a.lead = null; o.a.st = 'chase'; o.a.t = 0; o.a.cd = 1; o.a.air = true; } charge = 0; rest = o.kind === 'free' ? REFILL : REST;
     if (o.kind === 'free') { pl.v.copy(o.d).multiplyScalar(Math.min(gear.top, 48)); snd.noise?.('bandpass', 1500, 200, .6, .16, .8); } else pl.v.set(0, 0, 0); done(o);
   }
 
   const api = {
+    get shot() { return shot; }, get films() { return films; }, set films(v) { films = v; if (!v) shot = null; },
+    // Real time in, the time that passes for everybody out.
+    film(dt) { if (!shot) return dt; const s = shot; s.t += dt; if (s.t >= s.long) { shot = null; return dt; } const u = clamp((s.t / s.long - .74) / .26, 0, 1); return dt * lerp(s.slow, 1, u * u); },
+    // Puts the camera there.
+    frame(cam) { const s = shot, u = s.t / s.long, k = u * u * (3 - 2 * u), a = s.turn * (k - .5), c = Math.cos(a), n = Math.sin(a); look.copy(s.eye).sub(s.mid).multiplyScalar(s.kind === 'hit' ? 1.08 - .16 * k : .96 + .1 * k); cam.position.set(s.mid.x + look.x * c - look.z * n, s.mid.y + look.y, s.mid.z + look.x * n + look.z * c); cam.up.set(0, 1, 0); cam.lookAt(s.mid); const f = (s.kind === 'hit' ? 52 : 64) + (cam.aspect < .8 ? 16 : 0); if (Math.abs(cam.fov - f) > .05) { cam.fov = f; cam.updateProjectionMatrix(); } },
+    get wave() { return wave; }, spread,
+    // Fist first. Says how far the body leans, or null if you stand as you like.
+    pose(q) { if (on?.kind !== 'strike' && !shot) return null; const hit = shot?.kind === 'hit', d = on?.d || shot.d; if (shot?.kind === 'burst') { const k = Math.min(1, shot.t / shot.long * 1.6); q.fill(0); q[0] = .5 * k; q[3] = .5 * k; q[1] = .5; q[4] = -.5; q[2] = q[5] = -.7; q[6] = -1.1 * k; q[7] = 1.7 * k; q[8] = .25; q[9] = .5; q[11] = .25; q[20] = q[21] = 1; q[24] = .8; return .35 + .5 * k; } q.fill(0); q[3] = hit ? -2.62 : -2.75; q[4] = -.04; q[5] = -.05; q[0] = .55; q[1] = .35; q[2] = -1.5; q[6] = -.55; q[7] = 1.2; q[8] = .15; q[9] = .25; q[12] = .3; q[16] = -.5; q[20] = q[21] = 1; q[24] = 1; q[25] = .8; return 1.12 - Math.asin(clamp(d.y, -1, 1)) * .8; },
     get on() { return on; }, get charge() { return on ? 0 : charge; }, set charge(v) { charge = v; }, get eye() { return on?.eye || null; }, get focus() { return on?.q; }, REST,
     // Boost was pressed. The second time in a row it goes off.
     tap(can) { if (clock - tapped > .34) { tapped = clock; return false; } tapped = -9; return api.go(can); },
@@ -108,14 +145,15 @@ export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, nea
       if (!xeno().active) { free(); return true; } const a = xeno().mode === 'fight' && target(); if (!a) { hint('Nobody close enough for a mach strike.', 1.8); return false; } strike(a); return true;
     },
     // Once a frame before you are moved. True: it moves you itself. dt: your time. held: boost is still down
-    step(dt, held) { if (!on) return false; if (on.kind === 'free') cruise(dt, held); else charge1(dt); return true; },
-    cancel() { if (on) { on.inside = false; stop(); } bore.visible = false; },
+    step(dt, held) { if (!on) return false; if (shot?.kind === 'burst') { pl.v.copy(on.d).multiplyScalar(4); pl.p.addScaledVector(pl.v, dt); return true; } if (shot?.kind === 'hit' && on.from) { hold(dt); return true; } if (on.kind === 'free') cruise(dt, held); else charge1(dt); return true; },
+    cancel() { shot = null; if (on) { on.inside = false; stop(); } bore.visible = false; },
     update(dt) { clock += dt; if (!on && charge < 1) { charge = Math.min(1, charge + dt / rest); if (charge === 1) snd.tick?.(true); } },
     draw(dt, t, cam) {
-      const p = pl.p, fast = !!on; cone += ((fast ? 1 : 0) - cone) * Math.min(1, dt * (fast ? 14 : 5)); veil.visible = cone > .02 && !on?.eye; if (veil.visible) { const d = on ? on.d : tmp.copy(pl.v).normalize(); veil.material.uniforms.k.value = cone * (soft() ? .6 : 1); veil.material.uniforms.t.value = t; veil.position.copy(p).setY(p.y + 1); if (d.lengthSq() > .1) veil.quaternion.setFromUnitVectors(S.set(0, 0, 1), d); }
+      const p = pl.p, fast = !!on; cone += ((fast ? 1 : 0) - cone) * Math.min(1, dt * (fast ? 14 : 5)); veil.visible = cone > .02 && !on?.eye && !shot;
+      shell.visible = skirt.visible = wave.on; if (wave.on) { const f = wave.k * (1 - wave.t / wave.long) ** .8 * (soft() ? .55 : 1); shell.position.copy(wave.p); shell.scale.setScalar(wave.r); shell.material.uniforms.k.value = f; const h = wave.p.y - wave.ground, low = h < wave.r; skirt.position.copy(wave.p); if (low) skirt.position.y = wave.ground + .15; skirt.scale.setScalar(Math.max(.1, low ? Math.sqrt(wave.r * wave.r - h * h) : wave.r)); skirt.visible = low; skirt.material.opacity = f * .7; } if (veil.visible) { const d = on ? on.d : tmp.copy(pl.v).normalize(); veil.material.uniforms.k.value = cone * (soft() ? .6 : 1); veil.material.uniforms.t.value = t; veil.position.copy(p).setY(p.y + 1); if (d.lengthSq() > .1) veil.quaternion.setFromUnitVectors(S.set(0, 0, 1), d); }
       for (const m of rings) if (m.visible) { const u = m.userData; u.t += dt; const k = u.t / u.long; if (k >= 1) { m.visible = false; continue; } m.scale.setScalar(.5 + u.r * (1 - (1 - k) ** 3)); m.material.opacity = .8 * (1 - k) ** 1.5; }
       if (bore.visible) { dark = on?.inside || at(tmp.copy(cam.position).setY(cam.position.y - 1)) && dark > -.4 ? Math.min(dark - dt * .3, .1) : dark - dt * 1.4; if (dark <= 0 && !on?.inside) bore.visible = false; }
-      const show = on?.kind === 'free' && !soft(); if (show) { side.crossVectors(on.d, UP).normalize(); if (side.lengthSq() < .1) side.set(1, 0, 0); const up = S.crossVectors(side, on.d).clone(), si = side.clone(); dash.forEach((q, i) => { q.z -= dt * 120; if (q.z < -34) { q.z += 68; q.a = Math.random() * TAU; } tmp.copy(p).setY(p.y + 1).addScaledVector(si, Math.cos(q.a) * q.r).addScaledVector(up, Math.sin(q.a) * q.r).addScaledVector(on.d, q.z); lines.set(i, tmp, on.d, 11, .035, .02, ICE, .8); }); lines.done(); } lines.mesh.visible = show;
+      const show = on?.kind === 'free' && !shot && !soft(); if (show) { side.crossVectors(on.d, UP).normalize(); if (side.lengthSq() < .1) side.set(1, 0, 0); const up = S.crossVectors(side, on.d).clone(), si = side.clone(); dash.forEach((q, i) => { q.z -= dt * 120; if (q.z < -34) { q.z += 68; q.a = Math.random() * TAU; } tmp.copy(p).setY(p.y + 1).addScaledVector(si, Math.cos(q.a) * q.r).addScaledVector(up, Math.sin(q.a) * q.r).addScaledVector(on.d, q.z); lines.set(i, tmp, on.d, 11, .035, .02, ICE, .8); }); lines.done(); } lines.mesh.visible = show;
     }
   };
   return api;

@@ -16,7 +16,7 @@ const ASKS = ['I saw you on the news. %n credits and I never did.', 'They are lo
 
 export function createHeat(scene, pl, store, { hint, snd, purse, pay, go, near3, focus, special }) {
   const hud = document.getElementById('race'), panel = document.getElementById('deal'), tmp = new V(), dir = new V(), eye = new V(), chest = new V(), skin = mat({ side: THREE.DoubleSide });
-  let on = store.get('police', true), mode = null, stars = 0, fast = 0, warned = 0, smashed = 0, swat = false, swatT = 1e9, unseen = 0, cold = 0, grab = 0, long = 0, fuel = 1, dry = false, slowed = 0, sirenT = 0, level = false, arrive = 0, deal = null, nosy = null, nosyT = 0, W = null, place = scene, env = null, hidden = false, soft = false, spin = 0, clock = 0, told = '', nearT = 0, found = 0, grace = 0, playing = false, under = false, cover = '';
+  let on = store.get('police', true), mode = null, stars = 0, fast = 0, warned = 0, smashed = 0, swat = false, swatT = 1e9, unseen = 0, cold = 0, grab = 0, long = 0, fuel = 1, dry = false, slowed = 0, sirenT = 0, level = false, arrive = 0, deal = null, nosy = null, nosyT = 0, W = null, place = scene, env = null, hidden = false, soft = false, spin = 0, clock = 0, told = '', nearT = 0, found = 0, grace = 0, playing = false, under = false, cover = '', raid = null; // raid: somebody gave you away and the special unit is coming: { t, p, told }
 
   /* ---- the way you went. Officers only know it up to a few seconds after they lost you ---- */
   let trail = [], id = 0, known = 0;
@@ -29,7 +29,7 @@ export function createHeat(scene, pl, store, { hint, snd, purse, pay, go, near3,
   const units = []; const unit = (kind, n) => ({ kind, n, on: false, p: new V(), v: new V(), want: new V(), face: 0, see: false, think: 0, i: 0, stun: 0, walk: 0, node: null, been: [], left: 0, fly: true, lamp: lamp(), gone: 0 });
   for (let n = 0; n < 4; n++) { const u = unit('drone', n); u.m = new THREE.Mesh(body, skin); u.m.visible = false; scene.add(u.m); units.push(u); }
   for (let n = 0; n < 3; n++) units.push(unit('cop', n)); // their clothes are made the first time you are wanted
-  let suit = null; const cop = u => { if (u.jet) return u.jet; suit ||= figure({ head: 'helmet', top: 'suit', bot: 'cargo', visor: true, ink: { top: '#16264e', bot: '#0d1424', shoe: '#0a0c12', trim: '#dfe9f2', glass: '#58c8ff', skin: '#8a5a3c', hair: '#15110f' } }); u.jet = new Jet(20 + u.n); u.jet.wear(suit); u.jet.lend(); return u.jet; };
+  let suit = null, black = null, squad = false; const wear = u => { if (squad) black ||= figure({ head: 'helmet', top: 'suit', bot: 'cargo', visor: true, ink: { top: '#15181d', bot: '#0c0e12', shoe: '#08090b', trim: '#ff5a3a', glass: '#ff8a5a', skin: '#8a5a3c', hair: '#15110f' } }); u.jet.wear(squad ? black : suit); }, cop = u => { if (u.jet) return u.jet; suit ||= figure({ head: 'helmet', top: 'suit', bot: 'cargo', visor: true, ink: { top: '#16264e', bot: '#0d1424', shoe: '#0a0c12', trim: '#dfe9f2', glass: '#58c8ff', skin: '#8a5a3c', hair: '#15110f' } }); u.jet = new Jet(20 + u.n); u.jet.wear(suit); u.jet.lend(); return u.jet; };
   const beams = new Beams(8), white = new THREE.Color('#cfe6ff'), hot = new THREE.Color('#ff5a4a'), amber = new THREE.Color('#ffc070'), red = new THREE.Color('#ff2a3a'), blue = new THREE.Color('#2a6aff'); beams.mesh.visible = false;
   const cops = () => units.filter(u => u.on && u.kind === 'cop');
 
@@ -42,12 +42,12 @@ export function createHeat(scene, pl, store, { hint, snd, purse, pay, go, near3,
   function around() { up(pl.p, chest); for (let k = 0; k < 60; k++) { const a = Math.random() * 6.28, d = 13 + Math.random() * 13, q = new V(pl.p.x + Math.sin(a) * d, 0, pl.p.z + Math.cos(a) * d); q.y = W.floor(q.x, q.z, pl.p.y + .6); if (Math.abs(q.y - pl.p.y) < .7 && free(q) && sees(W, up(q, eye), chest)) return q; } return null; }
   // How close to you a straight walk from a to b would come.
   function passes(a, b) { const x = b.x - a.x, z = b.z - a.z, k = clamp(((pl.p.x - a.x) * x + (pl.p.z - a.z) * z) / (x * x + z * z || 1), 0, 1); return Math.hypot(a.x + x * k - pl.p.x, a.z + z * k - pl.p.z); }
-  function reset(u) { u.on = true; u.v.set(0, 0, 0); u.want.set(0, 0, 0); u.stun = level ? .4 : 1.7 + u.n * .3; u.see = false; u.think = u.n * .07; u.node = null; u.been = []; u.i = 0; u.fly = true; u.gone = 0; if (u.kind === 'cop') cop(u); }
+  function reset(u) { u.on = true; u.v.set(0, 0, 0); u.want.set(0, 0, 0); u.stun = level ? .4 : 1.7 + u.n * .3; u.see = false; u.think = u.n * .07; u.node = null; u.been = []; u.i = 0; u.fly = true; u.gone = 0; if (u.kind === 'cop') { cop(u); wear(u); } }
   function wanted(n, why) {
-    const fresh = !mode || mode === 'seek'; stars = clamp(Math.max(stars, n), 1, 3); mode = 'chase'; unseen = cold = grab = 0; if (fresh) { long = 0; sirenT = 0; if (stars > 1 && swatT > 1e8) swatT = 14 + Math.random() * 14; } level = under; known = id; hud.hidden = false; fast = 0; send();
+    const fresh = !mode || mode === 'seek'; stars = clamp(Math.max(stars, n), 1, 3); mode = 'chase'; unseen = cold = grab = 0; if (fresh) { long = 0; sirenT = 0; } if (stars > 1 && swatT > 1e8) swatT = 14 + Math.random() * 14; level = under; known = id; hud.hidden = false; fast = 0; send();
     if (why) hint(why, 6); if (nosy) nosy.leave = true;
   }
-  function off(quiet) { mode = null; swat = false; swatT = 1e9; stars = 0; fast = grab = cold = unseen = 0; deal = null; panel.hidden = true; for (const u of units) { u.see = false; if (u.on) level ? (u.on = false, u.jet?.hide()) : u.gone = .01; } if (quiet) clear(); hud.hidden = true; if (nosy) nosy.leave = true; grace = 12; told = ''; }
+  function off(quiet) { mode = null; swat = squad = false; raid = null; swatT = 1e9; stars = 0; fast = grab = cold = unseen = 0; deal = null; panel.hidden = true; for (const u of units) { u.see = false; if (u.on) level ? (u.on = false, u.jet?.hide()) : u.gone = .01; } if (quiet) clear(); hud.hidden = true; if (nosy) nosy.leave = true; grace = 12; told = ''; }
   function clear() { for (const u of units) { u.on = false; u.m && (u.m.visible = false); u.jet?.hide(); u.lamp.visible = false; } if (nosy) { nosy.jet.hide(); nosy = null; } beams.mesh.visible = false; }
 
   /* ---- being caught, and being asked for money ---- */
@@ -62,7 +62,19 @@ export function createHeat(scene, pl, store, { hint, snd, purse, pay, go, near3,
   function bent(u) { // this one would rather have the money
     const cost = Math.round((18 + stars * 14) / 5) * 5; ask({ who: 'A quiet word', text: `I could call this in. Or, for ${cost} credits, this corridor was empty.`, cost, no: 'Run for it', done(yes, enough) { if (yes && enough) { cold += 14; u.on = false; u.jet.hide(); arrive = 16; return hint('The officer walks off, whistling.', 4); } u.stun = 1.2; wanted(stars, yes ? 'It was not enough. Run!' : 'Run!'); } });
   }
-  function shout(line) { hint(line, 4); snd.alarm?.(); step(pl.p, true); known = id; arrive = Math.min(arrive, 2.5); cold = Math.max(0, cold - 8); if (!level) for (const u of units) u.node = null; }
+  // They have shouted. The special unit comes to exactly where you were, wherever that is.
+  function shout(line) { hint(`${line} SWAT is on the way.`, 5); snd.alarm?.(); step(pl.p, true); known = id; cold = Math.max(0, cold - 8); stars = Math.max(stars, 2); raid = { t: 4.5, p: pl.p.clone(), told: false }; nosyT = 25; if (!level) for (const u of units) u.node = null; }
+  function storm(dt, c) {
+    if ((raid.t -= dt) > 0) return; const r = raid, far = pl.p.distanceTo(r.p);
+    if (hidden) { if (!r.told) { r.told = true; hint('SWAT is waiting outside.', 4); } r.p.copy(pl.p); r.t = .5; cold = Math.min(cold, api.need * .6); return; } // a train, a club, the sea: they do not go in
+    if (level) { // too narrow for a fight: they come up the tunnel and take you
+      raid = null; for (const u of units) { u.on = false; u.jet?.hide(); if (u.m) u.m.visible = false; } wanted(3, 'SWAT is here! Do not let them get hold of you.'); swatT = Math.min(swatT, 5); squad = true; let n = 0; for (const u of units) if (u.kind === 'cop' && n < 3) { const p = around() || trail.find(q => q.p.distanceTo(pl.p) > 11)?.p; if (!p) continue; u.p.copy(p); reset(u); u.stun = .2 + n * .5; u.i = id - 1; u.fly = false; u.face = Math.atan2(pl.p.x - p.x, pl.p.z - p.z); n++; } arrive = n ? 14 : 2; return;
+    }
+    raid = null; if (far > 45) { cold = Math.max(0, cold - 6); return hint('SWAT storms the place you have just left.', 4); } mode = 'chase'; unseen = 0; takeOver(!c.open);
+  }
+  // The ordinary police clear the air for them. near: they come in close by, for alleys and halls.
+  function takeOver(near) { swat = true; grab = 0; focus.reset(); for (const u of units) { u.on = false; if (u.m) u.m.visible = false; u.jet?.hide(); u.lamp.visible = false; } if (nosy) { nosy.jet.hide(); nosy = null; } beams.mesh.visible = false; special(stars, near ? { near } : undefined); }
+
   function somebody() { // walks up to where you are hiding
     if (nosy) return; let at = null; for (let k = 0; k < 40 && !at; k++) { const a = Math.random() * 6.28, d = 6 + Math.random() * 7; tmp.set(pl.p.x + Math.sin(a) * d, pl.p.y, pl.p.z + Math.cos(a) * d); tmp.y = W.floor(tmp.x, tmp.z, pl.p.y + .5); if (Math.abs(tmp.y - pl.p.y) < .5 && free(tmp) && sees(W, up(tmp, eye), up(pl.p, chest))) at = tmp.clone(); } if (!at) return nosyT = 3;
     const w = dressed('street'), jet = nosy0 ||= new Jet(30); jet.wear(figure({ ...w, pack: false })); jet.p.copy(at); jet.face = Math.atan2(pl.p.x - at.x, pl.p.z - at.z); const nice = Math.random() < .25; nosy = { jet, nice, asked: false, leave: false, walk: 0, out: 0, wait: 0, line: ASKS[Math.random() * ASKS.length | 0], cost: Math.round((12 + stars * 8 + Math.random() * 14) / 5) * 5 };
@@ -117,7 +129,7 @@ export function createHeat(scene, pl, store, { hint, snd, purse, pay, go, near3,
     // Something heavy came down here. Whoever was under it needs a moment.
     fill() { fuel = 1; dry = false; }, blind(s) { let n = 0; if (mode) for (const u of units) if (u.on) { u.stun = Math.max(u.stun, s); u.see = false; n++; } grab = 0; slowed = 0; return n; },
     crush(p, r) { for (const u of units) if (u.on && u.p.distanceTo(p) < r) { u.stun = 3.6; u.see = false; } },
-    get swat() { return swat; }, set swatIn(v) { swatT = v; },
+    get raid() { return raid; }, get squad() { return squad; }, get swat() { return swat; }, set swatIn(v) { swatT = v; },
     // The special unit is done with you, one way or another.
     swatOver(how) { if (!swat) return; swat = false; swatT = 80 + Math.random() * 40; if (!mode) return; grab = 0; if (how === 'down') return caught(); if (how === 'won') { stars = 1; mode = 'chase'; lose(); cold = api.need * .45; return; } unseen = 0; send(); },
     dots() { if (!mode) return []; return units.filter(u => u.on && !u.gone).map(u => ({ p: u.p, col: u.kind === 'cop' ? '#2a6aff' : '#8fb8ff' })); },
@@ -130,19 +142,20 @@ export function createHeat(scene, pl, store, { hint, snd, purse, pay, go, near3,
         for (const u of units) if (u.gone) { u.gone += dt; u.p.y += dt * 9; if (u.gone > 4) { u.on = false; u.gone = 0; u.jet?.hide(); if (u.m) u.m.visible = false; } } if (nosy) neighbour(dt);
         if (!on || !c.idle || c.era === 1 || c.era === null) return fast = 0; const quick = pl.fly && pl.v.length() > FAST && c.low; fast = clamp(fast + (quick && grace <= 0 ? dt : -dt * .8), 0, 11); if (fast > 5 && told !== 'fast') { told = 'fast'; hint('You are over the limit down here. Slow down or go higher.', 3.5); } if (fast < 2 && told === 'fast') told = ''; if (fast > 9.5) { wanted(1, `You are wanted for speeding. ${tipOff()}`); } return;
       }
+      if (raid && !deal) { storm(dt, c); if (swat || !mode) return; }
       if (deal) { if ((deal.left -= dt) <= 0) answer(false); if (nosy) neighbour(dt); return; }
-      if (c.below !== level) { level = c.below; trail = []; step(pl.p, true); known = id; for (const u of units) { u.on = false; u.jet?.hide(); if (u.m) u.m.visible = false; } arrive = 7; if (nosy) { nosy.jet.hide(); nosy = null; } if (mode === 'chase') lose(); }
+      if (c.below !== level) { level = c.below; squad = false; trail = []; step(pl.p, true); known = id; for (const u of units) { u.on = false; u.jet?.hide(); if (u.m) u.m.visible = false; } arrive = 7; if (nosy) { nosy.jet.hide(); nosy = null; } if (mode === 'chase') lose(); }
       const see0 = cops().some(u => u.see) || units.some(u => u.on && u.see); step(pl.p); if (mode === 'chase' ? unseen < 2.6 : see0) known = id; if (focus.cloaked) { nosyT = Math.max(nosyT, 6); if (nosy && !nosy.asked) nosy.leave = true; }
       let near = 1e9; for (const u of units) { if (!u.on) continue; const d = hunt(u, dt); if (u.kind === 'cop' && u.stun <= 0) near = Math.min(near, u.p.distanceTo(pl.p)); } const seen = units.some(u => u.on && u.see);
-      if ((arrive -= dt) <= 0 && !hidden) { arrive = level ? 14 : 9; if (level) { const f = Math.min(FORCE[stars].cops, 2), u = units.find(u => u.kind === 'cop' && !u.on); if (u && cops().length < f) { const q = trail.find(q => q.p.distanceTo(pl.p) > 13), p = q?.p || around(); if (p) { u.p.copy(p); reset(u); u.i = q ? q.id - 1 : 0; u.fly = false; u.face = Math.atan2(pl.p.x - p.x, pl.p.z - p.z); } else arrive = 2; } } else if (units.filter(u => u.on).length < FORCE[stars].drones + FORCE[stars].cops && mode === 'chase') send(); }
+      if ((arrive -= dt) <= 0 && !hidden) { arrive = level ? 14 : 9; if (level) { const f = squad ? 3 : Math.min(FORCE[stars].cops, 2), u = units.find(u => u.kind === 'cop' && !u.on); if (u && cops().length < f) { const q = trail.find(q => q.p.distanceTo(pl.p) > 13), p = q?.p || around(); if (p) { u.p.copy(p); reset(u); u.i = q ? q.id - 1 : 0; u.fly = false; u.face = Math.atan2(pl.p.x - p.x, pl.p.z - p.z); } else arrive = 2; } } else if (units.filter(u => u.on).length < FORCE[stars].drones + FORCE[stars].cops && mode === 'chase') send(); }
       if (mode === 'chase') {
         long += dt; if ((sirenT -= dt) <= 0) { sirenT = 4.2; snd.siren(); } unseen = seen ? 0 : unseen + dt; if (long > 45 && stars < 3) { long = 0; wanted(stars + 1, 'They have called for more.'); }
         grab = clamp(grab + (near < 2.1 && !hidden ? dt : -dt * 1.4), 0, 1.3); if (grab >= 1.25) return caught(); if (hidden || unseen > 4.5) return lose();
         if (stars > 1 && !level && !hidden && seen && c.open && (swatT -= dt) <= 0) { // the ordinary police clear the air for them
-          if (Math.random() < (stars > 2 ? .8 : .55)) { swat = true; grab = 0; focus.reset(); for (const u of units) { u.on = false; if (u.m) u.m.visible = false; u.jet?.hide(); u.lamp.visible = false; } beams.mesh.visible = false; special(stars); return; } swatT = 16 + Math.random() * 14; }
+          if (Math.random() < (stars > 2 ? .8 : .55)) return takeOver(); swatT = 16 + Math.random() * 14; }
       } else {
         const k = hidden ? 1.15 : cover === 'crowd' ? 1.1 : cover ? 1 : .6; cold += dt * k; found = seen ? found + dt : Math.max(0, found - dt * .7); if (found > .85) { found = 0; const u = units.find(u => u.on && u.see); if (u?.kind === 'cop' && level && u.p.distanceTo(pl.p) < 14 && Math.random() < .5) { u.v.set(0, 0, 0); return bent(u); } return wanted(stars, 'They have seen you!'); }
-        if (cold > api.need) { off(); snd.chime(); return hint('They have given up. You are clear.', 5); }
+        if (cold > api.need && !raid) { off(); snd.chime(); return hint('They have given up. You are clear.', 5); }
         if ((nosyT -= dt) <= 0) { nosyT = 13 + Math.random() * 12; if (!c.riding && pl.ground && !swims(c) && Math.hypot(pl.v.x, pl.v.z) < 5.5) somebody(); else nosyT = 4; }
       }
       if (nosy) neighbour(dt);
