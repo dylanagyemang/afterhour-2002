@@ -7,7 +7,7 @@ import { btn, key } from './binds.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), TAU = Math.PI * 2;
 const SHOVE = .8, SPEED = 175, LONG = 2.6, LEAST = .4, STEP = .5, REFILL = 7, REST = 13; // metres and seconds. REST: to the next strike in a fight
-const REACH = 75, STRONG = 90; // how far away somebody can be, and how much health makes them worth a building
+const REACH = 75, STRONG = 270; // how far away somebody can be, and how much health makes them worth a building
 
 export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, near3, era, broke, done, gear, fly, cars }) {
   const tmp = new V(), dir = new V(), look = new V(), side = new V(), Q = new THREE.Quaternion(), M4 = new THREE.Matrix4(), S = new V();

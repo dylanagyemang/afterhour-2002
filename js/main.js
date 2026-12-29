@@ -45,7 +45,7 @@ import * as THREE from 'three';
 import { G, JOINTS, life, clamp, col, lerp, v3, glows } from './core.js';
 import { buildCity, EDGE_X, P, PIER } from './city.js';
 import { buildClubs, CLUBS } from './clubs.js';
-import { OUTFITS, dealOut, dressCrowds, figure, footShadow, heroMat, sew } from './people.js';
+import { OUTFITS, dealOut, dressCrowds, figure, footShadow, heroMat, rehearse, sew } from './people.js';
 import { Sound, TRACKS } from './audio.js';
 const $ = i => document.getElementById(i), wait = () => new Promise(r => setTimeout(r, 0)), store = { get(k, d) { try { return JSON.parse(localStorage.getItem('ps2city-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('ps2city-' + k, JSON.stringify(v)); } catch { } } };
 const touch = matchMedia('(hover:none)').matches; let calm = store.get('calm', matchMedia('(prefers-reduced-motion:reduce)').matches);
@@ -339,10 +339,17 @@ function passTime(dt) {
 $('b-era').onclick = () => { timeLapse(); canvas.focus(); };
 for (const b of document.querySelectorAll('[data-era]')) b.onclick = () => { closeSheets(); timeLapse(+b.dataset.era); canvas.focus(); };
 const inTunnels = () => mode === 'play' ? below : drifting('underground');
+const ahead = (root, home) => { const at = rd.getRenderTarget(); rd.setRenderTarget(rt); rehearse(); const p = rd.compileAsync(root, cam, home).catch(() => { }); rd.setRenderTarget(at); return p; };
+// Everything that used to be got ready the moment you first saw it: the clubs with their crowds, you in their light, and B1.
+async function warmUp() {
+  const you = new THREE.Group(); for (const env of [CLUBS[0].env, basement?.env]) if (env) you.add(new THREE.Mesh(heroMesh.geometry, heroMat(env, pose, ghost)));
+  openBasement(); await Promise.all([ahead(scene, scene), ahead(you, scene), basement.warm]); await wait();
+  if (mode === 'title') { const at = rd.getRenderTarget(); rd.setRenderTarget(rt); rd.render(basement.scene, cam); rd.setRenderTarget(at); } // and its pictures onto the card
+}
 function openBasement() {
   if (basement) return;
   basement = buildBasement(warren.lower); basement.world.extra = deckFloor;
-  rd.setRenderTarget(rt); rd.compileAsync(basement.scene, cam).catch(() => {}); rd.setRenderTarget(null); // get its shaders ready before you reach the bottom of the stairs
+  basement.warm = ahead(basement.scene, basement.scene); // get its shaders ready before you reach the bottom of the stairs
   basement.club = {id:'sump', folk:basement.folk, inside:p=>basement.inside(p), name:'SUMP / B1', env:basement.env, djSpot:v3(0,basement.y,-12)};
 }
 function changeLevel(down) {
@@ -1609,13 +1616,24 @@ function step(dt) {
   } else { partyCar?.hide(); oldCar?.hide(); }
   setTempo(dt); hear(); if (mode === 'play') ui(dt);
 }
-function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) { last = now; return; } const dt = Math.min(.05, (now - last) / 1000 || .016), raw = now - last; last = now; padInput(now); step(dt); render(); if (raw >= 400 || PICS[pic].mode) return;
+/* How often a picture is drawn. Without a limit a fast screen keeps the graphics card flat out until it gets hot and slows down.
+   Every picture stays up for the same number of refreshes, or it would judder: a limit of 60 is 55 on a 165 Hz screen. */
+const beat = { limit: +store.get('fps', 60) || 0, seen: 0, idle: false, gaps: [], refresh: 0 };
+$('fps').value = String(beat.limit); if ($('fps').selectedIndex < 0) { beat.limit = 60; $('fps').value = '60'; } $('fps').onchange = e => { beat.limit = +e.target.value; store.set('fps', beat.limit); };
+const calmly = () => mode === 'title' || !!openSheet(); // nothing much moves: half the work will do
+// Milliseconds a picture stays up, 0 for as short as the screen allows.
+function hold4() { const l = calmly() ? Math.min(beat.limit || 30, 30) : beat.limit, r = beat.refresh; return l ? r ? Math.max(1, Math.round(1000 / l / r)) * r : 1000 / l : 0; }
+function early(now) { // is it too soon for the next one?
+  const b = beat, gap = now - b.seen; b.seen = now; if (b.idle && gap > 2 && gap < 40) { b.gaps.push(gap); if (b.gaps.length > 30) { b.refresh = b.gaps.sort((p, q) => p - q)[4]; b.gaps.length = 0; } } // after a skipped one the gap is the screen's own
+  const h = hold4(); return b.idle = h > 0 && now - last < h - (b.refresh || 8) * .5;
+}
+function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) { last = now; return; } padInput(now); if (early(now)) return; const dt = Math.min(.05, (now - last) / 1000 || .016), raw = now - last; last = now; step(dt); render(); if (raw >= 400 || PICS[pic].mode || calmly()) return; const due = hold4();
   slow += raw;
   if (++frames < 90) return;
   const ms = slow / frames;
   frames = slow = 0;
-  fast = ms < 19 ? fast + 1 : 0;
-  const next = ms > 29 ? Math.max(.55, scale * .85) : fast >= 3 ? Math.min(1, scale + .1) : scale;
+  fast = ms < Math.max(19, due * 1.12) ? fast + 1 : 0;
+  const next = ms > Math.max(29, due * 1.3) ? Math.max(.55, scale * .85) : fast >= 3 ? Math.min(1, scale + .1) : scale;
   if (next !== scale) { scale = next; fast = 0; size(); }
 }
 
@@ -1642,7 +1660,7 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
   storm = createStorm(scene, city.world, (late, loud) => { if (!inTunnels() && !below) snd.thunder(late, loud * (sunk ? .3 : club || ride ? .25 : 1)); });
   say('Getting everybody dressed'); await wait(); sew(); say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose, ghost); heroMesh = new THREE.Mesh(figure(dressed()), matOut); scene.add(heroShade); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
   baseMap(); const enter = snds => { if (snds) startSound(); $('title').classList.add('gone'); setTimeout(() => $('title').hidden = true, 800); uFin.fade.value = 0; setMode('play'); canvas.focus(); hint(say3('Stick to move, drag to look, Fly to take off.', `${moveKeys()} to move, mouse to look, ${key('fly')} to fly. Switch Day / Night any time. Follow the music to MOTION.`, `Left stick to move, right stick to look, ${btn('fly')} to fly. ${btn('menu')} opens the menu and controls.`), 8); };
-  step(.016); say('Switching on the lights'); await wait(); render(); say(''); $('enter').textContent = 'Enter the city'; $('enter').disabled = false; $('silent').hidden = false; $('enter').onclick = () => enter(true); $('silent').onclick = () => enter(false);
+  step(.016); say('Switching on the lights'); await wait(); render(); say(''); $('enter').textContent = 'Enter the city'; $('enter').disabled = false; $('silent').hidden = false; $('enter').onclick = () => enter(true); $('silent').onclick = () => enter(false); warmUp();
   window.__city = { G, life, get wreck() { return wreck; }, shop, gear, portrait, get raids() { return raids; }, get mach() { return mach; }, get pace() { return pace; }, get wastes() { return wastes; }, get storm() { return storm; }, get eras() { return eras; }, timeLapse, get city() { return city; }, get warren() { return warren; }, get den() { return den; }, get mall() { return mall; }, get visor() { return visor; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, battle, toggleBattle, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get lift() { return lift; }, get deck() { return deck; }, get timing() { return timing; }, moves, keys, get loot() { return loot; }, get xeno() { return xeno; }, get heat() { return heat; }, guide, guidance, focus, useFocus, toggleFight, sheet, closeSheets, get roofs() { return roofs; }, startRoof, ROUTES, cross, ocean, get sunk() { return sunk; }, get swimming() { return swimming; }, uFin, flyer, tag, toggleTag, startTag, runs, RUNS, startRun, conga, toggleConga, warp, liftCall, readDecks, decks, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, berth, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
   requestAnimationFrame(loop);
 })().catch(e => { console.error(e); $('load').textContent = 'Something failed while building the city: ' + e.message; });

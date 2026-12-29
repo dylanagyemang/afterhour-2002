@@ -276,6 +276,8 @@ Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaz
 | Warden, elder | Slam the ground and throw shards | Get off the red circle |
 | Colossus | As tall as a house. Slams and throws | A tower on its head |
 
+**Where the big ones turn up:** the colossus comes in the fifth invasion you beat your way to in 1982 or 2002 and every third one after it, in the thirteenth attack you survive in one stay above ground in 2602, and in the thirteenth round of Training. Elders come one step earlier in 2602 and in round eleven of Training. The SWAT captain leads the second lot at three stars.
+
 The weather, attacks and missions live in `js/wastes.js`, the creatures and moves in `js/xeno.js`, slow time and dodges in `js/focus.js`. **Quick dodge prompts** in the menu turns the prompts off. **Softer light shows** turns off the camera shake.
 
 ## The police
@@ -458,6 +460,8 @@ Press **G** or select **Picture** to cycle through five presets. The browser sav
 | Interlaced | 448p | Scanlines and a vintage TV effect |
 
 High and Ultra add moving headlight pools, vehicle contact shadows, rain ripples, and layered haze. They also add road cracks, repairs and manholes, worn paving, recessed windows, weathered walls, leafier trees, street furniture, window air conditioners, fire escapes, and pipes and cables in the alleys. They use HDR rendering when supported. Actual resolution depends on the display and window size. The first three presets lower resolution when frames slow down and raise it again when performance recovers.
+
+**Frame limit** in the menu is 60 a second to start with. Without one, a fast screen keeps the graphics card flat out until it gets hot and slows itself down. Every picture stays up for the same number of refreshes, so 60 means 55 on a 165 Hz screen and 72 on a 144 Hz one. The title screen, the map and the menus run at about 30.
 
 ## Run locally
 

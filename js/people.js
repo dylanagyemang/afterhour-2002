@@ -337,4 +337,6 @@ export function dealOut(cam) { // before each picture
     if (order.length) u.feet.instanceMatrix.needsUpdate = true; for (const k of K) k.done();
   }
 }
+// Bodies are made as people come into view. One empty one in every crowd lets the graphics card get their look ready before that.
+export const rehearse = () => { for (const { m } of crowds) { const k = m.userData.racks[0]; if (!k.mesh) { k.fit(); k.mesh.count = 0; k.mesh.visible = false; } } };
 export const sew = () => { body(false); body(true); }; // while the city loads

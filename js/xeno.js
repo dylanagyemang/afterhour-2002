@@ -22,6 +22,7 @@ const KIND = { skitter: { hp: 46, r: .7, h: 1, speed: 7.4, size: 1 }, warden: { 
   mite: { hp: 13, r: .42, h: .6, speed: 9, size: .55 }, brood: { hp: 72, r: 1, h: 1.7, speed: 4.6, size: 1.25 }, spitter: { hp: 42, r: .75, h: 1.4, speed: 5, size: 1.1, own: true }, ram: { hp: 115, r: 1.25, h: 1.9, speed: 4.6, size: 1.35, big: true, own: true },
   stalker: { hp: 58, r: .6, h: 2.5, speed: 3.4, size: 1, walks: true, own: true, arm: [.33, 2.02], leg: [.15, 1.2] }, colossus: { hp: 420, r: 2.3, h: 5.9, speed: 3.3, size: 1.85, big: true, walks: true, arm: [.98, 2.3], leg: [.42, 1.2] }, ray: { hp: 56, r: .95, h: 1, speed: 16, size: 1 },
   rifle: { hp: 44, r: .5, h: 1.8, speed: 13, size: 1 }, shield: { hp: 62, r: .6, h: 1.8, speed: 14, size: 1 }, drifter: { hp: 34, r: .62, h: 1.1, speed: 12, size: 1 }, captain: { hp: 150, r: .65, h: 2, speed: 14, size: 1.14 } };
+const TOUGHER = 3; for (const k in KIND) KIND[k].hp *= TOUGHER; // how much more they take than the numbers above
 // How you fight. The strings of each style are in js/kata.js. ready: one blow short of the end, which is where a perfect dodge puts you.
 export const STYLES = [
   { id: 'street', name: 'Street', ready: 'PPP', what: 'Boxing and kickboxing, with the most combos.' },
