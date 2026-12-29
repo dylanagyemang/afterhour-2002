@@ -21,10 +21,14 @@ export const G = {
   uKey: U(col('#000')), uNight: U(0), uLamp: U(1), uWin: U(.4), uFog: U(.0023), uStars: U(1), uCloud: U(.5), uWet: U(1),
   uLM: U(null), uUnder: U(null), uHoles: U(Array.from({ length: 6 }, () => new THREE.Vector4(1e6, 1e6, 1e6, 1e6))), uRefl: U(null), uReflMat: U(new THREE.Matrix4()), uBeat: U(0), uCrowd: U(0), uPulse: U(0),
   uTall: U(null), uEnvA: U(null), uEnvB: U(null), uEnvPA: U(v3()), uEnvPB: U(v3()), uEnvMix: U(1), uEnvOn: U(0),
+  uEra: U(0), uOld: U(0), // the super time lapse: -1 the clean past, 0 now, 1 the far future. uOld is the same for rooms, which only change if they ask to
 };
 
+// Who is about in the streets, from 0 to 1. The time lapse changes these, and the city reads them every frame.
+export const life = { people: 1, cars: 1, air: 1, show: 1, sound: 1 }; // air: flying traffic, ferries and couriers. show, sound: club lights and music
+
 export const COMMON = /* glsl */`
-uniform float uDetail,uTime,uWorld,uLamp,uWin,uFog,uWet,uStars,uCloud,uBeat,uPulse,uNight;
+uniform float uDetail,uTime,uWorld,uLamp,uWin,uFog,uWet,uStars,uCloud,uBeat,uPulse,uNight,uEra;
 uniform vec3 uSkyTop,uSkyMid,uSkyHor,uSunDir,uSunCol,uAmbSky,uAmbGnd,uKey;
 float hash(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -36,12 +40,38 @@ vec3 chromeCol(vec3 r){
  vec3 up=skyCol(normalize(vec3(r.x,abs(r.y),r.z)))*1.15+vec3(.75,.9,1.)*exp(-abs(r.y-.16)*9.)*.75+smoothstep(.55,1.,r.y)*.35;
  vec3 dn=mix(vec3(.03,.06,.12),vec3(1.,.62,.3)*uLamp*.5+uSkyHor*.35,exp(r.y*5.));
  return mix(dn,up,smoothstep(-.03,.03,r.y));}
+// The era at a place. It takes hold in patches that spread and join up.
+float eraAt(vec3 p){float k=abs(uEra);if(k<=0.||k>=1.)return sign(uEra)*step(.5,k);
+ float n=vnoise(p.xz*.045+p.y*.03)*.7+vnoise(p.xz*.4+p.y*.5)*.3;return sign(uEra)*smoothstep(n*.7,n*.7+.3,k);}
+vec2 face2(vec3 p,vec3 n){return abs(n.y)>.6?p.xz:vec2(abs(n.x)>abs(n.z)?p.z:p.x,p.y);}
+vec3 beton(vec3 p,vec3 n,float d){ // shuttered concrete: pours, board marks, tie holes and centuries of rain
+ vec2 w=face2(p,n);float side=step(abs(n.y),.6),near=1.-smoothstep(25.,110.,d);
+ float a=(.52+.2*vnoise(w*.09+3.)+.1*(vnoise(w*.9)-.5))*(.93+.14*hash(floor(w/vec2(6.4,3.4))+2.));
+ a*=1.-side*(.34*smoothstep(.45,.9,vnoise(vec2(w.x*1.1,w.y*.045+7.)))+.2*smoothstep(.5,.9,vnoise(vec2(w.x*4.3,w.y*.12))));
+ if(near>0.){
+  float b=w.y/.28,row=floor(b);vec2 j=abs(fract(w/vec2(6.4,3.4))-.5),t=(fract(w/vec2(1.6,1.7))-.5)*vec2(1.6,1.7);
+  a*=1.+near*(.13*(hash(vec2(row,floor(w.x/3.2+row*.5)))-.5)-.15*side*smoothstep(.4,.5,abs(fract(b)-.5)));
+  a*=1.-near*(.36*smoothstep(.486,.496,max(j.x,j.y))+.4*side*smoothstep(.05,.035,length(t)))+near*.14*(vnoise(w*17.)-.5);
+ }
+ return vec3(1.,.985,.94)*a;}
+vec4 wilds(vec3 p,vec3 n,float d){ // moss on what lies flat, curtains of creeper on what stands. a: how much is covered
+ vec2 w=face2(p,n);float up=smoothstep(.45,.8,n.y),near=1.-smoothstep(30.,140.,d);
+ float hang=vnoise(vec2(w.x*.23,w.y*.035+11.))*.65+vnoise(vec2(w.x*.9,w.y*.16))*.35,lie=vnoise(w*.16+4.)*.6+vnoise(w*.83)*.4;
+ float leaf=vnoise(w*5.)*.55+vnoise(w*13.+3.)*.45,f=mix(hang-.02,lie+.1,up)+.15*exp(-max(p.y,0.)*.16)+(leaf-.5)*.24*near;
+ vec3 c=mix(vec3(.075,.15,.05),vec3(.32,.45,.15),mix(.45,smoothstep(.25,.75,leaf),near))*(.65+.7*vnoise(w*.35+19.));
+ return vec4(c,smoothstep(.56,.6+.05*(1.-near),f));}
+vec3 accent(float h){return h<.4?vec3(.93,.10,.05):h<.62?vec3(1.,.42,.02):h<.82?vec3(1.,.78,.04):vec3(.04,.38,.86);}
+vec3 fresh(vec3 b){float hi=max(b.r,max(b.g,b.b)),s=(hi-min(b.r,min(b.g,b.b)))/max(hi,.02); // new paint: white, or one strong colour
+ return mix(vec3(mix(.8,.97,smoothstep(.05,.6,hi))),b/max(hi,.05)*.95,smoothstep(.55,.8,s)*step(b.g,max(b.r,b.b)*.98));}
 `;
 
 const VERT = /* glsl */`
 attribute vec3 aCol; attribute float aGlow;
 varying vec3 vW,vN,vC; varying vec2 vUv; varying float vG;
 uniform mat4 uReflMat; varying vec4 vR;
+#ifdef GROWN
+uniform float uGrow;
+#endif
 #ifdef TINT
 attribute vec3 iCol;
 #endif
@@ -85,6 +115,9 @@ void main(){
 #ifdef TINT
  vC=mix(aCol,aCol*iCol,uv.x);
 #endif
+ #ifdef GROWN
+ p*=uGrow; // plants that come up with their era
+#endif
  vec4 w=vec4(p,1.);
 #ifdef USE_INSTANCING
  w=instanceMatrix*w; n=mat3(instanceMatrix)*n;
@@ -92,6 +125,9 @@ void main(){
  w=modelMatrix*w; n=mat3(modelMatrix)*n;
 #ifdef SWAYTREE
  w.xz+=sin(uTime*1.1+w.xz*.3)*.05*max(0.,p.y-2.);
+#endif
+#ifdef LEAF
+ w.xz+=sin(uTime*1.2+w.xz*.4+w.y*.3)*.035*min(length(p),4.);
 #endif
  vW=w.xyz; vN=n; vR=uReflMat*w; gl_Position=projectionMatrix*viewMatrix*w;
 }`;
@@ -126,7 +162,7 @@ vec3 cityRefl(vec3 p,vec3 r,float lod){
   return envAt(p+r*far,lod);
 }
 #endif
-#if defined(MAP)||defined(FACADE)||defined(FLATS)
+#if defined(MAP)||defined(FACADE)||defined(FLATS)||defined(LEAF)
 uniform sampler2D map;
 #endif
 #ifdef INTERIOR
@@ -138,6 +174,12 @@ uniform vec4 uTraffic[6];
 #ifdef ALPHA
 uniform float uAlpha;
 #endif
+#ifdef RISING
+uniform float uRise;
+#endif
+#ifdef INTERIOR
+uniform float uOld;
+#endif
 void main(){
  vec3 N=normalize(vN); vec3 V=cameraPosition-vW; float dist=length(V); V/=dist;
  #ifdef TWOSIDE
@@ -145,6 +187,9 @@ void main(){
  #endif
  #if defined(PERSON)&&!defined(AVATAR)
  if(dist<2.4&&hash(floor(gl_FragCoord.xy))>smoothstep(1.1,2.4,dist))discard;
+ #endif
+ #ifdef RISING
+ if(vW.y>uRise+vnoise(vW.xz*.35)*5.-2.5)discard; // buildings that go up while you watch
  #endif
  vec3 base=vC; float glow=vG; float alpha=1.;
  #ifndef INTERIOR
@@ -156,6 +201,12 @@ void main(){
  #endif
  vec3 L;
  #ifdef INTERIOR
+  #ifdef PERSON
+  float er=0.;
+  #else
+  float er=uOld;
+  #endif
+  float fut=max(er,0.),past=max(-er,0.);
   L=uCA*(.65+.35*N.y);
   for(int i=0;i<4;i++){
     vec3 d=uPL[i]-vW;
@@ -172,10 +223,20 @@ void main(){
   // Little daylight reaches the bottom of the walled city, and its lamps burn all day.
   vec2 kq=abs(vW.xz+N.xz*1.5-vec2(${WARREN.x.toFixed(1)},${WARREN.z.toFixed(1)}));
   float kd=max(kq.x,kq.y),kin=1.-smoothstep(69.,71.5,kd);
+  #if defined(WILD)
+  float er=1.,fut=1.,past=0.;
+  #elif defined(PURE)
+  float er=-1.,fut=0.,past=1.;
+  #elif defined(PERSON)
+  float er=0.,fut=max(eraAt(vW),0.)*(1.-kin),past=0.;
+  #else
+  float er=eraAt(vW)*(1.-under),fut=max(er,0.)*(1.-kin),past=max(-er,0.);
+  #endif
   float deep=kin*(1.-smoothstep(16.,150.,vW.y))*(.6+.4*smoothstep(9.,17.,kd));
   L=(mix(uAmbGnd,uAmbSky,N.y*.5+.5)+uKey*max(dot(N,uSunDir),0.))*(1.-.78*deep);
   vec3 lm=texture2D(uLM,vW.xz/${LM_SIZE.toFixed(1)}+.5).rgb;
   lm=mix(lm,vec3(lm.r*.24+lm.g*.08,lm.g*.7+lm.r*.32,max(lm.b,lm.r*.85)),uNight*(1.-kin)); // the city turns blue at night, the walled city keeps its own lamps
+  lm*=1.-fut; lm=mix(lm,vec3(dot(lm,vec3(.33)))*vec3(.92,1.,1.08),past);
   L+=(1.-exp(-lm*1.5))*mix(uLamp,max(uLamp,.95),kin)*exp(-max(vW.y-.2,0.)*mix(.13,.055,kin))*1.05;
   if(under>0.)L=mix(L,underLight(vW,N),under);
  #endif
@@ -189,6 +250,7 @@ void main(){
   on=mix(on,occupied,uNight*.82*(1.-smoothstep(.25,.95,fw)));
   vec3 lc=h2<.45?vec3(1.,.74,.42):h2<.78?vec3(.86,.95,1.):h2<.93?vec3(.35,.85,1.):vec3(.75,1.,.45);
   lc=mix(lc,mix(vec3(.025,.42,.94),vec3(.40,1.12,1.32),smoothstep(.15,.94,h2)),uNight);
+  on*=1.-fut;
   vec3 room=lc*(.35+.65*f.y)*(.55+.6*h2)*(1.+uNight*.48); room*=1.-.55*step(.5,fract(h*31.))*step(f.x,.5)*step(fw,.3);
   // Offset the back wall behind the glass as the viewer moves.
   if(uDetail>0. && fw<.16){
@@ -230,6 +292,19 @@ void main(){
       c+=L*base*.13*nd*wall*up;
     }
   }
+  if(fut>0.){ // the glass is long gone: deep empty openings in raw concrete, and creepers over all of it
+    float bid=hash(floor(vUv/64.)+.7);vec2 cs=bid<.34?vec2(2.,1.):bid<.62?vec2(1.,3.):bid<.8?vec2(4.,1.):vec2(1.,1.),z=fract(vUv/cs)*cs,rim=bid<.34||bid>.8?vec2(.2,.24):vec2(.17,.3);
+    vec3 g=beton(vW,N,dist);vec4 v=wilds(vW,N,dist);
+    vec2 ray=vec2(dot(V,vec3(N.z,0.,-N.x)),V.y)/max(.3,dot(N,V)),q=z-ray*.24,e=min(z,cs-z),b=min(q,cs-q),aa=vec2(fw*1.2+.01);
+    vec2 o=smoothstep(rim-aa,rim+aa,e),i=smoothstep(rim-aa,rim+aa,b);float open=mix(o.x*o.y,.55,smoothstep(.5,1.3,fw)),inner=mix(i.x*i.y,.8,smoothstep(.3,.9,fw));
+    vec3 w=mix(g*L,mix(g*L*.42,vec3(.025,.03,.03)+g*L*.07,inner),open);
+    c=mix(c,mix(w,v.rgb*L*1.15,v.a*(1.-.6*open)),fut);
+  }
+  if(past>0.){ // the day it opened: white panels, one strong colour here and there, glass full of sky
+    float bid=hash(floor(vUv/64.)+.3),band=N.y>.6?0.:bid>.9?1.:bid>.62?step(mod(cell.x,9.),1.5):0.;vec2 s=abs(f-.5);
+    vec3 w=mix(vec3(.95,.97,1.),accent(hash(floor(vUv/64.)+4.)),band)*(1.-.12*smoothstep(.47,.49,max(s.x,s.y))*(1.-smoothstep(.1,.4,fw)));
+    c=mix(c,mix(w*L*1.04,gl*vec3(.82,1.02,1.22)+vec3(.0,.02,.05)+room*on*.5,m),past);
+  }
  #elif defined(FLATS)
   // Crowded flats: glass takes the colour of its own room. vG is brightness and picks the lamp.
   vec4 t=texture2D(map,vUv);
@@ -256,12 +331,15 @@ void main(){
   }
   vec3 c=base*t.rgb*L;
   c=mix(c,(1.-filth*.7)*(t.rgb*L*.32)+(1.-filth*.45)*t.rgb*room*vG*flick*1.45*mix(clamp(uLamp+.25,0.,1.),1.,max(kin,under)),t.a);
+  if(er>0.){vec4 v=wilds(vW,N,dist);c=mix(c,v.rgb*(L+.05)*1.1,v.a*er*.8);}
+  if(past>0.)c=mix(c,mix(vec3(.9,.92,.94)*(.55+.45*dot(t.rgb,vec3(.33)))*L*1.1,c,t.a*.7),past*.85);
  #elif defined(CHROME)
   vec3 cr=chromeCol(reflect(-V,N));
   #ifndef INTERIOR
   if(uEnvOn>.5)cr=mix(cr*.35,envAt(vW+reflect(-V,N)*30.,0.)*1.15,.85);
   #endif
-  vec3 c=cr*base+L*base*.12+glow*base;
+  vec3 c=cr*base+L*base*.12+glow*base*(1.-fut);
+  if(fut>0.){vec4 v=wilds(vW,N,dist);c=mix(c,mix(mix(beton(vW,N,dist)*L*.8,c,.2),v.rgb*L,v.a),fut);}
   #ifdef INTERIOR
   c=mix(c*uCA*2.,c*(L*.6),.6)+pow(max(dot(reflect(-V,N),normalize(uPL[0]-vW)),0.),12.)*uPC[0]*.5;
   #endif
@@ -300,6 +378,15 @@ void main(){
     }
   }
   #endif
+  if(fut>0.){ // what the roads came to: broken slabs, moss in the joints, then meadow
+    float m1=vnoise(g*.09+17.)*.55+vnoise(g*.47)*.3+vnoise(g*2.1)*.15,fine=1.-smoothstep(6.,45.,dist),lf=vnoise(g*vec2(9.,13.))*.5+vnoise(g*vec2(31.,23.))*.5;
+    vec2 q=abs(fract(g/2.8+.12*vnoise(g*.3))-.5);float joint=smoothstep(.43,.5,max(q.x,q.y)+(lf-.5)*.12),crack=1.-smoothstep(.0,.035,abs(vnoise(g*.31+.6*vnoise(g*1.4))-.5));
+    vec3 slab=beton(vW,N,dist)*mix(.62,.95,step(.5,kind))*(1.-.35*crack),grass=mix(vec3(.11,.21,.06),vec3(.42,.48,.19),mix(.45,lf,fine))*(.7+.6*vnoise(g*.21+5.));
+    float over=kind>2.5?1.:smoothstep(.50,.56,m1+.10*(lf-.5)*fine+.34*max(joint,crack*.8));
+    base=mix(base,mix(slab,grass,over),fut);pud=mix(pud,smoothstep(.62,.72,vnoise(g*.07+3.))*(1.-over),fut);glow*=1.-fut;
+  }
+  if(past>0.){vec2 q=abs(fract(g/4.2)-.5);float line=step(kind,.5)*step(.7,max(vC.r,max(vC.g,vC.b))),s=1.-.1*smoothstep(.488,.496,max(q.x,q.y))*(1.-aa);
+    vec3 b=kind<.5?vec3(.60,.64,.68):kind<1.5?vec3(.90,.92,.94)*s:kind<2.5?vec3(.95)*s:vec3(.80,.90,.74);base=mix(base,mix(b,fresh(vC),line),past);pud*=1.-.75*past;}
   vec3 c=base*L+glow*base;
   float fr=clamp(mix(.1,.8,pow(1.-max(V.y,0.),4.))*mix(.3,1.,pud)*uWet*(kind>2.5?.15:1.),0.,.94);
   vec2 r=vR.xy/vR.w; float j=(n-.5)*.02*(1.-pud*.8); vec3 rf=vec3(0.); float sp=mix(.02,.006,pud);
@@ -345,11 +432,13 @@ void main(){
   }
   #endif
  #elif defined(SEA)
+  if(uEra>0.&&abs(vW.x)<386.&&abs(vW.z)<302.)discard; // it falls below the cellars of the island
   vec2 q=vW.xz;float t1=uTime*.6;
   vec2 dn=vec2(sin(q.x*.35+t1+sin(q.y*.2+t1)*1.3)+sin(q.x*.9-q.y*.7+t1*1.7)*.6,cos(q.y*.42-t1*.9+sin(q.x*.15)*2.)+cos(q.y*1.1+q.x*.5+t1*1.4)*.6)*.035/(1.+dist*.01);
   vec3 nn=normalize(vec3(dn.x,1.,dn.y)); float fr=.12+.88*pow(1.-max(dot(nn,V),0.),4.);
   vec2 r=vR.xy/vR.w+dn*.5; vec3 rf=vec3(0.);for(int i=0;i<4;i++)rf+=texture2D(uRefl,r+vec2(0.,(float(i)-1.5)*.012)).rgb;
   vec3 c=mix(mix(vec3(.01,.07,.12),uSkyMid,.45),rf*.25,clamp(fr+.12,0.,1.)); c+=smoothstep(.055,.075,length(dn))*uSkyHor*.12;
+  c=mix(c,c*vec3(.72,.86,.66)+vec3(.015,.03,.012),fut);c=mix(c,c*.72+uSkyMid*vec3(.05,.3,.32),past);
  #else
   #ifdef MAP
   vec4 t=texture2D(map,vUv); base*=t.rgb;
@@ -384,7 +473,45 @@ void main(){
     base*=mix(1.,.5+leaf,1.-smoothstep(40.,90.,dist));
   }
   #endif
-  vec3 c=base*L+base*glow;
+  #if defined(LEAF)||defined(WILD)
+  { vec2 mq=abs(vW.xz-vec2(${MALL.x.toFixed(1)},${MALL.z.toFixed(1)}));if(max(mq.x,mq.y)<67.5&&vW.y<48.)L=uAmbSky*(.3+.55*(1.-smoothstep(12.,52.,length(mq)))+.14*N.y)+.04; } // under the roof of the mall
+  #endif
+  #ifdef LEAF
+  if(dist<2.4&&hash(floor(gl_FragCoord.xy))>smoothstep(.9,2.4,dist))discard; // never a wall of leaf in your face
+  if(vG<-.5){glow=0.;float a=vnoise(vec2((vW.x+vW.z)*9.,vW.y*1.7)),b=vnoise(vec2((vW.x-vW.z)*26.,vW.y*5.));base*=.3+.9*smoothstep(.2,.75,a*.65+b*.35);base=mix(base,vec3(.15,.24,.08),smoothstep(.5,.75,vnoise(vW.xz*3.+vW.y*.9)+.25*N.y)*.7);}
+  else{ vec4 t=texture2D(map,vUv);if(t.g<mix(.5,.26,smoothstep(8.,60.,dist)))discard;base*=.24+1.5*t.r;base=mix(base,mix(vec3(.95,.72,.15),vec3(.93,.93,.86),smoothstep(.55,.9,t.b))*(.35+.75*t.r),smoothstep(.2,.5,t.b)); }
+  #elif defined(BED)
+  { // the sea floor, dry for so long that the top of it is meadow
+    vec2 g=vW.xz;float y=vW.y,fine=1.-smoothstep(8.,60.,dist),lf=vnoise(g*vec2(9.,13.))*.5+vnoise(g*vec2(31.,23.))*.5,n=vnoise(g*.05)*.6+vnoise(g*.31)*.4;
+    vec2 cq=g*.55+.7*vec2(vnoise(g*.4),vnoise(g*.4+9.));float crack=smoothstep(.40,.5,max(abs(fract(cq.x)-.5),abs(fract(cq.y+.5*floor(cq.x))-.5)))*(1.-smoothstep(20.,80.,dist));
+    vec3 mud=mix(vec3(.40,.36,.29),vec3(.56,.52,.43),n)*(1.-.5*crack)*(.85+.3*lf*fine),grass=mix(vec3(.13,.22,.07),vec3(.45,.48,.21),mix(.45,lf,fine))*(.7+.6*vnoise(g*.13+5.));
+    base=mix(mud,grass,smoothstep(-.8,.8,y+12.6+(n-.5)*9.));base=mix(base,vec3(.13,.19,.09)*(.7+.6*lf),smoothstep(-14.4,-15.3,y+(n-.5)*1.2)*.85);
+    base=mix(base,beton(vW,N,dist)*.8,smoothstep(.75,.5,N.y));vec4 v=wilds(vW,N,dist);base=mix(base,v.rgb,v.a*smoothstep(.75,.5,N.y));
+  }
+  #elif !defined(PERSON)
+  if(fut>0.){
+    vec4 v=wilds(vW,N,dist);vec2 w=face2(vW,N);
+   #ifdef SWAYTREE
+    vec3 r=vC.g>vC.r?mix(vec3(.10,.17,.05),vec3(.30,.40,.13),vnoise(vN.xy*9.+vN.z*5.)*.6+vnoise(vN.zy*21.)*.4)*1.1:base;v.a=0.;
+   #elif defined(TINT)||defined(GLOSS)
+    vec3 r=mix(mix(vec3(.30,.29,.27),base*.45,.35),vec3(.37,.19,.10),smoothstep(.4,.62,vnoise(w*1.3)*.6+vnoise(w*4.7)*.4))*(.6+.7*vnoise(w*6.1));
+   #else
+    vec3 r=mix(base*.4+.05,beton(vW,N,dist),.72);
+   #endif
+    base=mix(base,mix(r,v.rgb,v.a),fut);glow*=1.-fut;
+  }
+  if(past>0.){
+   #ifdef SWAYTREE
+    base=mix(base,mix(vec3(dot(base,vec3(.4))+.42),vec3(.86,.93,.84),.55),past);
+   #else
+    base=mix(base,fresh(vC),past);
+    #ifdef MAP
+    base=mix(base,mix(vec3(.96),t.rgb*1.05,.4),past);glow=mix(glow,glow*.35,past);
+    #endif
+   #endif
+  }
+  #endif
+  vec3 c=base*L+base*max(glow,0.);
   float rim=pow(1.-max(dot(N,V),0.),3.);
   #ifdef PERSON
    #ifdef INTERIOR
@@ -394,14 +521,14 @@ void main(){
    #endif
   #endif
   #ifdef GLOSS
-   vec3 shine=chromeCol(reflect(-V,N))*(.1+.55*rim);
+   vec3 shine=chromeCol(reflect(-V,N))*(.1+.55*rim)*(1.-.9*fut);
    #if !defined(INTERIOR)&&!defined(AVATAR)
    if(uEnvOn>.5&&dist<160.){ // lacquer: a clear mirror over the paint, strongest at a glance
      vec3 r=reflect(-V,N);float s=max(dot(r,uSunDir),0.);
      shine=mix((envAt(vW+r*24.,.6)+uSunCol*(pow(s,500.)*9.+pow(s,40.)*.5))*(.09+.8*pow(1.-max(dot(N,V),0.),4.)+.12*max(N.y,0.)),shine,smoothstep(110.,160.,dist));
    }
    #endif
-   c+=shine*(1.-clamp(glow,0.,1.));
+   c+=shine*(1.-clamp(glow,0.,1.))*(1.-.9*fut);
   #endif
  #endif
  #ifdef ALPHA
@@ -519,11 +646,11 @@ export class Beams {
 }
 
 // Soft glow points for lamps and beacons.
-export function glows(list) {
+export function glows(list, era = { value: 0 }) { // era: G.uEra for lights that go out with the city. The Warren keeps its own
   const g = new THREE.BufferGeometry(), p = [], c = [], s = []; for (const [x, y, z, h, r, b = 0] of list) { p.push(x, y, z); c.push(...rgb(h)); s.push(r, b); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aCol', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(s, 2));
-  const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...G, uH: glows.h },
-    vertexShader: `uniform float uTime,uH,uLamp;attribute vec3 aCol;attribute vec2 aS;varying vec3 vC;void main(){vec4 v=modelViewMatrix*vec4(position,1.);float d=-v.z;float b=aS.y>0.?smoothstep(.3,.8,sin(uTime*2.2+aS.y*6.)):1.;vC=aCol*b*exp(-d*.0022)*max(uLamp,.25)*smoothstep(.5,4.,d);gl_Position=projectionMatrix*v;gl_PointSize=min(aS.x*uH/max(d,.1),180.);}`,
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...G, uH: glows.h, uEra: era },
+    vertexShader: `uniform float uTime,uH,uLamp,uEra;attribute vec3 aCol;attribute vec2 aS;varying vec3 vC;void main(){vec4 v=modelViewMatrix*vec4(position,1.);float d=-v.z;float b=aS.y>0.?smoothstep(.3,.8,sin(uTime*2.2+aS.y*6.)):1.;vC=aCol*b*(abs(position.x-(${WARREN.x.toFixed(1)}))<76.&&abs(position.z-${WARREN.z.toFixed(1)})<76.?1.:1.-max(uEra,0.))*exp(-d*.0022)*max(uLamp,.25)*smoothstep(.5,4.,d);gl_Position=projectionMatrix*v;gl_PointSize=min(aS.x*uH/max(d,.1),180.);}`,
     fragmentShader: `varying vec3 vC;void main(){float r=length(gl_PointCoord-.5)*2.;float a=pow(max(1.-r,0.),2.6);gl_FragColor=vec4(vC*(a*.75+smoothstep(.2,.0,r)*.5),1.);}` }));
   m.frustumCulled = false; m.renderOrder = 6; return m;
 }

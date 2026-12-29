@@ -1,6 +1,6 @@
 // The carriage you ride in. The radio station decides which club it borrows its look and light show from.
 import * as THREE from 'three';
-import { Beams, G, GB, col, mat, rgb, rng, v3 } from './core.js';
+import { life, Beams, G, GB, col, mat, rgb, rng, v3 } from './core.js';
 import { FONTS, clubSign, screen, wall } from './textures.js';
 import { World } from './city.js';
 import { CLUBS } from './clubs.js';
@@ -74,7 +74,7 @@ export function buildPartyCar(scene) {
       o.position.set(dj ? 0 : s * (sit ? .95 + r() * .25 : 1.25 + r() * .45), 0, dj ? 6.35 : CLEAR[(i - 1 >> 1) % 7] + (r() - .5) * .25); o.rotation.y = dj ? Math.PI : (r() - .5) * 1.6; o.scale.setScalar(.92 + r() * .12); o.updateMatrix();
       people.setMatrixAt(i, o.matrix); people.userData.iA.setY(i, dj ? 5 : c.dance[r() * 4 | 0]);
     }
-    g.add(people); c.group = inside(g); c.pc = c.pal.map(col); c.amb0 = col(c.amb); c.fog0 = col(c.fog); root.add(g);
+    c.folk = people; g.add(people); c.group = inside(g); c.pc = c.pal.map(col); c.amb0 = col(c.amb); c.fog0 = col(c.fog); root.add(g);
     return c;
   }
 
@@ -105,6 +105,7 @@ export function buildPartyCar(scene) {
     show(id, at, b, sec, calm, extra = 0) {
       const c = built[id] ||= fit(id); root.visible = beams.mesh.visible = true;
       for (const k in built) built[k].group.visible = k === id;
+      c.folk.count = life.people < .05 ? 0 : 15; // no one rides over the empty city
       root.position.set(at.x, at.y, at.z); root.rotation.y = at.a; root.updateMatrixWorld(true);
       const f = b % 1, bar = Math.floor(b / 4), drums = sec.includes('d') ? 1 : 0, pulse = Math.exp(-f * 5) * drums * (calm ? .35 : 1), hard = id === 'techno', easy = id === 'chill';
       beat.value = b % 4096; env.uCP.value = pulse;

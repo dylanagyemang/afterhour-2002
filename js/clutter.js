@@ -136,7 +136,7 @@ export function buildClutter(scene, city, avoid, wallMat) {
   if (ledge.p.length) { const m = ledge.mesh(mat({ defs: ['GRIT'] })); m.layers.set(1); m.userData.far = 1e9; m.geometry.computeBoundingSphere(); scene.add(m); sets.push(m); }
 
   return { alleys: { panels: walls.p.length / 12, bins: bins.length, pipes: pipes.length, lamps }, count: kinds.reduce((n, k) => n + k.list.length, 0) + units.length + stairs.length, sets, update(cam) {
-    const on = G.uDetail.value > 0;
-    for (const m of sets) { const s = m.boundingSphere?.center; m.visible = (on || m.userData.always) && (!s || Math.hypot(s.x - cam.x, s.z - cam.z) < Math.abs(m.userData.far) + 42); }
+    const on = G.uDetail.value > 0, swept = G.uEra.value < -.5; // nothing has been left lying about yet
+    for (const m of sets) { const s = m.boundingSphere?.center; m.visible = !swept && (on || m.userData.always) && (!s || Math.hypot(s.x - cam.x, s.z - cam.z) < Math.abs(m.userData.far) + 42); }
   } };
 }

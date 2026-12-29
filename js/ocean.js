@@ -338,7 +338,9 @@ export function buildOcean(world, bridges) {
 export function pipeOutdoors(scene) { const lock = buildPipe(scene, true, PIPE.mouth, PIPE.lock + 15); scene.add(plate(PIPE.mouth, -1, true)); sign(scene, 'OUTFALL / B1', PIPE.x, PIPE.floor + PIPE.mid + 6.6, PIPE.mouth, 5, '#c9f02e'); return lock; }
 /* In the city: a blinking buoy over the outfall. */
 export function buoy(scene) {
+  const root = scene; scene = new THREE.Group(); scene.userData = { x: PIPE.x, z: PIPE.mouth - 8 }; root.add(scene);
   const g = new GB(), y = SEA; g.at(PIPE.x, y, PIPE.mouth - 8); g.lathe([[0, -.6], [1.1, -.5], [1.25, .2], [1, .6], [.35, .9], [.28, 2.6], [0, 2.7]], 14, rgb('#c9f02e')); g.home();
   const m = new THREE.Mesh(g.geo(), new THREE.ShaderMaterial({ uniforms: { ...G }, vertexShader: 'varying vec3 n,p;void main(){n=normal;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: COMMON + 'varying vec3 n,p;void main(){vec3 c=mix(vec3(.75,.9,.15),vec3(.9),step(.5,fract(p.y*.8)))*(uAmbSky*(.8+.4*n.y)+uKey*max(dot(normalize(n),uSunDir),0.)+.08);gl_FragColor=vec4(c,1.);}' }));
   scene.add(m, glows([[PIPE.x, y + 3, PIPE.mouth - 8, '#c9f02e', 7, 1.3]])); sign(scene, 'DIVE / B1 OUTFALL', PIPE.x, y + 5.4, PIPE.mouth - 8, 5, '#c9f02e');
+  return scene;
 }

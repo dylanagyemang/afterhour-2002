@@ -1,7 +1,7 @@
 // The monorail line. It comes in beside the west bridge, crosses the city and leaves beside the east bridge.
 // Both ends sit behind a gate, so trains loop round the world the same way the road does.
 import * as THREE from 'three';
-import { GB, mat, rgb, v3 } from './core.js';
+import { G, GB, mat, rgb, v3 } from './core.js';
 import { station } from './platforms.js';
 import { SPAN, Trails, blurred } from './trails.js';
 import { GATE, boxes } from './horizon.js';
@@ -209,7 +209,7 @@ export function buildTrain(scene, world, glow) {
     list.push({ p: [x, 21.6, z], s: [4, 1.6, 8.4], c: dark }, { p: [x, 17, z], s: [.2, 7.6, 6.4], c: cyan, kind: FIELD });
     for (const e of [-1, 1]) list.push({ p: [x + e * 2.1, 21, z], s: [.2, .3, 6.4], c: amber, kind: LIGHT });
   }
-  scene.add(boxes(list));
+  scene.add(boxes(list, G.uEra));
 
   /* carriages */
   const shells = new THREE.InstancedMesh(shell().geo(), mat({ defs: ['GLOSS'] }), TRAINS * CARS); shells.frustumCulled = false; scene.add(shells);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildOrbs } from './orbs.js';
-import { G, GB, MALL, WARREN, Beams, COMMON, chunked, LM_SIZE, circPts, clamp, col, glows, lerp, mat, rectPts, rgb, rng, roundPts, v3 } from './core.js';
+import { life, G, GB, MALL, WARREN, Beams, COMMON, chunked, LM_SIZE, circPts, clamp, col, glows, lerp, mat, rectPts, rgb, rng, roundPts, v3 } from './core.js';
 import { SHOPS, adUV, ads, cv, facade, screen, shopUV, shops, tex } from './textures.js';
 import { crowd } from './people.js';
 import { buildOldLine } from './oldline.js';
@@ -52,7 +52,8 @@ export class World { // colliders in a coarse grid
   near(x, z) { return this.g.get(Math.floor(x / 16) * 4096 + Math.floor(z / 16)) || []; }
   // The Warren carries on below the street: y tells the levels apart, and holes are the ways down.
   // Off the island it is the waves above -0.9 m and the seabed below that.
-  base(x, z, y = 9) { if (y < -.9 && openSea(x, z)) return seaFloor(x, z); if (Math.abs(x - WARREN.x) < 74 && Math.abs(z - WARREN.z) < 74) return y < -.2 || (y < 9 && this.holes.some(h => x > h[0] && z > h[1] && x < h[2] && z < h[3])) ? -23.85 : .15; if (Math.abs(x - MALL.x) < 74 && Math.abs(z - MALL.z) < 74) return .15; const a = Math.abs(x), b = Math.abs(z); if (a < EDGE_X && b < EDGE) { if (a > EDGE_X - 10 || b > 294) return .15; const q = Math.abs(((x + P * 3.5) % P + P) % P - P / 2), w = Math.abs(((z + P * 3.5) % P + P) % P - P / 2); return q < 32 && w < 32 ? .15 : 0; } if (x > PIER.x0 && x < PIER.x1 && z > 290 && z < PIER.z1) return .15; return -1.25; }
+  // dry: set while the sea is gone. The height of its bed, or of what water is left.
+  base(x, z, y = 9) { if (this.dry && Math.max(Math.abs(x) - EDGE_X, Math.abs(z) - EDGE) > 0 && (y < -.9 || !(x > PIER.x0 && x < PIER.x1 && z > 290 && z < PIER.z1))) return this.dry(x, z); if (y < -.9 && openSea(x, z)) return seaFloor(x, z); if (Math.abs(x - WARREN.x) < 74 && Math.abs(z - WARREN.z) < 74) return y < -.2 || (y < 9 && this.holes.some(h => x > h[0] && z > h[1] && x < h[2] && z < h[3])) ? -23.85 : .15; if (Math.abs(x - MALL.x) < 74 && Math.abs(z - MALL.z) < 74) return .15; const a = Math.abs(x), b = Math.abs(z); if (a < EDGE_X && b < EDGE) { if (a > EDGE_X - 10 || b > 294) return .15; const q = Math.abs(((x + P * 3.5) % P + P) % P - P / 2), w = Math.abs(((z + P * 3.5) % P + P) % P - P / 2); return q < 32 && w < 32 ? .15 : 0; } if (x > PIER.x0 && x < PIER.x1 && z > 290 && z < PIER.z1) return .15; return -1.25; }
   floor(x, z, y, r = 0) { let f = this.base(x, z, y); for (const c of this.near(x, z)) if (c.y1 <= y + .5 && c.y1 > f && this.over(c, x, z, r)) f = c.y1; return this.extra ? Math.max(f, this.extra(x, z, y)) : f; } // extra: floors that move, like the roof of a train
   ceil(x, z, y) { let f = 1e9; for (const c of this.near(x, z)) if (c.y0 >= y && c.y0 < f && this.over(c, x, z, 0)) f = c.y0; return f; }
   over(c, x, z, r) { return c.r ? Math.hypot(x - c.x, z - c.z) < c.r + r : Math.abs(x - c.x) < c.hx + r && Math.abs(z - c.z) < c.hz + r; }
@@ -185,7 +186,7 @@ export function buildCity(scene) {
   for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; M.box(Math.sin(a) * 2.3, 20, Math.cos(a) * 2.3, .3, 125, .3, [.4, .9, 1], .9); }
   [[24, 1.5, 100], [32, 1.1, 118], [18, 1.2, 134]].forEach(([r, t, y], i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, t, 10, 72)); const g = m.geometry; const n = g.attributes.position.count; g.setAttribute('aCol', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3)); g.setAttribute('aGlow', new THREE.Float32BufferAttribute(new Float32Array(n), 1)); m.material = mat({ defs: ['CHROME'] }); m.position.y = y; rings.push(m); scene.add(m); });
   const scr = new GB(); for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283; scr.lathe([[9.5, 22], [9.5, 32]], 14, [1, 1, 1], 0, { a0: a - .8, a1: a + .8 }); for (const y of [21.6, 32]) GP.lathe([[9.3, y], [9.8, y], [9.8, y + .4], [9.3, y + .4]], 14, white, 0, { a0: a - .82, a1: a + .82 }); }
-  { const g = scr.geo(), u = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < u.count; i++) u.setX(i, (i % 30 >> 1) / 14); const m = new THREE.Mesh(g, screen(0, '#04264a', '#7ff0ff', '#ff7a1a', 1.5)); scene.add(m); }
+  { const g = scr.geo(), u = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < u.count; i++) u.setX(i, (i % 30 >> 1) / 14); const m = new THREE.Mesh(g, screen(0, '#04264a', '#7ff0ff', '#ff7a1a', 1.5, undefined, G.uEra)); scene.add(m); }
   L(0, 0, 46, '#4ac8e8', .5); L(0, 0, 18, '#ffffff', .6);
   const orbAt = []; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + .4, r = 16 + (i % 3) * 4.5, s = 1 + (i * 37 % 10) / 7, x = Math.sin(a) * r, z = Math.cos(a) * r; orbAt.push([x, z, s * 1.12]); GP.cyl(x, .15, .5, z, s * 1.25, s, 20, white); M.cyl(x, .5, .54, z, s * .9, s * .9, 20, [.5, .95, 1], .5); L(x, z, 8, '#9fd4ff', .75); }
   const beads = buildOrbs(scene, orbAt); scene.add(beads.plate.mesh(mat({ defs: ['GRIT'], side: THREE.DoubleSide })));
@@ -194,14 +195,14 @@ export function buildCity(scene) {
   /* ---- glass garden ---- */
   const gx = -P, gz = -P, glass = new GB(), orbs = []; for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { if (i === 0 && j === 0) continue; const r = Math.hypot(i, j), h = 3 + Math.max(0, 5.2 - r) * 7 * (.35 + R()) + R() * 3, x = gx + i * 6, z = gz + j * 6; glass.box(x, .15, z, 2.5, h, 2.5, rgb(R() < .12 ? '#a8f0ff' : '#2f86d8'), .5, { skip: '' }); w.box(x, z, 2.5, 2.5, 0, h + .15); M.box(x, .16, z, 2.7, .08, 2.7, [.5, .85, 1], .9); }
   L(gx, gz, 44, '#2f8cff', .95); L(gx, gz, 24, '#9fe4ff', .5); for (let i = 0; i < 7; i++) orbs.push(i);
-  const orbPts = glows(orbs.map(i => [0, 0, 0, ['#ffffff', '#7fe8ff', '#5aa8ff', '#ff9a4a', '#c9f02e', '#ffffff', '#7fe8ff'][i], 7])); scene.add(orbPts);
+  const orbPts = glows(orbs.map(i => [0, 0, 0, ['#ffffff', '#7fe8ff', '#5aa8ff', '#ff9a4a', '#c9f02e', '#ffffff', '#7fe8ff'][i], 7]), G.uEra); scene.add(orbPts);
   scene.add(Object.assign(new THREE.Mesh(glass.geo(), mat({ alpha: .34, defs: ['GLOSS'] })), { renderOrder: 3 }));
 
   /* ---- pier and wheel ---- */
   const px = (PIER.x0 + PIER.x1) / 2; GR.flat(px, .15, 336, 56, 72, rgb('#9a7a58'), 0, 1); M.box(px, -1.2, 336, 56, 1.3, 72, rgb('#6d5238'), 0, { skip: 't' }); for (let i = -2; i <= 2; i++) for (let j = 0; j < 5; j++) M.cyl(px + i * 12, -9, 0, 304 + j * 16, .6, .6, 8, conc);
   const wheel = new THREE.Group(), wg = new GB(), wy = 57, wz = 344; wheel.position.set(px, wy, wz); const N = 28, RW = 50;
   for (let i = 0; i < 56; i++) for (const s of [1, -1]) { const a = i / 56 * 6.283, b = (i + 1) / 56 * 6.283, m = (a + b) / 2, len = 6.283 * RW / 56; wg.mtx(new THREE.Matrix4().makeRotationZ(m).multiply(new THREE.Matrix4().makeTranslation(RW, 0, s * 1.6))).box(0, -len / 2, 0, .5, len, .5, white, .15).home(); if (i % 2) wg.mtx(new THREE.Matrix4().makeRotationZ(m)).box(RW / 2, -.05, s * .8, RW, .1, .1, steel).box(RW, -.1, 0, .2, .2, 3.2, steel).home(); wg.mtx(new THREE.Matrix4().makeRotationZ(m)).box(RW - .4, -.5, s * 1.6, .12, 1, .55, i % 4 < 2 ? [.45, .95, 1] : [1, 1, 1], 1.6).home(); }
-  wg.mtx(new THREE.Matrix4().makeRotationX(Math.PI / 2)).cyl(0, -4, 4, 0, 2, 2, 16, white).home(); wheel.add(wg.mesh(mat({}))); const cab = new GB(); cab.ball(0, 0, 0, 1.9, 14, rgb('#cfeefa'), .3, .8); cab.box(0, -.7, 0, 3.4, .25, 2, white); const cabs = inst(cab.geo(), mat({ defs: ['GLOSS'] }), Array.from({ length: N }, () => [0, 0, 0])); wheel.add(glows(Array.from({ length: 84 }, (_, i) => { const a = i / 84 * 6.283; return [Math.cos(a) * RW, Math.sin(a) * RW, i % 2 ? 2 : -2, i % 6 < 2 ? '#ff8a3a' : i % 6 < 4 ? '#7fe8ff' : '#ffffff', 3.4]; }))); scene.add(wheel, cabs);
+  wg.mtx(new THREE.Matrix4().makeRotationX(Math.PI / 2)).cyl(0, -4, 4, 0, 2, 2, 16, white).home(); wheel.add(wg.mesh(mat({}))); const cab = new GB(); cab.ball(0, 0, 0, 1.9, 14, rgb('#cfeefa'), .3, .8); cab.box(0, -.7, 0, 3.4, .25, 2, white); const cabs = inst(cab.geo(), mat({ defs: ['GLOSS'] }), Array.from({ length: N }, () => [0, 0, 0])); wheel.add(glows(Array.from({ length: 84 }, (_, i) => { const a = i / 84 * 6.283; return [Math.cos(a) * RW, Math.sin(a) * RW, i % 2 ? 2 : -2, i % 6 < 2 ? '#ff8a3a' : i % 6 < 4 ? '#7fe8ff' : '#ffffff', 3.4]; }), G.uEra)); scene.add(wheel, cabs);
   for (const s of [1, -1]) for (const q of [1, -1]) { const a = v3(px, wy, wz + s * 4), b = v3(px + q * 17, 0, wz + s * 11), d = b.clone().sub(a), m = new THREE.Matrix4().compose(a, new THREE.Quaternion().setFromUnitVectors(v3(0, 1, 0), d.clone().normalize()), v3(1, 1, 1)); M.mtx(m).cyl(0, 0, d.length(), 0, .8, 1.1, 10, white).home(); w.cyl(b.x, b.z, 1.2, 0, 8); } w.box(px, wz, 5, 9, wy - 2, wy + 2);
   L(px, 336, 40, '#7fdcff', .7); for (let i = 0; i < 4; i++) { const x = px + (i - 1.5) * 13; M.box(x, .15, 312, 6, 2.6, 4, rgb(['#ff6410', '#e9f0f3', '#0b63c8', '#c9f02e'][i])); A.quad(v3(x + 3, 1, 309.95), v3(x - 3, 1, 309.95), v3(x - 3, 2.6, 309.95), v3(x + 3, 2.6, 309.95), v3(0, 0, -1), adUV(i * 2, 'h'), [1, 1, 1], .95); w.box(x, 312, 6, 4, 0, 2.75); L(x, 308, 7, '#ffe0b0', .7); }
 
@@ -214,7 +215,8 @@ export function buildCity(scene) {
   add(60, 3, i => { const e = 30 + i * 7 % 330, q = route(-e - 40, -e, e, e + 30, 26); return { q, s: R() * q.len, v: (i % 2 ? 1 : -1) * (18 + R() * 16), c: pick(PAINT), y: e > 180 && e < 328 ? 196 + (i * 13 % 60) * .7 : 46 + (i * 13 % 60) + (e > 95 && e < 335 ? 62 : 0) }; }); // those that cross the walled city stay above its towers
   // More flying traffic follows the streets between the towers. Its own random numbers leave the rest of the city as it was.
   { const r = rng(2049); add(56, 3, i => { const a = r() * 5 | 0, b = a + 1 + (r() * (5 - a) | 0), c = r() * 5 | 0, e = c + 1 + (r() * (5 - c) | 0), way = i % 2 ? 1 : -1, k = way * (3 + r() * 3.5), q = route(RL[a] + k, RL[c] + k, RL[b] - k, RL[e] - k, 11); return { q, s: r() * q.len, v: way * (16 + r() * 18), c: PAINT[r() * PAINT.length | 0], y: 25 + (i * 17 % 15) * 6.5 + r() * 3 }; }); }
-  const fleets = [0, 1, 2, 3].map(k => { const l = cars.filter(c => c.k === k), g = carGeo(k), cm = mat({ defs: ['TINT', 'GLOSS'] }), me = inst(g.clone(), cm, l.map(c => [0, 0, 0, 0, 1, c.c])); if (parked[k]) scene.add(...scatter(g, cm, parked[k])); scene.add(me); return { me, l }; });
+  const kerb = [], off = c => (c.n * 37 % 101) / 101 >= (c.y ? life.air : life.cars); cars.forEach((c, i) => c.n = i);
+  const fleets = [0, 1, 2, 3].map(k => { const l = cars.filter(c => c.k === k), g = carGeo(k), cm = mat({ defs: ['TINT', 'GLOSS'] }), me = inst(g.clone(), cm, l.map(c => [0, 0, 0, 0, 1, c.c])); if (parked[k]) { const q = scatter(g, cm, parked[k]); q.forEach(m => m.userData.all = m.count); kerb.push(...q); scene.add(...q); } scene.add(me); return { me, l }; });
   // Every street car leaves three trails spread along its route, as if the shutter had been open for a while.
   const shots = cars.flatMap(c => c.y ? [[c, 0, 0]] : [[c, 0, 0], [c, .34, .5], [c, .67, -.45]]), trails = new Trails(scene, shots.map(([c, , lane]) => { const w = [.62, .7, .95, .75][c.k], y = c.y ? 0 : .65, half = c.y ? .16 : .1; return [[lane - w, y, half], [lane + w, y, half]]; })), carPath = c => (s, o) => { c.q.at(s, o); o.y = c.y; }; cars.forEach(c => c.path = carPath(c));
   const heads = new Beams(cars.length); scene.add(heads.mesh);
@@ -244,7 +246,7 @@ export function buildCity(scene) {
   const streetMaterial = () => mat({ defs: ['GROUND'], uniforms: { uTraffic: { value: traffic } } });
   const ground = GR.mesh(streetMaterial()), marks = MK.mesh(streetMaterial()); marks.material.polygonOffset = true; marks.material.polygonOffsetFactor = -2; marks.material.polygonOffsetUnits = -4; ground.layers.set(1); marks.layers.set(1);
   const sg = new THREE.PlaneGeometry(6000, 6000, 1, 1).rotateX(-Math.PI / 2); sg.setAttribute('aCol', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3)); sg.setAttribute('aGlow', new THREE.Float32BufferAttribute(new Float32Array(4), 1)); const sea = new THREE.Mesh(sg, mat({ defs: ['SEA'] })); sea.position.y = -1.3; sea.layers.set(1); scene.add(ground, marks, sea);
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: { ...G }, vertexShader: `varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}`,
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: { ...G, uWorld: { value: 0 } }, vertexShader: `varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}`,
     fragmentShader: COMMON + `varying vec3 d;void main(){vec3 n=normalize(d);vec3 c=skyCol(n);float a=atan(n.x,n.z)*50.;
      if(n.y>0.){vec2 q=n.xz/(n.y+.12);float t=uWorld*.006;float f=vnoise(q*1.3+t)*.5+vnoise(q*2.9-t)*.28+vnoise(q*6.1+t*2.)*.15+vnoise(q*13.)*.07;float m=smoothstep(.62-uCloud*.32,.9-uCloud*.2,f)*smoothstep(.0,.16,n.y);c=mix(c,mix(uSkyHor*1.12,uSkyMid*1.5,smoothstep(.4,.85,f))+uSunCol*.12,m*.75);
       vec2 s=vec2(atan(n.x,n.z)*70.,n.y*90.);vec2 i=floor(s);float h=hash(i);c+=uStars*step(.965,h)*smoothstep(.2,.02,length(fract(s)-.5))*smoothstep(.12,.5,n.y)*(1.-m)*(.6+.4*sin(uTime*2.+h*900.));
@@ -265,30 +267,30 @@ export function buildCity(scene) {
     board: time => Math.round((Math.PI / 4 - time * wheelSpeed) / cabinSpacing),
     position: cabinPosition
   };
-  const city = { wheelRide, world: w, addLight: L, glow, buildLight, map: { shops: S }, ground, cars, plots, tower, M, A, GP };
+  const city = { sea, sky, wheelRide, world: w, addLight: L, glow, buildLight, map: { shops: S }, ground, cars, plots, tower, M, A, GP };
   const d = new THREE.Object3D(), o = {}, fv = v3(), hc = col('#fff2d0'), JET = col('#ff7a30'), dn = v3();
-  city.finishGlow = () => scene.add(glows(glow));
+  city.finishGlow = () => scene.add(glows(glow, G.uEra));
   // t and dt are city time, which can run slow or fast. Small wobbles keep to the ordinary clock.
   city.update = (t, dt, pl, cam, riding = -1, old = -1) => {
     const calmT = G.uTime.value, gone = blurred(), dim = 1 - streak.k;
     rings.forEach((r, i) => { r.rotation.x = Math.PI / 2 + Math.sin(calmT * (.21 + i * .06) + i * 2) * .5; r.rotation.y = Math.sin(calmT * .17 + i) * .5; });
-    beads.update(pl, cam, dt);
+    beads.update(pl, cam, dt); for (const q of beads.orbs) if (!(q.core.visible = G.uEra.value < .4)) q.beads.visible = false; // run dry
     const op = orbPts.geometry.attributes.position; orbs.forEach(i => { const a = t * (.35 + i * .05) + i * .9, r = 9 + (i * 5 % 13); op.setXYZ(i, gx + Math.sin(a) * r, 10 + 7 * Math.sin(t * .4 + i) + i * 2, gz + Math.cos(a) * r); }); op.needsUpdate = true;
     wheel.rotation.z = t * wheelSpeed; for (let i = 0; i < N; i++) { cabinPosition(t, i, d.position); d.rotation.set(0, 0, 0); d.scale.setScalar(1); d.updateMatrix(); cabs.setMatrixAt(i, d.matrix); } cabs.instanceMatrix.needsUpdate = true;
     updateHorizon(t);
-    walk.count = G.uDetail.value ? NW : NW / 2; // lighter crowds on Balanced and the retro modes
+    walk.count = Math.ceil((G.uDetail.value ? NW : NW / 2) * life.people); for (const m of kerb) m.count = G.uEra.value < -.5 ? m.userData.all >> 3 : m.userData.all; blimp.visible = G.uEra.value < .5; // lighter crowds on Balanced and the retro modes
     updateTrain(t, riding, cam, dt);
     updateOld(t, old, cam, dt);
     { const a = t * .022; blimp.position.set(Math.sin(a) * 190, 172 + Math.sin(t * .2) * 4, Math.cos(a) * 190); blimp.rotation.y = a + Math.PI / 2; }
-    let n = 0; const lit = G.uLamp.value; for (const f of fleets) { f.l.forEach((c, i) => { let v = c.v; if (!c.y && pl.y < 2 && !gone) { const dx = pl.x - c.x, dz = pl.z - c.z; if (dx * dx + dz * dz < 90) { const f2 = Math.sin(c.a) * dx + Math.cos(c.a) * dz, sd = Math.abs(Math.cos(c.a) * dx - Math.sin(c.a) * dz); if (f2 > 0 && sd < 1.8) v = 0; } } c.cv = lerp(c.cv ?? v, v, Math.min(1, dt * 4)); c.s += c.cv * dt; c.q.at(c.s, o); const ha = c.v < 0 ? o.a + Math.PI : o.a; c.x = o.x; c.z = o.z; c.a = ha; d.position.set(o.x, c.y + (c.y ? Math.sin(calmT + i) * .8 : 0), o.z); d.rotation.set(0, ha, 0); d.scale.setScalar(gone ? 0 : 1); d.updateMatrix(); f.me.setMatrixAt(i, d.matrix); fv.set(Math.sin(ha), c.y ? 0 : -.05, Math.cos(ha)); if (c.y) { dn.copy(fv).multiplyScalar(-1); heads.set(n++, d.position.clone().addScaledVector(fv, -2.2), dn, 16, .5, .1, JET, .5 * dim); } else heads.set(n++, d.position.clone().addScaledVector(fv, 2.1).setY(.62), fv, 13, .25, 1.7, hc, .16 * lit * dim); }); f.me.instanceMatrix.needsUpdate = true; } heads.done(); d.scale.setScalar(1);
-    if (trails.begin()) { shots.forEach(([c, ahead], i) => trails.put(i, c.path, c.s + ahead * c.q.len, Math.min(c.q.len * .9, Math.abs(c.v) * SPAN), Math.sign(c.v))); trails.done(); }
+    let n = 0; const lit = G.uLamp.value; for (const f of fleets) { f.l.forEach((c, i) => { let v = c.v; if (!c.y && pl.y < 2 && !gone) { const dx = pl.x - c.x, dz = pl.z - c.z; if (dx * dx + dz * dz < 90) { const f2 = Math.sin(c.a) * dx + Math.cos(c.a) * dz, sd = Math.abs(Math.cos(c.a) * dx - Math.sin(c.a) * dz); if (f2 > 0 && sd < 1.8) v = 0; } } c.cv = lerp(c.cv ?? v, v, Math.min(1, dt * 4)); c.s += c.cv * dt; c.q.at(c.s, o); const ha = c.v < 0 ? o.a + Math.PI : o.a; c.x = o.x; c.z = o.z; c.a = ha; d.position.set(o.x, c.y + (c.y ? Math.sin(calmT + i) * .8 : 0), o.z); d.rotation.set(0, ha, 0); const no = off(c); d.scale.setScalar(gone || no ? 0 : 1); d.updateMatrix(); f.me.setMatrixAt(i, d.matrix); fv.set(Math.sin(ha), c.y ? 0 : -.05, Math.cos(ha)); if (c.y) { dn.copy(fv).multiplyScalar(-1); heads.set(n++, d.position.clone().addScaledVector(fv, -2.2), dn, 16, .5, .1, JET, no ? 0 : .5 * dim); } else heads.set(n++, d.position.clone().addScaledVector(fv, 2.1).setY(.62), fv, 13, .25, 1.7, hc, no ? 0 : .16 * lit * dim); }); f.me.instanceMatrix.needsUpdate = true; } heads.done(); d.scale.setScalar(1);
+    if (trails.begin()) { shots.forEach(([c, ahead], i) => off(c) ? trails.hide(i) : trails.put(i, c.path, c.s + ahead * c.q.len, Math.min(c.q.len * .9, Math.abs(c.v) * SPAN), Math.sign(c.v))); trails.done(); }
     walk.visible = !gone; // people blur away in a long exposure
     if (G.uDetail.value) {
       const distance = c => (c.x-cam.x)**2 + (c.z-cam.z)**2;
-      const nearby = cars.filter(c => !c.y).sort((a,b) => distance(a)-distance(b));
+      const nearby = cars.filter(c => !c.y && !off(c)).sort((a,b) => distance(a)-distance(b));
       traffic.forEach((entry,i) => {
         const car = nearby[i];
-        if (gone) return entry.set(9999, 9999, 0, 1);
+        if (gone || !car) return entry.set(9999, 9999, 0, 1);
         entry.set(car.x, car.z, Math.sin(car.a), Math.cos(car.a));
       });
     }

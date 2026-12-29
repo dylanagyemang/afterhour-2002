@@ -2,13 +2,13 @@
 // so it costs two draw calls and no assets. It has its own haze because street fog would hide it at night.
 import * as THREE from 'three';
 import { SPAN, Trails, blurred } from './trails.js';
-import { COMMON, G, LM_SIZE, rgb, rng, v3 } from './core.js';
+import { COMMON, G, LM_SIZE, WARREN, life, rgb, rng, v3 } from './core.js';
 
 // Each bridge ends in a gate that leads to the other bridge, so the city loops round.
 export const BRIDGES = [{ side: 1, z: 42 }, { side: -1, z: -126 }], GATE = 752;
 const TOWER = 0, PLAIN = 1, LIGHT = 2, FIELD = 3; // js/oldline.js adds 4, rust
-const material = () => new THREE.ShaderMaterial({
-  uniforms: { ...G },
+const material = era => new THREE.ShaderMaterial({
+  uniforms: { ...G, uEra: era },
   vertexShader: `attribute vec3 iCol;attribute vec2 iInfo;varying vec3 vP,vN,vC;varying vec2 vI;
     void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vP=w.xyz;vN=normalize(mat3(instanceMatrix)*normal);vC=iCol;vI=iInfo;gl_Position=projectionMatrix*viewMatrix*w;}`,
   fragmentShader: COMMON + `varying vec3 vP,vN,vC;varying vec2 vI;uniform sampler2D uLM;
@@ -33,14 +33,23 @@ const material = () => new THREE.ShaderMaterial({
         float line=.5+.5*sin(vP.y*9.-uTime*5.),wave=vnoise(vec2(vP.z*.5,vP.y*.7-uTime*1.3));
         c=vC*.1;glow=vC*(.16+.2*line*wave+.45*smoothstep(.62,.8,wave));
       }else if(vI.x>1.5)glow=vC*max(uLamp,.12);
+      float e=abs(uEra)>0.?eraAt(vP):0.;vec2 kq=abs(vP.xz-vec2(${WARREN.x.toFixed(1)},${WARREN.z.toFixed(1)}));if(max(kq.x,kq.y)<74.)e=0.;
+      if(e>0.){ // concrete, rust and creepers. Nothing is lit any more
+        vec3 l=uAmbSky*(.75+.35*n.y)+uAmbGnd*.35+uKey*max(dot(n,uSunDir),0.);vec4 v=wilds(vP,n,dist);vec3 g=beton(vP,n,dist);
+        if(vI.x<.5&&abs(n.y)<.5){vec2 cell=vec2(abs(n.x)>abs(n.z)?vP.z:vP.x,vP.y)/vec2(9.,7.),f=abs(fract(cell)-.5);g*=1.-.8*mix(smoothstep(.42,.38,f.x)*smoothstep(.36,.3,f.y),.45,smoothstep(.35,1.,max(fwidth(cell.x),fwidth(cell.y))));}
+        if(vI.x>3.5)g=mix(g*.7,vec3(.33,.17,.09),.6);
+        c=mix(c,mix(g,v.rgb,v.a)*l,e);glow*=1.-e;
+      }else if(e<0.){vec3 l=uAmbSky*(.75+.35*n.y)+uAmbGnd*.35+uKey*max(dot(n,uSunDir),0.);
+        vec3 w=vec3(.95,.97,1.);if(vI.x<.5&&abs(n.y)<.5){vec2 cell=vec2(abs(n.x)>abs(n.z)?vP.z:vP.x,vP.y)/vec2(6.,7.),f=abs(fract(cell)-.5);w=mix(w,uSkyMid*.75,.75*mix(smoothstep(.42,.38,f.x)*smoothstep(.4,.34,f.y),.5,smoothstep(.35,1.,max(fwidth(cell.x),fwidth(cell.y)))));if(vI.y>.9)w*=accent(fract(vI.y*50.));}else w*=mix(vec3(.88),vec3(1.),smoothstep(.1,.6,dot(vC,vec3(.33))));
+        if(vI.x<2.5||vI.x>3.5)c=mix(c,w*l,-e);glow*=mix(1.,.5,-e);}
       float haze=min(.78,1.-exp(-dist*uFog*.55));
       c=mix(c,skyCol(normalize(vec3(toEye.x,max(toEye.y,0.)*.6,toEye.z))),haze)+glow*(1.-haze*.65);
       gl_FragColor=vec4(c,1.);
     }`
 });
 
-export function boxes(list) {
-  const geo = new THREE.BoxGeometry(), n = list.length, m = new THREE.InstancedMesh(geo, material(), n);
+export function boxes(list, era = { value: 0 }) { // era: G.uEra for what ages with the city
+  const geo = new THREE.BoxGeometry(), n = list.length, m = new THREE.InstancedMesh(geo, material(era), n);
   const color = new Float32Array(n * 3), info = new Float32Array(n * 2), o = new THREE.Object3D();
   list.forEach(({ p, s, r = [0, 0, 0], c, kind = PLAIN, seed = 0 }, i) => {
     o.position.set(...p); o.scale.set(...s); o.rotation.set(...r); o.updateMatrix();
@@ -112,7 +121,7 @@ export function buildHorizon(scene, world, glow) {
       list.push({ p: [side * px, 66, z], s: [3, 3, 19], c: steel });
     }
   }
-  scene.add(boxes(list));
+  scene.add(boxes(list, G.uEra));
 
   /* ---- ferries circling the island, cars on the bridges ---- */
   const hull = rgb('#e9f0f3'), parts = [[0, .4, 0, 7, 3.4, 26, hull, PLAIN], [0, 3.4, -1, 5.6, 2.8, 17, hull, PLAIN], [0, 3.5, -1, 5.8, .9, 15.5, rgb('#ffe2a8'), LIGHT], [0, 6, 2, 3.6, 2.2, 5, rgb('#ff6410'), PLAIN]];
@@ -120,16 +129,18 @@ export function buildHorizon(scene, world, glow) {
   const paint = ['#e9f0f3', '#ff6410', '#2b7fd0', '#c42b2b', '#59707f', '#f2c21c'].map(rgb), cars = Array.from({ length: 44 }, (_, i) => ({ side: i % 2 ? 1 : -1, lane: i % 4 < 2 ? 1 : -1, s: (i >> 2) * 41 + R() * 16 }));
   const boats = Array.from({ length: 9 }, (_, i) => ({ r: [560, 610, 655][i % 3], a: i / 9 * TAU + R(), v: (i % 2 ? 1 : -1) * (7 + R() * 5) }));
   const spec = (list, tint) => list.map(([x, y, z, w, h, d, c, kind]) => ({ p: [x, y, z], s: [w, h, d], c: c || tint, kind }));
-  const fleet = boxes([...boats.flatMap(() => spec(parts)), ...cars.flatMap((_, i) => spec(carParts, paint[i % paint.length]))]);
+  const fleet = boxes([...boats.flatMap(() => spec(parts)), ...cars.flatMap((_, i) => spec(carParts, paint[i % paint.length]))], G.uEra);
   scene.add(fleet);
   const boat = new THREE.Matrix4(), part = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = v3(0, 1, 0), at = v3(), one = v3(1, 1, 1);
   const shape = list => list.map(([x, y, z, w, h, d]) => new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y, z)), local = shape(parts), carLocal = shape(carParts);
   const trails = new Trails(scene, cars.map(() => [[-.6, .8, .13], [.6, .8, .13]]), 24);
   return t => {
+    fleet.visible = life.air > 0 || life.cars > 0;
     boats.forEach(({ r, a, v }, i) => {
       const q = a + t * v / r;
       at.set(Math.sin(q) * r, -.9 + Math.sin(t * .7 + i) * .15, Math.cos(q) * r);
       boat.compose(at, turn.setFromAxisAngle(up, q + (v > 0 ? 1 : -1) * Math.PI / 2), one);
+      if (i >= boats.length * life.air) boat.makeScale(0, 0, 0);
       local.forEach((m, k) => fleet.setMatrixAt(i * parts.length + k, part.multiplyMatrices(boat, m)));
     });
     const first = boats.length * parts.length;
@@ -137,12 +148,13 @@ export function buildHorizon(scene, world, glow) {
       const run = (s + t * 15) % 451, x = side * (lane > 0 ? 400 + run : 851 - run), east = side * lane;
       at.set(x, 12.06, (side > 0 ? 42 : -126) + east * 3.6); // keep right
       boat.compose(at, turn.setFromAxisAngle(up, east * Math.PI / 2), one);
-      if (blurred()) boat.makeScale(0, 0, 0);
+      if (blurred() || i >= cars.length * life.cars) boat.makeScale(0, 0, 0);
       carLocal.forEach((m, k) => fleet.setMatrixAt(first + i * carParts.length + k, part.multiplyMatrices(boat, m)));
     });
     fleet.instanceMatrix.needsUpdate = true;
     if (!trails.begin()) return;
     cars.forEach(({ side, lane, s }, i) => {
+      if (i >= cars.length * life.cars) return trails.hide(i);
       const run = (s + t * 15) % 451, east = side * lane;
       trails.put(i, (q, o) => { if (q < 0) return false; o.x = side * (lane > 0 ? 400 + q : 851 - q); o.y = 12.06; o.z = (side > 0 ? 42 : -126) + east * 3.6; o.a = east * Math.PI / 2; }, run, 15 * SPAN);
     });

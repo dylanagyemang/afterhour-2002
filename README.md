@@ -53,6 +53,15 @@ Press **X** again for the next one, or use the buttons on screen to go back to n
 
 Land on the roof of either train and it carries you along. Press **Z** to sit down up there, even through the tunnels of the Rust Line. The canopies over the train stops hold you too.
 
+## Super time lapse
+
+Press **B**, tap **Era**, or pick a year under **Menu → Sound and picture** to run the city through the centuries around you. Day and night roll over while the years count by, which takes 10 to 13 seconds. **B** goes on to the far future, then back to the opening year, then home to 2002.
+
+- **2602, the far future:** nature has the city. Concrete brutalist blocks, bridges and terraces grow over the old towers, hung with vines, moss and trees. The sea has dropped by 15 metres, so you can climb down and walk out over the dry bed to the wrecks. Cars rust in the streets and the surface clubs are dead. PRISM is a ruin with its lights off. The people who are left live in the Warren and B1, where the lamps and the music are still on.
+- **1982, the opening year:** the same city on the day it opened. Everything is white and spotless with a few blocks of red, yellow and blue, and red pipes and ramps cross the roofs. There is hardly anyone about.
+
+You need to be above ground, on foot or flying, to travel. Races, trains, the Warren and B1 work in every era. Reloading the page brings you back to 2002. **Softer light shows** keeps the sky steady on the way.
+
 ## Party train
 
 Three monorail trains cross the city. The line runs beside both bridges and through its own loop gates, so a ride never ends. Press **E** at one of four yellow-green **TRAIN** rings on the pavement to go up to the platform. A train pulls in a few seconds later. When it stops, the lime platform gates and the doors of the party carriage slide open: walk in. Walk out again at any stop, or stay on when the doors close. **Menu → Ride the party train** puts you on board from anywhere. The map marks the stations.
@@ -201,6 +210,7 @@ Dance in any club, then press **K** or the **Conga line** button. Eight dancers 
 - F: fly, Space: rise, C: descend, Shift: boost
 - Z: sit down or stand up
 - X: change how fast time runs, sitting (slow, normal, fast) or moving (bullet time, sloth time)
+- B: super time lapse to the far future, the opening year or back to 2002
 - Y: start or stop a game of tag
 - K: start or end a conga line in a club
 - V or the touch View button toggles first-person and third-person views, including during jetpack races. You can also select **Menu → Sound and picture → First-person view**. The browser remembers your choice.

@@ -86,10 +86,10 @@ export function wall(kind) {
 }
 
 // Moving screens for the plaza, the blimp and the clubs
-export function screen(kind, A, B, C, asp, beat) {
-  return new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uTime: G.uTime, uBeat: beat || G.uBeat, A: { value: new THREE.Color(A) }, B: { value: new THREE.Color(B) }, C: { value: new THREE.Color(C) }, uK: { value: kind }, uAsp: { value: asp }, uAmt: { value: 1 } },
+export function screen(kind, A, B, C, asp, beat, era = { value: 0 }) { // era: G.uEra for screens that die with the city
+  return new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uTime: G.uTime, uBeat: beat || G.uBeat, A: { value: new THREE.Color(A) }, B: { value: new THREE.Color(B) }, C: { value: new THREE.Color(C) }, uK: { value: kind }, uAsp: { value: asp }, uAmt: { value: 1 }, uEra: era },
     vertexShader: `varying vec2 vU;varying float vD;void main(){vU=uv;vec4 p=modelViewMatrix*vec4(position,1.);vD=-p.z;gl_Position=projectionMatrix*p;}`,
-    fragmentShader: `uniform float uTime,uBeat,uK,uAsp,uAmt;uniform vec3 A,B,C;varying vec2 vU;varying float vD;
+    fragmentShader: `uniform float uTime,uBeat,uK,uAsp,uAmt,uEra;uniform vec3 A,B,C;varying vec2 vU;varying float vD;
     float h(float n){return fract(sin(n*91.7)*4375.5);} float h2(vec2 p){return h(p.x+p.y*57.);}
     void main(){vec2 px=vec2(48.*uAsp,48.);vec2 u=vU;if(uK<5.5)u=(floor(vU*px)+.5)/px;vec2 p=(u-.5)*vec2(uAsp,1.)*2.;float b=floor(uBeat),f=fract(uBeat),k=exp(-f*4.);vec3 c=A;
     if(uK<.5){float r=length(p);if(r<.82){float z=sqrt(.68-r*r);vec3 n=vec3(p,z);float a=atan(n.x,n.z)+uBeat*.2,l=asin(n.y/.83);float g=max(smoothstep(.86,.96,abs(sin(a*7.))),smoothstep(.86,.96,abs(sin(l*9.))));c=mix(A*1.5,B,g);c+=C*smoothstep(.2,.0,abs(l-sin(uBeat*.39)*1.2));}else{float q=fract(r*3.-uBeat*.5);c=mix(A,C*.6,step(.86,q));}}
@@ -99,5 +99,5 @@ export function screen(kind, A, B, C, asp, beat) {
     else if(uK<4.5){float s=step(.5,fract(p.x*1.5+p.y*(mod(b,2.)*2.-1.)*1.5+uBeat*.5));c=mix(A,mod(b,4.)<3.?B:C,s*(.25+.9*k));if(mod(b,8.)>6.5)c=mix(A,C,step(.5,h2(floor(u*vec2(12.*uAsp,12.))+floor(uBeat))));}
     else {vec2 g=u*vec2(14.*uAsp,14.);vec2 q=floor(g);float w=h2(q+floor(uBeat*.5)*3.);float d=length(q-vec2(7.*uAsp,7.));float on=step(.55,fract(d*.11-uBeat*.25+w*.25));c=mix(A,w<.4?B:C,on*(.35+.75*k));vec2 e=abs(fract(g)-.5);c*=1.-.75*smoothstep(.42,.47,max(e.x,e.y));}
     if(uK<4.9&&vD<40.){vec2 d=fract(vU*px)-.5;c*=mix(1.,1.35*smoothstep(.62,.25,length(d)),smoothstep(40.,8.,vD));}
-    gl_FragColor=vec4(c*uAmt,1.);}` });
+    c=mix(c*uAmt,vec3(.035,.04,.035)*(.7+.6*h2(floor(vU*px*.25))),max(uEra,0.));c=mix(c,mix(vec3(.93,.96,1.),B,step(.72,dot(c,vec3(.33)))),max(-uEra,0.));gl_FragColor=vec4(c,1.);}` });
 }

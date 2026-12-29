@@ -2,7 +2,7 @@
 // island past both bridges, runs straight through the sixth floor of the Warren, curls back along the shore into the ground
 // and crosses under everything through B1.
 import * as THREE from 'three';
-import { GB, mat, rgb, rng, v3 } from './core.js';
+import { G, GB, mat, rgb, rng, v3 } from './core.js';
 import { boxes } from './horizon.js';
 import { FONTS, cv, tex } from './textures.js';
 import { station } from './platforms.js';
@@ -271,7 +271,7 @@ export function buildOldLine(scene, world, glow, light) {
       for (const s of [-1, 1]) { add([x + s * 4.1, low + h / 2, z + g * .15], [.9, h + .6, .7], conc); add([x + s * 3.55, low + h - 1, z + g * .52], [.34, .34, .1], s > 0 ? amber : red, LIGHT); glow.push([x + s * 3.55, low + h - 1, z + g * .7, s > 0 ? '#ffb060' : '#ff3a20', 1.6]); }
       add([x, 24.3, z + g * .15], [9.1, .8, .8], conc); }
     light(x + 3, stop, 14, '#ffc080', .5); }
-  scene.add(boxes(list));
+  scene.add(boxes(list, G.uEra));
 
   const cars = new THREE.InstancedMesh(oldShell().geo(), mat({ defs: ['MAP'], map: oldSkin() }), OLD.cars); cars.frustumCulled = false; scene.add(cars);
   const streaks = oldTrails(scene, false);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 // Stay over the avenue centerlines, above the monorail and below the skyline.
-const route = [
+export const route = [
   [42,32,210], [42,32,126], [42,46,0], [42,58,-126], [42,56,-210],
   [126,44,-210], [210,32,-210], [294,30,-210], [294,40,-84],
   [294,55,42], [294,46,126], [294,35,210], [168,32,210], [42,42,210],

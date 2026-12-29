@@ -1,6 +1,6 @@
 // Six venues. Five are walk-in rooms built into the city; the sixth is an open roof.
 import * as THREE from 'three';
-import { Beams, G, GB, circPts, clamp, col, glows, lerp, mat, rectPts, rgb, rng, roundPts, v3 } from './core.js';
+import { life, Beams, G, GB, circPts, clamp, col, glows, lerp, mat, rectPts, rgb, rng, roundPts, v3 } from './core.js';
 import { FONTS, clubSign, facade, screen, wall } from './textures.js';
 import { crowd } from './people.js';
 import { P } from './city.js';
@@ -24,7 +24,7 @@ export function buildClubs(scene, city) {
     const g = c.group = new THREE.Group(); g.position.set(cx, top, cz); g.rotation.y = k * Math.PI / 2; g.updateMatrixWorld(true); const inn = c.inner = new THREE.Group(); g.add(inn);
     const W = (x, y, z, o = v3()) => o.set(x, y, z).applyMatrix4(g.matrixWorld), cb = (x, z, a, b, y0, y1) => { const q = W(x, 0, z, tmp); k % 2 ? w.box(q.x, q.z, b, a, y0 + top, y1 + top) : w.box(q.x, q.z, a, b, y0 + top, y1 + top); }, gl = (x, y, z, h, s, b) => { const q = W(x, y, z, tmp); city.glow.push([q.x, q.y, q.z, h, s, b]); }, li = (x, z, r, h, a) => { const q = W(x, 0, z, tmp); L(q.x, q.z, r, h, a); };
     c.W = W; c.beat = { value: 0 }; c.pc = c.pal.map(col); const lp = [[-9, 8, -6], [9, 8, -6], [-9, 8, 6], [9, 7, 8]].map(p => W(...p, v3()));
-    c.env = { uCA: { value: col(c.amb) }, uCF: { value: col(c.fog) }, uPL: { value: lp }, uAim: { value: lp.map(() => v3()) }, uPC: { value: [0, 1, 2, 3].map(() => new THREE.Color()) }, uBall: { value: W(0, 8.4, -2, v3()) }, uBallAmt: { value: c.ball || 0 }, uCP: { value: 0 }, uWet: { value: 1 }, uBeat: c.beat }; c.amb0 = col(c.amb); c.fog0 = col(c.fog);
+    c.env = { uCA: { value: col(c.amb) }, uCF: { value: col(c.fog) }, uPL: { value: lp }, uAim: { value: lp.map(() => v3()) }, uPC: { value: [0, 1, 2, 3].map(() => new THREE.Color()) }, uBall: { value: W(0, 8.4, -2, v3()) }, uBallAmt: { value: c.ball || 0 }, uCP: { value: 0 }, uWet: { value: 1 }, uBeat: c.beat, uOld: { value: 0 } }; c.amb0 = col(c.amb); c.fog0 = col(c.fog);
     const X = new GB(), XC = new GB(), XF = new GB(), N = new GB(), NW = new GB(), NC = new GB(), FL = new GB(), tc = rgb(c.trim), sg = c.sign, signT = clubSign(c.name, c.id === 'chill' ? 'rooftop  /  chill-out' : { ukg: 'UK garage', dnb: 'drum & bass', trance: 'uplifting trance', techno: 'warehouse techno', house: 'filter house' }[c.id], sg[0], sg[1], sg[2]);
     const signM = mat({ defs: ['MAP'], map: signT }), sign = (x, y, z, wd, ry = 0, par = g, env) => { const s = new GB(); s.at(x, y, z, ry).quad(v3(-wd / 2, 0, 0), v3(wd / 2, 0, 0), v3(wd / 2, wd / 4, 0), v3(-wd / 2, wd / 4, 0), v3(0, 0, 1), undefined, W1, .72); par.add(s.mesh(env ? mat({ defs: ['MAP'], map: signT, env }) : signM)); };
     const seat = (x, y, z, a, half, o) => { const q = W(x, y, z, tmp); w.seat(q.x, q.y, q.z, a + k * Math.PI / 2, half, o); };
@@ -42,7 +42,7 @@ export function buildClubs(scene, city) {
       cb(0, -22, 44.6, 1, 0, Hh); cb(-22, 0, 1, 44.6, 0, Hh); cb(22, 0, 1, 44.6, 0, Hh); cb(-(O + D) / 2, 22, O - D, 1, 0, Hh); cb((O + D) / 2, 22, O - D, 1, 0, Hh); cb(0, 22, 2 * D, 1, DH, Hh);
       if (!isDome) { N.quad(v3(-I, H, -I), v3(I, H, -I), v3(I, H, I), v3(-I, H, I), v3(0, -1, 0), undefined, dk); X.flat(0, Hh, 0, 44.6, 44.6, rgb('#5d6468')); cb(0, 0, 44.6, 44.6, H, Hh); }
       if (c.floor[1] >= 0) FL.flat(0, .17, 0, 43, 44.4, rgb(c.floor[0]), 0, c.floor[1]);
-      else { FL.flat(0, .17, 0, 43, 44.4, rgb('#8fa0a8'), 0, 1); const m = new THREE.Mesh(new THREE.PlaneGeometry(26, 24).rotateX(-Math.PI / 2), c.floorScr = screen(5, '#101a2a', '#ff4a3a', '#ffd21a', 1.083, c.beat)); m.position.set(.5, .19, -2); inn.add(m); m.layers.set(1); }
+      else { FL.flat(0, .17, 0, 43, 44.4, rgb('#8fa0a8'), 0, 1); const m = new THREE.Mesh(new THREE.PlaneGeometry(26, 24).rotateX(-Math.PI / 2), c.floorScr = screen(5, '#101a2a', '#ff4a3a', '#ffd21a', 1.083, c.beat, G.uEra)); m.position.set(.5, .19, -2); inn.add(m); m.layers.set(1); }
       /* lobby */
       cb(0, 13.2, 13, .5, 0, 5); NW.box(0, .15, 13.2, 13, 4.8, .5, wc); sign(0, 2.1, 13.5, 8, 0, inn, c.env); sign(0, 6.6, -I + 25, 0.01, 0, inn, c.env);
       N.box(-14, .15, 18, 6, 1.1, .7, dk); N.box(-14, 1.25, 18, 6.2, .08, .9, tc, .5); cb(-14, 18, 6, .8, 0, 1.3); for (let i = 0; i < 16; i++) N.box(-17 + i * .4, 1.1, 20.6, .22, 1.2, .5, rgb(['#ff6410', '#e9f0f3', '#1f4fa0', '#222b31', '#c9f02e'][i % 5])); N.box(-14, 2.36, 20.6, 7, .06, .06, stl); put(-14, .15, 19.2, 0, 4);
@@ -51,7 +51,7 @@ export function buildClubs(scene, city) {
       N.box(0, .15, -18.4, 19, .8, 6, blk); N.box(0, .78, -15.36, 19, .1, .06, tc, 1.6); cb(0, -18.4, 19, 6, 0, .95);
       N.box(0, .95, -16.6, 5.4, 1.02, 1.2, dk); N.box(0, 1.1, -15.98, 5, .7, .04, tc, .55); cb(0, -16.6, 5.4, 1.2, .9, 2.0); for (const s of [1, -1]) { N.box(s * 1.35, 1.97, -16.6, 1.1, .1, .9, stl); N.cyl(s * 1.4, 2.07, 2.1, -16.6, .38, .38, 20, blk); N.cyl(s * 1.4, 2.1, 2.11, -16.6, .13, .13, 12, tc, .8); N.box(s * 1.4 + .42, 2.1, -16.6, .04, .05, .5, wh); N.box(s * 2.35, 1.97, -16.6, .5, .55, .5, blk); } N.box(0, 1.97, -16.6, .7, .13, .8, blk); for (let i = 0; i < 8; i++) N.box(-.24 + (i % 4) * .16, 2.1, -16.8 + (i >> 2) * .3, .05, .03, .05, i % 3 ? [1, .6, .2] : [.4, 1, .5], 1.4);
       put(0, .95, -17.6, 0, 5); c.djSpot = W(0, .95, -17.6, v3());
-      const sc = new THREE.Mesh(new THREE.PlaneGeometry(18, 6.8), c.scr = screen(...c.scr, 18 / 6.8, c.beat)); sc.position.set(0, 5.3, -21.2); inn.add(sc); N.box(0, 1.7, -21.35, 18.6, 7.2, .2, blk);
+      const sc = new THREE.Mesh(new THREE.PlaneGeometry(18, 6.8), c.scr = screen(...c.scr, 18 / 6.8, c.beat, G.uEra)); sc.position.set(0, 5.3, -21.2); inn.add(sc); N.box(0, 1.7, -21.35, 18.6, 7.2, .2, blk);
       /* speakers */
       const stack = (x, z, a, n) => { for (let i = 0; i < n; i++) { N.at(x, .15 + i * 2.05, z, a).box(0, 0, 0, 2, 2, 1.6, blk).box(0, .02, .81, 1.9, .05, .02, tc, i ? 0 : .8).home(); for (const [dx, dy, r] of i % 2 ? [[-.45, .5, .38], [.45, .5, .38], [-.45, 1.45, .38], [.45, 1.45, .38]] : [[0, 1, .82]]) cones.push([x + Math.cos(a) * dx + Math.sin(a) * .82, .15 + i * 2.05 + dy, z - Math.sin(a) * dx + Math.cos(a) * .82, a, r]); } cb(x, z, 2.1, 2.1, 0, .15 + n * 2.05); };
       stack(-12.2, -18.6, .25, 4); stack(12.2, -18.6, -.25, 4); stack(-19.6, 11.2, 2.3, 2); stack(12.6, 11.2, -2.6, 2);
@@ -106,7 +106,7 @@ export function buildClubs(scene, city) {
     inn.add(N.mesh(mat({ env: c.env, side: THREE.DoubleSide }))); if (NW.p.length) inn.add(NW.mesh(mat({ defs: c.id === 'dnb' || c.id === 'techno' ? ['MAP', 'GRIT'] : ['MAP'], map: wall(c.wall), env: c.env, side: THREE.DoubleSide }))); if (NC.p.length) inn.add(NC.mesh(mat({ defs: ['CHROME'], env: c.env, side: THREE.DoubleSide })));
     if (FL.p.length) { const m = FL.mesh(mat({ defs: ['GROUND'], env: c.env })); m.layers.set(1); inn.add(m); }
     { const cg = new GB(); cg.mtx(new THREE.Matrix4().makeRotationX(Math.PI / 2)); cg.lathe([[0, -.12], [.35, -.16], [.4, -.14], [.86, .03], [.95, .06], [1, .02]], 18, [[.5, .56, .6], [.5, .56, .6], blk, rgb('#2f3a41'), stl, stl]); const m = c.coneM = new THREE.InstancedMesh(cg.geo(), mat({ env: c.env, side: THREE.DoubleSide }), cones.length); m.frustumCulled = false; inn.add(m); }
-    const ins = spots.filter(s => s[4] < 40), cr = crowd(ins.length, { env: c.env, beat: c.beat, seed: c.bx * 7 + c.bz * 3 + 40 }), o = new THREE.Object3D(); ins.forEach((s, i) => { o.position.set(s[0], s[1], s[2]); o.rotation.set(0, s[3], 0); o.scale.setScalar(.92 + R() * .14); o.updateMatrix(); cr.setMatrixAt(i, o.matrix); cr.userData.iA.setY(i, s[4]); }); inn.add(cr); c.count = ins.length;
+    const ins = spots.filter(s => s[4] < 40), cr = crowd(ins.length, { env: c.env, beat: c.beat, seed: c.bx * 7 + c.bz * 3 + 40 }), o = new THREE.Object3D(); ins.forEach((s, i) => { o.position.set(s[0], s[1], s[2]); o.rotation.set(0, s[3], 0); o.scale.setScalar(.92 + R() * .14); o.updateMatrix(); cr.setMatrixAt(i, o.matrix); cr.userData.iA.setY(i, s[4]); }); inn.add(cr); c.count = ins.length; c.folk = cr;
     spots.filter(s => s[4] === 40).forEach(s => { const q = W(s[0], s[1], s[2], v3()); queues.push([q.x, q.y, q.z, s[3] + k * Math.PI / 2]); });
     c.nB = c.heads.length; c.nL = c.fans.length * 8; c.beams = new Beams(c.nB + c.nL * 2); inn.add(c.beams.mesh); scene.add(g);
   }
@@ -120,6 +120,11 @@ export function buildClubs(scene, city) {
     const T = c.id === 'techno', pw = c.roof ? 1.3 : 1.65;
     for (let i = 0; i < 4; i++) { const on = T ? (i === bar % 4 ? 1 : .15) : .35 + .65 * (.5 + .5 * Math.sin(b * Math.PI / 2 + i * 1.57)); e.uPC.value[i].copy(c.pc[(i + (dr ? bar : 0)) % 4]).multiplyScalar(pw * (c.id === 'chill' ? .8 : on * (.45 + .75 * pulse + .35 * (1 - dr)))); }
     e.uCA.value.copy(c.amb0).multiplyScalar(.68 + pulse * .09 + (1 - dr) * .12); if (c.roof) e.uCA.value.lerp(G.uAmbSky.value, .7); e.uCF.value.copy(c.fog0).multiplyScalar(.44 + .12 * pulse + .14 * (1 - dr) * soft); if (c.roof) e.uCF.value.copy(G.uSkyHor.value).multiplyScalar(.8); if (c.ball) e.uBallAmt.value = c.ball * (dr ? .35 : .55);
+    const E = G.uEra.value, old = Math.max(E, 0), fresh = Math.max(-E, 0); e.uOld.value = E; c.folk.count = Math.ceil(c.count * life.people);
+    if (E) { // long shut, or open for the first time with every light up
+      const day = .35 + .65 * (1 - Math.min(1, G.uLamp.value)); for (const p of e.uPC.value) p.multiplyScalar(1 - old).lerp(tc.setRGB(.42, .45, .5), fresh * .8);
+      e.uCA.value.lerp(tc.setRGB(.86, .92, .82).multiplyScalar(day), old).lerp(tc.setRGB(.8, .84, .9), fresh); e.uCF.value.lerp(tc.setRGB(.2, .235, .2).multiplyScalar(day), old).lerp(tc.setRGB(.72, .8, .88), fresh); e.uBallAmt.value *= 1 - old;
+    }
     for (let i = 0; i < c.nB; i++) { const h = c.heads[i]; if (c.roof) { dir.set(Math.sin(t * .3 + i * 3) * .4, 1, Math.cos(t * .25 + i) * .4 - .2); } else { const m = ph % 2 ? mv * .393 : mv * .196, s = i % 2 ? 1 : -1; dir.set(Math.sin(m + i * (ph > 1 ? .8 : .2)) * .85 * (ph % 2 ? s : 1), -1, Math.cos(m * .7 + i * .5) * .7); } dir.normalize().applyQuaternion(c.q); c.W(h.x, h.y, h.z, org); tc.copy(c.pc[(i + bar) % 4]); const chase = dr ? (ph === 2 ? ((i + Math.floor(b)) % 3 === 0 ? 1 : .12) : .55 + .5 * pulse) : .55 + .3 * soft;
       if (!c.roof && i >= 8) {
         const slot = i - 8;
@@ -127,7 +132,7 @@ export function buildClubs(scene, city) {
         e.uAim.value[slot].copy(dir);
         tc.copy(e.uPC.value[slot]);
       }
-      c.beams.set(i, org, dir, c.roof ? 34 : 13, .085, c.roof ? 1.25 : 1.65, tc, .34 * chase);
+      c.beams.set(i, org, dir, c.roof ? 34 : 13, .085, c.roof ? 1.25 : 1.65, tc, .34 * chase * life.show);
     }
     // Three banks cross over the dancers. Each ray has a narrow core and a soft halo.
     const phase = mv * (calm ? .14 : .32);
@@ -142,7 +147,7 @@ export function buildClubs(scene, city) {
       dir.normalize().applyQuaternion(c.q);
       const source = c.fans[bank];
       c.W(source.x, source.y, source.z, org);
-      const power = (calm ? .48 : .76 + .24 * pulse) * (bank === 2 && ph === 1 ? .22 : 1);
+      const power = (calm ? .48 : .76 + .24 * pulse) * (bank === 2 && ph === 1 ? .22 : 1) * life.show;
       tc.copy(c.pc[bank === 2 ? 2 : bank === 1 ? 3 : 0]);
       c.beams.set(c.nB + i, org, dir, 46, .066, .096, tc, power);
       c.beams.set(c.nB + c.nL + i, org, dir, 46, .11, .58, tc, power * .18);
@@ -151,6 +156,7 @@ export function buildClubs(scene, city) {
     c.cones.forEach((k, i) => { d3.position.set(k[0], k[1], k[2]); d3.rotation.set(0, k[3], 0); d3.scale.set(k[4], k[4], k[4] * (1 + pulse * .9)); d3.updateMatrix(); c.coneM.setMatrixAt(i, d3.matrix); }); c.coneM.instanceMatrix.needsUpdate = true;
   }
   return { list: CLUBS, update(t, cam, sound, calm, only) {
+    qc.visible = life.people > .5;
     CLUBS.forEach((c, i) => { const dx = cam.x - c.x, dz = cam.z - c.z, dy = c.roof ? cam.y - c.roof : 0, near = dx * dx + dz * dz + dy * dy < 95 * 95; c.inner.visible = near; c.beat.value = sound.beat(c.id) % 4096; if (near) show(c, sound.section(c.id), t, calm, sound.move(c.id));
-      for (const s of [0, 1]) { const a = t * .16 * (s ? 1 : -1) + i * 2 + s; dir.set(Math.sin(a) * .34, 1, Math.cos(a * 1.3) * .34).normalize(); c.W(s ? 17 : -17, c.roof ? 4 : c.id === 'ukg' || c.id === 'house' ? 12 : 13, 20, org); sky.set(i * 2 + s, org, dir, 210, .5, 9, tc.set(c.beam), .3 * G.uLamp.value); } }); sky.done(); } };
+      for (const s of [0, 1]) { const a = t * .16 * (s ? 1 : -1) + i * 2 + s; dir.set(Math.sin(a) * .34, 1, Math.cos(a * 1.3) * .34).normalize(); c.W(s ? 17 : -17, c.roof ? 4 : c.id === 'ukg' || c.id === 'house' ? 12 : 13, 20, org); sky.set(i * 2 + s, org, dir, 210, .5, 9, tc.set(c.beam), .3 * G.uLamp.value * life.show); } }); sky.done(); } };
 }

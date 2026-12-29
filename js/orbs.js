@@ -46,7 +46,7 @@ export function buildOrbs(scene, list) { // list: x, z, radius
     mist.push([x, FOOT + .3, z, '#6fb4e8', R * 3.4], [x, top - .5, z, '#b9defc', R * 2.6]); scene.add(core, beads);
     return { x, y, z, R, g, full, uniforms, beads, core };
   });
-  scene.add(glows(mist));
+  scene.add(glows(mist, G.uEra));
   return { plate, orbs, update(p, cam, dt) { // p: whoever is in the way
     let best = 1e9; for (const o of orbs) { const d = Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) - o.R; best = Math.min(best, d); const l = Math.hypot(cam.x - o.x, cam.z - o.z), k = (G.uDetail.value ? 1 : .5) * clamp(1.2 - l / 60, .16, 1); o.g.instanceCount = Math.round(o.full * k); o.uniforms.uBig.value = Math.min(2.6, 1 / Math.sqrt(k)); o.beads.visible = l < 170; }
     step.copy(p); step.y += .4; const jump = push.distanceTo(step) > 12, k = jump ? 1 : 1 - Math.exp(-dt * 5); push.lerp(step, k); near += (clamp(1 - (best - .4) / 1.6, 0, 1) - near) * (1 - Math.exp(-dt * 3.5)); uPush.value.set(push.x, push.y, push.z, near);
