@@ -3,13 +3,15 @@
 // fights, the chases and the flying read.
 import { OUTFITS } from './people.js';
 
-export const gear = { hit: 1, armour: 1, coil: 1, wide: 1, toss: 1, focus: 1, tank: 1, refill: 1, top: 62, turn: 2.3, pack: 'float' };
+export const gear = { hit: 1, blast: 1, psi: 1, armour: 1, coil: 1, wide: 1, toss: 1, focus: 1, tank: 1, refill: 1, top: 62, turn: 2.3, pack: 'float' };
 const RISING = 'I II III'.split(' '), KEEP = 5; // how many of one supply you can carry
 const UPGRADES = [
   { id: 'hit', kind: 'fight', name: 'Power gloves', what: n => `Punches land ${n * 15}% harder`, cost: [60, 130, 240], set: n => gear.hit = 1 + n * .15 },
   { id: 'armour', kind: 'fight', name: 'Plated vest', what: n => `Blows hurt ${n * 12}% less`, cost: [60, 130, 240], set: n => gear.armour = 1 - n * .12 },
   { id: 'shock', kind: 'fight', name: 'Shock coil', what: n => `Shockwave ${n * 12}% wider and back ${n * 14}% sooner`, cost: [50, 110, 200], set: n => { gear.wide = 1 + n * .12; gear.coil = 1 - n * .14; } },
   { id: 'toss', kind: 'fight', name: 'Throwing arm', what: n => `Rubble hits ${n * 20}% harder`, cost: [40, 90, 170], set: n => gear.toss = 1 + n * .2 },
+  { id: 'blast', kind: 'fight', name: 'Energy cell', what: n => `Blasts and beams hit ${n * 20}% harder`, cost: [50, 120, 220], set: n => gear.blast = 1 + n * .2 },
+  { id: 'psi', kind: 'fight', name: 'Psi amplifier', what: n => `Power for throwing towers fills ${n * 30}% faster`, cost: [60, 140, 260], set: n => gear.psi = 1 + n * .3 },
   { id: 'focus', kind: 'fight', name: 'Focus chip', what: n => `Slow time and hiding last ${n * 25}% longer`, cost: [50, 110, 200], set: n => gear.focus = 1 + n * .25 },
   { id: 'tank', kind: 'boost', name: 'Bigger boost tank', what: n => `Boost lasts ${n * 35}% longer`, cost: [50, 120, 220], set: n => gear.tank = 1 + n * .35 },
   { id: 'refill', kind: 'boost', name: 'Fast charger', what: n => `Boost comes back ${n * 30}% faster`, cost: [40, 100, 190], set: n => gear.refill = 1 + n * .3 }

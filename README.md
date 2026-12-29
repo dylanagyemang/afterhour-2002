@@ -222,7 +222,7 @@ Boost runs dry while you carry something, and you cannot travel by map with a re
 
 Spend credits under **Menu → Outfitter**, or from the loft page. Heists, courier shifts, fights and missions in 2602 earn them.
 
-- **Fighting:** power gloves, a plated vest, a shock coil, a throwing arm and a focus chip, three levels each.
+- **Fighting:** power gloves, a plated vest, a shock coil, a throwing arm, an energy cell for blasts, a psi amplifier for tower power and a focus chip, three levels each.
 - **Boost:** a bigger tank and a faster charger, three levels each, for chases, heists and courier shifts.
 - **Supplies:** Medi-gel gives back 50 health, Adrenaline fills focus and boost and makes you hit harder for 10 seconds, and a Smoke flare blinds everyone after you for 5 seconds. Carry up to five of each and use them in a fight or a chase with **1**, **2** and **3**, a tap, or left, up and right on the D-pad.
 - **Jetpacks:** Kestrel wings turn faster, Twin turbines and Comet are faster. Each has its own shape, and the exhaust comes in five colours. Races and tag ignore the pack, so your times stay comparable.
@@ -302,6 +302,26 @@ At two stars or more, SWAT flyers sometimes take over from the ordinary police w
 - Beaten, they float off under a parachute. Beat both lots for 70 credits, and the search that follows is short.
 - To get away, hold boost until all of them are more than 42 metres behind you, or stay out of their sight for six seconds. The ordinary police then carry on. **Enter** does the same.
 - If they beat you, it ends in the usual bribe or fine.
+
+## Fighting styles and powers
+
+These work in every fight: ambushes, missions and the special unit. **Menu → Training** starts a practice fight wherever you stand, in any year. It costs nothing and pays nothing.
+
+**Z** changes your style, also in the middle of a fight. The browser remembers it.
+
+| Style | How it fights |
+| --- | --- |
+| Street | Four quick punches and a kick to finish |
+| Cyclone | Spinning kicks that hit everyone around you |
+| Flurry | Nine fast blows, and power fills faster |
+| Titan | Slow and crushing. Breaks shields, and the last blow cracks the ground |
+| Mind | Strikes from up to 15 metres without touching |
+
+- **Blast (B or the right mouse button):** tap for a bolt. Hold for up to a second and let go for a beam, which goes through everyone in its way and breaks holes in walls. You can steer it while it burns.
+- **Tower (Y):** landing blows fills your power. When it is full, you tear the top off a nearby tower. Keep holding to aim, let go to throw. It comes down on whoever is in front of you, or goes straight through flyers, and the shock never hurts you. The robots put it back afterwards. Indoors, or while another tower is down, you throw a boulder for about half the power.
+- **On a controller:** left bumper for the blast, right stick for the tower, D-pad down for the style. On a phone the three are buttons in the fight panel.
+
+The styles are the list `STYLES` at the top of `js/xeno.js`. Holding and throwing a tower is `grab`, `carry` and `hurl` in `js/wreck.js`.
 
 ## The visor guide
 

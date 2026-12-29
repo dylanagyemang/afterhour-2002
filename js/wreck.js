@@ -11,7 +11,7 @@ const GLASS = 20, BAND = 33, FALL = 52, TIRED = 34; // how hard you must hit. TI
 const LEAN = 2.1, REST = 6, LIFT = 2.4, TALLEST = 56, HOLES = 72, BITS = 220, ROCKS = 150, PLATES = 110, PUFFS = 180, WAIT = 5, CRATERS = 7, SLABS = 15;
 const ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 
-export function createWreck(scene, city, { snd, soft, open, shove, crush }) {
+export function createWreck(scene, city, { snd, soft, open, shove, crush, slam }) {
   const world = city.world, tmp = new V(), dir = new V(), side = new V(), Q = new THREE.Quaternion(), QI = new THREE.Quaternion(), E = new THREE.Euler(), S = new V(), M4 = new THREE.Matrix4(), C = new THREE.Color(), skin = mat({ side: THREE.DoubleSide }), rough = mat({ defs: ['GRIT'], side: THREE.DoubleSide });
   let W = world, era = 0, shake = 0, clock = 0, busy = 0; const own = m => { m.userData.wreck = true; m.frustumCulled = false; m.visible = false; root.add(m); return m; }, root = new THREE.Group(); scene.add(root);
 
@@ -120,8 +120,8 @@ export function createWreck(scene, city, { snd, soft, open, shove, crush }) {
 
   own(new THREE.Mesh(botG, rough)); // never seen: it gets the torn floors' shader ready in good time
   let job = null;
-  function topple(plot, p, v) {
-    const cut = clamp(p.y - 1, Math.max(plot.pod + 4, plot.h - TALLEST), plot.h - 11), to = way(plot, v); if (!to || cut > plot.h - 10.9) return false; const long = plot.h - cut, n = clamp(Math.round(long / 12), 1, 5), ys = Array.from({ length: n + 1 }, (_, i) => cut + long * i / n);
+  function topple(plot, p, v, grip) { // grip: it is not falling but held by someone's will, see grab()
+    const cut = clamp(p.y - 1, Math.max(plot.pod + 4, plot.h - TALLEST), plot.h - 11), to = grip ? Math.abs(v.x) > Math.abs(v.z) ? { x: Math.sign(v.x), z: 0, depth: plot.wd } : { x: 0, z: Math.sign(v.z) || 1, depth: plot.d } : way(plot, v); if (!to || cut > plot.h - 10.9) return false; const long = plot.h - cut, n = clamp(Math.round(long / 12), 1, 5), ys = Array.from({ length: n + 1 }, (_, i) => cut + long * i / n);
     const { parts = [], spans: held = [] } = plot.extra?.[era] || {}, cols = [], r = plot.rect, touch = c => c && Math.abs(c.x - (r[0] + r[1]) / 2) < c.hx + (r[1] - r[0]) / 2 && Math.abs(c.z - (r[2] + r[3]) / 2) < c.hz + (r[3] - r[2]) / 2;
     const others = era ? city.plots.flatMap(q => { const e = q !== plot && Math.abs(q.x - plot.x) < 110 && Math.abs(q.z - plot.z) < 110 && q.extra?.[era]; return e ? [...e.parts, ...e.spans].filter(s => (s.jib || touch(s.c)) && !held.includes(s)) : []; }) : [], seen = new Set([...held, ...others].map(s => s.c)); // what the neighbours hold up stays
     for (const { c } of parts) if (c && c.y1 > cut) { seen.add(c); cols.push({ c, was: [c.y0, c.y1] }); }
@@ -138,7 +138,36 @@ export function createWreck(scene, city, { snd, soft, open, shove, crush }) {
     const wide = to.x ? plot.d : plot.wd, H = long / n; chunks.forEach(c => { const i = c.i, s = [0, 1, -1, .45, -.5][i], o = s * Math.min(wide * .93, 30) + (c.home[ax] - plot[ax]) * 1.14 + c.s * (.3 + Math.random()), tilt = (Math.random() < .5 ? -1 : 1) * (.09 + Math.random() * .17), roll = (Math.random() - .5) * .22 + c.s * (.05 + Math.random() * .12); c.q1.setFromAxisAngle(job.axis, tilt).multiply(Q.setFromAxisAngle(tmp.set(to.x, 0, to.z), roll)); const x = plot.x + to.x * (to.depth / 2 + STREET) + (to.x ? 0 : o), z = plot.z + to.z * (to.depth / 2 + STREET) + (to.x ? o : 0); c.p1.set(x, Math.max(0, world.base(x, z)) + H / 2 + to.depth / 2 * Math.sin(Math.abs(tilt)) * .55 - .5 + (i > 2 ? H * .92 : 0), z); });
     level(cut); for (const s of spans) { // onto whatever is below
       const f = [-.6, 0, .6].map(e => world.floor(s.home.x + (s.long ? e * s.half.x : 0), s.home.z + (s.long ? 0 : e * s.half.z), s.c.low)).sort((a, b) => a - b)[1], tilt = (Math.random() < .5 ? -1 : 1) * Math.min(.16, 1.6 / Math.max(s.half.x, s.half.z)); s.q1.setFromAxisAngle(s.axis, tilt); s.p1.set(s.home.x, Math.max(f, 0) + s.half.y + (s.long ? s.half.x : s.half.z) * Math.sin(Math.abs(tilt)) * .5, s.home.z); }
-    for (const h of holes) if (h.size && h.p.y > cut && within(r, h.p.x, h.p.z)) h.size = h.now = 0; for (const b of breaches.on(r[0], r[1], r[2], r[3])) breaches.close(b); job.push = v.clone(); snd.noise?.('lowpass', 420, 60, 2.4, .5); snd.boom?.(1); smoke(p, 14, 8, 9, 3.4); splash(p, tmp.set(-v.x, 0, -v.z).normalize().clone(), 40, 14, 3); panels(p, 10, 5, 9, 1.1); sparks(p, 26, 11); jolt(.5, p); return true;
+    for (const h of holes) if (h.size && h.p.y > cut && within(r, h.p.x, h.p.z)) h.size = h.now = 0; for (const b of breaches.on(r[0], r[1], r[2], r[3])) breaches.close(b); job.push = v.clone(); if (grip) { job.st = 'grip'; job.grip = grip; job.struck = true; grip.home.set(plot.x, (cut + plot.h) / 2, plot.z); grip.p.copy(grip.home); grip.at.copy(grip.home); grip.half.set(plot.wd / 2, (plot.h - cut) / 2, plot.d / 2); } snd.noise?.('lowpass', 420, 60, 2.4, .5); snd.boom?.(1); smoke(p, 14, 8, 9, 3.4); splash(p, tmp.set(-v.x, 0, -v.z).normalize().clone(), 40, 14, 3); panels(p, 10, 5, 9, 1.1); sparks(p, 26, 11); jolt(.5, p); return true;
+  }
+  // Somebody tears the top off a tower by thought, holds it in the air and throws it.
+  const loosened = (q, cut) => (q.extra?.[era]?.spans || []).some(s => s.c.y1 > cut + 1.5);
+  function grab(p, f) {
+    if (job) return false; let best = null, s = 1e9; for (const q of plots) { const x = q.x - p.x, z = q.z - p.z, d = Math.hypot(x, z), cut = Math.max(q.pod + 4, q.h - 20); if (d < 16 || d > 150 || Math.max(q.wd, q.d) > 31 || cut > q.h - 10.9 || loosened(q, cut) || within(q.rect, p.x, p.z)) continue; const w = d - 70 * (x * f.x + z * f.z) / d; if (w < s) { s = w; best = { q, cut }; } }
+    if (!best) return false; const { q, cut } = best; return topple(q, new V(q.x, cut + 1, q.z), dir.set(q.x - p.x, 0, q.z - p.z).normalize().clone(), { home: new V(), p: new V(), at: new V(), half: new V(), q: new THREE.Quaternion(), next: 0 });
+  }
+  const RIDE = 1.5; // seconds from the roof to where it is held
+  // Where it hangs: ahead of whoever holds it, wherever there is room between the houses.
+  // extra: time that passes for whoever holds it while everything else is slowed.
+  function carry(p, f, extra = 0) {
+    const g = job?.grip; if (!g || job.st !== 'grip') return; job.t += extra; if (clock < g.next) return; g.next = clock + .3; const h = g.half, r = Math.hypot(h.x, h.z) * .82; let to = null;
+    for (const up of [7, 14, 23, 38, 60]) { for (let j = 0; j < 20 && !to; j++) { const d = [42, 52, 33, 62][j % 4], w = [0, .35, -.35, .7, -.7][j / 4 | 0], x = p.x + (f.x * Math.cos(w) + f.z * Math.sin(w)) * d, z = p.z + (f.z * Math.cos(w) - f.x * Math.sin(w)) * d, y = Math.max(world.floor(x, z, p.y + 2), p.y) + up + h.y; let ok = true; for (let i = 0; i < 9 && ok; i++) for (const k of [-1, 0, 1]) if (world.solid(x + (i % 3 - 1) * r, y + k * h.y, z + ((i / 3 | 0) - 1) * r)) { ok = false; break; } if (ok) to = [x, y, z]; } if (to) break; }
+    if (to) g.at.set(...to); else g.at.copy(p).addScaledVector(f, 40).setY(p.y + 80);
+  }
+  function held(dt) {
+    const J = job, g = J.grip, u = clamp((J.t - .3) / (RIDE - .3), 0, 1), k = ease(u), shake = J.t < .5 ? .1 : .03; g.go ||= new V(); g.go.lerp(g.at, u > 0 ? 1 - Math.exp(-dt * 5) : 1); if (J.t - dt <= 0) g.go.copy(g.at);
+    g.p.set(lerp(g.home.x, g.go.x, k), lerp(g.home.y, g.go.y, k) + ease(J.t / .4) * 2 * (1 - k) + Math.sin(Math.PI * k) * 12 + Math.sin(clock * 2.1) * .5 * k, lerp(g.home.z, g.go.z, k)); g.q.setFromEuler(E.set(Math.sin(clock * 1.3) * .07 * k + Math.sin(clock * 37) * shake * .06, Math.sin(clock * .7) * .1 * k, Math.sin(clock * 1.7) * .08 * k)); g.ready = u >= 1;
+    for (const c of J.storeys) { c.p.copy(c.home).sub(g.home).multiplyScalar(1 + .025 * k).applyQuaternion(g.q).add(g.p); c.q.copy(g.q); }
+    if ((J.crumb = (J.crumb || 0) - dt) <= 0) { J.crumb = .11; const at = new V((Math.random() - .5) * 1.8 * g.half.x, -g.half.y, (Math.random() - .5) * 1.8 * g.half.z).add(g.p); lumps(at, 1, 1, 2, .7); if (Math.random() < .5) smoke(at, 1, 3, 5, 2, -3); if (Math.random() < .3) sparks(at, 5, 5); } if (J.t > 9) hurl(g.p.clone().setY(0));
+  }
+  // to: where it should come down, or somebody in the air it should go through first. Whatever it meets is told through slam().
+  function hurl(to) {
+    const J = job, g = J?.grip; if (!g || J.st !== 'grip') return false; const at = to.clone(), H = g.half.y * 2, air = to.y - world.floor(to.x, to.z, to.y + 1) > 12; g.via = null; if (air) { g.via = to.clone(); dir.set(to.x - g.p.x, 0, to.z - g.p.z); if (dir.lengthSq() < 1) dir.set(J.to.x, 0, J.to.z); at.addScaledVector(dir.normalize(), 34); at.y = world.base(at.x, at.z) + 1; } const y0 = world.floor(at.x, at.z, at.y + 1); at.y = y0; for (let i = 0; i < 4; i++) world.push(at, Math.min(9, g.half.x), 8); g.from = g.p.clone(); g.to = at; g.q0 = g.q.clone(); const long = Math.hypot(at.x - g.p.x, at.z - g.p.z), T = clamp(Math.hypot(long, g.p.y - y0) / 62, .55, air ? 2.2 : 1.7); dir.set(at.x - g.p.x, 0, at.z - g.p.z); if (dir.lengthSq() < 1) dir.set(J.to.x, 0, J.to.z); dir.normalize(); g.axis = new V(dir.z, 0, -dir.x); g.dir = dir.clone(); g.long = T;
+    for (const c of J.storeys) { const n = J.ys.length - 1, h = (H / n) / 2, ox = (c.home.x - J.plot.x) * 1.12 + g.dir.x * (c.i - (n - 1) / 2) * 12, oz = (c.home.z - J.plot.z) * 1.12 + g.dir.z * (c.i - (n - 1) / 2) * 12, tilt = (Math.random() < .5 ? -1 : 1) * (.12 + Math.random() * .2); c.q1.setFromAxisAngle(g.axis, tilt).multiply(Q.setFromAxisAngle(g.dir, (Math.random() - .5) * .24 + c.s * .1)); const x = at.x + ox, z = at.z + oz; c.p1.set(x, Math.max(world.base(x, z), Math.min(world.floor(x, z, y0 + 1), y0 + 1)) + h + Math.min(c.half.x, c.half.z) * Math.sin(Math.abs(tilt)) * .6 - .5, z); c.st = 'fall'; c.t = 0; c.T = T + c.i * .08 + (c.s > 0 ? .05 : 0); }
+    J.st = 'fall'; J.t = 0; J.thrown = true; J.walls = 2; snd.whoosh?.(true); snd.noise?.('lowpass', 300, 1400, T, .5); return true;
+  }
+  function flight(c) { // whole until just before it lands, then every piece goes its own way
+    const g = job.grip, u = Math.min(1, c.t / c.T), k = ease((u - .72) / .28), w = tmp.lerpVectors(g.from, g.to, u); w.y = lerp(g.from.y, g.to.y + g.half.y, u * u * .75 + u * .25); if (g.via) { const h = u / .4; if (h < 1) w.lerpVectors(g.from, g.via, h); else { const e = (u - .4) / .6; w.lerpVectors(g.via, g.to, e); w.y = lerp(g.via.y, g.to.y + g.half.y, e * e * .6 + e * .4); if (!g.met) { g.met = true; slam?.(g.via, 30, true); smoke(g.via, 8, 14, 8, 2); snd.boom?.(1); } } } Q.setFromAxisAngle(g.axis, u * u * 1.1).multiply(g.q0); g.p.copy(w); c.p.copy(c.home).sub(g.home).applyQuaternion(Q).add(w).lerp(c.p1, k); c.q.copy(Q).slerp(c.q1, k); return u;
   }
   // The colliders of the tower end at this height for now.
   function level(y) { for (const { c, was } of job.cols) { if (was[0] >= y - .1) { c.y0 = -99; c.y1 = -98; } else { c.y0 = was[0]; c.y1 = Math.min(was[1], y); } } }
@@ -154,7 +183,7 @@ export function createWreck(scene, city, { snd, soft, open, shove, crush }) {
     pl.p.addScaledVector(dir, 34 * dt); pl.v.x = dir.x * 24; pl.v.z = dir.z * 24; if (c.st === 'fall' && !job.struck) { job.struck = true; snd.hit?.(1); shove(c.p); }
   }
   function fallen(dt, pl) {
-    const J = job, W1 = J.chunks; J.t += dt;
+    const J = job, W1 = J.chunks; J.t += dt; if (J.st === 'grip') return held(dt);
     if (J.st === 'lean') {
       const u = Math.min(1, J.t / LEAN), a = .44 * u ** 2.4 + (u < 1 ? Math.sin(J.t * 23) * .0025 * (1 - u) : 0); Q.setFromAxisAngle(J.axis, a); for (const c of J.spans) { c.q.setFromAxisAngle(c.axis, Math.min(.3, 5 / Math.max(c.half.x, c.half.z)) * u ** 2); c.p.copy(c.home).sub(c.hinge).applyQuaternion(c.q).add(c.hinge); inside(c, pl, dt); } for (const c of J.storeys) { c.p.copy(c.home).sub(J.hinge).applyQuaternion(Q).add(J.hinge); c.q.copy(Q); inside(c, pl, dt); }
       if ((J.crumb = (J.crumb || 0) - dt) <= 0) { J.crumb = .13; tmp.copy(J.hinge); const s = (Math.random() - .5) * (J.to.x ? J.plot.d : J.plot.wd); tmp.x += J.to.x ? 0 : s; tmp.z += J.to.x ? s : 0; const at = tmp.clone(); lumps(at, 2, 1.5, 4, .8); smoke(at, 2, 4, 6, 2.6, -2); if (Math.random() < .5) panels(at, 1, 2, 5, .8); if (Math.random() < .35) sparks(at, 7, 6); }
@@ -162,8 +191,8 @@ export function createWreck(scene, city, { snd, soft, open, shove, crush }) {
       return;
     }
     if (J.st === 'fall') {
-      let left = 0; for (const c of W1) { if (c.st !== 'fall') continue; left++; c.t += dt; const u = Math.min(1, c.t / c.T); c.p.lerpVectors(c.p0, c.p1, u); c.p.y = c.p0.y + c.vy * c.t - 11 * c.t * c.t; c.q.slerpQuaternions(c.q0, c.q1, u); inside(c, pl, dt);
-        if (u >= 1) { c.st = 'lie'; c.p.copy(c.p1); c.q.copy(c.q1); block(c); if (world.over(c.col, pl.p.x, pl.p.z, .4) && pl.p.y + 1.8 > c.col.y0 && pl.p.y < c.col.y1) { pl.p.y = c.col.y1 + .05; pl.v.set(0, 0, 0); } const at = tmp.set(c.p1.x, Math.max(.2, c.p1.y - c.half.y), c.p1.z).clone(); if (c.span) { const big = c.half.y > 1; snd.hit?.(big ? 1 : .5); if (big) snd.boom?.(.7); smoke(at, big ? 10 : 3, big ? 9 : 4, big ? 9 : 4, 4, 2.5); if (big) lumps(at, 7, 6, 9, .9); jolt(big ? .4 : .1, at); crush(at, big ? 8 : 3); continue; } snd.boom?.(1); snd.noise?.('lowpass', 1400, 80, 1.2, .55); if (era !== 1) snd.glass?.(); const k = c.s ? .6 : 1; smoke(at, 24 * k, 21, 15, 5.5, 3.5); lumps(at, 14 * k, 11, 13, 1.2); panels(at, 11 * k, 8, 12, 1.25); splash(at, UP, 20 * k, 16, 9); sparks(at, 16 * k, 12); if (c.p1.y - c.half.y < 4) crater(at, 6 + Math.random() * 2); jolt(.75 * k, at); crush(at, c.s ? 14 : 19); } }
+      let left = 0; for (const c of W1) { if (c.st !== 'fall') continue; left++; c.t += dt; let u; if (J.thrown) { u = flight(c); slam?.(c.p, Math.max(c.half.x, c.half.z) + 1.5, true); } else { u = Math.min(1, c.t / c.T); c.p.lerpVectors(c.p0, c.p1, u); c.p.y = c.p0.y + c.vy * c.t - 11 * c.t * c.t; c.q.slerpQuaternions(c.q0, c.q1, u); } inside(c, pl, dt);
+        if (u >= 1) { c.st = 'lie'; c.p.copy(c.p1); c.q.copy(c.q1); block(c); if (world.over(c.col, pl.p.x, pl.p.z, .4) && pl.p.y + 1.8 > c.col.y0 && pl.p.y < c.col.y1) { pl.p.y = c.col.y1 + .05; pl.v.set(0, 0, 0); } const at = tmp.set(c.p1.x, Math.max(.2, c.p1.y - c.half.y), c.p1.z).clone(); if (c.span) { const big = c.half.y > 1; snd.hit?.(big ? 1 : .5); if (big) snd.boom?.(.7); smoke(at, big ? 10 : 3, big ? 9 : 4, big ? 9 : 4, 4, 2.5); if (big) lumps(at, 7, 6, 9, .9); jolt(big ? .4 : .1, at); crush(at, big ? 8 : 3); continue; } snd.boom?.(1); snd.noise?.('lowpass', 1400, 80, 1.2, .55); if (era !== 1) snd.glass?.(); const k = c.s ? .6 : 1; smoke(at, 24 * k, 21, 15, 5.5, 3.5); lumps(at, 14 * k, 11, 13, 1.2); panels(at, 11 * k, 8, 12, 1.25); splash(at, UP, 20 * k, 16, 9); sparks(at, 16 * k, 12); if (c.p1.y - c.half.y < 4) crater(at, 6 + Math.random() * 2); jolt(.75 * k, at); crush(at, c.s ? 14 : 19); if (J.thrown) { slam?.(at, 34, false); if (J.walls > 0) for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { let d = 3; while (d < 22 && !world.solid(at.x + x * d, at.y + 7, at.z + z * d)) d += .5; if (d < 22 && J.walls-- > 0 && blast(new V(at.x + x * d, at.y + 7, at.z + z * d), new V(-x, 0, -z), 2.4)) break; } } } }
       if (!left) { J.st = 'lie'; J.t = 0; } return;
     }
     if (J.st === 'lie') { if (J.t < REST) return; J.st = 'mend'; J.t = 0; const n = Math.min(6, J.storeys.length + 1); for (let i = 0; i < n; i++) { const b = hire(W1[0].p1, tmp.set(J.to.x, 0, J.to.z)); if (b) { b.job = J; J.crew.push(b); } } snd.notes?.([[660, 660, 0, .12], [880, 880, .14, .12], [990, 990, .28, .2]], 'triangle', .07); return; }
@@ -195,6 +224,7 @@ export function createWreck(scene, city, { snd, soft, open, shove, crush }) {
 
   const api = {
     root, holes, bots, rockM, rocks, plateM, plates, craters, plots, groups, get job() { return job; }, get busy() { return !!job || groups.length > 0 || breaches.list.length > 0 || bots.some(b => b.on); }, get towers() { return plots.length; }, smash, smoke, blast(p, n, R, now) { W = world; era = now ?? era; return blast(p, n, R); }, crater, jolt, breaches, topple(plot, p, v, now = 0) { W = world; era = now; return !job && topple(plot, p, v); },
+    grab(p, f, now) { W = world; era = now ?? era; return grab(p, f); }, carry, hurl, get grip() { return job?.st === 'grip' ? job.grip : null; },
     // Called when a wall pushes you back. n points out of the wall, k is how hard you met it. Says what broke.
     ram(w, pl, n, k, now, chase) {
       if (k < GLASS || busy > 0) return null; W = w; era = now ?? 0; const p = pl.p; side.set(-n.z, 0, n.x); for (const s of [-1.6, 0, 1.6]) for (const y of [.4, 2.6]) if (!W.solid(p.x - n.x * 1.1 + side.x * s, p.y + y, p.z - n.z * 1.1 + side.z * s)) return null; // a wall, not a lamp post
