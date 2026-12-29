@@ -137,7 +137,7 @@ void main(){
  }
  if(q<5.5){float lw=q>1.5?1.:smoothstep(.86,1.08,Y);p=rx(p,lean*lw,.92);n=rx(n,lean*lw,0.);p.x+=sway*max(0.,p.y-.9)*1.25;}
  p.x+=hip*smoothstep(.1,.9,p.y);
- p.y+=bob*(q>5.5&&q<9.5?smoothstep(.04,.5,Y):1.);
+ p.y+=bob*(q>5.5&&q<9.5?mix(smoothstep(.04,.5,Y),1.,smoothstep(.8,1.3,q<7.5?-tL:-tR)):1.); // feet stay put when the body dips, but go along with a raised thigh: sitting, kneeling
  #ifndef AVATAR
  p*=.965+.07*fract(sd*29.);
  #endif

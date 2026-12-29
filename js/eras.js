@@ -90,17 +90,20 @@ function plants() {
 }
 
 const boxCol = (x, y, z, sx, sy, sz) => ({ x, z, hx: sx / 2, hz: sz / 2, y0: -99, y1: -98, low: y, top: y + sy });
+// What the years hung on a tower, for when it is knocked over: parts belong to it, spans lean on two towers.
+const extras = (p, way) => (p.extra ||= {})[way] ||= { parts: [], spans: [] };
+const span = (p, q, way, c) => { const s = { c, ends: [p, q] }; extras(p, way).spans.push(s); extras(q, way).spans.push(s); };
 /* Each builder is a generator, so the work is spread over many frames while the time lapse starts. */
 function* future(scene, city, set, busy) {
   const { plots, world } = city, r = rng(26020), g = [new GB()], cols = set.cols, trees = [], bushes = [], vines = [], conc = [.6, .6, .57], dark = [.3, .3, .29];
   const near = (x, z, c, pad) => Math.max(Math.abs(x - c.x), Math.abs(z - c.z)) < c.r + pad;
-  const put = (x, y, z, sx, sy, sz, { co = conc, free = false } = {}) => { if (!free && busy(x - sx / 2, x + sx / 2, y, y + sy, z - sz / 2, z + sz / 2)) return false; g[0].box(x, y, z, sx, sy, sz, co, 0, { skip: 'B' }); cols.push(boxCol(x, y, z, sx, sy, sz)); return true; };
-  const grow = (x, y, z, s) => trees.push([x, y, z, r() * TAU, s]), scrub = (x, y, z, s = .7 + r() * .9) => bushes.push([x, y, z, r() * TAU, s]), hang = (x, y, z, a, s = .7 + r() * .9) => { if (y - 5 * s > .5 || y < 2) vines.push([x, y, z, a, s]); };
+  const put = (x, y, z, sx, sy, sz, { co = conc, free = false } = {}) => { if (!free && busy(x - sx / 2, x + sx / 2, y, y + sy, z - sz / 2, z + sz / 2)) return false; g[0].box(x, y, z, sx, sy, sz, co, 0, { skip: 'B' }); const c = boxCol(x, y, z, sx, sy, sz); cols.push(c); if (host) extras(host, 1).parts.push({ c }); return true; };
+  let host = null; const grow = (x, y, z, s) => trees.push([x, y, z, r() * TAU, s]), scrub = (x, y, z, s = .7 + r() * .9) => bushes.push([x, y, z, r() * TAU, s]), hang = (x, y, z, a, s = .7 + r() * .9) => { if (y - 5 * s > .5 || y < 2) vines.push([x, y, z, a, s]); };
   const fringe = (x, y, z, sx, sz, every = 2.6) => { for (let s = 0; s < 4; s++) { const a = s * Math.PI / 2, len = s % 2 ? sz : sx, out = (s % 2 ? sx : sz) / 2 + .05; for (let t = -len / 2 + r() * every; t < len / 2; t += every * (.5 + r())) if (r() < .5) hang(x + Math.sin(a) * out + Math.cos(a) * t, y, z + Math.cos(a) * out - Math.sin(a) * t, a); } };
   const deck = (x, y, z, sx, sz, n) => { for (let i = 0; i < n; i++) { const a = x + (r() - .5) * (sx - 2), b = z + (r() - .5) * (sz - 2); r() < .34 ? grow(a, y, b, .55 + r() * .75) : scrub(a, y, b); } };
   let done = 0;
   for (const p of plots) {
-    const { x, z, wd, d, h, form, faces } = p; if (near(x, z, MALL, 3) || near(x, z, WARREN, 3)) continue; const round = form === 2 || form === 4, m = Math.min(wd, d), pick = r();
+    const { x, z, wd, d, h, form, faces } = p; if (near(x, z, MALL, 3) || near(x, z, WARREN, 3)) continue; host = p; const round = form === 2 || form === 4, m = Math.min(wd, d), pick = r();
     // The crown: slabs that step outwards as they rise.
     const tw = form === 1 ? wd * .5 : round ? m * .9 : form === 3 ? wd * .9 : wd, td = form === 1 ? d * .5 : round ? m * .9 : form === 3 ? d * .9 : d, n = pick < .7 ? 2 + (r() * 2 | 0) : 1; let y = h + .05, a = tw, b = td;
     if (form !== 6) for (let i = 0; i < n; i++) { const w1 = tw + 2.4 + i * 2.2, d1 = td + 2.4 + i * 2.2, t = 2.6 + r() * 1.6; if (!put(x, y, z, tw * .9, 1.5, td * .9, { co: dark }) || !put(x, y + 1.5, z, w1, t, d1)) break; fringe(x, y + 1.5 + t * .4, z, w1, d1, 3.4); y += 1.5 + t; a = w1; b = d1; }
@@ -119,12 +122,13 @@ function* future(scene, city, set, busy) {
     }
     if (++done % 5 === 0) yield;
   }
+  host = null;
   // Bridges from block to block, high over the streets and the gaps.
   for (let i = 0; i < plots.length; i++) for (let j = i + 1; j < plots.length; j++) {
     const p = plots[i], q = plots[j], dx = Math.abs(p.x - q.x), dz = Math.abs(p.z - q.z); if (dx > 70 && dz > 70 || dx + dz > 95) continue; if (near(p.x, p.z, MALL, 9) || near(q.x, q.z, MALL, 9)) continue;
     for (const ax of ['x', 'z']) { const pa = ax === 'x' ? [p.x, p.wd, p.z, p.d] : [p.z, p.d, p.x, p.wd], qa = ax === 'x' ? [q.x, q.wd, q.z, q.d] : [q.z, q.d, q.x, q.wd], lo = Math.max(pa[2] - pa[3] / 2, qa[2] - qa[3] / 2), hi = Math.min(pa[2] + pa[3] / 2, qa[2] + qa[3] / 2), [a, b] = pa[0] < qa[0] ? [pa, qa] : [qa, pa], from = a[0] + a[1] / 2, to = b[0] - b[1] / 2, gap = to - from;
       if (hi - lo < 9 || gap < 1.5 || gap > 34 || r() > (gap < 12 ? .5 : .3)) continue; const top = Math.min(p.h, q.h) - 7; if (top < 14) continue; const y = 13 + r() * Math.min(60, top - 13), w = Math.min(hi - lo - 2, 5 + r() * 6), c = (lo + hi) / 2, m = (from + to) / 2, l = gap + 1.6, tall = gap > 12 ? 4.6 : 6.5;
-      const X1 = ax === 'x' ? m : c, Z1 = ax === 'x' ? c : m, sx = ax === 'x' ? l : w, sz = ax === 'x' ? w : l; if (!put(X1, y, Z1, sx, tall, sz)) continue; fringe(X1, y + tall - .5, Z1, sx, sz, 2.2); deck(X1, y + tall, Z1, sx, sz, 5); }
+      const X1 = ax === 'x' ? m : c, Z1 = ax === 'x' ? c : m, sx = ax === 'x' ? l : w, sz = ax === 'x' ? w : l; if (!put(X1, y, Z1, sx, tall, sz)) continue; span(p, q, 1, cols.at(-1)); fringe(X1, y + tall - .5, Z1, sx, sz, 2.2); deck(X1, y + tall, Z1, sx, sz, 5); }
     if (j === plots.length - 1 && i % 24 === 0) yield;
   }
   yield;
@@ -185,7 +189,7 @@ function* past(scene, city, set, busy) {
     // pipes up a street corner
     for (let s = 0; s < 4; s++) if (faces >> s & 1 && r() < .4) { const e = s * Math.PI / 2, nx = Math.sin(e), nz = Math.cos(e), len = s % 2 ? d : wd, o = (s % 2 ? wd : d) / 2 + .3, t = (r() < .5 ? 1 : -1) * (len / 2 - 1.2), c = r() < .7 ? red : blue, u = x + nx * o + nz * t, w = z + nz * o - nx * t; if (!busy(u - 1, u + 1, 5.2, h, w - 1, w + 1)) { g.cyl(u, 5.2, h + 1.3, w, .22, .22, 8, c); g.cyl(u + nz * .7, 5.2, h * .8, w - nx * .7, .14, .14, 6, white); } }
     if (form === 0 && h > 55 && cranes < 9 && r() < .3) { // still building
-      const top = h + 24, c = cranes++ % 2 ? gold : red, a = r() * TAU, cx = x + wd * .25, cz = z - d * .25; if (busy(cx - 34, cx + 34, top - 2, top + 8, cz - 34, cz + 34)) continue; cols.push(boxCol(cx, h, cz, 1.8, 24, 1.8));
+      const top = h + 24, c = cranes++ % 2 ? gold : red, a = r() * TAU, cx = x + wd * .25, cz = z - d * .25; if (busy(cx - 34, cx + 34, top - 2, top + 8, cz - 34, cz + 34)) continue; extras(p, -1).parts.push({ jib: { x: cx, z: cz, sin: Math.sin(a), cos: Math.cos(a), y0: top - 19, y1: top + 9 } }); cols.push(boxCol(cx, h, cz, 1.8, 24, 1.8));
       for (const s of [-1, 1]) for (const t of [-1, 1]) g.box(cx + s * .75, h, cz + t * .75, .22, 24, .22, c); for (let i = 0; i < 12; i++) g.box(cx, h + i * 2, cz, 1.6, .16, 1.6, c);
       g.at(cx, top, cz, a); for (const s of [-1, 1]) g.box(s * .6, 0, 13, .2, .2, 38, c); g.box(0, 1.3, 13, .2, .2, 38, c); for (let i = -5; i <= 32; i += 2.4) g.box(0, 0, i, 1.3, 1.4, .14, c); g.box(0, -1.4, -5, 2.4, 2.6, 2.6, [.55, .58, .62]); g.box(1.2, -.6, 1.6, 1.5, 2, 1.8, white); g.box(0, 1.4, 0, .3, 5, .3, c); g.box(0, -17, 24, .06, 17, .06, [.2, .22, .25]); g.box(0, -18.4, 24, 3, 1.4, 1, c); g.home();
     }
@@ -193,14 +197,14 @@ function* past(scene, city, set, busy) {
   yield;
   // Planks and beams from roof to roof where the drop is small enough to dare.
   for (let i = 0; i < flat.length; i++) for (let j = i + 1; j < flat.length; j++) { const p = flat[i], q = flat[j], dx = Math.abs(p.x - q.x), dz = Math.abs(p.z - q.z), gx = dx - (p.wd + q.wd) / 2, gz = dz - (p.d + q.d) / 2; if (Math.abs(p.h - q.h) > 5) continue;
-    const y = Math.max(p.h, q.h) + .9; if (gx > .5 && gx < 26 && dz < (p.d + q.d) / 2 - 4) put((p.x + q.x + Math.sign(q.x - p.x) * (p.wd - q.wd) / 2) / 2, y, (p.z + q.z) / 2, gx + 2, .22, 1.1, red); else if (gz > .5 && gz < 26 && dx < (p.wd + q.wd) / 2 - 4) put((p.x + q.x) / 2, y, (p.z + q.z + Math.sign(q.z - p.z) * (p.d - q.d) / 2) / 2, 1.1, .22, gz + 2, amber); }
+    const y = Math.max(p.h, q.h) + .9; const n = cols.length; if (gx > .5 && gx < 26 && dz < (p.d + q.d) / 2 - 4) put((p.x + q.x + Math.sign(q.x - p.x) * (p.wd - q.wd) / 2) / 2, y, (p.z + q.z) / 2, gx + 2, .22, 1.1, red); else if (gz > .5 && gz < 26 && dx < (p.wd + q.wd) / 2 - 4) put((p.x + q.x) / 2, y, (p.z + q.z + Math.sign(q.z - p.z) * (p.d - q.d) / 2) / 2, 1.1, .22, gz + 2, amber); if (cols.length > n) span(p, q, -1, cols[n]); }
   yield; yield* tiles(g, mat({ defs: ['PURE', 'RISING'], side: THREE.DoubleSide, uniforms: { uRise: set.uRise } }), set.root);
 }
 
 /* ---------- the clock ---------- */
 export function createEras(scene, city, { clear, sinks = [], prepare }) { // prepare(group): gets its shaders ready, returns a promise
   const world = city.world, busy = clearings(clear), sets = {};
-  const make = way => { const root = new THREE.Group(), s = { root, cols: [], sown: [], rust: new GB(), uRise: { value: -60 }, uGrow: { value: 0 }, up: false }; root.visible = false; s.job = (way > 0 ? future : past)(scene, city, s, busy); return s; };
+  const make = way => { const root = new THREE.Group(); root.userData.era = way; const s = { root, cols: [], sown: [], rust: new GB(), uRise: { value: -60 }, uGrow: { value: 0 }, up: false }; root.visible = false; s.job = (way > 0 ? future : past)(scene, city, s, busy); return s; };
   let at = 0, to = 0, from = 0, clock = 0, span = 0, on = false, drift = 0, held = null, level = SEA;
   const ready = way => { if (!way) return true; const s = sets[way] ||= make(way); if (s.ready) return true; if (s.built) { s.ready = s.warm || ++s.wait > 150; return s.ready; } const t = performance.now(); do { if (s.job.next().done) { s.built = true; s.wait = 0; scene.add(s.root); for (const c of s.cols) world.add(c); prepare(s.root).catch(() => {}).then(() => s.warm = true); break; } } while (performance.now() - t < 9); return !!s.ready; };
   const dry = (x, z) => Math.max(bed(x, z), level + (level > -2 ? .05 : -.45));

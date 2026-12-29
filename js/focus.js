@@ -3,6 +3,7 @@
 // is about to land time drags, a key shows up, and pressing it in time gets you out of the way.
 import * as THREE from 'three';
 import { clamp } from './core.js';
+import { gear } from './shop.js';
 
 const LAST = { slow: 4, sloth: 11 }, REFILL = 17; // seconds of each in a full store, and seconds to fill it again
 const KEYS = [['KeyQ', 'Q', 1], ['KeyF', 'F', 3], ['KeyR', 'R', 3], ['KeyZ', 'Z', 0], ['KeyT', 'T', 1]]; // keyboard key, its letter, controller button
@@ -41,7 +42,7 @@ export function createFocus({ hint, snd, near3, padName, usingPad, held, button 
     update(dt, { kind, still, seen, fight }) {
       wait = Math.max(0, wait - dt); slip = Math.max(0, slip - dt); if (!kind) { end(); if (ask) { ask = null; box.hidden = true; } wait = Math.max(wait, 3); }
       if (mode && mode !== kind) end(); if (mode === 'sloth') { if (!still) end('You moved. They can notice you again.'); else if (seen) end('Someone walked right into you!'); }
-      if (mode) { store -= dt / LAST[mode]; if (store <= 0) { store = 0; end(mode === 'slow' ? 'Time catches up.' : 'You cannot hold it any longer.'); } } else store = Math.min(1, store + dt / REFILL * (fight ? 1 : .8));
+      if (mode) { store -= dt / (LAST[mode] * gear.focus); if (store <= 0) { store = 0; end(mode === 'slow' ? 'Time catches up.' : 'You cannot hold it any longer.'); } } else store = Math.min(1, store + dt / REFILL * (fight ? 1 : .8));
       if (ask) { ask.t += dt; if (ask.t >= ask.long) close(false); else hoop.style.transform = `scale(${1 + 1.25 * (1 - ask.t / ask.long)})`; box.classList.toggle('now', !!ask && ask.t > ask.long * .55); } else if (after > 0 && (after -= dt) <= 0) box.hidden = true;
       const k = 1 - Math.exp(-dt * 12), to = ask ? .3 : slip > 0 ? .35 : mode === 'slow' ? .3 : mode === 'sloth' ? 2.4 : 1, me = ask ? .42 : slip > 0 ? .85 : 1; rate += (to - rate) * k; self += (me - self) * k; if (Math.abs(rate - 1) < .01 && to === 1) rate = 1; if (Math.abs(self - 1) < .01 && me === 1) self = 1;
     },

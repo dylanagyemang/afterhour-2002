@@ -2,6 +2,7 @@
 // one and drones come after you until you lose them or get it home; from another era that means through the years as well.
 // Courier shifts: parcels against the clock, in any era. Both pay credits, and credits furnish the loft.
 import * as THREE from 'three';
+import { gear } from './shop.js';
 import { Beams, GB, clamp, lerp, mat } from './core.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), YEAR = { '-1': 1982, 0: 2002, 1: 2602 }, DOTS = { '-1': '#7fd0ff', 0: '#ffd21a', 1: '#a8e85a' };
@@ -119,7 +120,8 @@ export function createLoot(scene, world, pl, hero, store, { hint, snd, eras, tig
     get active() { return !!mode; }, get mode() { return mode; }, get hot() { return hot; }, get seen() { return hot && drones.some(d => d.on && d.sees); }, get relic() { return relic; }, get holding() { return !!relic || !!shift?.holding; }, get grip() { return grip; }, get shift() { return shift; }, get drop() { return drop; }, relics, drones, save, goods, door, inside, stop, take, courier, arrive, settle, base,
     // Nothing else can start while your hands are full.
     busy() { if (!mode) return false; hint(mode === 'shift' ? 'Finish the shift first, or end it from the loft page in the menu.' : 'Your hands are full. Take it home first, or let go of it from the loft page in the menu.', 3.5); return true; },
-    limit(run, dt, low) { if (!mode) return 1e9; const go = run && !dry; fuel = clamp(fuel + (go ? -dt / 3.4 : dt / 4.5), 0, 1); if (fuel <= 0) dry = true; else if (fuel > .35) dry = false; return go ? 38 : 23; },
+    limit(run, dt, low) { if (!mode) return 1e9; const go = run && !dry; fuel = clamp(fuel + (go ? -dt / (3.4 * gear.tank) : dt / 4.5 * gear.refill), 0, 1); if (fuel <= 0) dry = true; else if (fuel > .35) dry = false; return go ? 38 : 23; },
+    fill() { fuel = 1; dry = false; }, blind(s) { let n = 0; if (hot) for (const d of drones) if (d.on) { d.stun = Math.max(d.stun, s); d.sees = false; n++; } return n; },
     near(p) { if (mode || eras.on) return null; if (p.distanceTo(desk) < 2 && at() === 0) return { desk: true, label: 'Heists and deliveries' }; for (const r of relics) if (r.stand.visible && r.at && p.distanceTo(r.at) < 2.3) return { relic: r, label: 'Take the ' + r.name.toLowerCase() }; return null; },
     use(q) { q.desk ? open() : take(q.relic); },
     pay(n) { save.credits = Math.max(0, save.credits + n); keep(); }, // money from other places, or gone to them
@@ -151,7 +153,7 @@ export function createLoot(scene, world, pl, hero, store, { hint, snd, eras, tig
     },
     pose(q) { q[0] = q[3] = -.95; q[1] = .12; q[4] = -.12; q[2] = q[5] = -.72; }, // both arms round it
     write() { // the page at the desk
-      const got = id => save.got.includes(id); page.innerHTML = `<p class="cr"><b>${save.credits}</b> credits${save.best ? ` · longest shift ${save.best} parcels` : ''}</p><div class="row">${mode ? `<button class="btn" data-loft="stop">${mode === 'shift' ? 'End the shift' : 'Let go of the ' + relic.name.toLowerCase()}</button>` : '<button class="btn" data-loft="shift">Start a courier shift</button><button class="btn" data-loft="go">Go to the loft</button>'}</div><h3>Relics</h3>${[-1, 0, 1].map(e => `<div class="era"><b>${YEAR[e]}</b><ul>${relics.filter(r => r.era === e).map(r => `<li class="${got(r.id) ? 'got' : ''}"><span>${r.name}</span><small>${got(r.id) ? 'On the shelf' : r.where[0].toUpperCase() + r.where.slice(1)}</small></li>`).join('')}</ul></div>`).join('')}<h3>For the loft</h3><div class="shop">${goods.map(q => { const own = save.own.includes(q.id), hid = save.hide.includes(q.id); return `<button data-good="${q.id}" ${!own && save.credits < q.cost ? 'disabled' : ''} aria-pressed="${own && !hid}"><span>${q.name}</span><small>${own ? hid ? 'Put away' : 'On show' : q.cost + ' credits'}</small></button>`; }).join('')}</div>`;
+      const got = id => save.got.includes(id); page.innerHTML = `<p class="cr"><b>${save.credits}</b> credits${save.best ? ` · longest shift ${save.best} parcels` : ''}</p><div class="row">${mode ? `<button class="btn" data-loft="stop">${mode === 'shift' ? 'End the shift' : 'Let go of the ' + relic.name.toLowerCase()}</button>` : '<button class="btn" data-loft="shift">Start a courier shift</button><button class="btn" data-loft="go">Go to the loft</button>'}<button class="btn" data-loft="shop">Outfitter: upgrades, jetpacks, clothes</button></div><h3>Relics</h3>${[-1, 0, 1].map(e => `<div class="era"><b>${YEAR[e]}</b><ul>${relics.filter(r => r.era === e).map(r => `<li class="${got(r.id) ? 'got' : ''}"><span>${r.name}</span><small>${got(r.id) ? 'On the shelf' : r.where[0].toUpperCase() + r.where.slice(1)}</small></li>`).join('')}</ul></div>`).join('')}<h3>For the loft</h3><div class="shop">${goods.map(q => { const own = save.own.includes(q.id), hid = save.hide.includes(q.id); return `<button data-good="${q.id}" ${!own && save.credits < q.cost ? 'disabled' : ''} aria-pressed="${own && !hid}"><span>${q.name}</span><small>${own ? hid ? 'Put away' : 'On show' : q.cost + ' credits'}</small></button>`; }).join('')}</div>`;
     }
   };
   page.addEventListener('click', e => {

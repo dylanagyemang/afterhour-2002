@@ -3,6 +3,7 @@
 // They walk the way you went, then look round. An officer can be bought. So can the people who saw where you hid.
 // Now and then the special unit takes over, and that is a fight: js/xeno.js.
 import * as THREE from 'three';
+import { gear } from './shop.js';
 import { Beams, GB, MALL, clamp, mat } from './core.js';
 import { Jet, flyPose, stride } from './jets.js';
 import { dressed, figure } from './people.js';
@@ -106,13 +107,14 @@ export function createHeat(scene, pl, store, { hint, snd, purse, pay, go, near3,
     get active() { return !!mode; }, get mode() { return mode; }, get stars() { return stars; }, get deal() { return deal; }, get cold() { return cold; }, get need() { return 20 + stars * 8; }, get hot() { return mode === 'chase'; }, get grab() { return grab; }, get seen() { return units.some(u => u.on && u.see); }, get frozen() { return !!deal?.hold; }, get fast() { return fast; }, get nosy() { return nosy; }, get level() { return level; }, units, answer, wanted, somebody, get trail() { return trail; }, get known() { return known; }, get on() { return on; }, set on(v) { on = v; store.set('police', v); if (!v) off(true); }, clear,
     stop() { if (mode || nosy) off(true); },
     busy() { if (!mode) return false; hint('Not while the police are after you. Lose them first.', 3); return true; },
-    limit(run, dt) { if (deal) return 0; if (!mode) return 1e9; const go = run && !dry; fuel = clamp(fuel + (go ? -dt / 4 : dt / 4.5), 0, 1); if (fuel <= 0) dry = true; else if (fuel > .3) dry = false; return slowed > 0 ? 11 : go ? 42 : 24; },
+    limit(run, dt) { if (deal) return 0; if (!mode) return 1e9; const go = run && !dry; fuel = clamp(fuel + (go ? -dt / (4 * gear.tank) : dt / 4.5 * gear.refill), 0, 1); if (fuel <= 0) dry = true; else if (fuel > .3) dry = false; return slowed > 0 ? 11 : go ? 42 : 24; },
     // You broke something: 'window', 'front' (a dozen at once) or 'tower'.
     crime(what, era) {
       if (!on || era === 1 || era === null || !playing) return; smashed += what === 'window' ? 1 : 2; if (what === 'tower') { swatT = Math.min(swatT, 9 + Math.random() * 6); return wanted(mode ? 3 : 2, `You brought down a tower! Every flyer in the city is on the way. ${mode ? '' : tipOff()}`); }
       if (mode) { if (stars < 3) wanted(stars + 1, what === 'front' ? 'Half the front is gone. They are sending more.' : 'Another window. They are sending more.'); } else if (smashed > 1 && (warned > 0 || what === 'front')) { smashed = 0; wanted(1, `You are wanted for broken windows. ${tipOff()}`); } else { warned = 45; hint('That was somebody\u2019s window. Break another and the police will come.', 4.5); }
     },
     // Something heavy came down here. Whoever was under it needs a moment.
+    fill() { fuel = 1; dry = false; }, blind(s) { let n = 0; if (mode) for (const u of units) if (u.on) { u.stun = Math.max(u.stun, s); u.see = false; n++; } grab = 0; slowed = 0; return n; },
     crush(p, r) { for (const u of units) if (u.on && u.p.distanceTo(p) < r) { u.stun = 3.6; u.see = false; } },
     get swat() { return swat; }, set swatIn(v) { swatT = v; },
     // The special unit is done with you, one way or another.

@@ -57,7 +57,7 @@ Land on the roof of either train and it carries you along. Press **Z** to sit do
 
 Everyone has a face, hands and early-2000s clothes: baggy jeans, puffer jackets, tracksuits, hoodies, crop tops, skirts, fluffy boots and long coats. What people wear depends on where they are. WERK 9 is black with harnesses, ORBITAL has dyed hair and glowing bangles, PARALLELOGRAM is all colour, and the Warren wears workwear and aprons. In 1982 they are in pressed white, and in 2602 in long mended coats.
 
-Choose what you wear under **Menu → Sound and picture → Your outfit**: Float suit, Hoodie and jeans, Puffer and tracksuit, Rave kit, Warehouse black, Disco or Racer. The browser remembers it.
+Choose what you wear under **Menu → Sound and picture → Your outfit**: Float suit, Hoodie and jeans, Puffer and tracksuit, Rave kit, Warehouse black, Disco or Racer. The outfitter sells eight more. The browser remembers it.
 
 The bodies and clothes are drawn by code in `js/people.js`, so they add no downloads.
 
@@ -218,6 +218,18 @@ The loft is your place on a roof north-east of Halo Plaza. **Enter** outside a c
 
 Boost runs dry while you carry something, and you cannot travel by map with a relic.
 
+## The outfitter
+
+Spend credits under **Menu → Outfitter**, or from the loft page. Heists, courier shifts, fights and missions in 2602 earn them.
+
+- **Fighting:** power gloves, a plated vest, a shock coil, a throwing arm and a focus chip, three levels each.
+- **Boost:** a bigger tank and a faster charger, three levels each, for chases, heists and courier shifts.
+- **Supplies:** Medi-gel gives back 50 health, Adrenaline fills focus and boost and makes you hit harder for 10 seconds, and a Smoke flare blinds everyone after you for 5 seconds. Carry up to five of each and use them in a fight or a chase with **1**, **2** and **3**, a tap, or left, up and right on the D-pad.
+- **Jetpacks:** Kestrel wings turn faster, Twin turbines and Comet are faster. Each has its own shape, and the exhaust comes in five colours. Races and tag ignore the pack, so your times stay comparable.
+- **Clothes:** eight more outfits, from a skater's shorts to a halo.
+
+Prices, levels and what each thing does are in the lists at the top of `js/shop.js`; the other modules read the result from `gear`.
+
 ## Surviving 2602
 
 Above ground, 2602 is out to get you. A bar at the top left shows your health and what is hurting you.
@@ -268,13 +280,17 @@ In 1982 and 2002, flying flat out between the buildings for about ten seconds, o
 
 How much breaks depends on how hard you hit.
 
-- **Above 20 m/s** a window goes. **Above 33 m/s** a whole patch of the front shatters.
+- **Above 20 m/s** a window goes. **Above 33 m/s** a hole breaks through the front. Blocks of wall fly out with their windows, and you see torn floors, bent steel and the rooms behind.
 - **Flat out and head-on (52 m/s, or 34 on boost during a chase)** the top of the tower breaks off, leans over the street and comes down in pieces. Only one tower falls at a time, and the others lose their windows meanwhile. Towers with a club, a roof run, a delivery stop or the loft on them never fall, nor do the ones with no clear street beside them.
+- The falling top breaks up into storeys, and the storeys split in half and show their rooms.
+- **Landing hard** cracks the street: slabs tilt up in a ring around you. Slams, shockwaves and heavy creatures do the same in fights, and creatures you punch into a wall go through it.
 - Police under a falling piece are stunned. You get thrown clear, and in a fight it costs health.
-- **Repair robots** arrive about five seconds later for windows and six for a tower. They glaze the panes one by one and carry the storeys back up with tractor beams.
+- **Repair robots** arrive about five seconds later for windows and six for a tower. They put the blocks and panes back one by one and carry the storeys back up with tractor beams.
 - A tower gets you two stars at once, or three if you were already wanted. In 2602 nobody comes after you, but the robots still work.
 
-It lives in `js/wreck.js`. The falling pieces are cut from the city's own meshes and given back afterwards.
+In 2602 the bridges to the neighbouring towers snap off and drop too, and in 1982 the cranes and planks go down with the roof.
+
+It lives in `js/wreck.js`, and the holes in walls in `js/breach.js`. The falling pieces are cut from the city's own meshes and given back afterwards.
 
 ## The special unit
 
