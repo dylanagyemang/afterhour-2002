@@ -63,6 +63,10 @@ The bodies and clothes are drawn by code in `js/people.js`, so they add no downl
 
 Everyone drawn as a full character (you, SWAT, the Pit fighters, racers and other flyers) is sculpted by `js/sculptor.js` on a separate thread: one surface over shoulders and hips, folds in the cloth, and fingers. This takes a few seconds after the page loads. Until then, or if the browser does not allow it, they wear simpler bodies. Touch devices get a lighter version. The crowd keeps its own light bodies.
 
+`js/motion.js` moves your body through the air. A jump starts with the arms, a long fall tips you flat on the wind, and your legs reach for the ground just before you touch it. Your knees give with the height of the drop, and from very high up you come down on one knee and a fist. In flight you lean in as you speed up, bank into turns and swing your legs forward to stop.
+
+Cars, buses, flying cars and drones are built by `js/vehicles.js`: four street cars, a van, a lorry, a double-decker, four flying cars, and police, hunter and courier drones. Within about 60 metres of the camera you see the full design. Further off, a simpler one takes its place.
+
 ## Super time lapse
 
 Press **B**, hold **T** or the **Sky** button for half a second, tap **Era**, or pick a year under **Menu → Sound and picture** to run the city through the centuries around you. Day and night roll over while the years count by, which takes 10 to 13 seconds. Each press or hold goes on to the far future, then back to the opening year, then home to 2002.

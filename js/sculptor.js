@@ -66,7 +66,7 @@ const WORK = {
   hoodie: [{ ...top, cell: .013, list: [...shirt(.024), long(.016), egg([0, 1.455, -.108], [.112, .058, .062], .03), limb([.1, 1.47, -.075], [.04, 1.44, .092], .03, .024, .03), rings([[1.0, .104, .15, .02], [1.06, .108, .155, .02], [1.12, .07, .158, .02]], { sq: 3, k: .01 }), NAPE], fold: folds(1.35, 1.15), clip: above(.95) }],
   puffer: [{ slot: 1, m: 3, cell: .0125, list: [...shirt(.034), long(.026), NAPE], fold: puffs(.015, .965, .082, .006), clip: above(.955) }],
   track: [{ slot: 1, m: 3, cell: .013, list: [...shirt(.015), long(.009), NAPE], fold: folds(1.1), clip: above(.95) }],
-  suit: [{ slot: 1, m: 3, cell: .0125, list: [...shirt(.011), long(.004), NAPE], fold: folds(.55), clip: above(.94) }, { slot: 6, m: 3, cell: .0095, edge: .005, list: [...shirt(.0195), long(.0125)], clip: both(p => egg1(p), p => 1.318 - p[4]) }],
+  suit: [{ slot: 1, m: 3, cell: .0125, list: [...shirt(.011), long(.004), NAPE], fold: (f => (p, h) => f(p, h) + (h[0] === 1 && h[1] > .5 ? 0 : .017 * step(1.04, .95, p[1])))(folds(.55)), clip: above(.9), hem: above(.94), panel: 6 }],
   crop: [{ ...top, cell: .0125, list: [rings(TRUNK, { o: .014 }), egg([.078, 1.33, .08], [.096, .064, .062], .035), limb([.15, 1.32, -.04], [.12, 1.12, -.03], .056, .042, .05)], clip: both(below(1.392), above(1.168), p => .02 - HANG.f(p[3], p[4], p[2])), fold: folds(.45) }],
   harness: [{ ...top, cell: .0125, list: muscle(.008), clip: both(below(1.4), above(.94), p => .016 - HANG.f(p[3], p[4], p[2]), p => p[2] > 0 ? p[1] - 1.36 - p[0] * .25 : -1), fold: folds(.5) }],
   open: [{ slot: 6, m: 1, cell: .014, list: shirt(.004).slice(0, 4).concat(NAPE), clip: above(.94), fold: folds(.5) }, { ...top, cell: .0125, list: [...shirt(.024), short(.013, 1.15), mouth(1.15, .064), NAPE], clip: both(above(.915), wedge(SLIT)), fold: folds(1.4) }],
@@ -83,36 +83,47 @@ const WORK = {
   tech: [{ ...bot, cell: .0125, list: pants([[.11, .058, .062, .068], [.24, .066, .07, .078], [.36, .07, .073, .084], [.48, .066, .073, .072], [.6, .074, .081, .08], [.74, .083, .091, .093], [.9, .084, .094, .102]], 0), fold: folds(.75) }],
   gi2: [{ ...bot, cell: .0135, list: pants([[.225, .09, .098, .106, 0, .004], [.25, .1, .107, .116, 0, .006], [.33, .104, .107, .118, 0, .006], [.44, .097, .102, .106, 0, .004], [.52, .095, .106, .1], [.66, .099, .11, .112], [.9, .088, .098, .108]], .008, [ankle(.074, .225)]), fold: folds(1.5, 1.2) }]
 };
-const PAD = egg([.232, 1.41, 0], [.092, .105, .1], .01, 1), egg1 = p => PAD.f(p[3], p[4], p[2]);
+const PAD = egg([.232, 1.41, 0], [.092, .105, .1], .01, 1), patch = p => max(PAD.f(p[3], p[4], p[2]), 1.318 - p[4]); // the shoulder panel of the suit: part of the same cloth, cut out along this line and dyed
 
 /* ---------- a mesh over it ---------- */
 // One point in every small cube the surface passes through, pulled on to it, then lifted by the folds.
-function mesh({ slot, m, cell, list, clip, fold, part: only = 0, edge }) {
-  const dist = (p, l) => { const d = far(p, l); if (!clip) return d; const e = clip(p), h = max(round - abs(d - e), 0) / round; return max(d, e) + h * h * round / 4; }, round = edge || (only ? .008 : .014), high = p => fold(p, hold(p)) * (clip ? step(.002, .032, -clip(p)) : 1), B = 4, lo = [-cell / 2, 0, -.34], n = [Math.ceil(.86 / cell / B) * B + 1, Math.ceil(1.92 / cell / B) * B + 1, Math.ceil(.68 / cell / B) * B + 1], id = (i, j, k) => i + n[0] * (j + n[1] * k), D = new Float32Array(n[0] * n[1] * n[2]).fill(9), X = i => lo[0] + i * cell, Y = j => lo[1] + j * cell, Z = k => lo[2] + k * cell, R = cell * B * .87, blocks = [];
+function mesh({ slot, m, cell, list, clip, fold, part: only = 0, hem, panel }) {
+  const dist = (p, l) => { const d = far(p, l); if (!clip) return d; const e = clip(p), h = max(round - abs(d - e), 0) / round; return max(d, e) + h * h * round / 4; }, round = only ? .008 : .014, high = p => fold(p, hold(p)) * (clip ? step(.002, .032, -clip(p)) : 1), B = 4, lo = [-cell / 2, 0, -.34], n = [Math.ceil(.86 / cell / B) * B + 1, Math.ceil(1.92 / cell / B) * B + 1, Math.ceil(.68 / cell / B) * B + 1], id = (i, j, k) => i + n[0] * (j + n[1] * k), D = new Float32Array(n[0] * n[1] * n[2]).fill(9), X = i => lo[0] + i * cell, Y = j => lo[1] + j * cell, Z = k => lo[2] + k * cell, R = cell * B * .87, blocks = [];
   for (let k = 0; k < n[2] - 1; k += B) for (let j = 0; j < n[1] - 1; j += B) for (let i = 0; i < n[0] - 1; i += B) {
     const p = spot(X(i + 2), Y(j + 2), Z(k + 2)), d0 = far(p, list), d = clip ? max(d0, clip(p)) : d0; if (abs(d) > R + .05) { if (d < 0) for (let c = k; c <= k + B; c++) for (let b = j; b <= j + B; b++) for (let a = i; a <= i + B; a++) if (D[id(a, b, c)] === 9) D[id(a, b, c)] = d; continue; }
     const l = list.filter(s => { const e = s.at ? s.f(p[1 + s.at * 2], p[2 + s.at * 2], p[2]) : s.f(p[0], p[1], p[2]); return e < max(s.cut ? 0 : d0, 0) + R * 2 + s.k + .03; }); if (!l.some(s => !s.cut)) continue; blocks.push([i, j, k, l]);
     for (let c = k; c <= k + B; c++) for (let b = j; b <= j + B; b++) for (let a = i; a <= i + B; a++) { const q = id(a, b, c); if (D[q] === 9 || abs(D[q]) > R) D[q] = dist(spot(X(a), Y(b), Z(c)), l); }
   }
-  const at = new Map(), P = [], N = [], Q = [], W = [], H = [], I = [], E = [[0, 1], [0, 2], [0, 4], [1, 3], [1, 5], [2, 3], [2, 6], [3, 7], [4, 5], [4, 6], [5, 7], [6, 7]], c = new Float32Array(8);
+  const at = new Map(), P = [], N = [], Q = [], W = [], H = [], raw = [], E = [[0, 1], [0, 2], [0, 4], [1, 3], [1, 5], [2, 3], [2, 6], [3, 7], [4, 5], [4, 6], [5, 7], [6, 7]], c = new Float32Array(8); let I = [];
   const slope = (x, y, z, l, h) => { const e = h ? .0045 : .003, f = (a, b, c) => { const p = spot(x + a * e, y + b * e, z + c * e); return dist(p, l) - (h ? high(p) : 0); }, a = f(1, -1, -1), b = f(-1, -1, 1), d = f(-1, 1, -1), g = f(1, 1, 1), v = [a - b - d + g, -a - b + d + g, -a + b - d + g], s = hypot(...v) || 1; return [v[0] / s, v[1] / s, v[2] / s, s / (4 * e)]; };
   for (const [i0, j0, k0, l] of blocks) for (let k = k0; k < k0 + B; k++) for (let j = j0; j < j0 + B; j++) for (let i = i0; i < i0 + B; i++) {
     let s = 0; for (let b = 0; b < 8; b++) if ((c[b] = D[id(i + (b & 1), j + (b >> 1 & 1), k + (b >> 2))]) < 0) s++; if (!s || s === 8) continue; let x = 0, y = 0, z = 0, h = 0;
     for (const [a, b] of E) if (c[a] < 0 !== c[b] < 0) { const t = c[a] / (c[a] - c[b]); x += lerp(a & 1, b & 1, t); y += lerp(a >> 1 & 1, b >> 1 & 1, t); z += lerp(a >> 2, b >> 2, t); h++; }
     x = X(i + x / h); y = Y(j + y / h); z = Z(k + z / h); for (let t = 0; t < 2; t++) { const g = slope(x, y, z, l), d = clamp(dist(spot(x, y, z), l) / max(g[3], .4), -cell * .6, cell * .6); x -= g[0] * d; y -= g[1] * d; z -= g[2] * d; } if (!i) x = 0;
     let g = slope(x, y, z, l), dent = 0; if (fold) { const f = high(spot(x, y, z)); dent = f; const v = slope(x, y, z, l, true); x += g[0] * f; y += g[1] * f; z += g[2] * f; g = v; } if (!i) { x = 0; const s = hypot(g[1], g[2]) || 1; g = [0, g[1] / s, g[2] / s]; }
+    at.set(id(i, j, k), add(x, y, z, g, dent));
+  }
+  function add(x, y, z, g, dent) { // one point of the mesh, in the space of the limb it goes along with
     const p = spot(x, y, z), o = hold(p), open = u => clamp(far(spot(x + g[0] * u, y + g[1] * u, z + g[2] * u), list) / u, 0, 1); let w = only ? 0 : o[1], part = only, q = [x, y, z], v = [g[0], g[1], g[2]];
     if (w > .004) { part = o[0] === 1 ? 2 : 6; const a = o[0] === 1 ? [sA, cA, 3] : [sL, cL, 5]; q = [p[a[2]], p[a[2] + 1], z]; v = [g[0] * a[1] + g[1] * a[0], -g[0] * a[0] + g[1] * a[1], g[2]]; } else w = only ? 1 : 0;
-    at.set(id(i, j, k), P.length / 3); P.push(...q); N.push(...v); Q.push(part); W.push(w); H.push(clamp(.5 + .3 * open(.03) + .24 * open(.1) + dent * 14, .4, 1.1));
+    if (panel) raw.push([x, y, z, g, dent]); P.push(...q); N.push(...v); Q.push(part); W.push(w); H.push(clamp(.5 + .3 * open(.03) + .24 * open(.1) + dent * 14, .4, 1.1)); return Q.length - 1;
   }
   const quad = (a, b, c, d, flip) => { if (a === undefined || b === undefined || c === undefined || d === undefined) return; flip ? I.push(a, c, b, a, d, c) : I.push(a, b, c, a, c, d); };
   for (const key of at.keys()) { const k = floor(key / n[0] / n[1]), j = floor(key / n[0]) % n[1], i = key % n[0], s = D[key] < 0, g = (a, b, c) => at.get(id(i - a, j - b, k - c));
     if (j && k && s !== D[id(i + 1, j, k)] < 0) quad(g(0, 1, 1), g(0, 0, 1), g(0, 0, 0), g(0, 1, 0), !s); if (i && k && s !== D[id(i, j + 1, k)] < 0) quad(g(1, 0, 1), g(1, 0, 0), g(0, 0, 0), g(0, 0, 1), !s); if (i && j && s !== D[id(i, j, k + 1)] < 0) quad(g(1, 1, 0), g(0, 1, 0), g(0, 0, 0), g(1, 0, 0), !s); }
+  // A clean edge: triangles are cut right where f is nought. Gives those inside and those outside.
+  const cut = (I, f) => { const F = raw.map(r => f(spot(r[0], r[1], r[2]))), seam = new Map(), sides = [[], []];
+    const cross = (a, b) => { if (a > b) [a, b] = [b, a]; const key = a * 1e6 + b; if (seam.has(key)) return seam.get(key); const A = raw[a], B = raw[b], mix = t => [0, 1, 2].map(i => lerp(A[i], B[i], t)); let lo = 0, hi = 1, t = .5; for (let i = 0; i < 9; i++) { t = (lo + hi) / 2; f(spot(...mix(t))) < 0 === F[a] < 0 ? lo = t : hi = t; }
+      const g = [0, 1, 2].map(i => lerp(A[3][i], B[3][i], t)), s = hypot(...g) || 1, v = add(...mix(t), g.map(q => q / s), lerp(A[4], B[4], t)); seam.set(key, v); return v; };
+    for (let i = 0; i < I.length; i += 3) { const v = [I[i], I[i + 1], I[i + 2]], n = v.map(q => F[q] < 0); if (n[0] === n[1] && n[1] === n[2]) { sides[n[0] ? 0 : 1].push(...v); continue; } const o = n[0] === n[1] ? 2 : n[0] === n[2] ? 1 : 0, a = v[o], b = v[(o + 1) % 3], d = v[(o + 2) % 3], p = cross(a, b), q = cross(a, d); sides[n[o] ? 0 : 1].push(a, p, q); sides[n[o] ? 1 : 0].push(p, b, d, p, d, q); }
+    return [...sides, [...seam.values()]]; };
+  if (hem) I = cut(I, hem)[0]; let inset = null; if (panel) { const [a, b, seam] = cut(I, patch); inset = a; I = b; for (const v of seam) H[v] *= .62; }
   // the other half
   const c0 = Q.length, twin = []; for (let i = 0; i < c0; i++) { if (Q[i] < 2 && P[i * 3] === 0) { twin.push(i); continue; } twin.push(Q.length); P.push(-P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); N.push(-N[i * 3], N[i * 3 + 1], N[i * 3 + 2]); Q.push(Q[i] > 1 ? Q[i] + 2 : Q[i]); W.push(W[i]); H.push(H[i]); }
-  for (let i = 0, e = I.length; i < e; i += 3) I.push(twin[I[i]], twin[I[i + 2]], twin[I[i + 1]]);
+  const whole = I => { for (let i = 0, e = I.length; i < e; i += 3) I.push(twin[I[i]], twin[I[i + 2]], twin[I[i + 1]]); return I; }, piece = (slot, I) => { const to = new Map(), S = []; for (let i = 0; i < I.length; i++) { let k = to.get(I[i]); if (k === undefined) { to.set(I[i], k = S.length); S.push(I[i]); } I[i] = k; } const take = (A, n) => { const o = new Float32Array(S.length * n); S.forEach((s, i) => { for (let k = 0; k < n; k++) o[i * n + k] = A[s * n + k]; }); return o; }; return { slot, m, P: take(P, 3), N: take(N, 3), Q: take(Q, 1), W: take(W, 1), H: take(H, 1), I: new Uint32Array(I) }; };
+  whole(I); if (inset) return [piece(slot, I), piece(panel, whole(inset))];
   return { slot, m, P: new Float32Array(P), N: new Float32Array(N), Q: new Float32Array(Q), W: new Float32Array(W), H: new Float32Array(H), I: new Uint32Array(I) };
 }
 // coarse: bigger cubes, for fewer triangles. Fingers need theirs small.
-export const sculpt = (name, coarse = 1) => WORK[name].map(w => mesh({ ...w, cell: w.cell * (name === 'hands' ? Math.min(coarse, 1.25) : coarse) }));
+export const sculpt = (name, coarse = 1) => WORK[name].flatMap(w => mesh({ ...w, cell: w.cell * (name === 'hands' ? Math.min(coarse, 1.25) : coarse) }));
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) onmessage = e => { const parts = sculpt(e.data.name, e.data.coarse); postMessage({ name: e.data.name, parts }, parts.flatMap(p => ['P', 'N', 'Q', 'W', 'H', 'I'].map(k => p[k].buffer))); };

@@ -9,6 +9,7 @@ import { Jet, flyPose, stride } from './jets.js';
 import { dressed, figure } from './people.js';
 import { sees, words } from './loot.js';
 import { btnAt, key } from './binds.js';
+import { drone, turnRotors } from './vehicles.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), FAST = 47, LOW = 52;
 const FORCE = [null, { drones: 2, cops: 1, bribe: 40 }, { drones: 3, cops: 2, bribe: 70 }, { drones: 4, cops: 3, bribe: 110 }];
@@ -23,11 +24,10 @@ export function createHeat(scene, pl, store, { hint, snd, purse, pay, go, near3,
   const step = (p, force) => { if (force || !trail.length || trail.at(-1).p.distanceToSquared(p) > 4) { trail.push({ p: p.clone(), id: ++id }); if (trail.length > 90) trail.shift(); } };
 
   /* ---- who comes ---- */
-  const body = (() => { const g = new GB(), navy = [.05, .09, .2], pale = [.86, .9, .94]; g.ball(0, 0, 0, .36, 14, pale, .04, .55).lathe([[.35, -.035], [.43, 0], [.35, .035]], 18, navy).ball(0, -.03, .29, .1, 12, [.5, .85, 1], 1.3).box(0, .17, 0, .3, .07, .12, navy); for (const s of [-1, 1]) for (const k of [-1, 1]) g.box(s * .32, .03, k * .32, .42, .045, .07, navy).cyl(s * .54, .03, .1, k * .54, .05, .05, 8, navy).cyl(s * .54, .1, .11, k * .54, .29, .29, 18, [.6, .66, .74], .06); return g.geo(); })();
   const glow = (() => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 64; const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(.25, '#888'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const lamp = () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); s.scale.setScalar(1.3); s.visible = false; return s; };
   const units = []; const unit = (kind, n) => ({ kind, n, on: false, p: new V(), v: new V(), want: new V(), face: 0, see: false, think: 0, i: 0, stun: 0, walk: 0, node: null, been: [], left: 0, fly: true, lamp: lamp(), gone: 0 });
-  for (let n = 0; n < 4; n++) { const u = unit('drone', n); u.m = new THREE.Mesh(body, skin); u.m.visible = false; scene.add(u.m); units.push(u); }
+  for (let n = 0; n < 4; n++) { const u = unit('drone', n); u.m = drone('police', skin); u.m.visible = false; scene.add(u.m); units.push(u); }
   for (let n = 0; n < 3; n++) units.push(unit('cop', n)); // their clothes are made the first time you are wanted
   let suit = null, black = null, squad = false; const wear = u => { if (squad) black ||= figure({ head: 'helmet', top: 'suit', bot: 'cargo', visor: true, ink: { top: '#15181d', bot: '#0c0e12', shoe: '#08090b', trim: '#ff5a3a', glass: '#ff8a5a', skin: '#8a5a3c', hair: '#15110f' } }); u.jet.wear(squad ? black : suit); }, cop = u => { if (u.jet) return u.jet; suit ||= figure({ head: 'helmet', top: 'suit', bot: 'cargo', visor: true, ink: { top: '#16264e', bot: '#0d1424', shoe: '#0a0c12', trim: '#dfe9f2', glass: '#58c8ff', skin: '#8a5a3c', hair: '#15110f' } }); u.jet = new Jet(20 + u.n); u.jet.wear(suit); u.jet.lend(); return u.jet; };
   const beams = new Beams(8), white = new THREE.Color('#cfe6ff'), hot = new THREE.Color('#ff5a4a'), amber = new THREE.Color('#ffc070'), red = new THREE.Color('#ff2a3a'), blue = new THREE.Color('#2a6aff'); beams.mesh.visible = false;
@@ -166,7 +166,7 @@ export function createHeat(scene, pl, store, { hint, snd, purse, pay, go, near3,
       const any = units.some(u => u.on); if (!any) beams.mesh.visible = false; if (any && beams.mesh.parent !== parent) parent.add(beams.mesh); let b = 0;
       for (const u of units) {
         if (!u.on) { u.lamp.visible = false; continue; } if (u.lamp.parent !== parent) parent.add(u.lamp); const sp = u.v.length(), high = u.kind === 'drone' ? .28 : 1.95;
-        if (u.kind === 'drone') { u.m.visible = outside; u.m.position.copy(u.p); u.m.position.y += .9 + Math.sin(t * 4 + u.n) * .06; u.m.rotation.set(clamp(sp * .016, 0, .5), u.face, Math.sin(t * 2.1 + u.n) * .08, 'YXZ'); u.lamp.position.copy(u.m.position); u.lamp.position.y += high; }
+        if (u.kind === 'drone') { u.m.visible = outside; u.m.position.copy(u.p); u.m.position.y += .9 + Math.sin(t * 4 + u.n) * .06; u.m.rotation.set(clamp(sp * .016, 0, .5), u.face, Math.sin(t * 2.1 + u.n) * .08, 'YXZ'); u.lamp.position.copy(u.m.position); u.lamp.position.y += high; turnRotors(u.m, dt); }
         else { const j = cop(u); j.p.copy(u.p); j.face = u.face; if (u.fly) flyPose(j.goal, sp, t + u.n); else { u.walk += Math.hypot(u.v.x, u.v.z) * dt * (sp > 6 ? 1.75 : 2.9); stride(j.goal, sp > .4 ? u.walk : null, t); } if (!u.fly || sp < 12) { j.goal[3] = -1.25; j.goal[4] = -.05; j.goal[5] = -.25; } j.tilt += ((u.fly ? clamp(sp / 24, 0, 1) * 1.1 : 0) - j.tilt) * Math.min(1, dt * 5); j.show(dt, parent, env); u.lamp.position.copy(u.p); u.lamp.position.y += j.tilt > .5 ? 1.5 : 1.98; }
         u.lamp.visible = true; const k = soft ? .5 : .5 + .5 * Math.sin(t * 2.6 + u.n * 1.3); u.lamp.material.color.copy(red).lerp(blue, k); u.lamp.scale.setScalar(u.kind === 'drone' ? 1.5 : .9); // a slow swell from red to blue, never a flash
         if (b < 7 && !u.gone && mode) { const from = eye.copy(u.p); from.y += u.kind === 'drone' ? .85 : 1.25; if (u.see) dir.copy(pl.p).setY(pl.p.y + 1).sub(from); else dir.set(Math.sin(u.face), level || !u.fly ? -.14 : -.42, Math.cos(u.face)); const l = dir.length() || 1; beams.set(b++, from, dir.divideScalar(l), u.see ? Math.min(l, 26) : level ? 11 : 17, .05, u.see ? 1.1 : level ? 1.6 : 2.6, u.see ? hot : mode === 'seek' ? amber : white, u.see ? .42 : .34); }

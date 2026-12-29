@@ -8,6 +8,7 @@ import { SPAN, Trails, blurred, streak } from './trails.js';
 import { buildHorizon } from './horizon.js';
 import { buildTrain } from './train.js';
 import { openSea, seaFloor } from './ocean.js';
+import { Fleet, MODELS, paintOf } from './vehicles.js';
 
 export const P = 84, EDGE = 304; // block pitch, island half-size
 export const EDGE_X = EDGE + P;
@@ -78,7 +79,9 @@ export function route(x0, z0, x1, z1, r) {
 }
 
 const white = rgb('#e9f0f3'), steel = rgb('#8b9aa2'), dark = rgb('#27333a'), conc = rgb('#9b9c97');
-function carGeo(kind) {
+const FULL = 62 ** 2; // closer than this a car is drawn in full, see js/vehicles.js
+function carGeo(kind) { // from afar
+
   const g = new GB(), T = { uv: 1 }, blk = rgb('#10171c'), body = [1, 1, 1], wheel = (x, z, r) => { g.mtx(new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(x, r, z)); g.lathe([[0, -.12], [r, -.12], [r, .12], [0, .12]], 10, blk); g.lathe([[0, -.13], [r * .55, -.13], [r * .55, .13], [0, .13]], 8, steel); g.home(); };
   const cab = (z0, z1, y0, y1, w, i, c, uvx) => g.walls(rectPts(0, (z0 + z1) / 2, w, z1 - z0), y0, y1, { top: rectPts(0, (z0 + z1) / 2 - i * .15, w - i * .5, z1 - z0 - i), co: c, cap: c, uvx });
   if (kind === 0) { cab(-2.05, 2.05, .3, .82, 1.72, .12, body, 1); cab(-1.75, .95, .82, 1.4, 1.6, 1.0, blk, 0); g.box(0, 1.39, -.47, 1.12, .05, 1.6, body, 0, T); for (const s of [1, -1]) { g.box(s * .62, .56, 2.02, .36, .16, .06, [1, .97, .85], 2.2); g.box(s * .64, .6, -2.03, .3, .14, .05, [1, .1, .06], 1.5); wheel(s * .8, 1.3, .31); wheel(s * .8, -1.3, .31); } g.box(0, .3, 2.03, 1.6, .14, .06, blk); g.box(0, .3, -2.05, 1.6, .14, .06, blk); }
@@ -219,7 +222,10 @@ export function buildCity(scene) {
   // More flying traffic follows the streets between the towers. Its own random numbers leave the rest of the city as it was.
   { const r = rng(2049); add(56, 3, i => { const a = r() * 5 | 0, b = a + 1 + (r() * (5 - a) | 0), c = r() * 5 | 0, e = c + 1 + (r() * (5 - c) | 0), way = i % 2 ? 1 : -1, k = way * (3 + r() * 3.5), q = route(RL[a] + k, RL[c] + k, RL[b] - k, RL[e] - k, 11); return { q, s: r() * q.len, v: way * (16 + r() * 18), c: PAINT[r() * PAINT.length | 0], y: 25 + (i * 17 % 15) * 6.5 + r() * 3 }; }); }
   const kerb = [], off = c => (c.n * 37 % 101) / 101 >= (c.y ? life.air : life.cars); cars.forEach((c, i) => c.n = i);
-  const fleets = [0, 1, 2, 3].map(k => { const l = cars.filter(c => c.k === k), g = carGeo(k), cm = mat({ defs: ['TINT', 'GLOSS'] }), me = inst(g.clone(), cm, l.map(c => [0, 0, 0, 0, 1, c.c])); if (parked[k]) { const q = scatter(g, cm, parked[k]); q.forEach(m => m.userData.all = m.count); kerb.push(...q); scene.add(...q); } scene.add(me); return { me, l }; });
+  { const r = rng(82); for (const c of cars) { c.m = c.k === 0 ? [0, 0, 1, 2, 2, 3][r() * 6 | 0] : r() * MODELS[c.k].length | 0; c.c = paintOf(c.k, c.m, c.c); } } // which design
+  const fleets = [0, 1, 2, 3].map(k => { const l = cars.filter(c => c.k === k), g = carGeo(k), cm = mat({ defs: ['TINT', 'GLOSS'] }), me = inst(g.clone(), cm, l.map(c => [0, 0, 0, 0, 1, c.k === 0 && c.c === '#ffffff' ? '#c4161c' : c.c])); if (parked[k]) { const q = scatter(g, cm, parked[k]); q.forEach(m => { m.userData.all = m.count; m.userData.kind = k; }); kerb.push(...q); scene.add(...q); } scene.add(me); return { me, l }; });
+  const fine = new Fleet(scene, mat({ defs: ['TINT', 'GLOSS'] })), stood = [], sat = kerb.flatMap(me => { const k = me.userData.kind, out = []; for (let i = 0; i < me.userData.all; i++) { const at = new THREE.Matrix4(); me.getMatrixAt(i, at); const c = me.geometry.attributes.iCol, n = Math.abs(Math.round(at.elements[12] * 7 + at.elements[14] * 13)), m = k ? n % 2 : [0, 1, 0, 3, 2, 3][n % 6]; const red = !k && m === 2; if (red) c.setXYZ(i, ...rgb('#c4161c')); out.push({ me, i, k, m, at, x: at.elements[12], z: at.elements[14], c: red ? [1, 1, 1] : [c.getX(i), c.getY(i), c.getZ(i)] }); } return out; }), nil = new THREE.Matrix4().makeScale(0, 0, 0), look = v3(1e6, 0, 0); let nearT = 0;
+  cars.forEach(c => c.rgb = rgb(c.c));
   // Every street car leaves three trails spread along its route, as if the shutter had been open for a while.
   const shots = cars.flatMap(c => c.y ? [[c, 0, 0]] : [[c, 0, 0], [c, .34, .5], [c, .67, -.45]]), trails = new Trails(scene, shots.map(([c, , lane]) => { const w = [.62, .7, .95, .75][c.k], y = c.y ? 0 : .65, half = c.y ? .16 : .1; return [[lane - w, y, half], [lane + w, y, half]]; })), carPath = c => (s, o) => { c.q.at(s, o); o.y = c.y; }; cars.forEach(c => c.path = carPath(c));
   const heads = new Beams(cars.length); scene.add(heads.mesh);
@@ -308,11 +314,13 @@ export function buildCity(scene) {
     const op = orbPts.geometry.attributes.position; orbs.forEach(i => { const a = t * (.35 + i * .05) + i * .9, r = 9 + (i * 5 % 13); op.setXYZ(i, gx + Math.sin(a) * r, 10 + 7 * Math.sin(t * .4 + i) + i * 2, gz + Math.cos(a) * r); }); op.needsUpdate = true;
     wheel.rotation.z = t * wheelSpeed; for (let i = 0; i < N; i++) { cabinPosition(t, i, d.position); d.rotation.set(0, 0, 0); d.scale.setScalar(1); d.updateMatrix(); cabs.setMatrixAt(i, d.matrix); } cabs.instanceMatrix.needsUpdate = true;
     updateHorizon(t);
-    walk.count = Math.ceil((G.uDetail.value ? NW : NW / 2) * life.people); for (const m of kerb) m.count = G.uEra.value < -.5 ? m.userData.all >> 3 : m.userData.all; blimp.visible = G.uEra.value < .5; // lighter crowds on Balanced and the retro modes
+    walk.count = Math.ceil((G.uDetail.value ? NW : NW / 2) * life.people); for (const m of kerb) m.count = G.uEra.value < -.5 ? m.userData.all >> 3 : m.userData.all;
+    fine.begin(); if (look.distanceToSquared(cam) > 9 || (nearT -= dt) < 0) { nearT = .5; look.copy(cam); for (const p of stood) p.me.setMatrixAt(p.i, p.at), p.me.instanceMatrix.needsUpdate = true; stood.length = 0; for (const p of sat) if (p.i < p.me.count && (p.x - cam.x) ** 2 + (p.z - cam.z) ** 2 + cam.y ** 2 < FULL) stood.push(p); stood.sort((a, b) => (a.x - cam.x) ** 2 + (a.z - cam.z) ** 2 - (b.x - cam.x) ** 2 - (b.z - cam.z) ** 2); if (stood.length > 40) stood.length = 40; for (const p of stood) p.me.setMatrixAt(p.i, nil), p.me.instanceMatrix.needsUpdate = true; } for (const p of stood) fine.put(p.k, p.m, p.at, p.c);
+    blimp.visible = G.uEra.value < .5; // lighter crowds on Balanced and the retro modes
     updateTrain(t, riding, cam, dt);
     updateOld(t, old, cam, dt);
     { const a = t * .022; blimp.position.set(Math.sin(a) * 190, 172 + Math.sin(t * .2) * 4, Math.cos(a) * 190); blimp.rotation.y = a + Math.PI / 2; }
-    let n = 0; const lit = G.uLamp.value; for (const f of fleets) { f.l.forEach((c, i) => { let v = c.v; if (!c.y && pl.y < 2 && !gone) { const dx = pl.x - c.x, dz = pl.z - c.z; if (dx * dx + dz * dz < 90) { const f2 = Math.sin(c.a) * dx + Math.cos(c.a) * dz, sd = Math.abs(Math.cos(c.a) * dx - Math.sin(c.a) * dz); if (f2 > 0 && sd < 1.8) v = 0; } } c.cv = lerp(c.cv ?? v, v, Math.min(1, dt * 4)); c.s += c.cv * dt; c.q.at(c.s, o); const ha = c.v < 0 ? o.a + Math.PI : o.a; c.x = o.x; c.z = o.z; c.a = ha; d.position.set(o.x, c.y + (c.y ? Math.sin(calmT + i) * .8 : 0), o.z); d.rotation.set(0, ha, 0); const no = off(c); d.scale.setScalar(gone || no ? 0 : 1); d.updateMatrix(); f.me.setMatrixAt(i, d.matrix); fv.set(Math.sin(ha), c.y ? 0 : -.05, Math.cos(ha)); if (c.y) { dn.copy(fv).multiplyScalar(-1); heads.set(n++, d.position.clone().addScaledVector(fv, -2.2), dn, 16, .5, .1, JET, no ? 0 : .5 * dim); } else heads.set(n++, d.position.clone().addScaledVector(fv, 2.1).setY(.62), fv, 13, .25, 1.7, hc, no ? 0 : .16 * lit * dim); }); f.me.instanceMatrix.needsUpdate = true; } heads.done(); d.scale.setScalar(1);
+    let n = 0; const lit = G.uLamp.value; for (const f of fleets) { f.l.forEach((c, i) => { let v = c.v; if (!c.y && pl.y < 2 && !gone) { const dx = pl.x - c.x, dz = pl.z - c.z; if (dx * dx + dz * dz < 90) { const f2 = Math.sin(c.a) * dx + Math.cos(c.a) * dz, sd = Math.abs(Math.cos(c.a) * dx - Math.sin(c.a) * dz); if (f2 > 0 && sd < 1.8) v = 0; } } c.cv = lerp(c.cv ?? v, v, Math.min(1, dt * 4)); c.s += c.cv * dt; c.q.at(c.s, o); const ha = c.v < 0 ? o.a + Math.PI : o.a; c.x = o.x; c.z = o.z; c.a = ha; d.position.set(o.x, c.y + (c.y ? Math.sin(calmT + i) * .8 : 0), o.z); d.rotation.set(0, ha, 0); const no = off(c); d.scale.setScalar(gone || no ? 0 : 1); d.updateMatrix(); f.me.setMatrixAt(i, !gone && !no && d.position.distanceToSquared(cam) < (c.k > 1 ? FULL * 1.6 : FULL) && fine.put(c.k, c.m, d.matrix, c.rgb) ? nil : d.matrix); fv.set(Math.sin(ha), c.y ? 0 : -.05, Math.cos(ha)); if (c.y) { dn.copy(fv).multiplyScalar(-1); heads.set(n++, d.position.clone().addScaledVector(fv, -2.2), dn, 16, .5, .1, JET, no ? 0 : .5 * dim); } else heads.set(n++, d.position.clone().addScaledVector(fv, 2.1).setY(.62), fv, 13, .25, 1.7, hc, no ? 0 : .16 * lit * dim); }); f.me.instanceMatrix.needsUpdate = true; } fine.done(); heads.done(); d.scale.setScalar(1);
     if (trails.begin()) { shots.forEach(([c, ahead], i) => off(c) ? trails.hide(i) : trails.put(i, c.path, c.s + ahead * c.q.len, Math.min(c.q.len * .9, Math.abs(c.v) * SPAN), Math.sign(c.v))); trails.done(); }
     walk.visible = !gone; // people blur away in a long exposure
     if (G.uDetail.value) {

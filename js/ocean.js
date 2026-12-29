@@ -2,6 +2,7 @@
 // It is a scene of its own. The city is drawn while the camera is above the waves, this one while it is below.
 import * as THREE from 'three';
 import { COMMON, G, GB, clamp, glows, lerp, rgb, rng, v3 } from './core.js';
+import { vehicle } from './vehicles.js';
 
 export const SEA = -1.3, X = 388, Z = 304; // the surface, and the sides of the island
 export const PIPE = { x: 126, floor: -24, mid: 3.6, r: 4.4, half: 3.3, lock: -262, mouth: -316, inner: -216 };
@@ -229,9 +230,9 @@ export function buildOcean(world, bridges) {
   // Lost things: a Rust Line carriage, containers, cars and a fallen sign.
   const put = (x, z, a, tilt, f, w, d) => { const y = seabed(x, z); HB.mtx(new THREE.Matrix4().compose(v3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, a, tilt * .7)), v3(1, 1, 1))); f(); HB.home(); if (w) { const r = Math.max(w, d) / 2; for (let k = -1; k <= 1; k++) { const o = k * (d / 2 - w / 2); world.cyl(x + Math.sin(a) * o, z + Math.cos(a) * o, w / 2 + .3, deep, y + (w > 5 ? 4 : 2.6)); if (r <= w / 2) break; } } };
   const wagon = () => { HB.box(0, -.4, 0, 3.4, .9, 13, iron); HB.box(0, 3.1, 0, 3.5, .35, 13, rust); for (const s of [-1, 1]) { HB.box(s * 1.65, .5, 0, .12, 1, 13, rust); for (let k = -4; k <= 4; k++) HB.box(s * 1.65, 1.5, k * 1.55, .14, 1.6, .45, rust); HB.box(0, .5, s * 6.45, 3.4, 2.6, .12, rust); } HB.box(0, 2.95, 0, .3, .08, 9, rgb('#ffb060'), .55); };
-  const car = c => () => { HB.box(0, .1, 0, 1.8, .65, 4.2, c); HB.box(0, .75, -.2, 1.55, .55, 2.1, iron); for (const s of [-1, 1]) HB.box(s * .6, .4, 2.1, .3, .16, .05, rgb('#ffd9a0'), .7); };
+  const car = (c, m) => () => vehicle(0, m, HB, c);
   const crate = c => () => { HB.box(0, -.6, 0, 2.5, 2.7, 6.2, c); for (let k = -9; k <= 9; k++) for (const s of [-1, 1]) HB.box(s * 1.27, -.5, k * .32, .08, 2.5, .13, c); };
-  put(98, -352, .7, .1, wagon, 4, 13); put(-60, -346, 2.2, -.08, wagon, 4, 13); put(150, -348, 1.1, .2, car(rgb('#7a2f2a')), 2, 4); put(172, -336, 2.6, -.24, car(rgb('#2f6a7a')), 2, 4);
+  put(98, -352, .7, .1, wagon, 4, 13); put(-60, -346, 2.2, -.08, wagon, 4, 13); put(150, -348, 1.1, .2, car(rgb('#7a2f2a'), 0), 2, 4); put(172, -336, 2.6, -.24, car(rgb('#2f6a7a'), 3), 2, 4);
   for (const [x, z, a, c] of [[440, -90, .4, '#8a3b28'], [446, -86, 1.7, '#2b6e78'], [-430, 40, .9, '#8a7a28'], [-436, 47, 2.4, '#8a3b28'], [40, 350, .3, '#2b6e78'], [210, -360, 2, '#8a7a28']]) put(x, z, a, .12, crate(rgb(c)), 3, 6);
   for (let i = 0; i < 90; i++) { const s = i % 4, along = (R() - .5) * (s < 2 ? 720 : 560), out = 6 + R() * 90, x = s < 2 ? along : (s === 2 ? 1 : -1) * (X + out), z = s < 2 ? (s ? 1 : -1) * (Z + out) : along, r = .6 + R() ** 3 * 4; if (Math.abs(x - PIPE.x) < 9 && z < 0 && z > -345) continue; put(x, z, R() * 6, R() * .5, () => { HB.lathe([[0, r * .75], [r * .5, r * .62], [r * .9, r * .15], [r * .95, -r * .6]], 7, rgb('#4a5a58')); }); if (r > 2) world.cyl(x, z, r * .85, deep, seabed(x, z) + r * .6); }
   const built = new THREE.Mesh(HB.geo(), shader(`attribute vec3 aCol;attribute float aGlow;varying vec3 p,n,k;varying float g;void main(){p=position;n=normal;k=aCol;g=aGlow;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,

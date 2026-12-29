@@ -5,6 +5,7 @@ import { life, COMMON, G, GB, MALL, clamp, glows, mat, rgb, rng, roundPts, v3 } 
 import { crowd } from './people.js';
 import { FONTS, cv, facade, fit, rr, screen, tex } from './textures.js';
 import { Lift } from './lifts.js';
+import { droneGeo } from './vehicles.js';
 
 const N = 34, C = 4, F = 6, LV = MALL.floors, G0 = .15, SLAB = .35, ROOF = G0 + LV * F, H = MALL.r, X0 = MALL.x - H, Z0 = MALL.z - H, TAU = Math.PI * 2;
 const cx = i => X0 + (i + .5) * C, cz = k => Z0 + (k + .5) * C, level = j => G0 + j * F;
@@ -415,7 +416,7 @@ export function buildMall(scene, city) {
   const shards = put(shard, make(`varying vec3 p,n;varying float s;void main(){vec3 m=normalize(n),v=normalize(cameraPosition-p);float f=pow(1.0001-abs(dot(m,v)),2.);vec3 c=pal(p.y*.022+s*.12+dot(reflect(-v,m),vec3(.3,.5,.2))*.4-uTime*.03)*(.42+.7*f)+.12;gl_FragColor=vec4(air(c,p,.8),1.);}`, { vertex: `attribute vec4 iS;varying vec3 p,n;varying float s;void main(){float a=iS.x+uWorld*.06,y=iS.y+sin(uWorld*.5+iS.x*2.)*.5,r=iS.z+.8*sin(uWorld*.35+iS.y*.4),b=iS.x*3.+uWorld*(.3+iS.w*.4),c=cos(b),d=sin(b);vec3 q=position*vec3(.13,.5+.35*iS.w,.13);q=vec3(q.x*c-q.z*d,q.y,q.x*d+q.z*c);n=vec3(normal.x*c-normal.z*d,normal.y*.3,normal.x*d+normal.z*c);s=iS.w;p=q+vec3(MID.x+sin(a)*r,y,MID.y+cos(a)*r);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}` }), far); shards.frustumCulled = false;
 
   /* little delivery drones */
-  const dg = new GB(); dg.box(0, 0, 0, .7, .16, .7, white).box(0, -.32, 0, .42, .3, .42, orange).box(0, .02, .36, .3, .06, .03, cyan, 1.4); for (const a of [-1, 1]) for (const b of [-1, 1]) dg.cyl(a * .45, .06, .1, b * .45, .26, .26, 10, steel).cyl(a * .45, -.02, .05, b * .45, .05, .05, 6, a > 0 ? lime : pink, 1.4); const ND = 20, dmesh = new THREE.InstancedMesh(dg.geo(), make(`void main(){vec3 c=k*(.5+.3*normalize(n).y)+k*g;gl_FragColor=vec4(air(c,p,.5),1.);}`, { vertex: undefined }), ND);
+  const ND = 20, dmesh = new THREE.InstancedMesh(droneGeo('courier'), make(`void main(){vec3 c=k*(.5+.3*normalize(n).y)+k*g;gl_FragColor=vec4(air(c,p,.5),1.);}`, { vertex: undefined }), ND);
   dmesh.material.vertexShader = dmesh.material.vertexShader.replace('modelMatrix*vec4(position,1.)', 'modelMatrix*instanceMatrix*vec4(position,1.)').replace('mat3(modelMatrix)*normal', 'mat3(instanceMatrix)*normal'); dmesh.frustumCulled = false; far.push(dmesh); scene.add(dmesh);
 
   /* ---- people ---- */

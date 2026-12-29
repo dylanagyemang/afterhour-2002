@@ -27,10 +27,7 @@ export class Jet {
   wear(geometry) { if (this.own) this.mesh.geometry.dispose(); this.mesh.geometry = geometry; this.own = true; }
   lend() { this.own = false; }
 }
-export function flyPose(q, speed, t) { // arms back, legs trailing; one arm out at speed
-  const k = clamp(speed / 24, 0, 1), f = Math.sin(t * 1.6) * .1;
-  q[0] = lerp(-.25 + f, .32, k); q[1] = lerp(.7, .26, k) + f; q[2] = -.2; q[3] = lerp(-.25 - f, speed > 34 ? -2.95 : .32, k); q[4] = lerp(-.7, -.26, k) - f; q[5] = -.2; q[6] = lerp(-.35 + f, .06, k); q[7] = lerp(.7, .12, k); q[8] = lerp(-.05 - f, .1, k); q[9] = lerp(.35, .3, k); q[10] = q[11] = 0;
-}
+export { flyPose } from './motion.js';
 // Walking or running by the angle w, or standing about with hands in front if it is null.
 export function stride(q, w, t) { q.fill(0); q[1] = .12; q[4] = -.12; if (w === null) { q[0] = -.5 + Math.sin(t * 2) * .08; q[2] = -1.1; q[3] = -.08; q[5] = -.2; q[7] = q[9] = .04; return; } const s = Math.sin(w), c = Math.cos(w), a = .55; q[6] = -s * a; q[8] = s * a; q[7] = Math.max(0, c) * a * 1.5 + .05; q[9] = Math.max(0, -c) * a * 1.5 + .05; q[0] = s * a * .9; q[3] = -s * a * .9; q[2] = q[5] = -.35; }
 // Conga: three steps and a kick, hands on the shoulders of the one in front. The leader's hands are free.
