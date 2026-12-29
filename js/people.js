@@ -189,8 +189,8 @@ export function dressed(id, r) { // one full outfit from a wardrobe
   const s = WARDROBE[id], head = pick(s.head, r), dye = (s.dye || 0) > (r || Math.random)();
   return { head, top: pick(s.top, r), bot: pick(s.bot, r), extra: pick(s.extra.filter(e => e !== 'pack' && e !== 'bag'), r), ink: { top: pick(s.tops, r), bot: pick(s.bots, r), shoe: pick(s.shoes, r), trim: pick(s.trims, r), skin: pick(SKIN, r), hair: pick(dye ? DYED : HAIR, r) } };
 }
-export function figure({ head = 'crop', top = 'suit', bot = 'tech', extra = 'none', ink, visor = false }) {
-  const g = build({ wear: { head: [head], top: [top], bot: [bot], extra: [extra] }, ink, pack: true, visor }); g.userData = { ...g.userData, ...ink }; return g;
+export function figure({ head = 'crop', top = 'suit', bot = 'tech', extra = 'none', ink, visor = false, pack = true }) {
+  const g = build({ wear: { head: [head], top: [top], bot: [bot], extra: [extra] }, ink, pack, visor }); g.userData = { ...g.userData, ...ink }; return g;
 }
 export const OUTFITS = { // what you can wear yourself
   float: { name: 'Float suit', head: 'crop', extra: 'phones', visor: true, ink: { top: '#eef3f5', bot: '#22303a', shoe: '#ff6410', trim: '#ff6410', skin: '#8a5a3c', hair: '#15110f' } },

@@ -340,6 +340,14 @@ export class Sound {
   }
   // Alarm: three soft falling notes. Zap: a drone has got hold of you.
   notes(list, type, loud) { const c = this.c; if (!c) return; for (const [f, to, d, long] of list) { const at = c.currentTime + d, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(to, at + long); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + .015); g.gain.exponentialRampToValueAtTime(.001, at + long); o.connect(g); g.connect(this.master); o.start(at); o.stop(at + long + .05); } }
+  noise(type, from, to, long, loud, q = .8) { const c = this.c; if (!c) return; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), now = c.currentTime; s.buffer = this.hiss; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(from, now); f.frequency.exponentialRampToValueAtTime(to, now + long); g.gain.setValueAtTime(loud, now); g.gain.exponentialRampToValueAtTime(.001, now + long); s.connect(f); f.connect(g); g.connect(this.master); s.start(now, Math.random()); s.stop(now + long + .05); }
+  // The fight: a blow, a miss, something heavy, something alive.
+  hit(k = .5) { this.notes([[170 - 50 * k, 42, 0, .1 + .12 * k]], 'sine', .22 + .2 * k); this.noise('bandpass', 1500, 260, .08 + .07 * k, .3 + .25 * k); }
+  whoosh(big) { this.noise('bandpass', 420, big ? 1500 : 2100, big ? .24 : .13, big ? .16 : .09, 1.4); }
+  boom(k = 1) { this.notes([[95, 27, 0, .3 + .4 * k]], 'sine', .45 * k); this.noise('lowpass', 1100, 70, .25 + .4 * k, .5 * k); }
+  shriek() { const k = .85 + Math.random() * .4; this.notes([[820 * k, 260 * k, 0, .24], [1230 * k, 380 * k, .03, .2]], 'sawtooth', .022); }
+  glass() { this.noise('highpass', 5200, 2400, .45, .3); this.notes([[3100, 2950, 0, .22], [4250, 4050, .05, .26], [2480, 2380, .1, .3], [3600, 3480, .17, .24]], 'sine', .03); }
+  siren() { this.notes([[430, 690, 0, .7], [690, 430, .7, .7]], 'triangle', .05); }
   alarm() { this.notes([[880, 620, 0, .42], [880, 620, .5, .42], [880, 620, 1, .6]], 'triangle', .1); }
   zap() { this.notes([[420, 70, 0, .3], [640, 90, .03, .22]], 'sawtooth', .07); }
   chime() { // two notes as the doors open

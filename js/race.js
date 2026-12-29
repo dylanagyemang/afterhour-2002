@@ -80,6 +80,6 @@ export function createRace(scene, pl, store, hint) {
     hud.textContent = elapsed<0 ? 'SKYLINE  /  '+Math.ceil(-elapsed/1000)+'  /  '+(best ? 'Best '+time(best) : 'Get ready')
       : (index+1)+'/20  ·  '+time(elapsed)+'  ·  '+arrow+' '+Math.round(delta.length())+'m'+height;
   }
-  return { launch, stop, update, get active(){return rings.visible;},
+  return { launch, stop, update, get goal(){return rings.visible ? gates[index].position : null;}, get active(){return rings.visible;},
     get waiting(){return rings.visible && elapsed < 0;} };
 }

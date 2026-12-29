@@ -23,6 +23,9 @@ import { createFlyer } from './flyer.js';
 import { createTag } from './tag.js';
 import { LANES, createBattle, pulse } from './battle.js';
 import { LOFT, createLoot, lootPoints } from './loot.js';
+import { createGuide } from './guide.js';
+import { createHeat } from './heat.js';
+import { NEST, createXeno, nestPoints } from './xeno.js';
 import { createParkour } from './parkour.js';
 import { ROUTES, createRoofs, roofPoints } from './roofs.js';
 import { createVisor } from './visor.js';
@@ -147,7 +150,7 @@ function finishFrame() {
   uBright.t.value = rt.texture; blit(mBright, b1); for (let i = 0; i < 2; i++) { uBlur.t.value = b1.texture; uBlur.d.value.set((1 + i) / b1.width, 0); blit(mBlur, b2); uBlur.t.value = b2.texture; uBlur.d.value.set(0, (1 + i) / b1.height); blit(mBlur, b1); }
   if (G.uDetail.value) { blitCopy(b1, w1); for (let i = 0; i < 2; i++) { uBlur.t.value = w1.texture; uBlur.d.value.set((1 + i) / w1.width, 0); blit(mBlur, w2); uBlur.t.value = w2.texture; uBlur.d.value.set(0, (1 + i) / w1.height); blit(mBlur, w1); } }
   uFin.b2.value = w1.texture; uFin.t.value = rt.texture; uFin.b.value = b1.texture; blit(mFin, null);
-  visor?.draw(rd, uFin.fade.value);
+  visor?.draw(rd, uFin.fade.value); guide.draw(rd, uFin.fade.value);
 }
 
 /* ---------- skies ---------- */
@@ -174,9 +177,9 @@ const PLACES = [{ n: 'The loft', d: 'Your place. Bring the relics here', c: '#ff
 /* ---------- input ---------- */
 const locked = () => document.pointerLockElement === canvas; let drag = null, sens = store.get('sens', 1), inv = store.get('inv', false);
 const turn = (dx, dy) => { if (dx || dy) runs.turned(); pl.yaw -= dx * .0023 * sens; pl.pitch = clamp(pl.pitch - dy * .0021 * sens * (inv ? -1 : 1), -1.45, 1.4); };
-canvas.addEventListener('pointerdown', e => { if (isIdle(mode)) return setMode('play'); if (mode !== 'play') return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.focus(); if (e.pointerType === 'mouse' && !locked()) { try { canvas.requestPointerLock()?.catch?.(() => { }); } catch { } } try { canvas.setPointerCapture(e.pointerId); } catch { } });
+canvas.addEventListener('pointerdown', e => { if (isIdle(mode)) return setMode('play'); if (mode !== 'play') return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; if (xeno?.active && e.pointerType === 'mouse' && e.button === 0) xeno.press(true); canvas.focus(); if (e.pointerType === 'mouse' && !locked()) { try { canvas.requestPointerLock()?.catch?.(() => { }); } catch { } } try { canvas.setPointerCapture(e.pointerId); } catch { } });
 canvas.addEventListener('pointermove', e => { if (mode !== 'play') return; if (locked()) turn(clamp(e.movementX, -160, 160), clamp(e.movementY, -160, 160)); else if (drag?.id === e.pointerId) { const k = e.pointerType === 'mouse' ? 1.6 : 2.6; turn((e.clientX - drag.x) * k, (e.clientY - drag.y) * k); drag.x = e.clientX; drag.y = e.clientY; } });
-for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => drag = null); canvas.addEventListener('wheel', e => { cd = clamp(cd + e.deltaY * .004, 2.4, 14); }, { passive: true });
+for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => { drag = null; xeno?.press(false); }); canvas.addEventListener('wheel', e => { cd = clamp(cd + e.deltaY * .004, 2.4, 14); }, { passive: true });
 const act = { KeyB: () => timeLapse(), KeyK: () => toggleConga(), KeyU: startChannel, KeyJ: toggleRace, Enter: () => club && !ride ? toggleBattle() : sheet('loftS'), NumpadEnter: () => act.Enter(), KeyY: () => toggleTag(), Space() { if (sitting) return stand(); if (pl.fly || (ride && !pl.ground)) return; if (race.waiting || moves.jump()) { pl.jumpT = t; return; } if (pl.ground) { pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else if (!roofs.active) setFly(true); }, KeyF() { if (roofs.active) { race.stop(); hint('You leave the run. Your float pack is back.', 2.5); } ride ? getOff() : setFly(!pl.fly); }, KeyV() { mode === 'drift' ? nextDrift() : setFirstPerson(!first); }, KeyZ() { sitting ? stand() : sit(); }, KeyX() { if (!race.active) setTiming((sitting ? { slow: 'normal', normal: 'fast', fast: 'slow' } : { normal: 'slow', slow: 'fast', fast: 'normal' })[timing]); }, KeyE() { use(); }, KeyR() { tune(1); }, KeyQ() { tune(-1); }, BracketLeft() { skip(-1); }, BracketRight() { skip(1); }, Comma() { skip(-1); }, Period() { skip(1); }, KeyO() { setDisplay(!display); }, KeyL() { setEndless(!endless); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { nextSky(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyI() { setMode(mode === 'wheel' ? 'play' : 'wheel'); }, KeyP() { mode === 'drift' ? setMode('play') : startDrift(); } };
 addEventListener('keydown', e => { if (mode === 'title' || e.ctrlKey || e.metaKey || e.altKey) return; const open = document.querySelector('.sheet:not([hidden])'); if (open) { if (e.target === $('playlistLink') && e.code !== 'Escape') return; if (e.code === 'Escape' || (e.code === 'KeyM' && open.id === 'mapS') || (e.code === 'KeyH' && open.id === 'menuS')) { closeSheets(); } return; } if (mode === 'channel') {
     if (!e.repeat && ['KeyU','Escape'].includes(e.code)) setMode('play');
@@ -193,11 +196,21 @@ addEventListener('keydown', e => { if (mode === 'title' || e.ctrlKey || e.metaKe
     else if (!e.repeat && ['KeyV', 'KeyN', 'KeyM', 'KeyH', 'KeyG'].includes(e.code)) act[e.code]();
     return;
   }
+  if (heat?.deal) { // someone wants an answer
+    if (!e.repeat && (e.code === 'KeyE' || e.code === 'KeyQ' || e.code === 'Escape')) { heat.answer(e.code === 'KeyE'); return; }
+    if (heat.frozen) return;
+  }
+  if (xeno?.active) { // your hands are busy
+    const move = FIGHT[e.code]; if (/^(Space|Arrow|Enter|Numpad)/.test(e.code)) e.preventDefault();
+    if (move) { if (!e.repeat) move === 'leave' ? toggleFight() : xeno[move](); }
+    else if (!e.repeat && (e.code === 'Space' ? !xeno.swinging : ['KeyF', 'KeyV', 'KeyN', 'KeyM', 'KeyH', 'KeyO', 'KeyG'].includes(e.code))) act[e.code]();
+    keys[e.code] = true; return;
+  }
   if (e.target === $('station')) { if (e.code === 'Escape') canvas.focus(); return; }
   const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
   if (digit) { if (!e.repeat) pickStation(+digit[1]); return; }
   if (isIdle(mode) && !(mode === 'drift' && e.code === 'KeyV') && !['KeyI','KeyP','KeyT','KeyR','KeyQ','KeyN','KeyG','BracketLeft','BracketRight','Comma','Period'].includes(e.code)) { setMode('play'); return; } if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; if (/^(Space|Arrow|Enter|NumpadEnter)/.test(e.code)) e.preventDefault(); if (!e.repeat) act[e.code]?.(); keys[e.code] = true; });
-addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; xeno?.press(false); });
 /* Sitting down. While seated, time can run slow, normal or fast. Moving, jumping, dancing or travelling stands you up. */
 /* On your feet the same three speeds are bullet time and sloth time: only the city changes, you move and fly as always. */
 const PACE = { slow: .2, normal: 1, fast: 9 }, TIMING = { slow: 'Slow time', normal: 'Normal time', fast: 'Fast time' }, ROAMING = { slow: 'Bullet time. The city all but stops around you.', normal: 'Normal time', fast: 'Sloth time. The city races past you.' };
@@ -235,18 +248,18 @@ function stand() {
   if (perch) { pl.p.copy(perch.from); ride?.local.copy(perch.from); perch = null; }
   $('sitButton').textContent = 'Sit down / Z'; $('t-sit').textContent = 'Sit';
 }
-$('sitButton').onclick = $('t-sit').onclick = () => sitting ? stand() : (closeSheets(), sit());
+$('sitButton').onclick = $('t-sit').onclick = () => xeno?.active ? xeno.rubble() : sitting ? stand() : (closeSheets(), sit());
 $('standUp').onclick = stand;
 for (const b of document.querySelectorAll('[data-time]')) b.onclick = () => { setTiming(b.dataset.time); canvas.focus(); };
 function setFly(f) {
-  stand(); if (!f && tag.active) return hint('Stay in the air! ' + say3('End the game from the menu.', 'Y ends the game.', 'End the game from the menu.'), 2.5); if (!f && race.active) race.stop(); pl.fly = f; if (f) { pl.v.y = Math.max(pl.v.y, 3.5); pl.ground = false; tip('fly', say3('Flying. Look where you want to go and push the stick.', 'Flying. W goes where you look, Space rises, C sinks, Shift boosts, E dances.', `Flying. Push forward to go where you look. ${pad.face(0)} rises, left trigger sinks, right trigger boosts, ${pad.face(2)} dances.`)); } $('t-fly').classList.toggle('on', f); }
+  stand(); if (!f && tag.active) return hint('Stay in the air! ' + say3('End the game from the menu.', 'Y ends the game.', 'End the game from the menu.'), 2.5); if (!f && race.active && !xeno.active) race.stop(); pl.fly = f; if (f) { pl.v.y = Math.max(pl.v.y, 3.5); pl.ground = false; tip('fly', say3('Flying. Look where you want to go and push the stick.', 'Flying. W goes where you look, Space rises, C sinks, Shift boosts, E dances.', `Flying. Push forward to go where you look. ${pad.face(0)} rises, left trigger sinks, right trigger boosts, ${pad.face(2)} dances.`)); } $('t-fly').classList.toggle('on', f); }
 let basement, below = false;
 /* The super time lapse. B goes on to the next era, the menu picks one. Nothing is cut: you stand in it while the years go by. */
 function timeLapse(way = eras.to === 0 ? 1 : eras.to === 1 ? -1 : 0) {
   if (mode !== 'play' || fadeFn || launch) return;
   if (eras.on) return hint('The years are still going by.', 2);
   if (way === eras.to) return hint(`You are in ${YEARS[way]} already.`, 2);
-  if (race.active) return hint('Finish the race first.', 2.5);
+  if (race.active) return hint(xeno.active ? 'Finish the fight first, or press Enter to leave it.' : 'Finish the race first.', 2.5);
   if (loot.mode === 'shift') return hint('Finish the shift first.', 2.5);
   if (ride) return hint('Get off the train first. Time passes out in the streets.', 3);
   if (below || pl.p.y < -3 && inWarren(pl.p)) return hint('Go up to the street first. Little changes down here.', 3);
@@ -364,6 +377,7 @@ function useHatch(hatch) {
   else go([u,B1,v],Math.atan2(u,v),'B1',true);
 }
 $('basementButton').onclick = () => {
+  if (heat.busy()) return closeSheets();
   if (below) return go([0,.15,30],0);
   go([0,B1,32],0,'B1',true);
 };
@@ -567,16 +581,17 @@ function use() {
   stand();
   if (race.active || fadeFn) return;
   if (flyer.asking) { danceOn = false; return flyer.accept(W); }
+  if (!ride && !below && xeno.near(pl.p, eraNow())) return toggleFight();
   if (lift) { const s = lift.press(); return hint(s.name, 1.6); }
   if (ride) { if (atDoor()) getOff(); else if (resting) sit(resting); else danceOn = !danceOn; return; }
-  if (!below && loot.near(pl.p)) return loot.use(loot.near(pl.p));
+  if (!below && loot.near(pl.p)) return heat.busy() || loot.use(loot.near(pl.p));
   if (!below && runs.near(pl.p)) return startRun(runs.near(pl.p));
   if (!below && !pl.fly && roofs.near(pl.p)) return startRoof(roofs.near(pl.p));
   if (!below && padNear(pl.p)) return goUp('city', padNear(pl.p));
   const old = atOld(); if (old) return upstairs(old) ? goUp('old', old) : boardOld(old);
   const call = liftCall(); if (call && call[0].at !== call[1]) { call[0].send(call[1]); return hint('The lift is on its way.', 1.8); }
   if (atMetro()) return goUp('metro', METRO);
-  if (atRunner()) return flash(() => { launch = true; }); // fade out, then step() starts the run
+  if (atRunner()) return heat.busy() || flash(() => { launch = true; }); // fade out, then step() starts the run
   const hatch = nearbyHatch(pl.p,below);
   if (hatch) return useHatch(hatch);
   if (below) { resting ? sit(resting) : danceOn = !danceOn; return; }
@@ -618,25 +633,37 @@ const trial = createRace(scene, pl, store, hint), runs = createRuns(scene, pl, s
 const battle = createBattle(scene, pl, { hint, store, snd, groove: q => dancePose(q, false), words: () => say3('Watch the moves, then tap the arrows as they reach the line.', 'Watch the moves, then press W A S D or the arrow keys as each arrow reaches the line. Enter ends it.', `Watch the moves, then press the D-pad or the four buttons as each arrow reaches the line. ${pad.face(5)} ends it.`) });
 // The ring trial and the two casual races share one set of rules for the rest of the game.
 const race = {
-  get active() { return trial.active || runs.active || tag.active || battle.active || !!roofs?.active; }, get waiting() { return trial.waiting || runs.waiting || tag.waiting || !!roofs?.waiting; },
-  stop() { trial.stop(); runs.stop(); tag.stop(); battle.stop(); roofs?.stop(); }, launch() { trial.launch(); },
-  update(dt) { if (battle.active) { const id = activeTrack(heard()); if (battle.update(dt, pulse(snd, id, TRACKS[id].bpm)) === 'end') { pl.yaw = pl.face + Math.PI; snapCam(); } } else if (roofs.active) { if (roofs.update(dt) === 'end') snd.chime(); } else if (trial.active) trial.update(dt); else if (tag.active) tag.update(dt, t, W, !!club); else { const now = runs.update(dt, first); if (now === 'back') snapCam(); } }
+  get active() { return trial.active || runs.active || tag.active || battle.active || !!roofs?.active || !!xeno?.active; }, get waiting() { return trial.waiting || runs.waiting || tag.waiting || !!roofs?.waiting; },
+  stop() { trial.stop(); runs.stop(); tag.stop(); battle.stop(); roofs?.stop(); xeno?.stop(); }, launch() { trial.launch(); },
+  update(dt) { if (xeno.active) xeno.update(dt, { punch: keys.KeyE || pad.down(2), up: keys.Space || pad.down(0) }); else if (battle.active) { const id = activeTrack(heard()); if (battle.update(dt, pulse(snd, id, TRACKS[id].bpm)) === 'end') { pl.yaw = pl.face + Math.PI; snapCam(); } } else if (roofs.active) { if (roofs.update(dt) === 'end') snd.chime(); } else if (trial.active) trial.update(dt); else if (tag.active) tag.update(dt, t, W, !!club); else { const now = runs.update(dt, first); if (now === 'back') snapCam(); } }
 };
 let roofs = null; // built with the city
+/* The fight with what came out of the planet. Only 2602 has it. */
+let xeno = null; const eraNow = () => eras.on ? null : eras.to, FIGHT = { KeyE: 'punch', KeyQ: 'dash', KeyR: 'shock', KeyT: 'rubble', Enter: 'leave', NumpadEnter: 'leave', Escape: 'leave' }, FIGHTPAD = { 1: 'dash', 2: 'punch', 3: 'shock', 5: 'rubble', 8: 'leave' };
+function toggleFight() {
+  closeSheets(); if (xeno.active) return xeno.stop('You leave them to it.');
+  if (mode !== 'play' || fadeFn || race.active || tied()) return;
+  if (eras.on) return hint('The years are still going by.', 2);
+  if (eras.to !== 1) { timeLapse(1); if (eras.on) hint('They hatched in 2602. When you get there, the nest is the red ring in Halo Plaza.', 7); return; }
+  const begin = () => { stand(); endConga(); flyer.gone(); setTiming('normal', true); danceOn = false; raceStart = snd.c?.currentTime || 0; shift.race = 0; xeno.launch(); };
+  if (!below && !ride && Math.hypot(pl.p.x - NEST.x, pl.p.z - NEST.z) < NEST.r) return begin();
+  flash(() => { changeLevel(false); pl.p.set(NEST.x, W.floor(NEST.x, NEST.z, 3), NEST.z); pl.v.set(0, 0, 0); pl.fly = false; $('t-fly').classList.remove('on'); begin(); snapCam(); });
+}
+function fightLabels(on) { document.body.classList.toggle('fighting', on); for (const [id, a, b] of [['act', 'Punch', 'Dance'], ['fly', 'Dash', 'Fly'], ['view', 'Shock', 'View'], ['sit', 'Rubble', 'Sit']]) $('t-' + id).textContent = on ? a : b; if (on) $('t-fly').classList.remove('on'); else $('t-fly').classList.toggle('on', pl.fly); }
 function startRoof(r) {
-  closeSheets(); if (fadeFn || mode !== 'play' || loot.busy()) return; if (eras.on) return hint('The years are still going by.', 2);
+  closeSheets(); if (fadeFn || mode !== 'play' || tied()) return; if (eras.on) return hint('The years are still going by.', 2);
   flash(() => { race.stop(); endConga(); flyer.gone(); changeLevel(false); setTiming('normal', true); danceOn = false; pl.fly = false; $('t-fly').classList.remove('on'); moves.stop(); raceStart = snd.c?.currentTime || 0; shift.race = 0;
     roofs.launch(r, say3('Hold Boost and push forward. Up jumps, Down slides. Run at walls, boxes and edges and the rest happens by itself.', 'Hold Shift and W. Space jumps, C slides under bars. Run at walls, boxes and edges and the rest happens by itself. F gives up.', `Hold the right trigger and push forward. ${pad.face(0)} jumps, left trigger slides. Run at walls, boxes and edges and the rest happens by itself. ${pad.face(3)} gives up.`)); });
 }
 function startRun(r, rival) { // rival: what the first of the others wears
   closeSheets();
-  if (fadeFn || mode !== 'play' || loot.busy()) return;
+  if (fadeFn || mode !== 'play' || tied()) return;
   flash(() => { if (rival) runs.jets[0].wear(rival); race.stop(); endConga(); changeLevel(false); setFly(true); danceOn = false; raceStart = snd.c?.currentTime || 0; shift.race = 0; runs.launch(r); snapCam(); });
 }
 // Tag starts right where you are, if you are out in the open air. Otherwise it starts over Halo Plaza.
 function startTag(friend) {
   closeSheets();
-  if (fadeFn || mode !== 'play' || loot.busy()) return;
+  if (fadeFn || mode !== 'play' || tied()) return;
   flash(() => {
     race.stop(); endConga(); const here = !below && !swimming && !ride && !club && (friend || W.ceil(pl.p.x, pl.p.z, pl.p.y + 1) - pl.p.y > 14); changeLevel(false); if (!here) { pl.p.set(-34, 16, 40); snapCam(); } else if (pl.p.y - W.floor(pl.p.x, pl.p.z, pl.p.y) < 6) pl.p.y += 9;
     setFly(true); pl.v.set(0, 0, 0); danceOn = false; raceStart = snd.c?.currentTime || 0; shift.race = 0; tag.launch(W, friend); hint('Whoever is it must touch someone. Least time as it wins.', 4);
@@ -644,10 +671,33 @@ function startTag(friend) {
 }
 // A dance battle needs a dance floor. From anywhere else the menu takes you to the nearest club that is open.
 let loot = null; // heists and courier shifts, built with the city
-const lootHome = what => { closeSheets(); if (what === 'go') go([LOFT.x + 14, LOFT.y + .1, LOFT.z], Math.PI / 2, 'The loft'); else if (what === 'shift' && mode === 'play' && !fadeFn) { if (below || ride || club || swimming) return hint('Go out into the open first.', 2.5); if (eras.on) return hint('The years are still going by.', 2); race.stop(); stand(); endConga(); flyer.gone(); loot.courier(); } canvas.focus(); };
-const chased = () => (race.active && !battle.active) || !!(loot?.hot && !(club && !club.roof) && !ride && !below);
+let heat = null; // the police
+const tied = () => loot.busy() || heat.busy();
+const lootHome = what => { closeSheets(); if (what && heat.busy()) return; if (what === 'go') go([LOFT.x + 14, LOFT.y + .1, LOFT.z], Math.PI / 2, 'The loft'); else if (what === 'shift' && mode === 'play' && !fadeFn) { if (below || ride || club || swimming) return hint('Go out into the open first.', 2.5); if (eras.on) return hint('The years are still going by.', 2); race.stop(); stand(); endConga(); flyer.gone(); loot.courier(); } canvas.focus(); };
+const chased = () => (race.active && !battle.active) || !!((loot?.hot || heat?.hot) && !(club && !club.roof) && !ride && !below);
+// What the visor points at in first person, and what it warns you of.
+const guide = createGuide(), NOWHERE = { goal: null, danger: [] }, wayOn = v3(); let guided = store.get('guide', true);
+$('guide').checked = guided; $('guide').onchange = e => { guided = e.target.checked; store.set('guide', guided); };
+function guidance() {
+  let goal = null; const danger = [], to = (p, name) => p && (goal = { p, name }), beware = (list, reach) => { for (const p of list) danger.push({ p, reach }); };
+  if (xeno.active) beware(xeno.foes.filter(f => f.st !== 'dead').map(f => f.p), 16);
+  else if (roofs.active) to(roofs.goal, 'NEXT');
+  else if (trial.active) to(trial.goal, 'RING');
+  else if (runs.active) to(runs.ahead(30, wayOn), 'PATH');
+  else if (tag.active) { if (tag.it === tag.you) { const a = [...tag.others].sort((a, b) => a.p.distanceTo(pl.p) - b.p.distanceTo(pl.p))[0]; to(a.p, 'CATCH ' + a.name.toUpperCase()); } else if (tag.it) beware([tag.it.p], 45); }
+  else if (loot.active) { if (loot.relic) { if (eras.to === 0) to(loot.door, 'LOFT'); } else if (loot.drop) to(loot.drop.at, loot.shift?.holding ? 'DELIVER' : 'PICK UP'); if (loot.hot) beware(loot.drones.filter(d => d.on).map(d => d.p), 45); }
+  else if (heat.active) {
+    beware(heat.threats(), heat.mode === 'chase' ? 60 : 30);
+    if (!below && !ride && !club && !inWarren(pl.p) && !inMall(pl.p)) { const spots = [...shafts.map(([x, z]) => [x, .15, z]), [-320, .15, 131]].sort((a, b) => Math.hypot(a[0] - pl.p.x, a[2] - pl.p.z) - Math.hypot(b[0] - pl.p.x, b[2] - pl.p.z)); to(wayOn.set(...spots[0]), 'HIDE'); }
+  }
+  return { goal, danger };
+}
+function policing(dt) {
+  const p = pl.p, cover = below ? 'under' : club && danceOn ? 'crowd' : inWarren(p) && p.y < 180 ? 'warren' : inMall(p) && p.y < 47 ? 'mall' : '';
+  heat.update(dt, { W, below, hidden: !!ride || !!(club && !club.roof && !below) || swimming || loot.inside(p), cover, riding: !!ride, swimming, low: !below && !swimming && p.y < 52 && Math.abs(p.x) < 385 && Math.abs(p.z) < 300, era: eraNow(), idle: !race.active && !loot.active, soft: calm });
+}
 function toggleBattle() {
-  if (!battle.active && loot.busy()) return closeSheets();
+  if (!battle.active && tied()) return closeSheets();
   closeSheets(); if (battle.active) { battle.stop(true); snapCam(); return hint('You leave the floor.', 2); }
   if (mode !== 'play' || fadeFn || race.active) return;
   if (ride) return hint('Get off the train first.', 2.5);
@@ -671,7 +721,7 @@ function endConga(say) { if (!conga.active) return; conga.stop(); danceOn = fals
 function toggleRace() {
   closeSheets();
   if (race.active) { race.stop(); hint('Race ended', 2); return; }
-  if (fadeFn || mode !== 'play' || loot.busy()) return;
+  if (fadeFn || mode !== 'play' || tied()) return;
   changeLevel(false);
   setFly(true);
   danceOn = false;
@@ -680,7 +730,7 @@ function toggleRace() {
   race.launch();
   snapCam();
 }
-$('raceStart').onclick = toggleRace; $('tagStart').onclick = toggleTag; for (const r of ROUTES) $('roof-' + r.id).onclick = () => { if (roofs.run === r) { race.stop(); closeSheets(); } else startRoof(r); }; $('loftStart').onclick = () => sheet('loftS'); $('battleStart').onclick = $('battleButton').onclick = $('battleQuit').onclick = () => { toggleBattle(); canvas.focus(); }; for (const r of RUNS) $('run-' + r.id).onclick = () => runs.run === r ? (race.stop(), closeSheets()) : startRun(r); $('congaButton').onclick = $('congaMenu').onclick = () => { closeSheets(); toggleConga(); canvas.focus(); };
+$('raceStart').onclick = toggleRace; $('tagStart').onclick = toggleTag; for (const r of ROUTES) $('roof-' + r.id).onclick = () => { if (roofs.run === r) { race.stop(); closeSheets(); } else startRoof(r); }; $('loftStart').onclick = () => sheet('loftS'); $('fightStart').onclick = $('fightQuit').onclick = () => { toggleFight(); canvas.focus(); }; $('battleStart').onclick = $('battleButton').onclick = $('battleQuit').onclick = () => { toggleBattle(); canvas.focus(); }; for (const r of RUNS) $('run-' + r.id).onclick = () => runs.run === r ? (race.stop(), closeSheets()) : startRun(r); $('congaButton').onclick = $('congaMenu').onclick = () => { closeSheets(); toggleConga(); canvas.focus(); };
 let playlist = '';
 function playlistTarget(raw) {
   let url;
@@ -837,14 +887,14 @@ document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheets);
 $('b-map').onclick = $('mini').onclick = () => sheet('mapS'); $('b-menu').onclick = () => sheet('menuS'); $('b-sky').onclick = nextSky; $('b-pic').onclick = nextPic; $('prev').onclick = () => skip(-1); $('next').onclick = () => skip(1); $('b-wheel').onclick = () => { closeSheets(); setMode('wheel'); }; $('b-drift').onclick = () => { closeSheets(); startDrift(); };
 $('vol').value = store.get('vol', 80); snd.vol = $('vol').value / 100; $('vol').oninput = e => { snd.setVol(e.target.value / 100); store.set('vol', +e.target.value); }; $('sens').value = sens * 100; $('sens').oninput = e => { sens = e.target.value / 100; store.set('sens', sens); }; $('inv').checked = inv; $('inv').onchange = e => { inv = e.target.checked; store.set('inv', inv); }; $('calm').checked = calm; $('calm').onchange = e => { calm = e.target.checked; store.set('calm', calm); };
 $('disc').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('discn').textContent = 'Reading ' + f.name; try { if (!snd.c) startSound(); const b = await snd.c.decodeAudioData(await f.arrayBuffer()); snd.addDisc(b, f.name.replace(/\.[^.]+$/, '')); if (playlist) restoreMusic(); stations.disc = { name: 'Your track', list: ['disc'] }; listStations(); setStation('disc'); $('discn').textContent = 'Now playing ' + f.name; } catch { $('discn').textContent = 'That file could not be read as audio. Try an MP3 or WAV.'; } };
-const hold = (id, k, tap) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); keys[k] = true; tap?.(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => keys[k] = false); }; hold('t-up', 'Space', () => act.Space()); hold('t-down', 'KeyC'); hold('t-run', 'ShiftLeft'); $('t-fly').onclick = act.KeyF; $('t-act').onclick = act.KeyE; $('t-view').onclick = act.KeyV;
+const hold = (id, k, tap) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); keys[k] = true; tap?.(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => keys[k] = false); }; hold('t-up', 'Space', () => act.Space()); hold('t-down', 'KeyC'); hold('t-run', 'ShiftLeft'); $('t-fly').onclick = () => xeno.active ? xeno.dash() : act.KeyF(); $('t-act').onclick = () => xeno.active || act.KeyE(); $('t-act').addEventListener('pointerdown', () => xeno.active && xeno.press(true)); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('t-act').addEventListener(n, () => xeno?.press(false)); $('t-view').onclick = () => xeno.active ? xeno.shock() : act.KeyV();
 { const s = $('stick'), n = s.firstElementChild; let id = null; const mv = e => { if (e.pointerId !== id) return; const r = s.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stick.x = x; stick.y = y; n.style.transform = `translate(${x * 40}px,${y * 40}px)`; }; s.addEventListener('pointerdown', e => { id = e.pointerId; s.setPointerCapture(id); mv(e); }); s.addEventListener('pointermove', mv); for (const k of ['pointerup', 'pointercancel']) s.addEventListener(k, () => { id = null; stick.x = stick.y = 0; n.style.transform = ''; }); }
 if (touch) $('touch').hidden = false;
 // The hidden club joins the map only once the player has walked in.
 const venues = () => den && denFound ? [...CLUBS, den] : CLUBS;
 function listPlaces() { $('places').innerHTML = [...venues().map((c, i) => `<button data-c="${i}"><i style="background:${c.trim}"></i><span><b>${c.name}</b><small>${c === den ? 'Dark techno and jungle, in the Warren' : TRACKS[c.id].genre}${c.roof ? ', on a roof' : ''}</small></span><small>${c === den ? 'Found' : TRACKS[c.id].bpm + ' BPM'}</small></button>`), ...PLACES.map((p, i) => `<button data-p="${i}"><i style="background:${p.c};box-shadow:0 0 0 1px #0b2230"></i><span><b>${p.n}</b><small>${p.d}</small></span></button>`)].join(''); }
 listPlaces();
-$('places').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.c) { const c = venues()[b.dataset.c]; go([c.spawn.x, c.spawn.y, c.spawn.z], c.rot * Math.PI / 2, c.name); } else { const p = PLACES[b.dataset.p]; go(p.p, p.y, p.n, p.down); } };
+$('places').onclick = e => { const b = e.target.closest('button'); if (!b || (heat.busy() && !closeSheets())) return; if (b.dataset.c) { const c = venues()[b.dataset.c]; go([c.spawn.x, c.spawn.y, c.spawn.z], c.rot * Math.PI / 2, c.name); } else { const p = PLACES[b.dataset.p]; go(p.p, p.y, p.n, p.down); } };
 const seaInk = () => eras.to > 0 && !eras.on ? '#8a8457' : '#0a6f9c'; // dry land on the map too
 let mapImg; function baseMap() { const Z = 900, c = document.createElement('canvas'); c.width = c.height = Z; const x = c.getContext('2d'), k = Z / 820, T = v => (v + 410) * k; x.fillStyle = seaInk(); x.fillRect(0, 0, Z, Z); x.strokeStyle = 'rgba(255,255,255,.14)'; for (let i = 0; i < 18; i++) { x.beginPath(); x.arc(Z / 2, Z / 2, 410 + i * 14, 0, 7); x.stroke(); } x.fillStyle = '#29404d'; x.fillRect(T(-EDGE_X), T(-304), 2 * EDGE_X * k, 608 * k); x.fillStyle = '#c9a97e'; x.fillRect(T(PIER.x0), T(304), 56 * k, 68 * k); x.fillStyle = '#c9f02e'; x.fillRect(T(PIPE.x - 5), T(PIPE.mouth), 10 * k, 12 * k); for (let i = -4; i <= 4; i++) for (let j = -3; j <= 3; j++) { x.fillStyle = (i === 2 && j === 2) || (i === -3 && j === -3) ? '#86b95c' : i === 0 && j === 0 ? '#f4fbfd' : i === -1 && j === -1 ? '#5aa8f0' : '#b9ced7'; x.beginPath(); x.roundRect(T(i * P - 32), T(j * P - 32), 64 * k, 64 * k, 8); x.fill(); } x.fillStyle = '#4d3f74'; x.fillRect(T(MALL.x - 68), T(MALL.z - 68), 136 * k, 136 * k); x.fillStyle = '#ff9ae0'; for (const a of [-1, 1]) for (const b of [-1, 1]) x.fillRect(T(MALL.x + a * 38 - 30), T(MALL.z + b * 38 - 30), 60 * k, 60 * k); x.fillStyle = '#e9fbff'; x.beginPath(); x.arc(T(MALL.x), T(MALL.z), 20 * k, 0, 7); x.fill(); x.fillStyle = '#4a3a3c'; x.fillRect(T(-368), T(136), 148 * k, 148 * k); x.fillStyle = '#c98a7c'; for (const [a, b, w, d] of warren.layout) x.fillRect(T(a), T(b), w * k, d * k); x.strokeStyle = '#fff'; x.lineWidth = 6; x.beginPath(); for (const [a, b] of trackPlan) if (Math.abs(a) < 420) x.lineTo(T(a), T(b)); x.stroke(); x.strokeStyle = '#d98a3a'; x.setLineDash([14, 7]); x.beginPath(); for (const [a, b] of oldPlan) x.lineTo(T(a), T(b)); x.stroke(); x.setLineDash([]); for (const s of OLD_STOPS) if (!s.under) { x.fillStyle = '#ff9a3a'; x.fillRect(T(s.x) - 9, T(s.z) - 9, 18, 18); } for (const s of STOPS) { x.fillStyle = '#c9f02e'; x.fillRect(T(s.x) - 9, T(s.z) - 9, 18, 18); } x.fillStyle = '#17303e'; x.beginPath(); x.arc(T(0), T(0), 14, 0, 7); x.fill(); x.lineWidth = 5; x.strokeStyle = '#17303e'; x.beginPath(); x.arc(T(-168), T(344), 22, 0, 7); x.stroke();
   for (const [sx,sz] of shafts) {
@@ -865,7 +915,7 @@ function drawMap() { const c = $('big'), x = c.getContext('2d'), k = 900 / 820, 
   x.fillText('CYAN DOTS / B1 STREET HATCHES',450,65);
   x.textAlign = 'center'; for (const q of venues()) { x.fillStyle = q.trim; x.strokeStyle = '#0b2230'; x.lineWidth = 4; x.beginPath(); x.arc(T(q.x), T(q.z), 19, 0, 7); x.fill(); x.stroke(); x.font = '700 21px Saira, sans-serif'; x.lineWidth = 6; x.strokeStyle = '#eef8fb'; x.lineJoin = 'round'; x.strokeText(q.name, T(q.x), T(q.z) + 44); x.fillStyle = '#0b2230'; x.fillText(q.name, T(q.x), T(q.z) + 44); } arrow(x, T(pl.p.x), T(pl.p.z), 20); }
 const arrow = (x, a, b, s) => { x.save(); x.translate(a, b); x.rotate(-pl.yaw); x.fillStyle = '#ff6410'; x.strokeStyle = '#fff'; x.lineWidth = s * .2; x.beginPath(); x.moveTo(0, -s); x.lineTo(s * .7, s * .8); x.lineTo(0, s * .4); x.lineTo(-s * .7, s * .8); x.closePath(); x.fill(); x.stroke(); x.restore(); };
-$('big').onclick = e => { if (below) return; const r = $('big').getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 820 - 410, z = (e.clientY - r.top) / r.height * 820 - 410;
+$('big').onclick = e => { if (below || heat.busy()) return; const r = $('big').getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 820 - 410, z = (e.clientY - r.top) / r.height * 820 - 410;
   const shaft = shafts.find(([a,b]) => Math.hypot(a-x,b-z)<12);
   if (shaft) return go([shaft[0],.15,shaft[1]],Math.atan2(shaft[0],shaft[1]));
   const c = venues().find(c => Math.hypot(c.x - x, c.z - z) < (c.span || 30)); if (c) return go([c.spawn.x, c.spawn.y, c.spawn.z], c.rot * Math.PI / 2); let y = city.world.floor(x, z, 900) + .05; go([x, y, z], pl.yaw); };
@@ -888,7 +938,7 @@ function ui(dt) { if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.add('
     }
   }
   eqx.clearRect(0, 0, 360, 20); for (let i = 0; i < 40; i++) { const v = snd.bins[1 + (i ** 1.32 / 2.6 | 0)] / 255, h = Math.round(v * 6) * 3; eqx.fillStyle = i < 30 ? '#6fe4ff' : '#ff8a3a'; for (let y = 0; y < h; y += 3) eqx.fillRect(4 + i * 8.9, 18 - y - 2, 7, 2); }
-  const k = 900 / 820; if (!mapImg) baseMap(); mx.fillStyle = seaInk(); mx.fillRect(0, 0, 272, 272); mx.save(); mx.translate(136, 136); mx.rotate(pl.yaw); mx.scale(1.15, 1.15); mx.translate(-(pl.p.x + 410) * k, -(pl.p.z + 410) * k); mx.drawImage(below ? basement.layout : mapImg, 0, 0); if (!below) for (const c of venues()) { mx.fillStyle = c.trim; mx.strokeStyle = '#0b2230'; mx.lineWidth = 3; mx.beginPath(); mx.arc((c.x + 410) * k, (c.z + 410) * k, 13, 0, 7); mx.fill(); mx.stroke(); } const marks = below ? [] : [flyer.dot, ...tag.dots(), ...loot.dots()]; for (const guide of marks) if (guide) { mx.fillStyle = guide.col; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.arc((guide.p.x + 410) * k, (guide.p.z + 410) * k, 8, 0, 7); mx.fill(); mx.stroke(); } mx.restore(); mx.save(); mx.translate(136, 136); mx.fillStyle = '#ff6410'; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.moveTo(0, -16); mx.lineTo(11, 12); mx.lineTo(0, 6); mx.lineTo(-11, 12); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
+  const k = 900 / 820; if (!mapImg) baseMap(); mx.fillStyle = seaInk(); mx.fillRect(0, 0, 272, 272); mx.save(); mx.translate(136, 136); mx.rotate(pl.yaw); mx.scale(1.15, 1.15); mx.translate(-(pl.p.x + 410) * k, -(pl.p.z + 410) * k); mx.drawImage(below ? basement.layout : mapImg, 0, 0); if (!below) for (const c of venues()) { mx.fillStyle = c.trim; mx.strokeStyle = '#0b2230'; mx.lineWidth = 3; mx.beginPath(); mx.arc((c.x + 410) * k, (c.z + 410) * k, 13, 0, 7); mx.fill(); mx.stroke(); } const marks = below ? [] : [flyer.dot, ...tag.dots(), ...loot.dots(), ...xeno.dots(), ...heat.dots()]; for (const guide of marks) if (guide) { mx.fillStyle = guide.col; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.arc((guide.p.x + 410) * k, (guide.p.z + 410) * k, 8, 0, 7); mx.fill(); mx.stroke(); } mx.restore(); mx.save(); mx.translate(136, 136); mx.fillStyle = '#ff6410'; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.moveTo(0, -16); mx.lineTo(11, 12); mx.lineTo(0, 6); mx.lineTo(-11, 12); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
   const x = pl.p.x, z = pl.p.z, ax = Math.round(x / P), az = Math.round(z / P); let nm = club ? club.name : swimming ? (inPipe(x, z) ? 'The outfall' : 'Under the sea') : below && warren.lower.inside(pl.p) ? 'Lower Warren' : below ? 'B1 / Storm drains' : onBridge(pl.p) ? (x > 0 ? 'East bridge' : 'West bridge') : Math.abs(x) > EDGE_X || Math.abs(z) > 304 ? (z > 290 && x > PIER.x0 && x < PIER.x1 && pl.p.y > -1 ? 'The pier' : eras.level < -6 ? 'The dry sea' : 'Open water') : ax === 0 && az === 0 ? 'Halo Plaza' : ax === -1 && az === -1 ? 'Glass Garden' : ax === 2 && az === 2 ? 'Mirrorball Park' : inWarren(pl.p, 3) ? 'The Warren' : inMall(pl.p, 4) ? 'PRISM' : ax === -3 && az === -3 ? 'Blue Hour Park' : z > 180 ? 'Southbank' : z < -180 ? 'North Quay' : x > 180 ? 'East Dock' : x < -180 ? 'West Yards' : 'Midtown'; const sub = ride ? TRACKS[activeTrack(heard())].genre : club ? (below || club === den ? TRACKS[activeTrack(club.id)].genre : TRACKS[club.id].genre) : below ? (warren.lower.inside(pl.p) ? (pl.p.y < -22 ? 'Market / Way out to B1' : `${Math.max(1, Math.round(-pl.p.y / 3))} floors down`) : 'Cyan exits / Pink rave') : swimming ? `${Math.max(1, Math.round(SEA - pl.p.y))} m down / ${Math.max(0, Math.round(pl.p.y - W.base(x, z, pl.p.y)))} m to the bottom` : inMall(pl.p) && pl.p.y < 56 ? mallName(pl.p.y) : pl.p.y > 6 ? `${Math.round(pl.p.y)} m up` : skyName(skyI); $('place').firstChild.textContent = nm; $('place').lastChild.textContent = sub + (eras.on || eras.to ? ` / ${eras.year}` : ''); }
 
 /* ---------- sound placement ---------- */
@@ -1020,6 +1070,7 @@ function padInput(now) {
   } else if (sheetOpen) {
     if (hit(1) || hit(8) || hit(9)) closeSheets();
     else padMenu(sheetOpen, now, hit(0));
+  } else if (heat?.deal && mode === 'play') { if (hit(2)) heat.answer(true); else if (hit(1)) heat.answer(false);
   } else if (mode === 'channel') {
     if (hit(3)) channel.reset();
     else if (hit(2)) setEndless(!endless);
@@ -1028,6 +1079,7 @@ function padInput(now) {
     if (hit(0) || hit(1) || hit(9)) setMode('play');
     else for (const i of pad.pressed) if (padIdle[i] && (i !== 3 || mode === 'drift')) act[padIdle[i]]();
   } else if (battle.active) { if (hit(9)) sheet('menuS'); else if (hit(8)) toggleBattle(); else for (const i of pad.pressed) battle.pad(i); }
+  else if (xeno.active) { for (const i of pad.pressed) { const move = FIGHTPAD[i]; if (move) move === 'leave' ? toggleFight() : xeno[move](); else if (i === 0 ? !xeno.swinging : i === 9) act[padPlay[i]](); } }
   else if (club && !race.active && hit(13)) toggleBattle();
   else for (const i of pad.pressed) if (padPlay[i]) { act[i === 12 && (club || conga.active) ? 'KeyK' : padPlay[i]](); if (openSheet() || mode !== 'play') break; }
 }
@@ -1061,17 +1113,18 @@ function dancePose(q, air, id = heard()) {
 const tight = p => !ride && (below ? warren.lower.inside(p) : (p.y < 180 && inWarren(p) || p.y < 47 && inMall(p)) && ((p.y < 14 && !inMall(p)) || [[5, 0], [-5, 0], [0, 5], [0, -5]].some(([a, b]) => W.solid(p.x + a, p.y + 1, p.z + b))));
 const moves = createParkour(pl);
 function move(dt) {
-  const open = battle.active || !!document.querySelector('.sheet:not([hidden])'), g = open || !pad.connected ? null : { x: pad.x, y: pad.y, up: pad.down(0), dn: pad.down(4) || pad.down(6), run: pad.down(7) }, K = c => !open && keys[c];
+  const open = battle.active || heat.frozen || !!document.querySelector('.sheet:not([hidden])'), g = open || !pad.connected ? null : { x: pad.x, y: pad.y, up: pad.down(0), dn: pad.down(4) || pad.down(6), run: pad.down(7) }, K = c => !open && keys[c];
   if (g) turn(pad.lookX * 1020 * dt, pad.lookY * 780 * dt);
   let ix = (K('KeyD') || K('ArrowRight') ? 1 : 0) - (K('KeyA') || K('ArrowLeft') ? 1 : 0) + stick.x + (g?.x || 0), iz = (K('KeyS') || K('ArrowDown') ? 1 : 0) - (K('KeyW') || K('ArrowUp') ? 1 : 0) + stick.y + (g?.y || 0); const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; } const run = K('ShiftLeft') || K('ShiftRight') || g?.run, moving = l > .1; if (moving && !pl.fly && !conga.active) danceOn = false; if (conga.active && !danceOn && !sitting) danceOn = true; if (sitting && (moving || K('Space') || K('KeyC') || g?.up || g?.dn)) stand();
   const sy = Math.sin(pl.yaw), cy = Math.cos(pl.yaw); rgt.set(cy, 0, -sy); const p = pl.p, v = pl.v;
-  if (pl.fly) { const cp = Math.cos(pl.pitch); fwd.set(-sy * cp, Math.sin(pl.pitch), -cy * cp); const s = Math.min(loot.limit(run && moving, dt), runs.active ? runs.speed(run) : tag.active ? tag.speed(run && moving, dt, tight(p)) : tight(p) ? (run ? 23 : 10) : swimming ? (run ? 30 : 11) : run ? 62 : club ? 7 : 21); want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s * .7); if (K('Space') || g?.up) want.y += s * .55; if (K('KeyC') || K('ControlLeft') || g?.dn) want.y -= s * .55; v.lerp(want, 1 - Math.exp(-dt * (moving ? 2.3 : 1.5))); runs.guide(dt, iz < -.3); }
+  if (pl.fly) { const cp = Math.cos(pl.pitch); fwd.set(-sy * cp, Math.sin(pl.pitch), -cy * cp); const s = Math.min(loot.limit(run && moving, dt), xeno.limit(), heat.limit(run && moving, dt), runs.active ? runs.speed(run) : tag.active ? tag.speed(run && moving, dt, tight(p)) : tight(p) ? (run ? 23 : 10) : swimming ? (run ? 30 : 11) : run ? 62 : club ? 7 : 21); want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s * .7); if (K('Space') || g?.up) want.y += s * .55; if (K('KeyC') || K('ControlLeft') || g?.dn) want.y -= s * .55; v.lerp(want, 1 - Math.exp(-dt * (moving ? 2.3 : 1.5))); runs.guide(dt, iz < -.3); }
   const fall = !pl.fly && !pl.ground && v.y <= 0 ? Math.min(1, pace) : 1; // bullet time slows a fall too, but not the jump before it
   if (!pl.fly) { fwd.set(-sy, 0, -cy); const s = run ? 11 : 4.6, vy = v.y; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s); v.lerp(want, 1 - Math.exp(-dt * (pl.ground ? 12 : 3))); v.y = vy; }
+  if (xeno.active) xeno.drive(dt, v, tmp.copy(fwd).multiplyScalar(-iz).addScaledVector(rgt, ix));
   const push = Math.min(1, l), doing = moves.step(dt, W, tmp.copy(fwd).multiplyScalar(-iz).addScaledVector(rgt, ix).setY(0).normalize(), push, run, K('KeyC') || K('ControlLeft') || g?.dn, !pl.fly && !ride && !club && !swimming && !sitting && !perch && !battle.active, roofs.active), held = doing === 'hold';
   if (!pl.fly && !held && doing !== 'free') { v.y -= 15 * dt * fall; if (v.y < -34) v.y = -34; }
   const n = held ? 0 : Math.ceil(v.length() * dt / .3) || 1, h = dt / n; const w0 = W.base(p.x, p.z);
-  for (let i = 0; i < n; i++) { const fl0 = W.floor(p.x, p.z, p.y); p.addScaledVector(v, h); p.y -= v.y * h * (1 - fall); const bore = inBore(); if (!bore) W.push(p, .36, moves.height); const fl = race.active && !tag.active && !below && !city.world.dry && p.y < .5 && openSea(p.x, p.z) ? -1.25 : W.floor(p.x, p.z, p.y + .05), ce = bore || doing === 'slide' ? 1e9 : W.ceil(p.x, p.z, p.y + .9); if (p.y + 1.85 > ce) { p.y = Math.min(p.y, Math.max(fl, ce - 1.85)); if (v.y > 0) v.y = 0; } if (p.y <= fl) { p.y = fl; if (v.y < -9) bump = Math.min(.5, -v.y * .02); v.y = Math.max(0, v.y); if (!pl.fly) pl.ground = true; else if (K('KeyC') && !race.active && (below || fl > -1)) { setFly(false); pl.ground = true; } } else if (!pl.fly) { if (pl.ground && v.y <= 0 && p.y - fl < .5) p.y = Math.max(fl, p.y - 5 * h); else pl.ground = p.y - fl < .02; } }
+  for (let i = 0; i < n; i++) { const fl0 = W.floor(p.x, p.z, p.y); p.addScaledVector(v, h); p.y -= v.y * h * (1 - fall); const bore = inBore(), px = p.x, pz = p.z; if (!bore) W.push(p, .36, moves.height); if (pl.fly && !below && !ride && !race.active && (p.x !== px || p.z !== pz)) { tmp.set(p.x - px, 0, p.z - pz).normalize(); const k = -(v.x * tmp.x + v.z * tmp.z); if (k > 20) heat.ram(W, p, tmp.clone(), k, eraNow()); } const fl = race.active && !tag.active && !below && !city.world.dry && p.y < .5 && openSea(p.x, p.z) ? -1.25 : W.floor(p.x, p.z, p.y + .05), ce = bore || doing === 'slide' ? 1e9 : W.ceil(p.x, p.z, p.y + .9); if (p.y + 1.85 > ce) { p.y = Math.min(p.y, Math.max(fl, ce - 1.85)); if (v.y > 0) v.y = 0; } if (p.y <= fl) { p.y = fl; if (v.y < -9) bump = Math.min(.5, -v.y * .02); v.y = Math.max(0, v.y); if (!pl.fly) pl.ground = true; else if (K('KeyC') && (!race.active || xeno.active) && (below || fl > -1)) { setFly(false); pl.ground = true; } } else if (!pl.fly) { if (pl.ground && v.y <= 0 && p.y - fl < .5) p.y = Math.max(fl, p.y - 5 * h); else pl.ground = p.y - fl < .02; } }
   if (!below && !pl.fly && !city.world.dry && p.y < -.6 && !warren.lower.shaftAt(p)) { setFly(true); if (p.y > -2) p.y = -1.1; } if (!below) edge(p); else if (!ride) tunnelLoop(p); if (p.y > 330) { p.y = 330; v.y = Math.min(0, v.y); }
   if (perch) { p.copy(perch.at); v.set(0, 0, 0); pl.ground = true; }
   // pose
@@ -1088,7 +1141,8 @@ function move(dt) {
   else if (danceOn) dancePose(q, false);
   else { q[0] = Math.sin(t * 1.3) * .04 - .05; q[3] = -q[0] - .1; q[2] = q[5] = -.2; q[7] = q[9] = .04; }
   if (loot.holding && !sitting && !moves.state && !battle.active) loot.pose(q);
-  if (bump > 0) { q[10] -= bump; q[6] -= bump * 1.6; q[8] -= bump * 1.6; q[7] += bump * 3; q[9] += bump * 3; bump = Math.max(0, bump - dt * 1.6); } const kk = 1 - Math.exp(-dt * (danceOn || pl.ground ? 22 : 8)); for (let i = 0; i < 12; i++) pose[i] += (q[i] - pose[i]) * kk;
+  if (xeno.active) spin += xeno.pose(q);
+  if (bump > 0) { q[10] -= bump; q[6] -= bump * 1.6; q[8] -= bump * 1.6; q[7] += bump * 3; q[9] += bump * 3; bump = Math.max(0, bump - dt * 1.6); } const kk = 1 - Math.exp(-dt * (xeno.active ? 34 : danceOn || pl.ground ? 22 : 8)); for (let i = 0; i < 12; i++) pose[i] += (q[i] - pose[i]) * kk;
   const tl = pl.fly ? clamp(hs / 24, 0, 1) * 1.25 - clamp(v.y / 40, -1, 1) * .9 * clamp(hs / 10, 0, 1) : 0; pl.tilt += (tl * (danceOn ? .3 : 1) - pl.tilt) * Math.min(1, dt * 4); pl.roll += ((pl.fly ? clamp(-da * 1.6, -.8, .8) : moves.roll) - pl.roll) * Math.min(1, dt * (pl.fly ? 4 : 12));
   hero.position.copy(p); hero.position.y += lift; if (pl.fly) hero.position.y += Math.sin(t * 1.7) * .06; heroMesh.position.y = -.95; hero.position.y += .95; hero.rotation.set(0, 0, 0); hero.rotation.order = 'YXZ'; hero.rotation.y = pl.face + spin; hero.rotation.x = pl.tilt; hero.rotation.z = pl.roll;
   { const fl = pl.ground ? p.y : W.floor(p.x, p.z, p.y), up = p.y - fl, k = 1 + up * .3; heroShade.visible = !first && !sunk && !swimming && !sitting && up < 5; if (heroShade.visible) { if (heroShade.parent !== hero.parent) hero.parent.add(heroShade); heroShade.position.set(p.x, fl, p.z); heroShade.scale.set(k, 1, k); } }
@@ -1126,8 +1180,8 @@ function tunnelLoop(p) {
 function camera(dt) {
   if (battle.active) { heroVis = !first; return battle.view(cam, dt, first); }
   const p = pl.p, sp = pl.v.length(), cp = Math.cos(pl.pitch), hx = -Math.sin(pl.yaw) * cp, hy = Math.sin(pl.pitch), hz = -Math.cos(pl.yaw) * cp; const fov = 62 + (pl.fly ? clamp(sp / 62, 0, 1) * (calm ? 6 : 22) : 0) + (cam.aspect < .8 ? 10 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix(); }
-  camera.h = lerp(camera.h ?? 1.6, sitting ? (pl.fly ? 1.25 : .95) : pl.fly ? 1.25 : 1.6, sitting || camera.low ? Math.min(1, dt * 5) : 1); camera.low = sitting || (camera.low && Math.abs(camera.h - (pl.fly ? 1.25 : 1.6)) > .02); camera.duck = lerp(camera.duck ?? 0, moves.down, Math.min(1, dt * 12)); tgt.set(p.x, p.y + camera.h - camera.duck, p.z); heroVis = !first; if (first) { cam.position.copy(tgt); if (danceOn) cam.position.y += pose[10]; } else { const D = Math.min(cd, (club && !club.roof) || tight(p) ? 4.2 : 99) + (pl.fly ? clamp(sp / 62, 0, 1) * 3.5 : 0); off.set(-hx, -hy + .1, -hz).normalize(); const sx = Math.cos(pl.yaw) * .5, sz = -Math.sin(pl.yaw) * .5; let d = .5; for (; d < D; d += .18) { const x = tgt.x + off.x * d + sx * d / D, y = tgt.y + off.y * d, z = tgt.z + off.z * d + sz * d / D; if (W.blocks(x, y, z) || y < W.base(x, z, y) + .22) break; } d = Math.max(.6, d - .25); camera.d = camSnap || d < camera.d ? d : lerp(camera.d, d, Math.min(1, dt * 4)); d = camera.d; tmp.set(tgt.x + off.x * d + sx * d / D, tgt.y + off.y * d, tgt.z + off.z * d + sz * d / D); if (camSnap) camP.copy(tmp); else camP.lerp(tmp, 1 - Math.exp(-dt * 26)); cam.position.copy(camP); if (d < 1.1) heroVis = false; } camSnap = false;
-  tmp.set(cam.position.x + hx, cam.position.y + hy, cam.position.z + hz); cam.up.set(0, 1, 0); cam.lookAt(tmp); if (!calm) cam.rotateZ(-pl.roll * .16);
+  camera.h = lerp(camera.h ?? 1.6, sitting ? (pl.fly ? 1.25 : .95) : pl.fly ? 1.25 : 1.6, sitting || camera.low ? Math.min(1, dt * 5) : 1); camera.low = sitting || (camera.low && Math.abs(camera.h - (pl.fly ? 1.25 : 1.6)) > .02); camera.duck = lerp(camera.duck ?? 0, moves.down, Math.min(1, dt * 12)); tgt.set(p.x, p.y + camera.h - camera.duck, p.z); heroVis = !first; if (first) { cam.position.copy(tgt); if (danceOn) cam.position.y += pose[10]; } else { const D = Math.min(xeno.view(cd), (club && !club.roof) || tight(p) ? 4.2 : 99) + (pl.fly ? clamp(sp / 62, 0, 1) * 3.5 : 0); off.set(-hx, -hy + xeno.lift(), -hz).normalize(); const sx = Math.cos(pl.yaw) * .5, sz = -Math.sin(pl.yaw) * .5; let d = .5; for (; d < D; d += .18) { const x = tgt.x + off.x * d + sx * d / D, y = tgt.y + off.y * d, z = tgt.z + off.z * d + sz * d / D; if (W.blocks(x, y, z) || y < W.base(x, z, y) + .22) break; } d = Math.max(.6, d - .25); camera.d = camSnap || d < camera.d ? d : lerp(camera.d, d, Math.min(1, dt * 4)); d = camera.d; tmp.set(tgt.x + off.x * d + sx * d / D, tgt.y + off.y * d, tgt.z + off.z * d + sz * d / D); if (camSnap) camP.copy(tmp); else camP.lerp(tmp, 1 - Math.exp(-dt * 26)); cam.position.copy(camP); if (d < 1.1) heroVis = false; } camSnap = false;
+  tmp.set(cam.position.x + hx, cam.position.y + hy, cam.position.z + hz); cam.up.set(0, 1, 0); cam.lookAt(tmp); if (!calm) cam.rotateZ(-pl.roll * .16); xeno.shake(cam, now2002);
 }
 camera.d = 4; let driftT = .055; const path = [[-42, 34, 140, 0, 60, 0], [-42, 10, 62, -4, 20, -10], [-14, 7, 42, 4, 24, -10], [38, 8, 34, 10, 30, -60], [42, 9, -30, 0, 20, -150], [38, 24, -108, 0, 16, -168], [-20, 27, -126, -10, 16, -168], [-42, 22, -112, -70, 10, -84], [-42, 9, -50, -84, 12, -84], [-42, 8, 26, -66, 8, 84], [-42, 30, 100, -90, 40, 84], [-42, 112, 190, -168, 60, 344], [-110, 130, 262, -100, 50, 200], [0, 150, 275, 0, 70, 0], [-30, 100, 210, 0, 70, 0]];
 const cPos = new THREE.CatmullRomCurve3(path.map(a => v3(a[0], a[1], a[2])), true, 'centripetal'), cLook = new THREE.CatmullRomCurve3(path.map(a => v3(a[3], a[4], a[5])), true, 'centripetal');
@@ -1254,7 +1308,7 @@ function wheelView() {
 }
 function isIdle(m) { return m === 'drift' || m === 'wheel'; }
 function setMode(m) {
-  if (m !== 'play') { race.stop(); stand(); loot?.stop(true); }
+  if (m !== 'play') { race.stop(); stand(); loot?.stop(true); heat?.stop(); }
   const was = mode;
   if (was === 'drift' && m !== 'drift') restoreSky();
   $('channelHud').hidden = m !== 'channel';
@@ -1310,11 +1364,11 @@ function step(dt) {
     const held = race.active && !!document.querySelector('.sheet:not([hidden])'); // menu or map pauses the race
     findBerth(dt); doorways(); rideDeck(); if (!ride && !below && !pl.fly && pl.ground && !sitting && inMall(pl.p)) mall.carry(pl.p, dt * pace); lift = liftHere(); for (const l of warren.lifts) if (l.update(dt, pl.p) && l === lift) { snd.chime(); hint(l.stop.name, 2); }
     if (ride) intoCarriage();
-    if (!race.waiting && !held) move(dt);
+    if (!race.waiting && !held) move(xeno.active ? dt * xeno.slow() : dt);
     findDeck(); shafts2(pl.p); seaLock(pl.p); if (!basement && swimming && Math.hypot(pl.p.x - PIPE.x, pl.p.z - PIPE.mouth) < 45) openBasement(); if (!basement && !ride && inWarren(pl.p) && warren.lower.shaftAt(pl.p)) openBasement();
     if (!ride) { const y = below ? B1 : 0; pl.p.y -= y; if (!streaking() && !deck && oldShove(now2002, pl.p, below, berth.on && berth.kind === 'old' && berth.open > PASS ? berth : null)) W.push(pl.p, .36, 1.75); pl.p.y += y; }
     if (race.active && !held) race.update(dt);
-    if (!document.querySelector('.sheet:not([hidden])')) loot.update(dt, t, { W, hidden: below || !!ride || !!(club && !club.roof) || swimming || loot.inside(pl.p) });
+    if (!document.querySelector('.sheet:not([hidden])')) loot.update(dt, t, { W, hidden: below || !!ride || !!(club && !club.roof) || swimming || loot.inside(pl.p) }), policing(dt);
     camera(dt); if (ride) { outOfCarriage(); redecorate(dt); ride.club.name = ride.car.name(ride.look); }
     club = ride ? ride.club : below ? (basement.inside(pl.p) ? basement.club : null) : (eras.at < .5 && CLUBS.find(c => c.inside(pl.p))) || (den?.inside(pl.p) ? den : null);
     if (club && club === den && !denFound) { denFound = true; store.set('den', true); seen.add('inden'); listPlaces(); hint('You found NINE DRAGONS. It is on your map now.', 6); }
@@ -1323,12 +1377,13 @@ function step(dt) {
     if ((spotAge -= dt) <= 0) { spotAge = .12; resting = seatHere(); }
     showLift(); const call = !lift && liftCall(), calling = call && call[0].at !== call[1];
     const seat = resting && !sitting && !lift && !(club?.lift && club.lift.some(q => pl.p.distanceTo(q) < 3.2));
-    const prize = !ride && !below && loot.near(pl.p), contest = !ride && !below && (runs.near(pl.p) || (!pl.fly && roofs.near(pl.p)));
+    const prize = !ride && !below && loot.near(pl.p), contest = !ride && !below && (runs.near(pl.p) || (!pl.fly && roofs.near(pl.p))), nest = !ride && !below && xeno.near(pl.p, eraNow());
     $('congaButton').hidden = !(conga.active || (danceOn && club && !ride)) || race.active; $('congaButton').textContent = (pad.using ? '\u2191' : 'K') + (conga.active ? ' / End the line' : ' / Conga line');
-    $('hatchAction').hidden = !(flyer.asking || (ride ? door || seat : prize || contest || lift || calling || seat || hatch || stop || old || tubeStop || atRunner())) || race.active;
+    $('hatchAction').hidden = !(flyer.asking || (ride ? door || seat : prize || nest || contest || lift || calling || seat || hatch || stop || old || tubeStop || atRunner())) || race.active;
     if (flyer.asking) $('hatchAction').textContent = press + (flyer.trip.kind === 'tag' ? ' / Play tag' : flyer.trip.kind === 'race' ? ' / Race the ' + flyer.trip.c.name : ' / Follow to ' + flyer.trip.name);
     else if (lift) { const i = lift.want; $('hatchAction').textContent = lift.moving ? 'Going to: ' + lift.stops[lift.to].name : press + (i >= 0 ? ' / ' + lift.stops[i].name : ' / Pick a floor'); tip('car', say3('Tap a floor to go there.', 'Press E until the floor you want lights up, or click it.', `Press ${pad.face(2)} until the floor you want lights up.`), 6); }
     else if (prize) $('hatchAction').textContent = press + ' / ' + prize.label;
+    else if (nest) $('hatchAction').textContent = press + ' / Fight the xenoforms';
     else if (contest) $('hatchAction').textContent = press + (contest.along ? ' / Roof run: ' : ' / Race the ') + contest.name;
     else if (door) $('hatchAction').textContent = press + ' / Get off'; else if (old) $('hatchAction').textContent = press + (upstairs(old) ? ' / Up to the platform' : ' / Ride the Rust Line'); else if (tubeStop || stop) $('hatchAction').textContent = press + ' / Up to the platform';
     else if (atRunner()) { $('hatchAction').textContent = press + (endless ? ' / Endless sewer run' : ' / Sewer run'); tip('runner', say3('Tap the button to get in and start the sewer run. Endless is in the menu.', 'Press E to get in and start the sewer run. L switches endless on or off.', `Press ${pad.face(2)} to get in and start the sewer run. Endless is in the menu.`)); }
@@ -1354,13 +1409,14 @@ function step(dt) {
   // First person looks through a visor: rain on it, blur at speed, a hint of lens.
   { const eyes = first && mode === 'play' && G.uDetail.value > 0, K = k => 1 - Math.exp(-dt * k), sp = ride ? 0 : pl.v.length(), wet = eyes && rain.visible && !inTunnels() && !ride && !sunk ? rainV : 0; uFin.lens.value = eyes ? 1 : 0; uFin.drops.value += (wet - uFin.drops.value) * K(wet ? 1.2 : .7); if (!eyes || sunk) uFin.drops.value = 0; uFin.rush.value = eyes && !calm ? lerp(uFin.rush.value, clamp((sp - 12) / 45, 0, 1), K(4)) : 0; }
   { const on = first && mode === 'play' && display && !eras.to && !eras.on && !ride && !below && !sunk && !club && inMall(cam.position) && cam.position.y < 47.5 && !document.querySelector('.sheet:not([hidden])'); if (on) visor ||= createVisor(mall.adverts, mall.fronts); visor?.update(dt, on, cam, pl, calm); }
+  { const on = first && mode === 'play' && display && guided && !sunk && !eras.on && !document.querySelector('.sheet:not([hidden])'), { goal, danger } = on ? guidance() : NOWHERE; guide.update(dt, on, cam, pl, goal, danger, calm); }
   tide(dt);
   const crew = mode === 'play' ? hero.parent : inTunnels() ? basement.scene : scene;
   if (conga.active && (mode !== 'play' || ride)) endConga();
   conga.update(dt, pl.p, pl.face, pl.fly, conga.active ? congaBeat() : 0, crew, lighting?.env || null);
   runs.others(dt, t, cam.position, scene, !inTunnels() && life.air > .5);
-  if (tag.active && (mode !== 'play' || below || ride)) race.stop(); tag.draw(dt, t, CLUBS); battle.show(dt, club?.env || null); roofs.draw(dt, t); loot.draw(dt, t, cam, !inTunnels() && !sunk);
-  { const here = mode === 'play' && !eras.to && !eras.on && !below && !ride && !race.active && !loot.active && !fadeFn, open = here && !!document.querySelector('.sheet:not([hidden])'); if (!open) flyer.update(dt, t, W, pl, club, here && pl.fly && !club && !conga.active && !swimming, here || (mode === 'play' && !!fadeFn)); }
+  if (tag.active && (mode !== 'play' || below || ride)) race.stop(); tag.draw(dt, t, CLUBS); battle.show(dt, club?.env || null); roofs.draw(dt, t); heat.draw(dt, t, cam, crew, lighting?.env || null, !inTunnels() && !sunk, eraNow()); loot.draw(dt, t, cam, !inTunnels() && !sunk); if (xeno.active && (mode !== 'play' || below || ride)) xeno.stop(); xeno.draw(dt, t, cam, !inTunnels() && !sunk && eras.at > .5);
+  { const here = mode === 'play' && !eras.to && !eras.on && !below && !ride && !race.active && !loot.active && !heat.active && !fadeFn, open = here && !!document.querySelector('.sheet:not([hidden])'); if (!open) flyer.update(dt, t, W, pl, club, here && pl.fly && !club && !conga.active && !swimming, here || (mode === 'play' && !!fadeFn)); }
   heroMesh.material = battle.active && lighting?.env ? (lighting.stageM ||= heroMat(battle.light(lighting.env), pose)) : lighting ? (lighting.heroM ||= heroMat(lighting.env, pose)) : matOut;
   if (fadeFn) { fadeT -= 0; uFin.fade.value = Math.max(0, uFin.fade.value - dt * 6); if (uFin.fade.value <= 0) { fadeFn(); fadeFn = null; } } else uFin.fade.value = Math.min(1, uFin.fade.value + dt * 1.8);
   uFin.dim.value = ride && mode === 'play' ? ride.dim ?? 1 : 1;
@@ -1399,13 +1455,16 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
     for (const { side, z } of BRIDGES) along(side * 330, 6, z, side * GATE, 16, z, 9);
     for (const s of STOPS) { const ew = Math.abs(s.pz - s.z) > Math.abs(s.px - s.x), k = ew ? Math.sign(s.pz - s.z) : Math.sign(s.px - s.x); for (const e of [-16, -8, 0, 8, 16]) open.push(ew ? [s.x + e, 17, s.z + k * 5, 7] : [s.x + k * 5, 17, s.z + e, 7]); open.push([s.px, 2, s.pz, 7]); }
     for (const s of OLD_STOPS) if (!s.under && !s.py) { for (const e of [-14, -7, 0, 7, 14]) open.push(Math.abs(s.z) > 299 ? [s.x + e, 8, s.z, 7] : [s.x, 8, s.z + e, 7]); open.push([s.px, 2, s.pz, 6]); }
-    open.push(...roofPoints(), ...lootPoints()); for (const [x, z] of shafts) open.push([x, 2, z, 4]); for (const p of PLACES) if (!p.down) open.push([p.p[0], p.p[1] + 2, p.p[2], 4]);
+    open.push(...roofPoints(), ...lootPoints(), ...nestPoints()); for (const [x, z] of shafts) open.push([x, 2, z, 4]); for (const p of PLACES) if (!p.down) open.push([p.p[0], p.p[1] + 2, p.p[2], 4]);
     eras = createEras(scene, city, { clear: open, sinks: [float], prepare(root) { const at = rd.getRenderTarget(); rd.setRenderTarget(rt); const p = rd.compileAsync(root, cam, scene); rd.setRenderTarget(at); return p; } }); markEra(); }
   loot = createLoot(scene, city.world, pl, hero, store, { hint, snd, eras, open: () => sheet('loftS'), home: lootHome, near3: say3 });
+  heat = createHeat(scene, pl, store, { hint, snd, purse: () => loot.save.credits, pay: n => loot.pay(n), near3: say3, go: s => { const h = PLACES[1]; go(h.p, h.y, h.n); hint(s, 7); } });
+  $('police').checked = heat.on; $('police').onchange = e => { heat.on = e.target.checked; };
+  xeno = createXeno(scene, city.world, pl, store, { hint, snd, pay: n => loot.pay(n), soft: () => calm, changed: fightLabels, near3: say3 });
   storm = createStorm(scene, city.world, (late, loud) => { if (!inTunnels() && !below) snd.thunder(late, loud * (sunk ? .3 : club || ride ? .25 : 1)); });
   say('Getting everybody dressed'); await wait(); sew(); say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose); heroMesh = new THREE.Mesh(figure(OUTFITS[outfitId]), matOut); scene.add(heroShade); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
   baseMap(); const enter = snds => { if (snds) startSound(); $('title').classList.add('gone'); setTimeout(() => $('title').hidden = true, 800); uFin.fade.value = 0; setMode('play'); canvas.focus(); hint(say3('Stick to move, drag to look, Fly to take off.', 'W A S D to move, mouse to look, F to fly. Switch Day / Night any time. Follow the music to MOTION.', `Left stick to move, right stick to look, ${pad.face(3)} to fly. ${pad.face(4)} opens the menu and controls.`), 8); };
   step(.016); say('Switching on the lights'); await wait(); render(); say(''); $('enter').textContent = 'Enter the city'; $('enter').disabled = false; $('silent').hidden = false; $('enter').onclick = () => enter(true); $('silent').onclick = () => enter(false);
-  window.__city = { G, life, get storm() { return storm; }, get eras() { return eras; }, timeLapse, get city() { return city; }, get warren() { return warren; }, get den() { return den; }, get mall() { return mall; }, get visor() { return visor; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, battle, toggleBattle, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get lift() { return lift; }, get deck() { return deck; }, get timing() { return timing; }, moves, keys, get loot() { return loot; }, sheet, closeSheets, get roofs() { return roofs; }, startRoof, ROUTES, cross, ocean, get sunk() { return sunk; }, get swimming() { return swimming; }, uFin, flyer, tag, toggleTag, startTag, runs, RUNS, startRun, conga, toggleConga, warp, liftCall, readDecks, decks, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, berth, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
+  window.__city = { G, life, get storm() { return storm; }, get eras() { return eras; }, timeLapse, get city() { return city; }, get warren() { return warren; }, get den() { return den; }, get mall() { return mall; }, get visor() { return visor; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, battle, toggleBattle, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get lift() { return lift; }, get deck() { return deck; }, get timing() { return timing; }, moves, keys, get loot() { return loot; }, get xeno() { return xeno; }, get heat() { return heat; }, guide, guidance, toggleFight, sheet, closeSheets, get roofs() { return roofs; }, startRoof, ROUTES, cross, ocean, get sunk() { return sunk; }, get swimming() { return swimming; }, uFin, flyer, tag, toggleTag, startTag, runs, RUNS, startRun, conga, toggleConga, warp, liftCall, readDecks, decks, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, berth, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
   requestAnimationFrame(loop);
 })().catch(e => { console.error(e); $('load').textContent = 'Something failed while building the city: ' + e.message; });

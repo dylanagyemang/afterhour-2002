@@ -63,6 +63,7 @@ export function createRuns(scene, pl, store, hint) {
   return {
     get active() { return !!run; }, get waiting() { return !!run && clock < 0; }, get run() { return run; }, get field() { return field; }, get done() { return done; }, jets, stop, turned() { look = 0; },
     near: p => RUNS.find(r => Math.abs(p.y - r.pad.y) < 2.5 && Math.hypot(p.x - r.pad.x, p.z - r.pad.z) < 3.4),
+    ahead(d, o) { return run ? point(run, s + d, o) || o : null; }, // further along the path
     speed: fast => fast ? run.boost : run.cruise,
     launch(r) {
       run = r; clock = -3.2; s = 0; done = 0; lost = 0; hud.hidden = false; r.mesh.visible = true; back(); pl.face = pl.yaw + Math.PI;

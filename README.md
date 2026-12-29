@@ -218,6 +218,32 @@ The loft is your place on a roof north-east of Halo Plaza. **Enter** outside a c
 
 Boost runs dry while you carry something, and you cannot travel by map with a relic.
 
+## The xenoform fight
+
+Something hatched when the planet broke open. In **2602**, step into the red ring in Halo Plaza, called the nest, and press **E**, or choose **Xenoform fight** in the menu. Five waves land around you, and the last brings an elder.
+
+- **Punch** with the mouse button or **E**. Four in a row make a chain, and the last one sends them flying. Hold **Space** on it to launch them and follow them up. Off the ground, the last punch drives them into the street.
+- **Q** dashes, and nothing hits you for a moment. **R** is a shockwave for when they crowd you. **T** throws rubble at the nearest one.
+- Skitters lunge, two or three at a time. Wardens raise both arms first: get off the red circle, or jump. If you stay far away or in the air, they throw shards.
+- **Enter** or **Esc** leaves, and so does going more than 60 metres from the nest. Every wave you clear pays credits, 200 for all five.
+- On a controller: **X** punches, **B** dashes, **Y** is the shockwave, **RB** throws and **View** leaves. On a touch screen the buttons change their names for the fight.
+
+The creatures and moves live in `js/xeno.js`. **Softer light shows** turns off the camera shake.
+
+## The police
+
+In 1982 and 2002, flying flat out between the buildings for about ten seconds, or going through two windows, makes you wanted. You get a warning first. Drones and officers with float packs come after you, and more of them the longer it lasts or the more you break. They never bother you during races, games, heists or shifts, and nobody is left to do the job in 2602. **City police** in the menu turns them off.
+
+- **Get out of sight.** Your boost runs dry during a chase, so turn corners. Once they lose you, stay hidden until the search ends. The Warren, the mall and the tunnels work best. Clubs, trains and the sea are safe, and so is dancing in a crowd.
+- **They search.** Officers walk the way you went, then look round with torches, underground too. Move on before they arrive.
+- **If they hold on to you**, pay a bribe (40, 70 or 110 credits) or go with them, which costs a fine and puts you back in Halo Plaza. Some officers who find you underground would rather have the money than the arrest.
+- **People talk.** Someone may walk up to your hiding place and ask for credits to keep quiet. Refuse and they might shout. Some just wish you luck.
+- **E** pays and **Q** refuses, or **X** and **B** on a controller. Travelling through time shakes them off.
+
+## The visor guide
+
+In first person (**V**) your visor shows the way during deliveries, heists, roof runs, races and tag, and to the nearest hiding place in a chase. Brackets mark the goal when it is in view. Otherwise an arrow on a ring shows which way to turn: top is ahead, bottom is behind you. Drones, police and xenoforms that come close show as red arcs on the same ring, with the distance to the nearest. **Visor guide in first person** in the menu turns it off.
+
 ## Company in the air
 
 Float in one spot above the city for 15 to 30 seconds and someone with a jetpack flies over to ask you along, to one of the six surface clubs, a casual race or a game of tag. Their clothes match the place they want to go and change every time: tracksuits and chains for MOTION, black harnesses for WERK 9, fluffy leg warmers for ORBITAL, straw hats for SOFT RESET, helmets for a race.

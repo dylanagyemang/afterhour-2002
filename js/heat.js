@@ -1,0 +1,157 @@
+// The police of 1982 and 2002. Fly flat out between the buildings for too long, or go through somebody's windows, and drones
+// and officers with float packs come after you. Get out of their sight and stay out: the Warren and the tunnels are best.
+// They walk the way you went, then look round. An officer can be bought. So can the people who saw where you hid.
+import * as THREE from 'three';
+import { Beams, GB, MALL, clamp, lerp, mat } from './core.js';
+import { Jet, flyPose } from './jets.js';
+import { dressed, figure } from './people.js';
+import { sees, words } from './loot.js';
+
+const V = THREE.Vector3, UP = new V(0, 1, 0), FAST = 47, LOW = 52, RAM = 20;
+const FORCE = [null, { drones: 2, cops: 1, bribe: 40 }, { drones: 3, cops: 2, bribe: 70 }, { drones: 4, cops: 3, bribe: 110 }];
+const ASKS = ['I saw you on the news. %n credits and I never did.', 'They are looking for someone just like you. %n credits, and I say nothing.', 'You hide badly. %n credits and I hide it better.', 'My memory gets poor at about %n credits.', 'Nice pack. Shame if I shouted. %n credits?'], KIND = ['They went the other way. Good luck.', 'I saw nothing. I never do.', 'Keep your head down. They hate stairs.'];
+
+export function createHeat(scene, pl, store, { hint, snd, purse, pay, go, near3 }) {
+  const hud = document.getElementById('race'), panel = document.getElementById('deal'), tmp = new V(), dir = new V(), eye = new V(), chest = new V(), skin = mat({ side: THREE.DoubleSide });
+  let on = store.get('police', true), mode = null, stars = 0, fast = 0, warned = 0, smashed = 0, glassT = 0, unseen = 0, cold = 0, grab = 0, long = 0, fuel = 1, dry = false, slowed = 0, sirenT = 0, level = false, arrive = 0, deal = null, nosy = null, nosyT = 0, W = null, place = scene, env = null, hidden = false, soft = false, spin = 0, clock = 0, told = '', nearT = 0, found = 0, grace = 0, playing = false, under = false, eraShown = 0, cover = '';
+
+  /* ---- the way you went. Officers only know it up to a few seconds after they lost you ---- */
+  let trail = [], id = 0, known = 0;
+  const step = (p, force) => { if (force || !trail.length || trail.at(-1).p.distanceToSquared(p) > 4) { trail.push({ p: p.clone(), id: ++id }); if (trail.length > 90) trail.shift(); } };
+
+  /* ---- who comes ---- */
+  const body = (() => { const g = new GB(), navy = [.05, .09, .2], pale = [.86, .9, .94]; g.ball(0, 0, 0, .36, 14, pale, .04, .55).lathe([[.35, -.035], [.43, 0], [.35, .035]], 18, navy).ball(0, -.03, .29, .1, 12, [.5, .85, 1], 1.3).box(0, .17, 0, .3, .07, .12, navy); for (const s of [-1, 1]) for (const k of [-1, 1]) g.box(s * .32, .03, k * .32, .42, .045, .07, navy).cyl(s * .54, .03, .1, k * .54, .05, .05, 8, navy).cyl(s * .54, .1, .11, k * .54, .29, .29, 18, [.6, .66, .74], .06); return g.geo(); })();
+  const glow = (() => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 64; const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(.25, '#888'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const lamp = () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); s.scale.setScalar(1.3); s.visible = false; return s; };
+  const units = []; const unit = (kind, n) => ({ kind, n, on: false, p: new V(), v: new V(), want: new V(), face: 0, see: false, think: 0, i: 0, stun: 0, walk: 0, node: null, been: [], left: 0, fly: true, lamp: lamp(), gone: 0 });
+  for (let n = 0; n < 4; n++) { const u = unit('drone', n); u.m = new THREE.Mesh(body, skin); u.m.visible = false; scene.add(u.m); units.push(u); }
+  for (let n = 0; n < 3; n++) units.push(unit('cop', n)); // their clothes are made the first time you are wanted
+  let suit = null; const cop = u => { if (u.jet) return u.jet; suit ||= figure({ head: 'helmet', top: 'suit', bot: 'cargo', visor: true, ink: { top: '#16264e', bot: '#0d1424', shoe: '#0a0c12', trim: '#dfe9f2', glass: '#58c8ff', skin: '#8a5a3c', hair: '#15110f' } }); u.jet = new Jet(20 + u.n); u.jet.wear(suit); u.jet.lend(); return u.jet; };
+  const beams = new Beams(8), white = new THREE.Color('#cfe6ff'), hot = new THREE.Color('#ff5a4a'), amber = new THREE.Color('#ffc070'), red = new THREE.Color('#ff2a3a'), blue = new THREE.Color('#2a6aff'); beams.mesh.visible = false;
+  const cops = () => units.filter(u => u.on && u.kind === 'cop');
+
+  /* ---- glass ---- */
+  const holes = (() => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 256; x.translate(128, 128); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, pts = Array.from({ length: 17 }, (_, i) => { const a = i / 17 * 6.283, d = i % 2 ? 42 + r() * 20 : 70 + r() * 24; return [Math.cos(a) * d, Math.sin(a) * d]; }); x.strokeStyle = 'rgba(225,244,250,.8)'; for (let i = 0; i < 17; i++) { const [a, b] = pts[i], k = 1.2 + r() * .45; x.lineWidth = 1 + r() * 1.6; x.beginPath(); x.moveTo(a, b); x.lineTo(a * k + r() * 9, b * k + r() * 9); x.stroke(); } x.beginPath(); pts.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.fillStyle = 'rgba(8,12,17,.97)'; x.fill(); x.lineWidth = 3; x.stroke(); x.fillStyle = 'rgba(190,225,236,.42)'; for (let i = 0; i < 17; i += 3) { const [a, b] = pts[i], [e, f] = pts[(i + 1) % 17]; x.beginPath(); x.moveTo(a, b); x.lineTo(e, f); x.lineTo(a * .55, b * .55); x.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide }), g = new THREE.PlaneGeometry(3.4, 3.4); return Array.from({ length: 20 }, () => { const h = new THREE.Mesh(g, m); h.visible = false; scene.add(h); return h; }); })(); let holeN = 0;
+  const BITS = 90, bits = Array.from({ length: BITS }, () => ({ p: new V(), v: new V(), life: 0 })), bitM = new THREE.InstancedMesh(new THREE.CircleGeometry(.16, 3), new THREE.MeshBasicMaterial({ color: '#d5f0f8', side: THREE.DoubleSide, transparent: true, opacity: .8, depthWrite: false }), BITS), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new V(); bitM.frustumCulled = false; bitM.visible = false; scene.add(bitM); let bitN = 0, bitsLive = 0;
+
+  const free = (p, r = .45) => !W.solid(p.x, p.y + .9, p.z) && !W.solid(p.x + r, p.y + .9, p.z) && !W.solid(p.x - r, p.y + .9, p.z) && !W.solid(p.x, p.y + .9, p.z + r) && !W.solid(p.x, p.y + .9, p.z - r) && !W.solid(p.x, p.y + .2, p.z);
+  const up = (p, o) => o.set(p.x, p.y + 1.1, p.z);
+  function send() { // out of the sky, or up the street
+    const f = FORCE[stars]; let d = 0, c = 0; for (const u of units) { const want = u.kind === 'drone' ? d++ < f.drones && !level : c++ < f.cops; if (!want || u.on) continue; const a = Math.random() * 6.28, R = u.kind === 'drone' ? 34 : 42; let ok = false; for (let k = 0; k < 26 && !ok; k++) { u.p.set(pl.p.x + Math.sin(a + k * 2.4) * R, Math.max(pl.p.y, W.floor(pl.p.x, pl.p.z, pl.p.y)) + 7 + k * 1.4, pl.p.z + Math.cos(a + k * 2.4) * R); ok = free(u.p, 1); } if (!ok || level) continue; reset(u); }
+  }
+  function reset(u) { u.on = true; u.v.set(0, 0, 0); u.want.set(0, 0, 0); u.stun = level ? .4 : 1.7 + u.n * .3; u.see = false; u.think = u.n * .07; u.node = null; u.been = []; u.i = 0; u.fly = true; u.gone = 0; if (u.kind === 'cop') cop(u); }
+  function wanted(n, why) {
+    const fresh = !mode || mode === 'seek'; stars = clamp(Math.max(stars, n), 1, 3); mode = 'chase'; unseen = cold = grab = 0; if (fresh) { long = 0; sirenT = 0; } level = under; known = id; hud.hidden = false; fast = 0; send();
+    if (why) hint(why, 6); if (nosy) nosy.leave = true;
+  }
+  function off(quiet) { mode = null; stars = 0; fast = grab = cold = unseen = 0; deal = null; panel.hidden = true; for (const u of units) { u.see = false; if (u.on) level ? (u.on = false, u.jet?.hide()) : u.gone = .01; } if (quiet) clear(); hud.hidden = true; if (nosy) nosy.leave = true; grace = 12; told = ''; }
+  function clear() { for (const u of units) { u.on = false; u.m && (u.m.visible = false); u.jet?.hide(); u.lamp.visible = false; } if (nosy) { nosy.jet.hide(); nosy = null; } beams.mesh.visible = false; }
+
+  /* ---- being caught, and being asked for money ---- */
+  function ask(o) { deal = o; o.left = 14; grab = 0; const can = purse() >= o.cost, some = !can && purse() > 0; o.gives = can ? o.cost : purse(); panel.querySelector('b').textContent = o.who; panel.querySelector('p').textContent = o.text; const [a, b] = panel.querySelectorAll('button'); a.disabled = !purse(); a.innerHTML = `<kbd>${near3('', 'E', 'X')}</kbd>${can ? `Pay ${o.cost}` : some ? `Offer all ${purse()}` : 'No credits'}`; b.innerHTML = `<kbd>${near3('', 'Q', 'B')}</kbd>${o.no}`; panel.querySelector('small').textContent = `You have ${purse()} credits`; panel.hidden = false; document.exitPointerLock?.(); snd.chime(); }
+  function answer(yes) {
+    const o = deal; if (!o) return; if (yes && !purse()) return; deal = null; panel.hidden = true; const enough = o.gives >= o.cost || Math.random() < o.gives / o.cost; if (yes) pay(-o.gives); o.done(yes, enough);
+  }
+  function caught() {
+    const cost = FORCE[stars].bribe; for (const u of units) { u.v.set(0, 0, 0); u.want.set(0, 0, 0); } pl.v.set(0, 0, 0);
+    ask({ who: 'Got you', text: ['That was quite a show. We can do this at the station, or right here.', 'Do you know how much paperwork you are?', 'Half the city is on the phone about you.'][stars - 1], cost, hold: true, no: 'Go with them', done(yes, enough) { if (yes && enough) { off(); return hint('They never saw you. Neither did their camera.', 5); } const fine = Math.min(purse(), Math.round(cost * 1.6)); pay(-fine); off(true); go(`${yes ? 'It was not enough. ' : ''}Booked, photographed and let go${fine ? `. Fined ${fine} credits` : ' with a warning'}.`); } });
+  }
+  function bent(u) { // this one would rather have the money
+    const cost = Math.round((18 + stars * 14) / 5) * 5; ask({ who: 'A quiet word', text: `I could call this in. Or, for ${cost} credits, this corridor was empty.`, cost, no: 'Run for it', done(yes, enough) { if (yes && enough) { cold += 14; u.on = false; u.jet.hide(); arrive = 16; return hint('The officer walks off, whistling.', 4); } u.stun = 1.2; wanted(stars, yes ? 'It was not enough. Run!' : 'Run!'); } });
+  }
+  function shout(line) { hint(line, 4); snd.alarm?.(); step(pl.p, true); known = id; arrive = Math.min(arrive, 2.5); cold = Math.max(0, cold - 8); if (!level) for (const u of units) u.node = null; }
+  function somebody() { // walks up to where you are hiding
+    if (nosy) return; let at = null; for (let k = 0; k < 40 && !at; k++) { const a = Math.random() * 6.28, d = 6 + Math.random() * 7; tmp.set(pl.p.x + Math.sin(a) * d, pl.p.y, pl.p.z + Math.cos(a) * d); tmp.y = W.floor(tmp.x, tmp.z, pl.p.y + .5); if (Math.abs(tmp.y - pl.p.y) < .5 && free(tmp) && sees(W, up(tmp, eye), up(pl.p, chest))) at = tmp.clone(); } if (!at) return nosyT = 3;
+    const w = dressed('street'), jet = nosy0 ||= new Jet(30); jet.wear(figure({ ...w, pack: false })); jet.p.copy(at); jet.face = Math.atan2(pl.p.x - at.x, pl.p.z - at.z); const nice = Math.random() < .25; nosy = { jet, nice, asked: false, leave: false, walk: 0, out: 0, wait: 0, line: ASKS[Math.random() * ASKS.length | 0], cost: Math.round((12 + stars * 8 + Math.random() * 14) / 5) * 5 };
+  } let nosy0 = null;
+  function neighbour(dt) {
+    const n = nosy, j = n.jet, d = j.p.distanceTo(pl.p); let sp = 0; dir.copy(pl.p).sub(j.p).setY(0).normalize();
+    if (n.leave) { n.out += dt; dir.negate(); sp = 1.9; if (n.out > 6 || d > 24) { j.hide(); nosy = null; return; } }
+    else if (!n.asked) { if (d > 1.9) sp = 2.1; else { n.asked = true; if (n.nice) { hint('\u201c' + KIND[Math.random() * KIND.length | 0] + '\u201d', 4); cold += 7; n.leave = true; } else if (mode === 'seek' && !deal) ask({ who: 'Someone saw you', text: n.line.replace('%n', n.cost), cost: n.cost, no: 'Not a chance', done(yes, enough) { n.leave = true; if (yes && enough) { cold += 6; return hint('\u201cPleasure. Never met you.\u201d', 3); } if (yes ? Math.random() < .5 : Math.random() < .7) shout(yes ? '\u201cIs that all? OVER HERE!\u201d' : '\u201cOVER HERE! They are over here!\u201d'); else hint('They shrug and walk off.', 3); } }); } n.wait += dt; if (d > 20 || n.wait > 14) n.leave = true; }
+    if (sp) { tmp.copy(j.p); j.p.addScaledVector(dir, sp * dt); W.push(j.p, .34, 1.7); const f = W.floor(j.p.x, j.p.z, j.p.y + .5); if (Math.abs(f - j.p.y) > .55) j.p.copy(tmp); else j.p.y = f; } const w = Math.atan2(dir.x, dir.z); j.face += Math.atan2(Math.sin(w - j.face), Math.cos(w - j.face)) * Math.min(1, dt * 7); n.walk += sp * dt * 2.9; stride(j.goal, sp ? n.walk : null, clock);
+  }
+  function stride(q, w, t) { q.fill(0); q[1] = .12; q[4] = -.12; if (w === null) { q[0] = -.5 + Math.sin(t * 2) * .08; q[2] = -1.1; q[3] = -.08; q[5] = -.2; q[7] = q[9] = .04; return; } const s = Math.sin(w), c = Math.cos(w), a = .55; q[6] = -s * a; q[8] = s * a; q[7] = Math.max(0, c) * a * 1.5 + .05; q[9] = Math.max(0, -c) * a * 1.5 + .05; q[0] = s * a * .9; q[3] = -s * a * .9; q[2] = q[5] = -.35; }
+
+  /* ---- how each of them moves ---- */
+  function hunt(u, dt) {
+    const far = u.p.distanceTo(pl.p), chase = mode === 'chase', foot = !pl.fly || level, drone = u.kind === 'drone'; if (u.stun > 0) u.stun -= dt;
+    if ((u.think -= dt) <= 0) {
+      u.think = .17 + Math.random() * .06; up(u.p, eye); up(pl.p, chest); const facing = Math.cos(Math.atan2(pl.p.x - u.p.x, pl.p.z - u.p.z) - u.face), crowd = cover === 'crowd', reach = hidden ? 0 : chase ? (level ? 34 : 120) : crowd ? 4 : level ? 15 : drone ? 34 : 26, cone = chase || far < 3 || (drone ? far < reach : facing > .5); u.see = u.stun <= 0 && cone && far < reach && sees(W, eye, chest);
+      let to = null, sp = 0; const quick = level || foot ? 7.4 + clamp((far - 14) * .1, 0, 5) : (drone ? 25 : 24) + clamp((far - 24) * .3, 0, 15);
+      if (u.see) { found = Math.max(found, .01); u.node = null; const r = drone ? Math.min(far * .3, 4) : 0; to = tmp.copy(pl.p).addScaledVector(pl.v, Math.min(.5, far / 50)).add(dir.set(Math.sin(u.n * 1.7 + clock) * r, drone ? 2.4 : 0, Math.cos(u.n * 1.7 + clock) * r)).clone(); sp = !drone && far < 1.45 ? 0 : chase ? quick : 3; }
+      else { // the newest part of your trail that they know of and can see
+        let best = null; for (let k = trail.length - 1, n = 0; k >= 0 && n < 26; k--, n++) { const q = trail[k]; if (q.id > known) continue; if (q.id <= u.i) break; if (q.p.distanceTo(u.p) < 60 && sees(W, eye, up(q.p, chest))) { best = q; break; } }
+        if (best) { u.goal = best; u.node = null; } if (u.goal && u.goal.id > u.i) { to = u.goal.p; sp = chase ? quick : level ? 4.6 : foot ? 5 : 14; if (u.p.distanceTo(to) < 2.2) { u.i = u.goal.id; to = null; } }
+        if (!to) { // lost it: try corners nearby
+          if (u.node && (u.p.distanceTo(u.node) < 1.6 || (u.nodeT -= .2) < 0)) u.node = null; if (!u.node) { let w = -1e9; for (let k = 0; k < 14; k++) { const a = Math.random() * 6.28, d = level || !u.fly ? 5 + Math.random() * 7 : 12 + Math.random() * 18, q = new V(u.p.x + Math.sin(a) * d, u.p.y, u.p.z + Math.cos(a) * d); const f = W.floor(q.x, q.z, u.p.y + .6); if (level || !u.fly) { if (Math.abs(f - u.p.y) > .7) continue; q.y = f; } else q.y = Math.max(f + 2, u.p.y + (Math.random() - .5) * 8); if (!free(q) || !sees(W, eye, up(q, chest))) continue; const s = u.been.reduce((m, b) => m - Math.max(0, 9 - b.distanceTo(q)), 0) - q.distanceTo(pl.p) * .22 + Math.random() * 9; if (s > w) { w = s; u.node = q; u.nodeT = 5; } } if (u.node) { u.been.push(u.node); if (u.been.length > 9) u.been.shift(); } }
+          if (u.node) { to = u.node; sp = level || !u.fly ? 2.9 : 9; } else if (!level && far > 12) { to = tmp.copy(u.p).setY(u.p.y + 12).clone(); sp = 9; u.fly = true; }
+        }
+      }
+      u.want.set(0, 0, 0); if (to && u.stun <= 0) { u.want.copy(to).sub(u.p); if (!u.fly) u.want.y = 0; const l = u.want.length(); u.want.multiplyScalar(l > .2 ? Math.min(sp, l * 3) / l : 0); } if (!drone) { const gap = (to ? to.y : pl.p.y) - u.p.y, floor = u.p.y - W.floor(u.p.x, u.p.z, u.p.y + .4); u.fly = level ? gap > 2.2 || (u.fly && floor > .3 && gap > -.5) : pl.fly && chase || Math.abs(gap) > 1.6 || floor > 2.5 || far > 30 && chase; }
+    }
+    if (slowed <= 0 && drone && chase && far < 2.6 && u.see && !deal) { slowed = 1.1; u.stun = 2.4; pl.v.multiplyScalar(.35); snd.zap?.(); }
+    u.v.lerp(u.stun > 0 ? tmp.set(0, 0, 0) : u.want, 1 - Math.exp(-dt * 3.4)); const y0 = u.p.y;
+    if (drone || u.fly) { let hit = false; for (const k of ['x', 'y', 'z']) { tmp.copy(u.p); tmp[k] += u.v[k] * dt; if (free(tmp, drone ? .5 : .35) && (k !== 'y' || tmp.y > W.floor(tmp.x, tmp.z, u.p.y + .4))) u.p[k] = tmp[k]; else { u.v[k] *= .2; hit ||= k !== 'y'; } } if (hit) { u.v.y += 13 * dt; tmp.copy(u.p); tmp.y += Math.max(0, u.v.y) * dt; if (free(tmp, .3)) u.p.y = tmp.y; } }
+    else { u.p.x += u.v.x * dt; u.p.z += u.v.z * dt; W.push(u.p, .36, 1.75); const f = W.floor(u.p.x, u.p.z, u.p.y + .55); u.p.y = u.p.y - f > .5 ? Math.max(f, u.p.y - 9 * dt) : f; }
+    if (Math.hypot(u.v.x, u.v.z) > .5) { const w = u.see ? Math.atan2(pl.p.x - u.p.x, pl.p.z - u.p.z) : Math.atan2(u.v.x, u.v.z) + (mode === 'seek' ? Math.sin(clock * 1.3 + u.n) * .5 : 0); u.face += Math.atan2(Math.sin(w - u.face), Math.cos(w - u.face)) * Math.min(1, dt * 5); }
+    if (!drone && far < 1.6) { tmp.copy(u.p).sub(pl.p).setY(0); const l = tmp.length(); if (l < 1.25) { tmp.multiplyScalar(l > .05 ? 1.25 / l : 0); if (l <= .05) tmp.set(Math.sin(pl.face) * 1.25, 0, Math.cos(pl.face) * 1.25); tmp.add(pl.p).setY(u.p.y); if (free(tmp, .3)) u.p.copy(tmp); } } // at arm's length
+    if (far > 230) u.on = false; return far;
+  }
+  const bar = (v, n) => '\u25ae'.repeat(Math.round(v * n)) + '\u25af'.repeat(n - Math.round(v * n));
+  const api = {
+    get active() { return !!mode; }, get mode() { return mode; }, get stars() { return stars; }, get deal() { return deal; }, get cold() { return cold; }, get need() { return 20 + stars * 8; }, get hot() { return mode === 'chase'; }, get grab() { return grab; }, get frozen() { return !!deal?.hold; }, get fast() { return fast; }, get nosy() { return nosy; }, get level() { return level; }, units, holes, answer, wanted, somebody, get trail() { return trail; }, get known() { return known; }, get on() { return on; }, set on(v) { on = v; store.set('police', v); if (!v) off(true); }, clear,
+    stop() { if (mode || nosy) off(true); },
+    busy() { if (!mode) return false; hint('Not while the police are after you. Lose them first.', 3); return true; },
+    limit(run, dt) { if (deal) return 0; if (!mode) return 1e9; const go = run && !dry; fuel = clamp(fuel + (go ? -dt / 4 : dt / 4.5), 0, 1); if (fuel <= 0) dry = true; else if (fuel > .3) dry = false; return slowed > 0 ? 11 : go ? 42 : 24; },
+    // Called when a wall pushes you back. n points out of the wall, k is how hard you met it.
+    ram(W, p, n, k, era) {
+      if (k < RAM || glassT > 0) return; const side = tmp.set(-n.z, 0, n.x); for (const s of [-1.6, 0, 1.6]) for (const y of [.4, 2.6]) if (!W.solid(p.x - n.x * 1.1 + side.x * s, p.y + y, p.z - n.z * 1.1 + side.z * s)) return; // a wall, not a lamp post
+      glassT = .7; pl.v.addScaledVector(n, k * 1.35).multiplyScalar(.6); const c = eye.set(p.x - n.x * .3, p.y + 1.1, p.z - n.z * .3); era === 1 ? snd.boom?.(.5) : snd.glass(); snd.hit?.(.8);
+      bitM.visible = true; bitsLive = 1.5; bitM.material.color.set(era === 1 ? '#a7a294' : '#d5f0f8'); for (let i = 0; i < 44; i++) { const b = bits[bitN++ % BITS]; b.p.copy(c).add(tmp.set((Math.random() - .5) * 2.4, (Math.random() - .5) * 2.4, (Math.random() - .5) * 2.4)); b.v.copy(n).multiplyScalar(2 + Math.random() * 7).add(tmp.set((Math.random() - .5) * 8, Math.random() * 5, (Math.random() - .5) * 8)); b.life = .8 + Math.random() * .7; }
+      if (era !== 1) { const h = holes[holeN++ % holes.length]; h.position.copy(c).addScaledVector(n, .05); h.lookAt(tmp.copy(h.position).add(n)); h.rotateZ(Math.random() * 6.28); h.scale.setScalar(.8 + Math.random() * .45); h.visible = true; h.era = era; }
+      if (!on || era === 1 || !playing) return; smashed++; if (mode) { if (stars < 3) wanted(stars + 1, 'Another window. They are sending more.'); } else if (smashed > 1 && warned > 0) { smashed = 0; wanted(1, `You are wanted for broken windows. ${tipOff()}`); } else { warned = 45; hint('That was somebody\u2019s window. Break another and the police will come.', 4.5); }
+    },
+    dots() { if (!mode) return []; return units.filter(u => u.on && !u.gone).map(u => ({ p: u.p, col: u.kind === 'cop' ? '#2a6aff' : '#8fb8ff' })); },
+    threats() { return mode ? units.filter(u => u.on && !u.gone).map(u => u.p) : []; },
+    update(dt, c) { // c: W, below, hidden (somewhere they do not go), cover (Warren, underground, crowd), low, parent, env, era, idle (no other game on)
+      W = c.W; under = c.below; clock += dt; playing = c.idle; cover = c.cover; hidden = c.hidden; soft = c.soft; if (glassT > 0) glassT -= dt; if (slowed > 0) slowed -= dt; if (warned > 0 && (warned -= dt) <= 0) smashed = 0; if (grace > 0) grace -= dt;
+      if (mode && (!c.idle || c.era === null || c.era === 1)) { if (c.era === null) hint('The years close behind you. The police stay where they were.', 5); return off(true); }
+      if (!mode) { // too fast, too low, for too long
+        for (const u of units) if (u.gone) { u.gone += dt; u.p.y += dt * 9; if (u.gone > 4) { u.on = false; u.gone = 0; u.jet?.hide(); if (u.m) u.m.visible = false; } } if (nosy) neighbour(dt);
+        if (!on || !c.idle || c.era === 1 || c.era === null) return fast = 0; const quick = pl.fly && pl.v.length() > FAST && c.low; fast = clamp(fast + (quick && grace <= 0 ? dt : -dt * .8), 0, 11); if (fast > 5 && told !== 'fast') { told = 'fast'; hint('You are over the limit down here. Slow down or go higher.', 3.5); } if (fast < 2 && told === 'fast') told = ''; if (fast > 9.5) { wanted(1, `You are wanted for speeding. ${tipOff()}`); } return;
+      }
+      if (deal) { if ((deal.left -= dt) <= 0) answer(false); if (nosy) neighbour(dt); return; }
+      if (c.below !== level) { level = c.below; trail = []; step(pl.p, true); known = id; for (const u of units) { u.on = false; u.jet?.hide(); if (u.m) u.m.visible = false; } arrive = 7; if (nosy) { nosy.jet.hide(); nosy = null; } if (mode === 'chase') lose(); }
+      const see0 = cops().some(u => u.see) || units.some(u => u.on && u.see); step(pl.p); if (mode === 'chase' ? unseen < 2.6 : see0) known = id;
+      let near = 1e9; for (const u of units) { if (!u.on) continue; const d = hunt(u, dt); if (u.kind === 'cop' && u.stun <= 0) near = Math.min(near, u.p.distanceTo(pl.p)); } const seen = units.some(u => u.on && u.see);
+      if ((arrive -= dt) <= 0 && !hidden) { arrive = level ? 14 : 9; if (level) { const f = Math.min(FORCE[stars].cops, 2), u = units.find(u => u.kind === 'cop' && !u.on); if (u && cops().length < f) { const q = trail.find(q => q.p.distanceTo(pl.p) > 13) || null; if (q) { u.p.copy(q.p); reset(u); u.i = q.id - 1; u.fly = false; } else arrive = 2; } } else if (units.filter(u => u.on).length < FORCE[stars].drones + FORCE[stars].cops && mode === 'chase') send(); }
+      if (mode === 'chase') {
+        long += dt; if ((sirenT -= dt) <= 0) { sirenT = 4.2; snd.siren(); } unseen = seen ? 0 : unseen + dt; if (long > 45 && stars < 3) { long = 0; wanted(stars + 1, 'They have called for more.'); }
+        grab = clamp(grab + (near < 2.1 && !hidden ? dt : -dt * 1.4), 0, 1.3); if (grab >= 1.25) return caught(); if (hidden || unseen > 4.5) lose();
+      } else {
+        const k = hidden ? 1.15 : cover === 'crowd' ? 1.1 : cover ? 1 : .6; cold += dt * k; found = seen ? found + dt : Math.max(0, found - dt * .7); if (found > .85) { found = 0; const u = units.find(u => u.on && u.see); if (u?.kind === 'cop' && level && u.p.distanceTo(pl.p) < 14 && Math.random() < .5) { u.v.set(0, 0, 0); return bent(u); } return wanted(stars, 'They have seen you!'); }
+        if (cold > api.need) { off(); snd.chime(); return hint('They have given up. You are clear.', 5); }
+        if ((nosyT -= dt) <= 0) { nosyT = 13 + Math.random() * 12; if (!c.riding && pl.ground && !swims(c) && Math.hypot(pl.v.x, pl.v.z) < 5.5) somebody(); else nosyT = 4; }
+      }
+      if (nosy) neighbour(dt);
+      hud.hidden = false; const st = '\u2605'.repeat(stars) + '\u2606'.repeat(3 - stars); nearT = near; hud.textContent = mode === 'chase' ? grab > .1 ? `${st}  \u00b7  THEY HAVE HOLD OF YOU  ${bar(grab / 1.25, 5)}` : `${st}  \u00b7  ${seen ? 'they can see you' : 'out of sight'}  \u00b7  boost ${bar(fuel, 5)}` : `${st}  \u00b7  ${found > .1 ? 'someone is looking this way ' + bar(found / .85, 3) : hidden ? 'well hidden' : cover ? 'hiding' : 'hiding in the open'}  \u00b7  search ends ${bar(1 - clamp(cold / api.need, 0, 1), 8)}`;
+    },
+    draw(dt, t, cam, parent, envNow, outside, era) { // each frame
+      if (era !== null && era !== eraShown) { eraShown = era; for (const h of holes) h.visible = h.era === era; } // a window broken in 2002 is whole in 1982
+      place = parent; env = envNow; if (bitsLive > 0) { bitsLive -= dt; for (let i = 0; i < BITS; i++) { const b = bits[i]; b.life -= dt; if (b.life > 0) { b.v.y -= 15 * dt; b.p.addScaledVector(b.v, dt); } bitM.setMatrixAt(i, M4.compose(b.p, Q.setFromEuler(E.set(b.life * 8 + i, i * 2, b.life * 6)), S.setScalar(b.life > 0 ? Math.min(1, b.life * 2) * (.5 + i % 5 * .2) : 0))); } bitM.instanceMatrix.needsUpdate = true; if (bitsLive <= 0) bitM.visible = false; }
+      const any = units.some(u => u.on); if (!any) beams.mesh.visible = false; if (any && beams.mesh.parent !== parent) parent.add(beams.mesh); let b = 0;
+      for (const u of units) {
+        if (!u.on) { u.lamp.visible = false; continue; } if (u.lamp.parent !== parent) parent.add(u.lamp); const sp = u.v.length(), high = u.kind === 'drone' ? .28 : 1.95;
+        if (u.kind === 'drone') { u.m.visible = outside; u.m.position.copy(u.p); u.m.position.y += .9 + Math.sin(t * 4 + u.n) * .06; u.m.rotation.set(clamp(sp * .016, 0, .5), u.face, Math.sin(t * 2.1 + u.n) * .08, 'YXZ'); u.lamp.position.copy(u.m.position); u.lamp.position.y += high; }
+        else { const j = cop(u); j.p.copy(u.p); j.face = u.face; if (u.fly) flyPose(j.goal, sp, t + u.n); else { u.walk += Math.hypot(u.v.x, u.v.z) * dt * (sp > 6 ? 1.75 : 2.9); stride(j.goal, sp > .4 ? u.walk : null, t); } if (!u.fly || sp < 12) { j.goal[3] = -1.25; j.goal[4] = -.05; j.goal[5] = -.25; } j.tilt += ((u.fly ? clamp(sp / 24, 0, 1) * 1.1 : 0) - j.tilt) * Math.min(1, dt * 5); j.show(dt, parent, env); u.lamp.position.copy(u.p); u.lamp.position.y += j.tilt > .5 ? 1.5 : 1.98; }
+        u.lamp.visible = true; const k = soft ? .5 : .5 + .5 * Math.sin(t * 2.6 + u.n * 1.3); u.lamp.material.color.copy(red).lerp(blue, k); u.lamp.scale.setScalar(u.kind === 'drone' ? 1.5 : .9); // a slow swell from red to blue, never a flash
+        if (b < 7 && !u.gone && mode) { const from = eye.copy(u.p); from.y += u.kind === 'drone' ? .85 : 1.25; if (u.see) dir.copy(pl.p).setY(pl.p.y + 1).sub(from); else dir.set(Math.sin(u.face), level || !u.fly ? -.14 : -.42, Math.cos(u.face)); const l = dir.length() || 1; beams.set(b++, from, dir.divideScalar(l), u.see ? Math.min(l, 26) : level ? 11 : 17, .05, u.see ? 1.1 : level ? 1.6 : 2.6, u.see ? hot : mode === 'seek' ? amber : white, u.see ? .42 : .34); }
+      }
+      if (any) { for (; b < 8; b++) beams.set(b, tmp.set(0, -900, 0), UP, 0, 0, 0, white, 0); beams.done(); beams.mesh.visible = !!mode; } if (nosy) nosy.jet.show(dt, parent, env);
+    }
+  };
+  const swims = c => c.swimming, tipOff = () => 'Get out of sight. The Warren and the tunnels are the best places to hide.';
+  function lose() { mode = 'seek'; cold = 0; found = 0; grab = 0; nosyT = 7 + Math.random() * 7; if (level) arrive = Math.min(arrive, 7); hint(level || cover ? 'You lost them. Stay hidden until they give up.' : 'You lost them for now. Better find somewhere to hide.', 4); }
+  panel.addEventListener('click', e => { const b = e.target.closest('button'); if (b) answer(b.dataset.deal === 'yes'); });
+  return api;
+}

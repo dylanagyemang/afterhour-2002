@@ -68,7 +68,7 @@ export function createRoofs(scene, world, pl, store, { hint, snap, chime }) {
   function place() { const a = run.marks[mark], b = run.path[run.path.findIndex(q => q.p === a) + 1]?.p || a; pl.p.copy(a); pl.p.y += .02; pl.v.set(0, 0, 0); pl.fly = false; pl.ground = true; pl.yaw = Math.atan2(a.x - b.x, a.z - b.z); pl.pitch = -.08; pl.face = pl.yaw + Math.PI; snap(); }
   function stop() { if (!run) return; document.body.classList.remove('running'); run = null; hud.hidden = true; glow.mesh.visible = false; ghost.hide(); }
   return {
-    get active() { return !!run; }, get waiting() { return !!run && clock < 0; }, get run() { return run; }, get mark() { return mark; }, get clock() { return clock; }, get falls() { return falls; }, stop, body, ghost,
+    get active() { return !!run; }, get waiting() { return !!run && clock < 0; }, get run() { return run; }, get mark() { return mark; }, get goal() { return run?.marks[mark + 1] || null; }, get clock() { return clock; }, get falls() { return falls; }, stop, body, ghost,
     near: p => ROUTES.find(r => p.distanceTo(r.at.ring) < 2.6 || p.distanceTo(r.at.street) < 2.6),
     launch(r, words) { run = r; clock = -3; mark = 0; falls = 0; log = []; const b = store.get('roof-' + r.id, null); old = b?.log?.length ? b : null; hud.hidden = false; document.body.classList.add('running'); place(); hint(words, 6); },
     update(dt) {
