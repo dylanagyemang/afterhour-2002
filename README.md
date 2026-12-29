@@ -282,6 +282,8 @@ Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaz
 
 **Where the big ones turn up:** the colossus comes in the fifth invasion you beat your way to in 1982 or 2002 and every third one after it, in the thirteenth attack you survive in one stay above ground in 2602, and in the thirteenth round of Training. Elders come one step earlier in 2602 and in round eleven of Training. The SWAT captain leads the second lot at three stars.
 
+The warden, elder, skitter and stalker have one skin over a real skeleton: joints bend without gaps, feet stay planted, and poses ease into each other. They are sculpted in code while the title is up, so there are no model files to load. Their shapes and movements are in `js/beasts.js`. The others are still made of separate parts.
+
 The weather, attacks and missions live in `js/wastes.js`, the creatures and moves in `js/xeno.js`, slow time and dodges in `js/focus.js`. **Quick dodge prompts** in the menu turns the prompts off. **Softer light shows** turns off the camera shake.
 
 ## The police

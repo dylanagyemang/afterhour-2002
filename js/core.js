@@ -74,6 +74,12 @@ const VERT = /* glsl */`
 attribute vec3 aCol; attribute float aGlow;
 varying vec3 vW,vN,vC; varying vec2 vUv; varying float vG;
 uniform mat4 uReflMat; varying vec4 vR;
+#ifdef HIDE
+varying vec3 vB; // the place on the resting body
+#endif
+#ifdef USE_SKINNING
+#include <skinning_pars_vertex>
+#endif
 #ifdef GROWN
 uniform float uGrow;
 #endif
@@ -94,6 +100,13 @@ vec3 rz(vec3 p,float a,float px,float py){float c=cos(a),s=sin(a);p.xy-=vec2(px,
 #endif
 void main(){
  vec3 p=position,n=normal; vC=aCol; vG=aGlow; vUv=uv;
+#ifdef HIDE
+ vB=position;
+#endif
+#ifdef USE_SKINNING
+ mat4 bones=skinWeight.x*getBoneMatrix(skinIndex.x)+skinWeight.y*getBoneMatrix(skinIndex.y)+skinWeight.z*getBoneMatrix(skinIndex.z)+skinWeight.w*getBoneMatrix(skinIndex.w); bones=bindMatrixInverse*bones*bindMatrix;
+ p=(bones*vec4(p,1.)).xyz; n=mat3(bones)*n;
+#endif
 #ifdef PERSON
  float aL=0.,sL=.1,eL=-.15,aR=0.,sR=-.1,eR=-.15,tL=0.,kL=.05,tR=0.,kR=.05,bob=0.,lean=0.,nod=0.,sway=0.,oL=0.,oR=0.,look=0.,hip=0.,turn=0.,side=0.,fL=0.,fR=0.,gL=0.,gR=0.,yL=0.,yR=0.,mood=0.,shout=0.,wind=0.,shut=0.;
  float Y=p.y; vP=vec4(p,uv.y); vT=vec4(0.);
@@ -232,6 +245,11 @@ uniform float uOld;
 #ifdef AVATAR
 uniform float uGhost;
 #endif
+#ifdef HIDE // the skin of a xenoform. vUv.x: how much of the fire inside shows through, vUv.y: how wet it is
+varying vec3 vB; uniform vec3 uHot; uniform float uFire;
+vec3 hash3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
+vec2 scales(vec3 p){vec3 i=floor(p-.5),f=p-i;float a=9.,b=9.;for(int k=0;k<8;k++){vec3 o=vec3(k&1,(k>>1)&1,(k>>2)&1),q=o+.15+.7*hash3(i+o)-f;float d=dot(q,q);if(d<a){b=a;a=d;}else b=min(b,d);}return sqrt(vec2(a,b));}
+#endif
 void main(){
  #ifdef AVATAR // see-through the old way: every other dot is missing
  if(uGhost>.01){vec2 g=mod(floor(gl_FragCoord.xy*.5),4.);if((mod(g.x*2.+g.y*3.,4.)*4.+mod(g.x*3.+g.y,4.)+.5)/16.<uGhost)discard;}
@@ -271,6 +289,16 @@ void main(){
  if(vW.y>uRise+vnoise(vW.xz*.35)*5.-2.5)discard; // buildings that go up while you watch
  #endif
  vec3 base=vC; float glow=vG; float alpha=1.;
+ #ifdef HIDE
+ {
+  float nr=1.-smoothstep(9.,26.,dist),h=0.;vec2 big=scales(vB*vec3(7.,5.5,7.)+vnoise(vB.xy*5.)*.5);float rift=big.y-big.x,soot=vnoise(vB.xy*3.1+vB.z*2.3);
+  if(nr>0.){vec2 s=scales(vB*vec3(24.,19.,24.));float seam=smoothstep(.0,.3,s.y-s.x),fold=vnoise(vB.xy*vec2(21.,9.)+vB.z*13.);h=seam*.0017+fold*.0045+vnoise(vB.xy*70.+vB.z*51.)*.0008+smoothstep(0.,.2,rift)*.0035*vUv.x;base*=mix(1.,.8+.24*seam,nr);}
+  base*=.85+.65*soot;
+  vec3 dx=dFdx(vW),dy=dFdy(vW),r1=cross(dy,N),r2=cross(N,dx);float dt=dot(dx,r1);vec3 g=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2);N=normalize(N-g/max(abs(dt),1e-9)*nr*(1.-min(glow,1.))+V*1e-4);
+  float fire=(1.-smoothstep(.015,.075,rift))*vUv.x*smoothstep(.42,.7,soot)*(.8+.2*sin(uTime*1.7+vB.y*3.))*uFire*(1.-.5*smoothstep(12.,40.,dist)); // it breathes, slowly
+  base=mix(base,uHot,clamp(fire,0.,1.));glow=max(glow,min(fire,1.)*1.25);
+ }
+ #endif
  #ifdef PERSON
  base*=cloth*shade;
  #endif
@@ -599,6 +627,11 @@ void main(){
   #endif
   vec3 c=base*L+base*max(glow,0.);
   float rim=pow(1.-clamp(dot(N,V),0.,1.),3.);
+  #ifdef HIDE
+  {float bright=min(dot(L,vec3(.33)),1.5),up=max(dot(normalize(V+vec3(0.,1.,0.)),N),0.),sun=max(dot(reflect(-V,N),uSunDir),0.);float edge=pow(1.-min(abs(dot(normalize(vN),V)),1.),3.);vec3 r=chromeCol(reflect(-V,normalize(N+vN)));
+   c+=(edge*(uSkyHor*.5+.04)+(pow(up,16.)*.12+pow(up,70.)*.3)*vUv.y*bright+r*(.02+.22*edge)*vUv.y+uSunCol*pow(sun,30.)*.12*vUv.y)*(1.-clamp(glow,0.,1.));
+   c+=uHot*edge*.12*uFire*vUv.x;}
+  #endif
   #ifdef PERSON
    #ifdef INTERIOR
    if(mt==4)c+=dot(base,vec3(.33))*L*.3; // coloured club light still shows on dark skin

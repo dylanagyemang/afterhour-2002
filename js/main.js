@@ -31,6 +31,7 @@ import { createPossession } from './possessed.js';
 import { createCrew } from './crew.js';
 import { createSiege } from './siege.js';
 import { STYLES, createXeno, nestPoints } from './xeno.js';
+import { BEASTS, dismissed, sculpt, summon } from './beasts.js';
 import { strings } from './kata.js';
 import { createWastes } from './wastes.js';
 import { createInvasion } from './invasion.js';
@@ -384,6 +385,7 @@ async function warmUp() {
   const you = new THREE.Group(); for (const env of [CLUBS[0].env, basement?.env]) if (env) you.add(new THREE.Mesh(heroMesh.geometry, heroMat(env, pose, ghost)));
   openBasement(); await Promise.all([ahead(scene, scene), ahead(you, scene), basement.warm]); await wait();
   if (mode === 'title') { const at = rd.getRenderTarget(); rd.setRenderTarget(rt); rd.render(basement.scene, cam); rd.setRenderTarget(at); } // and its pictures onto the card
+  await sculpt(wait); const den = new THREE.Group(), pack = BEASTS.map(summon); for (const b of pack) den.add(b.mesh); await ahead(den, scene); pack.forEach(dismissed);
 }
 function openBasement() {
   if (basement) return;
