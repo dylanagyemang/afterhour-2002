@@ -10,32 +10,38 @@ const KEYS = [['KeyQ', 'Q', 1], ['KeyF', 'F', 3], ['KeyR', 'R', 3], ['KeyZ', 'Z'
 
 export function createFocus({ hint, snd, near3, padName, usingPad, held, button }) {
   const box = document.getElementById('qte'), badge = box.querySelector('b'), word = box.querySelector('span'), hoop = box.querySelector('i');
-  let store = 1, mode = null, slip = 0, ask = null, wait = 5, after = 0, rate = 1, self = 1, told = {}, on = true, wins = 0, tries = 0;
+  let field = 1, store = 1, mode = null, slip = 0, ask = null, wait = 5, after = 0, rate = 1, self = 1, told = {}, on = true, wins = 0, tries = 0;
   const push = { v: new THREE.Vector3(), t: 0 };
   function end(word) { if (!mode) return; const was = mode; mode = null; snd.tick?.(false); if (word) hint(word, 2.2); return was; }
   function close(ok, how) {
-    const a = ask; if (!a) return; ask = null; wait = 3.4 + Math.random() * 3; after = .55; tries++; box.dataset.end = ok ? 'yes' : 'no'; word.textContent = ok ? how : 'Too late';
-    if (ok) { wins++; slip = 1.15; store = Math.min(1, store + (how === 'Perfect' ? .45 : .3)); snd.dodge?.(how === 'Perfect'); a.win(how === 'Perfect'); }
+    const a = ask; if (!a) return; ask = null; wait = 3.4 + Math.random() * 3; after = .55; tries++; box.dataset.end = ok ? 'yes' : 'no'; word.textContent = ok ? a.save ? 'Saved!' : how : 'Too late';
+    if (ok) { wins++; slip = a.save ? .8 : 1.15; store = Math.min(1, store + (how === 'Perfect' ? .45 : .3)); snd.dodge?.(how === 'Perfect'); a.win(how === 'Perfect'); }
   }
+  function call(k) { ask.key = k[0]; ask.pad = k[2]; badge.textContent = near3(ask.save ? 'Save' : 'Dodge', k[1], padName(k[2])); badge.classList.toggle('long', badge.textContent.length > 2); }
   const api = {
     get mode() { return mode; }, get store() { return store; }, get prompt() { return ask; }, get rate() { return rate; }, get self() { return self; }, get cloaked() { return mode === 'sloth'; }, get wins() { return wins; }, get tries() { return tries; }, push, set wait(v) { wait = v; }, set store(v) { store = v; },
     get prompts() { return on; }, set prompts(v) { on = v; if (!v) close(false); },
     // How fast the city runs just now, or null to leave it alone.
-    get pace() { return ask || slip > 0 || mode === 'slow' ? 'slow' : mode === 'sloth' ? 'fast' : null; },
+    get pace() { return field < 1 || ask || slip > 0 || mode === 'slow' ? 'slow' : mode === 'sloth' ? 'fast' : null; },
     toggle(kind, words) {
       if (mode) return end(mode === 'sloth' ? 'You are back in step with everyone.' : ''); if (store < .3) return hint('Not enough focus yet. It fills with time, hits and dodges.', 2.2);
       mode = kind; snd.tick?.(true); hint(words || (kind === 'slow' ? 'Time slows for everyone but you.' : 'Sloth time. Keep still and they will look straight past you.'), 2.6);
     },
     fill(k) { store = Math.min(1, store + k); },
+    // How fast the city runs while nothing special happens. Below 1 a whole battle goes by in bullet time.
+    get field() { return field; }, set field(v) { field = v; },
+    // The danger has passed some other way.
+    drop() { if (ask?.save) { ask = null; box.hidden = true; } },
     // A blow is coming in `long` seconds of its own time. win runs if the player gets out of the way.
-    offer(long, win) {
-      if (!on || ask || wait > 0 || mode || slip > 0) return false; const free = KEYS.filter(k => usingPad() ? !button(k[2]) : !held[k[0]]); if (!free.length) return false; const k = free[Math.random() * free.length | 0], real = clamp(long / .3 * .92, .65, 1.35);
-      ask = { key: k[0], pad: k[2], t: 0, long: real, win }; badge.textContent = near3('Dodge', k[1], padName(k[2])); badge.classList.toggle('long', badge.textContent.length > 2); word.textContent = 'Dodge!'; box.hidden = false; delete box.dataset.end; box.setAttribute('aria-label', 'Dodge: ' + badge.textContent); snd.warn?.(); if (!told.q) told.q = 1; return true;
+    // more: save (what the ring says when it is about somebody else), real (seconds to press), steps (how many keys), step (after each).
+    offer(long, win, more = {}) {
+      if (!on || ask || !more.save && (wait > 0 || mode || slip > 0)) return false; const free = KEYS.filter(k => usingPad() ? !button(k[2]) : !held[k[0]]); if (!free.length) return false; const k = free[Math.random() * free.length | 0], real = more.real || clamp(long / .3 * .92, .65, 1.35);
+      ask = { t: 0, long: real, win, steps: 1, ...more }; call(k); word.textContent = more.save || 'Dodge!'; box.classList.toggle('save', !!more.save); box.hidden = false; delete box.dataset.end; box.setAttribute('aria-label', (more.save || 'Dodge') + ': ' + badge.textContent); snd.warn?.(); if (!told.q) told.q = 1; return true;
     },
     // true: the key belonged to the dodge. A wrong one gives the dodge away but still does what it always does.
     key(code) { if (!ask) return false; if (code === ask.key) { api.hit(); return true; } if (KEYS.some(k => k[0] === code)) close(false); return false; },
     press(i) { if (!ask) return false; if (i === ask.pad) { api.hit(); return true; } if (KEYS.some(k => k[2] === i)) close(false); return false; },
-    hit() { if (ask) close(true, ask.t > ask.long * .55 ? 'Perfect' : 'Dodged'); },
+    hit() { if (ask?.steps > 1) { ask.steps--; ask.t = 0; ask.step?.(); snd.tick?.(true); return call(KEYS.filter(k => k[0] !== ask.key && (usingPad() ? k[2] !== ask.pad : true))[Math.random() * (usingPad() ? 2 : 4) | 0]); } if (ask) close(true, ask.t > ask.long * .55 ? 'Perfect' : 'Dodged'); },
     shove(x, z, speed, time) { push.v.set(x, 0, z).normalize().multiplyScalar(speed); push.t = time; },
     drive(dt, v) { if (push.t <= 0) return false; push.t -= dt; v.x = push.v.x; v.z = push.v.z; v.y = Math.max(v.y, 0); return true; },
     // kind: what X does here ('slow', 'sloth' or null). still: not moving. seen: someone is looking right at you.
@@ -44,7 +50,7 @@ export function createFocus({ hint, snd, near3, padName, usingPad, held, button 
       if (mode && mode !== kind) end(); if (mode === 'sloth') { if (!still) end('You moved. They can notice you again.'); else if (seen) end('Someone walked right into you!'); }
       if (mode) { store -= dt / (LAST[mode] * gear.focus); if (store <= 0) { store = 0; end(mode === 'slow' ? 'Time catches up.' : 'You cannot hold it any longer.'); } } else store = Math.min(1, store + dt / REFILL * (fight ? 1 : .8));
       if (ask) { ask.t += dt; if (ask.t >= ask.long) close(false); else hoop.style.transform = `scale(${1 + 1.25 * (1 - ask.t / ask.long)})`; box.classList.toggle('now', !!ask && ask.t > ask.long * .55); } else if (after > 0 && (after -= dt) <= 0) box.hidden = true;
-      const k = 1 - Math.exp(-dt * 12), to = ask ? .3 : slip > 0 ? .35 : mode === 'slow' ? .3 : mode === 'sloth' ? 2.4 : 1, me = ask ? .42 : slip > 0 ? .85 : 1; rate += (to - rate) * k; self += (me - self) * k; if (Math.abs(rate - 1) < .01 && to === 1) rate = 1; if (Math.abs(self - 1) < .01 && me === 1) self = 1;
+      const k = 1 - Math.exp(-dt * 12), to = ask ? ask.save ? .1 : .3 : slip > 0 ? .35 * (field < 1 ? .7 : 1) : mode === 'slow' ? field < 1 ? .18 : .3 : mode === 'sloth' ? 2.4 : field, me = ask ? ask.save ? .3 : .42 : slip > 0 ? .85 : 1; rate += (to - rate) * k; self += (me - self) * k; if (Math.abs(rate - 1) < .01 && to === 1) rate = 1; if (Math.abs(self - 1) < .01 && me === 1) self = 1;
     },
     reset() { end(); ask = null; box.hidden = true; slip = after = push.t = 0; rate = self = 1; wait = 5; }
   };

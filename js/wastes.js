@@ -11,9 +11,9 @@ const V = THREE.Vector3, TAU = Math.PI * 2, CRATES = 9, LOOT = 9, HANDS = 3, TOU
 // How fast each sky eats at you: health a second in the open. Shade stops the sun, only a roof stops the rest.
 const HARM = [{ name: 'Toxic fog', rate: .55, away: 'Get under a roof' }, { name: 'Poison rain', rate: .85, away: 'Get under a roof' }, { name: 'Sun radiation', rate: .55, away: 'Find shade', sun: true }, { name: 'Sun radiation', rate: .85, away: 'Find shade', sun: true }];
 // Attacks grow with every one you beat, up to the last and then round again from the middle.
-const GROUND = [[{ skitter: 2 }], [{ skitter: 3 }], [{ skitter: 3, drifter: 1 }], [{ skitter: 2, warden: 1 }], [{ skitter: 3 }, { skitter: 3, drifter: 1 }], [{ warden: 2, skitter: 2 }], [{ skitter: 3 }, { elder: 1, skitter: 2 }]];
-const AIR = [[{ drifter: 2 }], [{ drifter: 3 }], [{ drifter: 2 }, { drifter: 3 }], [{ drifter: 4 }], [{ drifter: 3 }, { drifter: 4 }]];
-const RAIDS = [{ skitter: 2 }, { skitter: 3 }, { skitter: 4 }, { skitter: 3, warden: 1 }, { skitter: 5 }, { skitter: 3, warden: 1 }], WORTH = { skitter: 4, drifter: 5, warden: 10, elder: 25 };
+const GROUND = [[{ skitter: 2 }], [{ skitter: 2, mite: 2 }], [{ skitter: 2, spitter: 1 }], [{ skitter: 3, drifter: 1 }], [{ brood: 1, skitter: 1 }], [{ skitter: 2, warden: 1 }], [{ ram: 1, skitter: 2 }], [{ stalker: 2 }], [{ skitter: 3 }, { spitter: 2, drifter: 1 }], [{ warden: 1, brood: 1, skitter: 1 }], [{ stalker: 1, ram: 2 }], [{ skitter: 3 }, { elder: 1, skitter: 2 }], [{ brood: 2 }, { colossus: 1, mite: 3 }]];
+const AIR = [[{ drifter: 2 }], [{ drifter: 3 }], [{ drifter: 2, ray: 1 }], [{ drifter: 2 }, { ray: 2 }], [{ ray: 3 }], [{ drifter: 3 }, { drifter: 2, ray: 2 }]];
+const RAIDS = [{ skitter: 2 }, { skitter: 3 }, { skitter: 2, spitter: 1 }, { skitter: 2, brood: 1 }, { stalker: 1, skitter: 2 }, { ram: 1, skitter: 3 }, { skitter: 3, warden: 1 }], WORTH = { mite: 1, skitter: 4, drifter: 5, spitter: 6, ray: 7, stalker: 8, brood: 9, warden: 10, ram: 12, elder: 25, colossus: 45 };
 const worth = w => Object.entries(w).reduce((n, [k, c]) => n + WORTH[k] * c, 0), TALK = ['The mall still has food in it. We carry, you fight?', 'Nine crates and we eat for a month. Will you watch our backs?', 'We go in, we load up, we get out. Keep those things off us.'];
 
 export function createWastes(scene, world, pl, store, { hint, snd, xeno, pay, purse, near3, collapse, ready }) {

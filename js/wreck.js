@@ -223,7 +223,7 @@ export function createWreck(scene, city, { snd, soft, open, shove, crush, slam }
   }
 
   const api = {
-    root, holes, bots, rockM, rocks, plateM, plates, craters, plots, groups, get job() { return job; }, get busy() { return !!job || groups.length > 0 || breaches.list.length > 0 || bots.some(b => b.on); }, get towers() { return plots.length; }, smash, smoke, blast(p, n, R, now) { W = world; era = now ?? era; return blast(p, n, R); }, crater, jolt, breaches, topple(plot, p, v, now = 0) { W = world; era = now; return !job && topple(plot, p, v); },
+    root, holes, bots, rockM, rocks, plateM, plates, craters, plots, groups, get job() { return job; }, get busy() { return !!job || groups.length > 0 || breaches.list.length > 0 || bots.some(b => b.on); }, get towers() { return plots.length; }, smash, smoke, rubble: lumps, blast(p, n, R, now) { W = world; era = now ?? era; return blast(p, n, R); }, crater, jolt, breaches, topple(plot, p, v, now = 0) { W = world; era = now; return !job && topple(plot, p, v); },
     grab(p, f, now) { W = world; era = now ?? era; return grab(p, f); }, carry, hurl, get grip() { return job?.st === 'grip' ? job.grip : null; },
     // Called when a wall pushes you back. n points out of the wall, k is how hard you met it. Says what broke.
     ram(w, pl, n, k, now, chase) {

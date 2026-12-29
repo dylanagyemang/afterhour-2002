@@ -255,12 +255,24 @@ Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaz
 
 - **Punch** with the mouse button or **E**. Four in a row make a chain, and the last one sends them flying. Hold **Space** on it to launch them and follow them up. Off the ground, the last punch drives them into the street.
 - **Q** dashes, and nothing hits you for a moment. **R** is a shockwave for when they crowd you. **T** throws rubble at the nearest one.
-- Skitters lunge, two or three at a time. Wardens raise both arms first: get off the red circle, or jump. If you stay far away or in the air, they throw shards.
+- Skitters lunge, two or three at a time. The others are in the table below. Wardens raise both arms first: get off the red circle, or jump. If you stay far away or in the air, they throw shards.
 - **X** slows time for everyone but you, for about four seconds. It runs on focus, which fills with time, hits and dodges.
 - **Quick dodges:** as a blow is about to land, time may drag and a key lights up in the middle. Press it before the ring closes and you slip past, leaving the attacker open to harder hits. Wait until the ring turns green for a perfect dodge.
 - In first person your visor cracks as your health drops below 60, 44, 30 and 16, and mends as you recover.
 - **Enter** or **Esc** leaves the fight. Every monster you beat pays credits.
 - On a controller: **X** punches, **B** dashes, **Y** is the shockwave, **RB** throws and **View** leaves, pressing the left stick slows time, and dodges show **A**, **B** or **Y**. On a touch screen the buttons change their names for the fight.
+
+| Monster | What it does | What to do |
+| --- | --- | --- |
+| Mite | Tiny, quick, comes in swarms | Shockwave |
+| Brood | Carries its young on its back and bursts into three mites | Have a shockwave ready |
+| Spitter | Lobs acid from far off | Leave the green circle, then close in |
+| Ram | Charges in a straight line and goes through shop fronts | Step aside. When it hits a wall it is stunned |
+| Stalker | Vanishes and turns up behind you | Dash as soon as it fades |
+| Ray | Flies and dives at you | Dodge, then hit it as it passes |
+| Drifter | Flies and shoots | Bolts, or fly up to it |
+| Warden, elder | Slam the ground and throw shards | Get off the red circle |
+| Colossus | As tall as a house. Slams and throws | A tower on its head |
 
 The weather, attacks and missions live in `js/wastes.js`, the creatures and moves in `js/xeno.js`, slow time and dodges in `js/focus.js`. **Quick dodge prompts** in the menu turns the prompts off. **Softer light shows** turns off the camera shake.
 
@@ -302,6 +314,20 @@ At two stars or more, SWAT flyers sometimes take over from the ordinary police w
 - Beaten, they float off under a parachute. Beat both lots for 70 credits, and the search that follows is short.
 - To get away, hold boost until all of them are more than 42 metres behind you, or stay out of their sight for six seconds. The ordinary police then carry on. **Enter** does the same.
 - If they beat you, it ends in the usual bribe or fine.
+
+## Invasions in 1982 and 2002
+
+Every few minutes, while you are out in the open and nothing else is going on, the sky may tear open and the monsters of 2602 drop into the street. **Menu → Invasion** starts one at once, and **Random invasions in 1982 and 2002** turns the random ones off.
+
+- **The whole battle runs in bullet time.** Everything but you moves at half speed. **X** slows it further.
+- **They go for people and buildings too.** One leaps at somebody, or spits fire at a person or a front. The view turns towards it, time almost stops and a key lights up. Press it before the ring closes and you punch the monster away or shoot the fire out of the air. Look around yourself and the view lets go.
+- **In the last wave something bigger may fall,** towards a tower. That one takes three keys in a row.
+- You can also do it without the prompts: hit the monster before it leaps or spits, or look at the fire and shoot it with **B**.
+- **What breaks, breaks in slow motion,** and it counts as damage whoever did it: their fire, a ram, a monster you knocked through a wall, or a tower you threw.
+- Four people are caught in the middle, green on the map and yellow when they are down. Stand next to them to help them up before the end.
+- **Afterwards comes the bill.** For each front broken, person still down or tower lost the police blame you: one to three stars, always three for a tower. If nothing is damaged you get extra credits instead.
+
+Each invasion you beat makes the next one harder, up to a colossus in the fifth. They live in `js/invasion.js`: the waves are the list `WAVES` at the top.
 
 ## Fighting styles and powers
 
