@@ -7,10 +7,13 @@ const FACES = {
   nintendo: ['B', 'A', 'Y', 'X', '+', '-']
 };
 
+// Bumpers, triggers and pressing the sticks.
+const MORE = { xbox: ['LB', 'RB', 'LT', 'RT', 'LS', 'RS'], playstation: ['L1', 'R1', 'L2', 'R2', 'L3', 'R3'], nintendo: ['L', 'R', 'ZL', 'ZR', 'LS', 'RS'] };
+
 function describe({ id }) {
   const family = /054c|sony|playstation|dual ?(shock|sense)/i.test(id) ? 'playstation' : /057e|nintendo|joy-?con|switch/i.test(id) ? 'nintendo' : 'xbox';
   const name = id.replace(/\s*\([^)]*\)?\s*$/, '').replace(/^[0-9a-f]{4}-[0-9a-f]{4}-/i, '').trim() || 'Controller';
-  return { name, faces: FACES[family] };
+  return { name, family, faces: FACES[family] };
 }
 
 export function createPad({ onChange, onUse }) {
@@ -22,6 +25,8 @@ export function createPad({ onChange, onUse }) {
     get connected() { return !!info; },
     get name() { return info?.name; },
     face: i => (info?.faces || FACES.xbox)[i],
+    // What is printed on any button. The D-pad has a short form for small badges.
+    label(i, short) { const f = info?.faces || FACES.xbox, own = MORE[info?.family] || MORE.xbox; return i < 4 ? f[i] : i < 8 ? own[i - 4] : i === 8 ? f[5] : i === 9 ? f[4] : i < 12 ? own[i - 6] : i < 16 ? (short ? '' : 'D-pad ') + '\u2191\u2193\u2190\u2192'[i - 12] : 'Button ' + (i + 1); },
     down: i => !!held[i],
     // Call once per frame. `pressed` then holds the buttons that went down since the last call.
     poll() {

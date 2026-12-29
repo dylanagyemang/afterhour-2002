@@ -8,6 +8,7 @@ import { Beams, GB, MALL, clamp, mat } from './core.js';
 import { Jet, flyPose, stride } from './jets.js';
 import { dressed, figure } from './people.js';
 import { sees, words } from './loot.js';
+import { btnAt, key } from './binds.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), FAST = 47, LOW = 52;
 const FORCE = [null, { drones: 2, cops: 1, bribe: 40 }, { drones: 3, cops: 2, bribe: 70 }, { drones: 4, cops: 3, bribe: 110 }];
@@ -50,7 +51,7 @@ export function createHeat(scene, pl, store, { hint, snd, purse, pay, go, near3,
   function clear() { for (const u of units) { u.on = false; u.m && (u.m.visible = false); u.jet?.hide(); u.lamp.visible = false; } if (nosy) { nosy.jet.hide(); nosy = null; } beams.mesh.visible = false; }
 
   /* ---- being caught, and being asked for money ---- */
-  function ask(o) { deal = o; o.left = 14; grab = 0; const can = purse() >= o.cost, some = !can && purse() > 0; o.gives = can ? o.cost : purse(); panel.querySelector('b').textContent = o.who; panel.querySelector('p').textContent = o.text; const [a, b] = panel.querySelectorAll('button'); a.disabled = !purse(); a.innerHTML = `<kbd>${near3('', 'E', 'X')}</kbd>${can ? `Pay ${o.cost}` : some ? `Offer all ${purse()}` : 'No credits'}`; b.innerHTML = `<kbd>${near3('', 'Q', 'B')}</kbd>${o.no}`; panel.querySelector('small').textContent = `You have ${purse()} credits`; panel.hidden = false; document.exitPointerLock?.(); snd.chime(); }
+  function ask(o) { deal = o; o.left = 14; grab = 0; const can = purse() >= o.cost, some = !can && purse() > 0; o.gives = can ? o.cost : purse(); panel.querySelector('b').textContent = o.who; panel.querySelector('p').textContent = o.text; const [a, b] = panel.querySelectorAll('button'); a.disabled = !purse(); a.innerHTML = `<kbd>${near3('', key('use'), btnAt(2))}</kbd>${can ? `Pay ${o.cost}` : some ? `Offer all ${purse()}` : 'No credits'}`; b.innerHTML = `<kbd>${near3('', key('prevStation'), btnAt(1))}</kbd>${o.no}`; panel.querySelector('small').textContent = `You have ${purse()} credits`; panel.hidden = false; document.exitPointerLock?.(); snd.chime(); }
   function answer(yes) {
     const o = deal; if (!o) return; if (yes && !purse()) return; deal = null; panel.hidden = true; const enough = o.gives >= o.cost || Math.random() < o.gives / o.cost; if (yes) pay(-o.gives); o.done(yes, enough);
   }

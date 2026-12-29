@@ -3,6 +3,7 @@
 // carry it through the front of a building, out again higher up, and drive it into the street.
 import * as THREE from 'three';
 import { Beams, GB, clamp, lerp, mat } from './core.js';
+import { btn, key } from './binds.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), TAU = Math.PI * 2;
 const SPEED = 175, LONG = 2.6, LEAST = .4, STEP = .5, REFILL = 7, REST = 13; // metres and seconds. REST: to the next strike in a fight
@@ -42,7 +43,7 @@ export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, nea
   const ahead = out => { const c = Math.cos(pl.pitch); return out.set(-Math.sin(pl.yaw) * c, Math.sin(pl.pitch), -Math.cos(pl.yaw) * c); };
   function free() {
     const d = ahead(new V()); if (pl.p.y - world.floor(pl.p.x, pl.p.z, pl.p.y + .3) < 1.5 && d.y < .03) d.setY(.03).normalize(); fly(true); on = { kind: 'free', towers: 0, t: 0, d, inside: at(pl.p), thin: false, walls: 0, houses: 0, panes: 0, run: 0 }; pl.p.y += .4; thunder(); ring(tmp.copy(pl.p).setY(pl.p.y + 1).clone(), d, 11, .7); wreck().jolt(.5, pl.p); on.panes += wreck().sonic(pl.p, d, 26, era(), 5);
-    if (!told) { told = true; hint(near3('Faster than sound! Keep holding Boost and steer. Nothing stops you, but the police will hear about it.', 'Faster than sound! Keep holding Shift and steer with the mouse. Nothing stops you, but the police will hear about it.', 'Faster than sound! Keep holding the trigger and steer. Nothing stops you, but the police will hear about it.'), 5); }
+    if (!told) { told = true; hint(near3('Faster than sound! Keep holding Boost and steer. Nothing stops you, but the police will hear about it.', `Faster than sound! Keep holding ${key('run')} and steer with the mouse. Nothing stops you, but the police will hear about it.`, `Faster than sound! Keep holding ${btn('run') || 'boost'} and steer. Nothing stops you, but the police will hear about it.`), 5); }
   }
   function cruise(dt, held) {
     const o = on, p = pl.p; o.t += dt; o.d.lerp(ahead(look), 1 - Math.exp(-dt * 3.4)).normalize(); const go = SPEED * Math.min(1, .35 + o.t * 3.5) * dt, n = Math.ceil(go / STEP), h = go / n;

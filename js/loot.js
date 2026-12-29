@@ -3,6 +3,7 @@
 // Courier shifts: parcels against the clock, in any era. Both pay credits, and credits furnish the loft.
 import * as THREE from 'three';
 import { gear } from './shop.js';
+import { btn, key } from './binds.js';
 import { Beams, GB, clamp, lerp, mat } from './core.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), YEAR = { '-1': 1982, 0: 2002, 1: 2602 }, DOTS = { '-1': '#7fd0ff', 0: '#ffd21a', 1: '#a8e85a' };
@@ -76,7 +77,7 @@ export function createLoot(scene, world, pl, hero, store, { hint, snd, eras, tig
   function stop(quiet) { if (!mode) return; put(); mode = null; shift = null; drop = null; recall(); hud.hidden = true; parcel.visible = false; scene.add(parcel); beams.mesh.visible = false; if (!quiet) hint('You let it go. It is back on its plinth.', 2.5); }
   function take(r) {
     mode = 'carry'; relic = r; r.held = true; grip = 3; fuel = 1; dry = false; wave = 0; soon = 0; crossed = false; hitT = 0; was.copy(pl.p); hud.hidden = false; hero.add(r.m); r.m.position.set(0, .02, .46); r.m.rotation.set(0, 0, 0); r.m.scale.setScalar(.62); snd.alarm?.(); send(3, 30);
-    hint(`${r.name}! You set off the alarm. ${r.era ? near3(`Lose the drones, then tap Era until you are back in 2002.`, `Lose the drones, then press B until you are back in 2002.`, 'Lose the drones, then use Era in the menu to get back to 2002.') : 'Get it home to the loft.'} They cannot follow you into clubs, tunnels or trains.`, 7);
+    hint(`${r.name}! You set off the alarm. ${r.era ? near3(`Lose the drones, then tap Era until you are back in 2002.`, `Lose the drones, then press ${key('era')} until you are back in 2002.`, `Lose the drones, then ${btn('era') ? `press ${btn('era')} until you are back in 2002` : 'use Era in the menu to get back to 2002'}.`) : 'Get it home to the loft.'} They cannot follow you into clubs, tunnels or trains.`, 7);
   }
   function deliver() {
     const r = relic; put(); mode = null; recall(); hud.hidden = true; const pay = r.era ? 250 : 150; save.got.push(r.id); save.credits += pay; save.heists++; keep(); snd.chime(); snd.cheer?.(.4);

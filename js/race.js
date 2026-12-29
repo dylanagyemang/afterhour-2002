@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { key } from './binds.js';
 
 // Stay over the avenue centerlines, above the monorail and below the skyline.
 export const route = [
@@ -43,14 +44,14 @@ export function createRace(scene, pl, store, hint) {
   function stop() {
     rings.visible = false;
     hud.hidden = true;
-    button.textContent = 'Jetpack race  /  J';
+    button.firstChild.textContent = 'Jetpack race';
   }
   function launch() {
     index = 0;
     elapsed = -3000;
     rings.visible = true;
     hud.hidden = false;
-    button.textContent = 'Quit race  /  J';
+    button.firstChild.textContent = 'Quit race';
     pl.p.copy(route[0]);
     pl.v.set(0,0,0);
     pl.yaw = pl.pitch = 0;
@@ -67,7 +68,7 @@ export function createRace(scene, pl, store, hint) {
         const record = !best || elapsed < best;
         if (record) { best = elapsed; store.set('skylineBest', best); }
         stop();
-        hint((record ? 'New record! ' : 'Finish  ') + time(elapsed) + '  /  Best ' + time(best) + '  /  J to retry', 9);
+        hint((record ? 'New record! ' : 'Finish  ') + time(elapsed) + '  /  Best ' + time(best) + (matchMedia('(hover:none)').matches ? '' : `  /  ${key('race')} to retry`), 9);
         return;
       }
       mark();

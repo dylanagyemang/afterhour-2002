@@ -2,6 +2,7 @@
 // a fight or a chase, and packs and clothes change how you fly and what you look like. Everything ends up in `gear`, which the
 // fights, the chases and the flying read.
 import { OUTFITS } from './people.js';
+import { btn, key } from './binds.js';
 
 export const gear = { hit: 1, blast: 1, psi: 1, armour: 1, coil: 1, wide: 1, toss: 1, focus: 1, tank: 1, refill: 1, top: 62, turn: 2.3, pack: 'float' };
 const RISING = 'I II III'.split(' '), KEEP = 5; // how many of one supply you can carry
@@ -17,9 +18,9 @@ const UPGRADES = [
   { id: 'refill', kind: 'boost', name: 'Fast charger', what: n => `Boost comes back ${n * 30}% faster`, cost: [40, 100, 190], set: n => gear.refill = 1 + n * .3 }
 ];
 export const SUPPLIES = [
-  { id: 'gel', key: '1', name: 'Medi-gel', short: 'Gel', what: 'Gives back 50 health', cost: 20 },
-  { id: 'rush', key: '2', name: 'Adrenaline', short: 'Rush', what: 'Fills focus and boost, and hits land 60% harder for 10 seconds', cost: 25 },
-  { id: 'flare', key: '3', name: 'Smoke flare', short: 'Smoke', what: 'Everyone after you is blind for 5 seconds', cost: 25 }
+  { id: 'gel', name: 'Medi-gel', short: 'Gel', what: 'Gives back 50 health', cost: 20 },
+  { id: 'rush', name: 'Adrenaline', short: 'Rush', what: 'Fills focus and boost, and hits land 60% harder for 10 seconds', cost: 25 },
+  { id: 'flare', name: 'Smoke flare', short: 'Smoke', what: 'Everyone after you is blind for 5 seconds', cost: 25 }
 ];
 const PACKS = [
   { id: 'float', name: 'Float pack', what: 'The one you came with', cost: 0, top: 62, turn: 2.3 },
@@ -48,7 +49,7 @@ export function createShop(store, { purse, pay, hint, snd, worn, picture, use, n
     // Use one of a supply. Says no when there is none left or it would be wasted.
     take(id) { const s = SUPPLIES.find(s => s.id === id); if (!api.count(id)) { hint(`You have no ${s.name.toLowerCase()} left. The outfitter sells it.`, 2.2); return false; } if (!use(id)) return false; save.bag[id]--; keep(); api.show(true); return true; },
     // The small row of supplies beside a fight or a chase.
-    show(on) { const s = on && SUPPLIES.some(s => api.count(s.id)) ? SUPPLIES.filter(s => api.count(s.id)).map(s => { const b = near3('', s.key, { gel: '\u2190', rush: '\u2191', flare: '\u2192' }[s.id]); return `<button data-use="${s.id}">${b ? `<kbd>${b}</kbd>` : ''}${s.short}<b>${api.count(s.id)}</b></button>`; }).join('') : ''; if (s === kitWas) return; kitWas = s; kit.innerHTML = s; kit.hidden = !s; },
+    show(on) { const s = on && SUPPLIES.some(s => api.count(s.id)) ? SUPPLIES.filter(s => api.count(s.id)).map(s => { const b = near3('', key(s.id), btn(s.id, true)); return `<button data-use="${s.id}">${b ? `<kbd>${b}</kbd>` : ''}${s.short}<b>${api.count(s.id)}</b></button>`; }).join('') : ''; if (s === kitWas) return; kitWas = s; kit.innerHTML = s; kit.hidden = !s; },
     write() {
       const cr = purse(), card = (data, name, sub, { on = false, off = false, pic = '', pips = '' } = {}) => `<button ${data} ${off ? 'disabled' : ''} ${on === null ? '' : `aria-pressed="${on}"`}>${pic}<span>${name}</span>${pips}<small>${sub}</small></button>`;
       const pic = (kind, id) => { const p = picture(kind, id); return p ? `<img src="${p}" alt="" width="96" height="120">` : ''; }, choose = (kind, list, now, sub) => list.map(q => { const own = has(kind, q), on = own && now === q.id; return card(`data-${kind}="${q.id}"`, q.name, `${sub ? sub(q) + '. ' : ''}${on ? kind === 'clothes' ? 'Wearing it' : 'In use' : own ? 'Yours' : q.cost + ' credits'}`, { on, off: !own && cr < q.cost, pic: kind === 'trails' ? `<i class="stripe" style="background:linear-gradient(90deg,${css(q.c[1])},${css(q.c[0])})"></i>` : pic(kind, q.id) }); }).join('');

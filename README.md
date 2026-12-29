@@ -59,7 +59,7 @@ Everyone has a face, hands and early-2000s clothes: baggy jeans, puffer jackets,
 
 Choose what you wear under **Menu → Sound and picture → Your outfit**: Float suit, Hoodie and jeans, Puffer and tracksuit, Rave kit, Warehouse black, Disco or Racer. The outfitter sells eight more. The browser remembers it.
 
-The bodies and clothes are drawn by code in `js/people.js`, so they add no downloads.
+The bodies and clothes are drawn by code in `js/people.js`, so they add no downloads. Your own body, and everyone else with a float pack, has shaped muscles, hands that close into fists, a face that blinks and frowns, and hair and cloth that trail behind at speed. The joints are listed at `JOINTS` in `js/core.js`.
 
 ## Super time lapse
 
@@ -226,7 +226,7 @@ Spend credits under **Menu → Outfitter**, or from the loft page. Heists, couri
 - **Boost:** a bigger tank and a faster charger, three levels each, for chases, heists and courier shifts.
 - **Supplies:** Medi-gel gives back 50 health, Adrenaline fills focus and boost and makes you hit harder for 10 seconds, and a Smoke flare blinds everyone after you for 5 seconds. Carry up to five of each and use them in a fight or a chase with **1**, **2** and **3**, a tap, or left, up and right on the D-pad.
 - **Jetpacks:** Kestrel wings turn faster, Twin turbines and Comet are faster. Each has its own shape, and the exhaust comes in five colours. Races and tag ignore the pack, so your times stay comparable.
-- **Clothes:** eight more outfits, from a skater's shorts to a halo.
+- **Clothes:** ten more outfits, from a skater's shorts to a dojo gi, arena armour and a halo.
 
 Prices, levels and what each thing does are in the lists at the top of `js/shop.js`; the other modules read the result from `gear`.
 
@@ -253,14 +253,16 @@ Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaz
 
 ### Fighting
 
-- **Punch** with the mouse button or **E**. Four in a row make a chain, and the last one sends them flying. Hold **Space** on it to launch them and follow them up. Off the ground, the last punch drives them into the street.
+- **Punch** with the mouse button or **E**, **kick** with **G** or the wheel button. Mix them into combos: which blow comes next depends on what you press. The last blow of a combo sends them flying. Hold **Space** on it to launch them and follow them up. Off the ground, a combo that ends in a punch drives them into the street.
+- **Vanish:** press punch or kick again while they are flying. You disappear, come out in front of them and hit them once more, up to three times. Behind something too big to throw it works once.
+- **Point Blank:** press **B** after two or more blows for a blast at arm's length.
 - **Q** dashes, and nothing hits you for a moment. **R** is a shockwave for when they crowd you. **T** throws rubble at the nearest one.
 - Skitters lunge, two or three at a time. The others are in the table below. Wardens raise both arms first: get off the red circle, or jump. If you stay far away or in the air, they throw shards.
 - **X** slows time for everyone but you, for about four seconds. It runs on focus, which fills with time, hits and dodges.
 - **Quick dodges:** as a blow is about to land, time may drag and a key lights up in the middle. Press it before the ring closes and you slip past, leaving the attacker open to harder hits. Wait until the ring turns green for a perfect dodge.
 - In first person your visor cracks as your health drops below 60, 44, 30 and 16, and mends as you recover.
 - **Enter** or **Esc** leaves the fight. Every monster you beat pays credits.
-- On a controller: **X** punches, **B** dashes, **Y** is the shockwave, **RB** throws and **View** leaves, pressing the left stick slows time, and dodges show **A**, **B** or **Y**. On a touch screen the buttons change their names for the fight.
+- On a controller: **X** punches, **Y** kicks, holding **Y** is the shockwave, **B** dashes, **RB** throws and **View** leaves, pressing the left stick slows time, and dodges show **A**, **B** or **Y**. On a touch screen the buttons change their names for the fight.
 
 | Monster | What it does | What to do |
 | --- | --- | --- |
@@ -349,13 +351,15 @@ These work in every fight: ambushes, missions and the special unit. **Menu → T
 
 **Z** changes your style, also in the middle of a fight. The browser remembers it.
 
-| Style | How it fights |
-| --- | --- |
-| Street | Four quick punches and a kick to finish |
-| Cyclone | Spinning kicks that hit everyone around you |
-| Flurry | Nine fast blows, and power fills faster |
-| Titan | Slow and crushing. Breaks shields, and the last blow cracks the ground |
-| Mind | Strikes from up to 15 metres without touching |
+| Style | How it fights | Combos (P punch, K kick) |
+| --- | --- | --- |
+| Street | Boxing and kickboxing | PPPP Straight Shot, PPPK Wall Breaker, PPKK Rising Moon, PPKP Meteor Fist, PKP Skylift, PKKK Cyclone Heel, KKKK Falling Star, KKPP Thunder Palm, KPPP Gatling Rush, KPK Storm Kicks |
+| Cyclone | Spinning blows that hit everyone around you | PPP Whirlwind, PPK Rotor, PKK Updraft, PKP Eye of the Storm, KKK Tornado, KKP Shockfront, KPKK Downburst, KPP Hailstorm |
+| Flurry | Up to nine fast blows, and power fills faster | 9 × P Final Word, 7 × K Rapid Fire, 1 to 4 × P then K Swallow Kick, 5 or more × P then K Hundred Kicks, 1 to 3 × K then P Quick Lift, 4 or more × K then P Hundred Fists |
+| Titan | Slow and crushing. Breaks shields and cracks the ground | PPP Earthshaker, PPK Battering Ram, PKP Volcano, PKK Rockfall, KKK Guillotine, KKP Landslide, KPP Cannon, KPK Wrecking Ball |
+| Mind | Strikes from up to 15 metres without touching | PPPP Push, PPPK Levitate, PPK Unseen Heel, PKP Gravity Well, PKK Crush, KKK Undertow, KKP Repulse, KPK Dead Weight, KPP Mind Blast |
+
+The same list is in the menu under **Fight combos**. The combos are the list `KATA` in `js/kata.js`, and the blows themselves, with their poses, timing and damage, are `BLOWS` above it.
 
 - **Blast (B or the right mouse button):** tap for a bolt. Hold for up to a second and let go for a beam, which goes through everyone in its way and breaks holes in walls. You can steer it while it burns.
 - **Tower (Y):** landing blows fills your power. When it is full, you tear the top off a nearby tower. Keep holding to aim, let go to throw. It comes down on whoever is in front of you, or goes straight through flyers, and the shock never hurts you. The robots put it back afterwards. Indoors, or while another tower is down, you throw a boulder for about half the power.
@@ -386,6 +390,24 @@ Glowing jellyfish drift everywhere and brighten when you come close. Three dolph
 Dance in any club, then press **K** or the **Conga line** button. Eight dancers with jetpacks line up behind you and follow wherever you walk or fly, out of the door too. Press **K** again to end it. On a controller, use up on the D-pad.
 
 ## Controls
+
+### Changing them
+
+Open **Menu → Change controls**. Pick a key or controller button in the list, then press the one you want there. Esc cancels.
+
+- If it is already taken, the two trade places, so nothing is left without a key. On a controller an action can end up without a button, but never the menu. The line at the top says what else moved
+- The city and fights have their own actions, so one key can dance in the city and punch in a fight, as E does from the start
+- Each mouse button has its own list, including the two side buttons. The left one also turns the view, so it only takes fighting moves
+- On a phone, **Stick on the right, buttons on the left** swaps the two sides
+- **Undo** takes back changes one at a time, **Reset everything** brings back the keys, mouse and controller buttons below
+
+Choices are saved in the browser. Prompts, buttons and the list in the menu always name your own keys. The arrow keys still move you, and the numbers still pick stations, unless you put something else on them. Esc, Tab, Ctrl, Alt and the F keys belong to the browser and cannot be used. In controller menus, the bottom button always chooses and the right one always goes back; answering the police, retrying or leaving the sewer run and the dance battle arrows also keep their buttons.
+
+The rest of the game only knows the original keys: `js/binds.js` turns what you press into them and holds the list of actions, and `js/controls.js` is the page. A new action needs one line in that list.
+
+### Keyboard and mouse
+
+These are the keys you start with. The rest of this page uses them too.
 
 - WASD / mouse: walk and look
 - F: fly, Space: rise, C: descend, Shift: boost

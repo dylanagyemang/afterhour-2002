@@ -1,0 +1,91 @@
+// The blows and how they are strung together. A blow is three poses, drawn back, landing and following through, for the right side;
+// the left is its mirror image. Each style has strings of punches (P) and kicks (K). What you press decides which blow comes next, and
+// the last one of a string has a name and sends them flying.
+import { JOINTS, clamp, lerp } from './core.js';
+
+const TAU = Math.PI * 2, SLOT = { aL: 0, sL: 1, eL: 2, aR: 3, sR: 4, eR: 5, tL: 6, kL: 7, tR: 8, kR: 9, bob: 10, lean: 11, turn: 12, side: 13, oL: 14, oR: 15, nod: 16, look: 17, fL: 18, fR: 19, gL: 20, gR: 21, yL: 22, yR: 23, mood: 24, shout: 25 };
+const PAIRS = [[0, 3], [1, 4], [2, 5], [6, 8], [7, 9], [14, 15], [18, 19], [20, 21], [22, 23]], SIGNED = [1, 4, 12, 13, 14, 15, 17, 22, 23];
+const REST = { aL: -1.05, sL: .2, eL: -1.75, aR: -.8, sR: -.2, eR: -1.9, tL: -.42, kL: .42, tR: .28, kR: .4, bob: -.08, lean: .1, turn: -.3, oL: .1, oR: -.1, gL: 1, gR: 1, mood: .8 };
+const pose = (o, from = REST) => { const q = new Float32Array(JOINTS), s = { ...from, ...o }; for (const k in s) if (k in SLOT) q[SLOT[k]] = s[k]; return Object.assign(q, { spin: o.spin || 0, flip: o.flip || 0, up: o.up || 0 }); };
+const mirror = p => { const q = Float32Array.from(p); for (const [a, b] of PAIRS) { q[a] = p[b]; q[b] = p[a]; } for (const i of SIGNED) q[i] = -q[i]; return Object.assign(q, { spin: -p.spin, flip: p.flip, up: p.up }); };
+export const GUARD = pose({}), GUARD_L = mirror(GUARD);
+
+/* ---------- the blows ---------- */
+// long: how long it takes. at: when it lands. hurt: what it does. w, h, f: the poses, h and f start from the one before. limb: what leaves a
+// streak. hits: lands so many times, with arms or legs going like pistons (beat).
+const LEAN = { tL: -.75, kL: .8, tR: .6, kR: .12, bob: -.17 };
+export const BLOWS = {
+  jab: { long: .25, at: .085, hurt: 8, limb: 'hR', w: { aR: -.45, eR: -2.2, sR: -.3, turn: -.5 }, h: { aR: -1.58, sR: -.02, eR: -.03, turn: .5, lean: .2, tL: -.55, kL: .55, tR: .42, kR: .15, bob: -.11, spin: .1 } },
+  cross: { long: .27, at: .095, hurt: 8.5, limb: 'hR', w: { aR: -.35, eR: -2.25, sR: -.4, turn: -.85, spin: -.25, bob: -.12 }, h: { ...LEAN, aR: -1.6, sR: .04, eR: -.02, turn: .8, spin: .32, lean: .28, aL: -.75, eL: -2.2, shout: .4 } },
+  hook: { long: .3, at: .115, hurt: 10, limb: 'hR', w: { aR: -1.1, eR: -1.1, yR: -1.25, turn: -.95, spin: -.3, side: .12 }, h: { ...LEAN, aR: -1.5, eR: -.85, yR: .75, turn: .85, spin: .5, side: -.12, shout: .4 }, f: { yR: 1.1, turn: 1.1, spin: .7 } },
+  body: { long: .28, at: .1, hurt: 9.5, limb: 'hR', w: { aR: .5, eR: -1.6, turn: -.8, spin: -.2, bob: -.26, tL: -.95, kL: 1.25, tR: .3, kR: .95, lean: .3 }, h: { aR: -1.05, eR: -.55, yR: .2, turn: .85, spin: .35, bob: -.27, tL: -1.05, kL: 1.25, tR: .5, kR: .7, lean: .42, nod: -.3 } },
+  upper: { long: .42, at: .15, hurt: 16, limb: 'hR', w: { aR: .55, eR: -1.7, turn: -.8, spin: -.35, bob: -.34, tL: -1.1, kL: 1.5, tR: -.2, kR: 1.2, lean: .42, nod: -.3 }, h: { aR: -2.95, eR: -.3, sR: .12, turn: .7, spin: .5, bob: .04, up: .28, tL: -.15, kL: .15, tR: -.75, kR: 1.5, lean: -.22, aL: .35, eL: -1.2, nod: -.35, shout: 1, fL: .7 }, f: { up: .34, turn: .9, spin: .9 } },
+  elbow: { long: .28, at: .105, hurt: 10, limb: 'eR', w: { aR: -.9, eR: -2.4, yR: -.9, turn: -.7 }, h: { ...LEAN, aR: -1.5, eR: -2.55, yR: .55, turn: 1, spin: .6, lean: .25, tL: -.95, bob: -.2 } },
+  backfist: { long: .36, at: .16, hurt: 9.5, limb: 'hR', turns: true, w: { aR: -.9, eR: -2, yR: .8, turn: .7, spin: .7 }, h: { aR: 0, sR: -1.5, eR: -.08, turn: -.25, spin: 1.5 - TAU, side: .1, lean: .05, aL: -.5, sL: .7, eL: -1.6 }, f: { spin: -TAU, sR: -1.1, turn: -.7 } },
+  palms: { long: .46, at: .16, hurt: 17, limb: 'hR', push: true, w: { aL: .1, aR: .1, eL: -2, eR: -2, sL: .35, sR: -.35, turn: 0, lean: -.12, bob: -.2, tL: -.7, kL: 1.1, tR: .1, kR: .9, gL: .15, gR: .15 }, h: { ...LEAN, aL: -1.56, aR: -1.56, eL: -.05, eR: -.05, sL: -.06, sR: .06, turn: 0, lean: .36, tL: -1, kL: 1.05, tR: .8, bob: -.27, gL: 0, gR: 0, shout: 1 } },
+  hammer: { long: .5, at: .19, hurt: 18, limb: 'hR', w: { aL: -3, aR: -3, eL: -.7, eR: -.7, sL: -.12, sR: .12, turn: 0, lean: -.38, bob: .02, up: .3, tL: -.4, kL: 1.2, tR: .1, kR: 1.3, shout: .5 }, h: { aL: -.8, aR: -.8, eL: -.1, eR: -.1, sL: -.1, sR: .1, turn: 0, lean: .75, bob: -.32, tL: -1.05, kL: 1.35, tR: .35, kR: 1, shout: 1 } },
+  straight: { long: .48, at: .17, hurt: 16, limb: 'hR', w: { aR: .55, eR: -1.9, sR: -.3, turn: -1.1, spin: -.55, bob: -.22, tL: -.7, kL: 1, tR: .1, kR: .95, aL: -1.5, eL: -.5, lean: -.05 }, h: { aR: -1.6, sR: .06, eR: 0, turn: 1, spin: .5, lean: .4, tL: -1.05, kL: 1.15, tR: .95, kR: .05, bob: -.31, aL: .7, eL: -1.1, shout: 1, fR: .6 }, f: { turn: 1.1 } },
+  gatling: { long: .82, at: .1, hurt: 23, hits: 6, beat: 'arms', limb: 'hR', w: { aR: .2, eR: -2, aL: .2, eL: -2, turn: 0, bob: -.2 }, h: { ...LEAN, aR: -1.58, eR: -.03, aL: -.35, eL: -2.2, turn: .55, lean: .3, shout: 1, tL: -.95, kL: .95, bob: -.23 } },
+  front: { long: .32, at: .125, hurt: 10, limb: 'fR', w: { tR: -1.6, kR: 2.1, lean: .05, turn: .1, tL: -.05, kL: .2, bob: -.03 }, h: { tR: -1.68, kR: .03, lean: -.32, turn: .35, aR: .35, eR: -1, aL: -1, tL: .1, kL: .15, bob: .01, fR: -.5 } },
+  round: { long: .37, at: .15, hurt: 11, limb: 'fR', w: { tR: -.35, kR: 1.9, oR: -.55, spin: -.2, turn: -.5, tL: 0, kL: .15, bob: 0 }, h: { tR: 0, kR: .05, oR: -1.72, side: -.5, spin: 1.35, turn: -.35, aR: .5, sR: -.6, eR: -.6, aL: -1.1, tL: .05, kL: .15, bob: .02, fR: .8, shout: .5 }, f: { spin: 2.1, kR: .8, oR: -1.35 } },
+  side: { long: .46, at: .18, hurt: 17, limb: 'fR', w: { tR: -1.5, kR: 2.3, oR: -.5, spin: 1.1, side: -.2, turn: -.2, tL: -.1, kL: .3, bob: -.06 }, h: { tR: 0, kR: 0, oR: -1.58, side: -.78, spin: 1.57, turn: -.1, aR: -.2, sR: -.9, eR: -.5, aL: -.9, eL: -1.9, tL: .05, kL: .2, bob: 0, fR: -.35, shout: 1 } },
+  low: { long: .38, at: .16, hurt: 9.5, limb: 'fR', w: { tL: -1.5, kL: 2.35, tR: -.6, kR: 1.7, bob: -.5, lean: .35, spin: -.9, aL: -.7, eL: -.7 }, h: { tL: -1.5, kL: 2.35, tR: -.25, kR: .05, oR: -1.05, bob: -.52, lean: .3, spin: 1.4, aL: -.6, sL: .8, aR: -.3, sR: -.9, eR: -.3 }, f: { spin: 2.6 } },
+  knee: { long: .32, at: .12, hurt: 11, limb: 'kR', w: { tR: .7, kR: .9, lean: .25, aL: -1.8, aR: -1.8, eL: -.6, eR: -.6, turn: -.3 }, h: { tR: -2, kR: 2.35, lean: -.12, bob: .05, up: .12, aL: -.55, aR: -.45, eL: -.9, eR: -.9, turn: .35, tL: .12, kL: .08, fR: .8, fL: .5, shout: .5 } },
+  heel: { long: .46, at: .2, hurt: 14, limb: 'fR', turns: true, w: { tR: -.7, kR: 1.6, oR: -.2, spin: .7, turn: .6, bob: -.08 }, h: { tR: .1, kR: .04, oR: -1.68, side: -.6, spin: 1.45 - TAU, turn: -.2, aR: -.1, sR: -1, eR: -.5, aL: -.6, sL: .8, tL: .05, kL: .15, up: .1, fR: -.3, shout: .6 }, f: { spin: .5 - TAU, oR: -1.1, kR: .7 } },
+  axe: { long: .54, at: .23, hurt: 19, limb: 'fR', w: { tR: -2.85, kR: .06, lean: -.3, bob: .05, up: .2, aL: -.4, sL: .9, aR: -.4, sR: -.9, eL: -.6, eR: -.6, tL: .15, kL: .1, fL: .6 }, h: { tR: -.75, kR: .05, lean: .42, bob: -.16, tL: .2, kL: .6, aL: .4, aR: .4, eL: -.5, eR: -.5, shout: 1, fR: -.2 } },
+  flip: { long: .56, at: .17, hurt: 15, limb: 'fR', turns: true, w: { bob: -.36, tL: -1.3, kL: 1.9, tR: -1, kR: 1.8, lean: .3, aL: .5, aR: .5, eL: -.4, eR: -.4, nod: -.3 }, h: { tR: -1.75, kR: .03, tL: -.6, kL: .7, bob: 0, up: .6, flip: -1.5, lean: -.35, aL: -2.6, aR: -2.6, eL: -.2, eR: -.2, fR: .8, fL: .8, shout: 1 }, f: { flip: 1.2 - TAU, up: .7, tR: -.9, tL: -.8, kL: 1.4, kR: 1.2 }, end: { flip: -TAU } },
+  storm: { long: .84, at: .12, hurt: 23, hits: 6, beat: 'legs', limb: 'fR', w: { tR: -1.4, kR: 2, lean: -.2, up: .2 }, h: { tR: -1.62, kR: .04, tL: -.75, kL: 1.7, lean: -.42, up: .42, aL: -.3, sL: 1, aR: -.3, sR: -1, eL: -.5, eR: -.5, fR: .5, fL: .5, shout: 1 } },
+  mind: { long: .36, at: .14, hurt: 7.5, limb: 'hR', w: { aR: -.9, sR: -.7, eR: -1.7, turn: -.6, gR: 0, gL: 0 }, h: { aR: -1.56, eR: -.03, turn: .5, lean: .12, aL: -.3, sL: .5, eL: -.9, gR: 0, gL: 0, bob: -.04 } },
+  fling: { long: .56, at: .22, hurt: 15, limb: 'hR', w: { aL: -.6, aR: -.6, sL: 1.2, sR: -1.2, eL: -1.4, eR: -1.4, turn: 0, lean: -.25, gL: 0, gR: 0 }, h: { aL: -1.65, aR: -1.65, sL: .25, sR: -.25, eL: -.08, eR: -.08, turn: 0, lean: .26, bob: -.12, gL: 0, gR: 0, shout: 1 } },
+  raise: { long: .56, at: .22, hurt: 14, limb: 'hR', w: { aL: -.3, aR: -.3, eL: -.9, eR: -.9, turn: 0, bob: -.26, tL: -.9, kL: 1.3, tR: .2, kR: 1.2, lean: .3, gL: 0, gR: 0 }, h: { aL: -2.8, aR: -2.8, sL: .4, sR: -.4, eL: -.2, eR: -.2, turn: 0, lean: -.18, bob: .02, gL: 0, gR: 0, shout: 1, nod: -.3 } }
+};
+for (const b of Object.values(BLOWS)) { const w = pose(b.w), hs = { ...b.h }, h = pose(hs), f = pose({ ...hs, ...b.f }), e = pose(b.end || (b.turns && b.f?.spin < -3 ? { spin: -TAU } : {})); b.R = [w, h, f, e]; b.L = b.R.map(mirror); }
+
+/* ---------- the strings ---------- */
+// blow, then options: '<' the left side, 'away' 'up' 'down' where it sends them, '*' hits all round you, '~' shakes the ground.
+const S = s => { const [n, ...o] = s.split(' '), way = o.find(q => q === 'away' || q === 'up' || q === 'down') || ''; return { blow: n, left: o.includes('<'), way, all: o.includes('*'), quake: o.includes('~') ? 5 : 0 }; };
+// moves: string -> blow. named: string -> what its last blow is called. pace and force: how quick and how hard next to the figures above.
+const build = ({ moves, named, pace = 1, force = 1, stop, all, far }) => { const o = {}; for (const [k, v] of Object.entries(moves)) { const m = S(v), b = BLOWS[m.blow], end = !!named[k]; o[k] = { ...m, all: m.all || !!all, far, long: b.long * pace, at: b.at * pace, hurt: b.hurt * force * (end ? 1.05 : 1), hits: b.hits || 1, end, name: named[k] || '', stop, force: m.blow === 'side' || m.blow === 'palms' ? 1.25 : 1 }; } return o; };
+const run = (c, n, a, b) => Object.fromEntries(Array.from({ length: n }, (_, i) => [c.repeat(i + 1), i % 2 ? b : a]));
+export const KATA = {
+  street: build({ force: .9, moves: { P: 'jab <', PP: 'cross', PPP: 'hook <', PPPP: 'straight away', PPPK: 'side away', PPK: 'round', PPKK: 'flip up', PPKP: 'hammer down ~', PK: 'knee', PKP: 'upper up', PKK: 'round <', PKKK: 'heel away *', K: 'front', KK: 'round', KKK: 'heel <', KKKK: 'axe down ~', KKP: 'body', KKPP: 'palms away', KP: 'elbow', KPP: 'backfist <', KPPP: 'gatling away', KPK: 'storm up' },
+    named: { PPPP: 'Straight Shot', PPPK: 'Wall Breaker', PPKK: 'Rising Moon', PPKP: 'Meteor Fist', PKP: 'Skylift', PKKK: 'Cyclone Heel', KKKK: 'Falling Star', KKPP: 'Thunder Palm', KPPP: 'Gatling Rush', KPK: 'Storm Kicks' } }),
+  cyclone: build({ all: true, force: .92, moves: { P: 'backfist', PP: 'backfist <', PPP: 'heel away', PPK: 'storm up', PK: 'low', PKK: 'flip up', PKP: 'hammer down ~', K: 'round', KK: 'heel <', KKK: 'heel away', KKP: 'palms away', KP: 'backfist', KPK: 'low <', KPKK: 'axe down ~', KPP: 'gatling away' },
+    named: { PPP: 'Whirlwind', PPK: 'Rotor', PKK: 'Updraft', PKP: 'Eye of the Storm', KKK: 'Tornado', KKP: 'Shockfront', KPKK: 'Downburst', KPP: 'Hailstorm' } }),
+  flurry: (() => { const p = { long: .125, at: .05, hurt: 3.8, stop: .012 }, k = { long: .15, at: .06, hurt: 4.6, stop: .012 }, o = {}, e = build({ moves: { a: 'straight away', b: 'flip up', c: 'side away', d: 'gatling away', e: 'storm up' }, named: { a: 'Final Word', b: 'Swallow Kick', c: 'Rapid Fire', d: 'Hundred Fists', e: 'Hundred Kicks' } });
+    const q = build({ moves: { ...run('P', 8, 'jab <', 'cross'), ...run('K', 6, 'front', 'round <') }, named: {} }); for (const s in q) o[s] = { ...q[s], ...(s[0] === 'P' ? p : k), snap: true };
+    o['P'.repeat(9)] = e.a; o['K'.repeat(7)] = e.c; for (let i = 1; i < 9; i++) o['P'.repeat(i) + 'K'] = i > 4 ? e.e : e.b; for (let i = 1; i < 7; i++) o['K'.repeat(i) + 'P'] = i > 3 ? e.d : { ...e.b, ...build({ moves: { x: 'upper up' }, named: { x: 'Quick Lift' } }).x }; return o; })(),
+  titan: build({ pace: 1.55, force: 1.5, stop: .08, moves: { P: 'hook', PP: 'hook <', PPP: 'hammer away ~', PPK: 'side away', PK: 'knee', PKP: 'upper up', PKK: 'axe down ~', K: 'knee', KK: 'side <', KKK: 'axe down ~', KKP: 'palms away', KP: 'elbow', KPP: 'palms away', KPK: 'heel away *' },
+    named: { PPP: 'Earthshaker', PPK: 'Battering Ram', PKP: 'Volcano', PKK: 'Rockfall', KKK: 'Guillotine', KKP: 'Landslide', KPP: 'Cannon', KPK: 'Wrecking Ball' } }),
+  mind: build({ far: 15, moves: { P: 'mind', PP: 'mind <', PPP: 'mind', PPPP: 'fling away', PPPK: 'raise up', PPK: 'heel away', PK: 'round', PKP: 'raise up', PKK: 'axe down', K: 'round', KK: 'heel <', KKK: 'flip up', KKP: 'fling away', KP: 'mind', KPK: 'axe down', KPP: 'fling away' }, force: .82,
+    named: { PPPP: 'Push', PPPK: 'Levitate', PPK: 'Unseen Heel', PKP: 'Gravity Well', PKK: 'Crush', KKK: 'Undertow', KKP: 'Repulse', KPK: 'Dead Weight', KPP: 'Mind Blast' } })
+};
+// Out of thin air: what follows when you vanish and come out in front of them. And the burst at arm's length that ends a string with a blast.
+export const VANISH = { P: { ...S('hammer down'), long: .34, at: .13, hurt: 13, hits: 1, end: true, name: 'Vanish' }, K: { ...S('round away'), long: .34, at: .13, hurt: 13, hits: 1, end: true, name: 'Vanish', force: 1.2 } };
+export const BURST = { ...S('palms away'), long: .56, at: .2, hurt: 26, hits: 1, end: true, name: 'Point Blank', force: 1.6, burst: true };
+export const next = (style, was, key) => { const m = KATA[style]; return m[was + key] ? was + key : key; };
+export const strings = style => Object.entries(KATA[style]).filter(([, m]) => m.end).map(([k, m]) => [k, m.name]);
+
+const out3 = x => 1 - (1 - x) ** 3, in2 = x => x * x, flat = x => x * x * (3 - 2 * x), root = { spin: 0, flip: 0, up: 0 };
+// Writes the pose at this moment of a blow into q. Returns how the whole body turns, tumbles and rises.
+export function strike(q, m, t) {
+  const b = BLOWS[m.blow], [w, h, f, e] = m.left ? b.L : b.R, guard = m.left ? GUARD_L : GUARD, back = m.at * .6, end = m.at + (m.long - m.at) * (m.hits > 1 ? .86 : .5); let a, c, u;
+  if (t < back) { a = guard; c = w; u = out3(t / back); } else if (t < m.at) { a = w; c = h; u = in2((t - back) / (m.at - back)); } else if (t < end) { a = h; c = f; u = out3((t - m.at) / (end - m.at)); } else { a = f; c = e; u = flat(clamp((t - end) / Math.max(.05, m.long - end), 0, 1)); }
+  if (m.snap) { a = t < m.at ? guard : h; c = t < m.at ? h : guard; u = t < m.at ? in2(t / m.at) : flat(clamp((t - m.at) / (m.long - m.at) * 1.1 - .1, 0, 1)) * .6; }
+  for (let i = 0; i < 26; i++) q[i] = lerp(a[i], c[i], u); root.spin = lerp(a.spin, c.spin, u); root.flip = lerp(a.flip, c.flip, u); root.up = lerp(a.up, c.up, u);
+  if (b.beat && t >= m.at && t < end) { // pistons
+    const n = (t - m.at) / (end - m.at) * (m.hits - 1), s = Math.cos(n * Math.PI), k = .5 + .5 * s, L = m.left ? 1 - k : k; if (b.beat === 'arms') { q[3] = lerp(-.3, -1.58, L); q[5] = lerp(-2.2, -.03, L); q[0] = lerp(-1.58, -.3, L); q[2] = lerp(-.03, -2.2, L); q[12] = lerp(-.6, .6, L); q[4] = -.1 + .16 * Math.sin(n * 2.1); q[1] = .1 + .16 * Math.sin(n * 1.7); } else { q[8] = lerp(-.8, -1.66, L); q[9] = lerp(1.8, .03, L); q[6] = lerp(-1.66, -.8, L); q[7] = lerp(.03, 1.8, L); q[15] = -.12 * Math.sin(n * 1.9); q[14] = .12 * Math.sin(n * 2.3); root.spin += .25 * s; }
+  }
+  return root;
+}
+// Standing ready, never quite still.
+export function ready(q, t, low = 0) { for (let i = 0; i < 26; i++) q[i] = GUARD[i]; const s = Math.sin(t * 5.2), c = Math.cos(t * 5.2); q[10] += s * .016 - low; q[7] += -s * .05 + low * 2.4; q[9] += -s * .05 + low * 2.4; q[6] -= low * 1.4; q[8] -= low; q[0] += c * .05; q[3] -= c * .04; q[12] += c * .03; }
+
+/* ---------- where a hand or a foot is ---------- */
+// The same turns as in the vertex shader, for one point: h hand, e elbow, f foot, k knee, then the side. in: a little nearer to the body.
+export function limb(q, id, o, inner = 0) {
+  const l = id[1] === 'L', s = l ? 1 : -1, part = id[0]; let x, y, z; const rx = (a, py) => { const c = Math.cos(a), n = Math.sin(a), Y = y - py; y = Y * c - z * n + py; z = Y * n + z * c; }, rz = (a, px, py) => { const c = Math.cos(a), n = Math.sin(a), X = x - px, Y = y - py; x = X * c - Y * n + px; y = X * n + Y * c + py; }, ry = a => { const c = Math.cos(a), n = Math.sin(a), X = x; x = X * c + z * n; z = z * c - X * n; };
+  if (part === 'h' || part === 'e') { x = s * .236; z = 0; y = part === 'h' ? .8 + inner * .24 : 1.14 + inner * .2; if (part === 'h') rx(q[l ? 2 : 5], 1.14); rx(q[l ? 0 : 3], 1.42); rz(q[l ? 1 : 4], s * .2, 1.42); x -= s * .2; ry(q[l ? 22 : 23]); x += s * .2; ry(clamp((q[0] - q[3]) * .14, -.24, .24) + q[12]); rx(q[11], .92); rz(q[13], 0, .92); }
+  else { x = s * .1; z = part === 'f' ? .06 : .05; y = part === 'f' ? .06 + inner * .3 : .5 + inner * .25; if (part === 'f') rx(q[l ? 7 : 9], .5); rx(q[l ? 6 : 8], .92); rz(q[l ? 14 : 15], s * .1, .92); }
+  y += q[10]; return o.set(x, y, z);
+}

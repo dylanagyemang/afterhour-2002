@@ -27,7 +27,8 @@ import { cracks, createFocus } from './focus.js';
 import { createGuide } from './guide.js';
 import { createHeat } from './heat.js';
 import { createWreck } from './wreck.js';
-import { createXeno, nestPoints } from './xeno.js';
+import { STYLES, createXeno, nestPoints } from './xeno.js';
+import { strings } from './kata.js';
 import { createWastes } from './wastes.js';
 import { createInvasion } from './invasion.js';
 import { createMach } from './mach.js';
@@ -38,8 +39,10 @@ import { createVisor } from './visor.js';
 import { createMirror, tallMap } from './mirror.js';
 import { PIPE, SEA, buildOcean, buoy, inPipe, openSea, pipeOutdoors } from './ocean.js';
 import { createPad } from './gamepad.js';
+import { btn, codeFor, key, keyOf, keys as keyWords, loadBinds, mouseFor, moveKeys, onBinds, padFor, padOf, ACTIONS } from './binds.js';
+import { createControls } from './controls.js';
 import * as THREE from 'three';
-import { G, life, clamp, col, lerp, v3, glows } from './core.js';
+import { G, JOINTS, life, clamp, col, lerp, v3, glows } from './core.js';
 import { buildCity, EDGE_X, P, PIER } from './city.js';
 import { buildClubs, CLUBS } from './clubs.js';
 import { OUTFITS, dealOut, dressCrowds, figure, footShadow, heroMat, sew } from './people.js';
@@ -176,7 +179,8 @@ function applySky(k) { const s = eras ? eras.sky(SKY, skyI, calm) : SKY[skyI], C
 const rain = (() => { const n = 1600, g = new THREE.BufferGeometry(), p = new Float32Array(n * 6), e = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const a = [Math.random(), Math.random(), Math.random()]; p.set([...a, ...a], i * 6); e[i * 2 + 1] = 1; } g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('e', new THREE.BufferAttribute(e, 1)); const m = new THREE.LineSegments(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: G.uTime, a: { value: 0 }, foul: { value: 0 } }, vertexShader: 'uniform float uTime;attribute float e;varying float v;void main(){vec3 s=vec3(44.,26.,44.);vec3 p=position*s;p.y-=uTime*24.;p.x+=uTime*2.;p=mod(p-cameraPosition,s)-s*.5+cameraPosition;p.y-=e*.75;p.x+=e*.06;v=1.-e;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}', fragmentShader: 'uniform float a,foul;varying float v;void main(){gl_FragColor=vec4(mix(vec3(.5,.75,.85),vec3(.62,1.,.2),foul)*v*a*.38,1.);}' })); m.frustumCulled = false; m.renderOrder = 7; return m; })();
 
 /* ---------- avatar ---------- */
-const pose = new Float32Array(12), poseT = new Float32Array(12), hero = new THREE.Group(); let heroVis = false, heroMesh, matOut, outfitId = store.get('outfit', 'float'); if (!OUTFITS[outfitId]) outfitId = 'float'; const heroShade = footShadow(); const trailN = 46;
+let kicking = false, blink = 0, longY = 0; const slide = v3(); // the view follows a jump to somewhere else a moment later
+ const pose = new Float32Array(JOINTS), poseT = new Float32Array(JOINTS), hero = new THREE.Group(); let heroVis = false, heroMesh, matOut, outfitId = store.get('outfit', 'float'); if (!OUTFITS[outfitId]) outfitId = 'float'; const heroShade = footShadow(); const trailN = 46;
 const trail = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(trailN * 12), 3)); const a = new Float32Array(trailN * 4), ix = []; for (let i = 0; i < trailN; i++) for (let s = 0; s < 2; s++) { a[(i * 2 + s * trailN * 2)] = a[i * 2 + 1 + s * trailN * 2] = 1 - i / trailN; if (i < trailN - 1) { const b = i * 2 + s * trailN * 2; ix.push(b, b + 1, b + 3, b, b + 3, b + 2); } } g.setAttribute('a', new THREE.BufferAttribute(a, 1)); g.setIndex(ix); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { k: { value: 0 }, c0: { value: new THREE.Vector3(.05, .5, .9) }, c1: { value: new THREE.Vector3(.75, 1, 1) } }, vertexShader: 'attribute float a;varying float v;void main(){v=a;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float k;uniform vec3 c0,c1;varying float v;void main(){gl_FragColor=vec4(mix(c0,c1,v)*v*v*k,1.);}' })); m.frustumCulled = false; m.renderOrder = 6; return { m, pts: [[], []] }; })();
 
 /* ---------- state ---------- */
@@ -187,45 +191,69 @@ const PLACES = [{ n: 'The loft', d: 'Your place. Bring the relics here', c: '#ff
 /* ---------- input ---------- */
 const locked = () => document.pointerLockElement === canvas; let drag = null, sens = store.get('sens', 1), inv = store.get('inv', false);
 const turn = (dx, dy) => { if (dx || dy) runs.turned(); pl.yaw -= dx * .0023 * sens; pl.pitch = clamp(pl.pitch - dy * .0021 * sens * (inv ? -1 : 1), -1.45, 1.4); };
-canvas.addEventListener('pointerdown', e => { if (isIdle(mode)) return setMode('play'); if (mode !== 'play') return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; if (xeno?.active && e.pointerType === 'mouse' && e.button === 0) xeno.press(true); canvas.focus(); if (e.pointerType === 'mouse' && !locked()) { try { canvas.requestPointerLock()?.catch?.(() => { }); } catch { } } try { canvas.setPointerCapture(e.pointerId); } catch { } });
+canvas.addEventListener('pointerdown', e => { if (isIdle(mode)) return setMode('play'); if (mode !== 'play') return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.focus(); if (e.pointerType === 'mouse' && !locked()) { try { canvas.requestPointerLock()?.catch?.(() => { }); } catch { } } try { canvas.setPointerCapture(e.pointerId); } catch { } });
 canvas.addEventListener('pointermove', e => { if (mode !== 'play') return; if (locked()) turn(clamp(e.movementX, -160, 160), clamp(e.movementY, -160, 160)); else if (drag?.id === e.pointerId) { const k = e.pointerType === 'mouse' ? 1.6 : 2.6; turn((e.clientX - drag.x) * k, (e.clientY - drag.y) * k); drag.x = e.clientX; drag.y = e.clientY; } });
 for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => { drag = null; xeno?.press(false); }); canvas.addEventListener('wheel', e => { cd = clamp(cd + e.deltaY * .004, 2.4, 14); }, { passive: true });
-canvas.addEventListener('contextmenu', e => { if (xeno?.active) e.preventDefault(); }); addEventListener('mousedown', e => { if (e.button === 2 && xeno?.active && mode === 'play' && e.target === canvas) xeno.hold('blast', true); }); addEventListener('mouseup', e => { if (e.button === 2) xeno?.hold('blast', false); });
-const act = { KeyB: () => timeLapse(), KeyK: () => toggleConga(), KeyU: startChannel, KeyJ: toggleRace, Enter: () => club && !ride ? toggleBattle() : sheet('loftS'), NumpadEnter: () => act.Enter(), KeyY: () => toggleTag(), Space() { if (sitting) return stand(); if (pl.fly || (ride && !pl.ground)) return; if (race.waiting || moves.jump()) { pl.jumpT = t; return; } if (pl.ground) { pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else if (!roofs.active) setFly(true); }, KeyF() { if (roofs.active) { race.stop(); hint('You leave the run. Your float pack is back.', 2.5); } ride ? getOff() : setFly(!pl.fly); }, KeyV() { mode === 'drift' ? nextDrift() : setFirstPerson(!first); }, KeyZ() { sitting ? stand() : sit(); }, KeyX() { if (useFocus() || heat.active) return; if (!race.active) setTiming((sitting ? { slow: 'normal', normal: 'fast', fast: 'slow' } : { normal: 'slow', slow: 'fast', fast: 'normal' })[timing]); }, KeyE() { use(); }, KeyR() { tune(1); }, KeyQ() { tune(-1); }, BracketLeft() { skip(-1); }, BracketRight() { skip(1); }, Comma() { skip(-1); }, Period() { skip(1); }, KeyO() { setDisplay(!display); }, KeyL() { setEndless(!endless); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { nextSky(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyI() { setMode(mode === 'wheel' ? 'play' : 'wheel'); }, KeyP() { mode === 'drift' ? setMode('play') : startDrift(); } };
-addEventListener('keydown', e => { if (mode === 'title' || e.ctrlKey || e.metaKey || e.altKey) return; const open = document.querySelector('.sheet:not([hidden])'); if (open) { if (e.target === $('playlistLink') && e.code !== 'Escape') return; if (e.code === 'Escape' || (e.code === 'KeyM' && open.id === 'mapS') || (e.code === 'KeyH' && open.id === 'menuS')) { closeSheets(); } return; } if (mode === 'channel') {
-    if (!e.repeat && ['KeyU','Escape'].includes(e.code)) setMode('play');
-    else if (!e.repeat && e.code === 'Enter') channel.reset();
-    else if (!e.repeat && e.code === 'KeyN') act.KeyN();
-    else if (!e.repeat && e.code === 'KeyL') act.KeyL();
-    else keys[e.code] = true;
-    if (/^(Arrow|Space|Enter)/.test(e.code)) e.preventDefault();
+const mouseCode = b => mode === 'play' ? mouseFor(b, place()) : '';
+canvas.addEventListener('contextmenu', e => { if (mouseCode(2)) e.preventDefault(); });
+addEventListener('mousedown', e => { const c = e.target === canvas && !openSheet() && mouseCode(e.button); if (!c) return; if (e.button) e.preventDefault(); const src = 'Mouse' + e.button; if (focus.prompt && focus.key(mouseFor(e.button, 'fight'))) return; if (!battle.active && !heat?.deal) pressed(c, { repeat: false, target: canvas, preventDefault() { } }, src); });
+addEventListener('mouseup', e => { if (e.button > 2 && held.has('Mouse' + e.button)) e.preventDefault(); letGo('Mouse' + e.button); }); // or the browser would go back a page
+const act = { KeyB: () => timeLapse(), KeyK: () => toggleConga(), KeyU: startChannel, KeyJ: toggleRace, Enter: () => club && !ride ? toggleBattle() : sheet('loftS'), KeyY: () => toggleTag(), Space() { if (sitting) return stand(); if (pl.fly || (ride && !pl.ground)) return; if (race.waiting || moves.jump()) { pl.jumpT = t; return; } if (pl.ground) { pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else if (!roofs.active) setFly(true); }, KeyF() { if (roofs.active) { race.stop(); hint('You leave the run. Your float pack is back.', 2.5); } ride ? getOff() : setFly(!pl.fly); }, KeyV() { mode === 'drift' ? nextDrift() : setFirstPerson(!first); }, KeyZ() { sitting ? stand() : sit(); }, KeyX() { if (useFocus() || heat.active) return; if (!race.active) setTiming((sitting ? { slow: 'normal', normal: 'fast', fast: 'slow' } : { normal: 'slow', slow: 'fast', fast: 'normal' })[timing]); }, KeyE() { use(); }, KeyR() { tune(1); }, KeyQ() { tune(-1); }, BracketLeft() { skip(-1); }, BracketRight() { skip(1); }, KeyO() { setDisplay(!display); }, KeyL() { setEndless(!endless); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { nextSky(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyI() { setMode(mode === 'wheel' ? 'play' : 'wheel'); }, KeyP() { mode === 'drift' ? setMode('play') : startDrift(); } };
+// Every key and mouse button first becomes the code the game knows it by, see binds.js. held remembers which one it became.
+const held = new Map(), place = () => xeno?.active ? 'fight' : hunted() ? 'hunt' : 'city';
+const hold1 = (src, c) => { if (held.has(src) && held.get(src) !== c) letGo(src); held.set(src, c); keys[c] = true; };
+const letGo = src => { const c = held.get(src); if (c === undefined) return; held.delete(src); keys[c] = [...held.values()].includes(c); };
+addEventListener('keydown', e => {
+  if (mode === 'title' || e.ctrlKey || e.metaKey || e.altKey) return; const open = document.querySelector('.sheet:not([hidden])');
+  if (open) {
+    if (e.target === $('playlistLink') && e.code !== 'Escape') return; const c = /^(Space|Enter|NumpadEnter|Arrow)/.test(e.code) || e.target.tagName === 'SELECT' ? '' : codeFor(e.code, place());
+    if (e.code === 'Escape' || (c === 'KeyM' && open.id === 'mapS') || (c === 'KeyH' && open.id === 'menuS')) closeSheets(); return;
+  }
+  if (!e.repeat && focus.prompt && focus.key(codeFor(e.code, 'fight'))) return; // a dodge comes before anything else
+  if (mode === 'play' && !battle.active && !heat?.deal && e.target.tagName !== 'BUTTON' && e.target !== $('station') && keyUsed(e.code)) e.preventDefault(); // Slash and the like would open the browser's search
+  pressed(e.repeat && held.has(e.code) ? held.get(e.code) : codeFor(e.code, place()), e, e.code);
+});
+// c: the code the game knows. src: the key or button really pressed.
+function pressed(c, e, src) {
+  const once = !e.repeat;
+  if (mode === 'channel') {
+    if (once && ['KeyU', 'Escape'].includes(c)) setMode('play');
+    else if (once && c === 'Enter') channel.reset();
+    else if (once && c === 'KeyN') act.KeyN();
+    else if (once && c === 'KeyL') act.KeyL();
+    else hold1(src, c);
+    if (/^(Arrow|Space|Enter)/.test(src)) e.preventDefault();
     return;
   }
-  if (!e.repeat && focus.key(e.code)) return; // a dodge comes before anything else
-  if (!e.repeat && /^Shift/.test(e.code)) machTap();
+  if (once && c === 'ShiftLeft') machTap();
   if (battle.active) { // the arrows are your moves now
-    if (LANES[e.code] !== undefined) { e.preventDefault(); if (!e.repeat) battle.step(LANES[e.code]); }
-    else if (!e.repeat && ['Enter', 'NumpadEnter', 'Escape'].includes(e.code)) { e.preventDefault(); toggleBattle(); }
-    else if (!e.repeat && ['KeyV', 'KeyN', 'KeyM', 'KeyH', 'KeyG'].includes(e.code)) act[e.code]();
+    const lane = /^Arrow/.test(src) ? LANES[src] : LANES[c];
+    if (lane !== undefined) { e.preventDefault(); if (once) battle.step(lane); }
+    else if (once && ['Enter', 'Escape'].includes(c)) { e.preventDefault(); toggleBattle(); }
+    else if (once && ['KeyV', 'KeyN', 'KeyM', 'KeyH', 'KeyG'].includes(c)) act[c]();
     return;
   }
   if (heat?.deal) { // someone wants an answer
-    if (!e.repeat && (e.code === 'KeyE' || e.code === 'KeyQ' || e.code === 'Escape')) { heat.answer(e.code === 'KeyE'); return; }
+    const yes = codeFor(src, 'city') === 'KeyE', no = src === 'Escape' || codeFor(src, 'city') === 'KeyQ';
+    if (once && (yes || no)) { heat.answer(yes); return; }
     if (heat.frozen) return;
   }
-  const dose = !e.repeat && (xeno?.active || hunted()) && /^(?:Digit|Numpad)([123])$/.exec(e.code); if (dose && mode === 'play') { shop.take(SUPPLIES[dose[1] - 1].id); return; }
+  const dose = SUPPLIES.find(s => s.id === c); if (dose) { if (once && mode === 'play') shop.take(dose.id); return; }
   if (xeno?.active) { // your hands are busy
-    const move = FIGHT[e.code]; if (/^(Space|Arrow|Enter|Numpad)/.test(e.code)) e.preventDefault();
-    if (e.code === 'KeyX') { if (!e.repeat) useFocus(); return; }
-    if (move) { if (!e.repeat) move === 'leave' ? toggleFight() : xeno[move](); }
-    else if (!e.repeat && (e.code === 'Space' ? !xeno.swinging : ['KeyF', 'KeyV', 'KeyN', 'KeyM', 'KeyH', 'KeyO', 'KeyG'].includes(e.code))) act[e.code]();
-    keys[e.code] = true; return;
+    const move = FIGHT[c]; if (/^(Space|Arrow|Enter|Numpad)/.test(src)) e.preventDefault();
+    if (c === 'KeyX') { if (once) useFocus(); return; }
+    if (move) { if (once) move === 'leave' ? toggleFight() : xeno[move](); }
+    else if (once && (c === 'Space' ? !xeno.swinging : ['KeyF', 'KeyV', 'KeyN', 'KeyM', 'KeyH', 'KeyO'].includes(c))) act[c]();
+    hold1(src, c); return;
   }
-  if (e.target === $('station')) { if (e.code === 'Escape') canvas.focus(); return; }
-  const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
-  if (digit) { if (!e.repeat) pickStation(+digit[1]); return; }
-  if (isIdle(mode) && !(mode === 'drift' && e.code === 'KeyV') && !['KeyI','KeyP','KeyT','KeyR','KeyQ','KeyN','KeyG','BracketLeft','BracketRight','Comma','Period'].includes(e.code)) { setMode('play'); return; } if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; if (/^(Space|Arrow|Enter|NumpadEnter)/.test(e.code)) e.preventDefault(); if (!e.repeat) act[e.code]?.(); keys[e.code] = true; });
-addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; xeno?.press(false); for (const k of ['blast', 'tower']) xeno?.hold(k, false); });
+  if (e.target === $('station')) { if (src === 'Escape') canvas.focus(); return; }
+  const digit = /^(?:Digit|Numpad)(\d)$/.exec(c);
+  if (digit) { if (once) pickStation(+digit[1]); return; }
+  if (isIdle(mode) && !(mode === 'drift' && c === 'KeyV') && !['KeyI', 'KeyP', 'KeyT', 'KeyR', 'KeyQ', 'KeyN', 'KeyG', 'BracketLeft', 'BracketRight'].includes(c)) { setMode('play'); return; }
+  if (e.target.tagName === 'BUTTON' && (src === 'Space' || src === 'Enter')) return; if (/^(Space|Arrow|Enter|NumpadEnter)/.test(src)) e.preventDefault();
+  if (once) act[c]?.(); hold1(src, c);
+}
+addEventListener('keyup', e => letGo(e.code)); addEventListener('blur', () => { for (const k in keys) keys[k] = false; xeno?.press(false); for (const k of ['blast', 'tower']) xeno?.hold(k, false); });
 /* Sitting down. While seated, time can run slow, normal or fast. Moving, jumping, dancing or travelling stands you up. */
 /* On your feet the same three speeds are bullet time and sloth time: only the city changes, you move and fly as always. */
 const PACE = { slow: .2, normal: 1, fast: 9 }, TIMING = { slow: 'Slow time', normal: 'Normal time', fast: 'Fast time' }, ROAMING = { slow: 'Bullet time. The city all but stops around you.', normal: 'Normal time', fast: 'Sloth time. The city races past you.' };
@@ -255,26 +283,26 @@ function sit(at = seatHere()) {
     if (at.ledge || at.shell) { pl.yaw = at.a + Math.PI; pl.pitch = at.ledge ? -.16 : 0; snapCam(); } // look out over the drop, or out of an egg chair
   }
   setTiming(roam, true); $('timePanel').hidden = false; $('sitButton').textContent = 'Stand up'; $('t-sit').textContent = 'Stand';
-  tip('sit', say3('Choose how fast time runs above. Move to stand up.', 'X changes time: slow, normal or fast. Move to stand up.', 'Press the left stick to change time: slow, normal or fast. Move to stand up.'), 6);
+  tip('sit', say3('Choose how fast time runs above. Move to stand up.', `${key('focus')} changes time: slow, normal or fast. Move to stand up.`, `${btn('focus')} changes time: slow, normal or fast. Move to stand up.`), 6);
 }
 function stand() {
   if (!sitting) return;
   sitting = false; resting = null; spotAge = 0; setTiming(roam, true);
   if (perch) { pl.p.copy(perch.from); ride?.local.copy(perch.from); perch = null; }
-  $('sitButton').textContent = 'Sit down / Z'; $('t-sit').textContent = 'Sit';
+  $('sitButton').textContent = 'Sit down / ' + key('sit'); $('t-sit').textContent = 'Sit';
 }
-$('sitButton').onclick = $('t-sit').onclick = () => xeno?.active ? xeno.rubble() : sitting ? stand() : (closeSheets(), sit());
+$('t-sit').addEventListener('pointerdown', () => { if (xeno?.active) { kicking = true; xeno.kick(); } }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('t-sit').addEventListener(n, () => kicking = false); $('sitButton').onclick = $('t-sit').onclick = () => xeno?.active ? 0 : sitting ? stand() : (closeSheets(), sit());
 $('standUp').onclick = stand;
 for (const b of document.querySelectorAll('[data-time]')) b.onclick = () => { setTiming(b.dataset.time); canvas.focus(); };
 function setFly(f) {
-  stand(); if (!f && tag.active) return hint('Stay in the air! ' + say3('End the game from the menu.', 'Y ends the game.', 'End the game from the menu.'), 2.5); if (!f && race.active && !xeno.active) race.stop(); pl.fly = f; if (f) { pl.v.y = Math.max(pl.v.y, 3.5); pl.ground = false; tip('fly', say3('Flying. Look where you want to go and push the stick.', 'Flying. W goes where you look, Space rises, C sinks, Shift boosts, E dances.', `Flying. Push forward to go where you look. ${pad.face(0)} rises, left trigger sinks, right trigger boosts, ${pad.face(2)} dances.`)); } $('t-fly').classList.toggle('on', f); }
+  stand(); if (!f && tag.active) return hint('Stay in the air! ' + say3('End the game from the menu.', `${key('tag')} ends the game.`, btn('tag') ? `${btn('tag')} ends the game.` : 'End the game from the menu.'), 2.5); if (!f && race.active && !xeno.active) race.stop(); pl.fly = f; if (f) { pl.v.y = Math.max(pl.v.y, 3.5); pl.ground = false; tip('fly', say3('Flying. Look where you want to go and push the stick.', `Flying. ${key('forward')} goes where you look, ${key('up')} rises, ${key('down')} sinks, ${key('run')} boosts, ${key('use')} dances.`, `Flying. Push forward to go where you look. ${btn('up')} rises, ${btn('down')} sinks, ${btn('run')} boosts, ${btn('use')} dances.`)); } $('t-fly').classList.toggle('on', f); }
 let basement, below = false;
 /* The super time lapse. B goes on to the next era, the menu picks one. Nothing is cut: you stand in it while the years go by. */
 function timeLapse(way = eras.to === 0 ? 1 : eras.to === 1 ? -1 : 0) {
   if (mode !== 'play' || fadeFn || launch) return;
   if (eras.on) return hint('The years are still going by.', 2);
   if (way === eras.to) return hint(`You are in ${YEARS[way]} already.`, 2);
-  if (race.active) return hint(xeno.active ? 'Finish the fight first, or press Enter to leave it.' : 'Finish the race first.', 2.5);
+  if (race.active) return hint(xeno.active ? `Finish the fight first, or ${say3('tap Leave', 'press ' + key('leave'), 'press ' + btn('leave'))} to leave it.` : 'Finish the race first.', 2.5);
   if (loot.mode === 'shift') return hint('Finish the shift first.', 2.5);
   if (ride) return hint('Get off the train first. Time passes out in the streets.', 3);
   if (below || pl.p.y < -3 && inWarren(pl.p)) return hint('Go up to the street first. Little changes down here.', 3);
@@ -343,7 +371,7 @@ function seaLock(p) { // the sheet of water in the outfall, where the sea and B1
 }
 function tide(dt) {
   const play = mode === 'play' && !ride, was = swimming; swimming = play && !below && underSea(pl.p, SEA - .5);
-  const dip = play && !below && underSea(cam.position, SEA - .06); if (dip && !fadeFn) tip('sea', say3('Under water. Look where you want to swim. A lime buoy and a row of lime lamps on the north wall mark a way into B1.', 'Under water. W swims where you look, Space rises, C sinks, Shift goes faster. Lime lamps on the north wall lead to a way into B1.', `Under water. Push forward to swim where you look, ${pad.face(0)} rises, left trigger sinks. Lime lamps on the north wall lead to a way into B1.`), 9);
+  const dip = play && !below && underSea(cam.position, SEA - .06); if (dip && !fadeFn) tip('sea', say3('Under water. Look where you want to swim. A lime buoy and a row of lime lamps on the north wall mark a way into B1.', `Under water. ${key('forward')} swims where you look, ${key('up')} rises, ${key('down')} sinks, ${key('run')} goes faster. Lime lamps on the north wall lead to a way into B1.`, `Under water. Push forward to swim where you look, ${btn('up')} rises, ${btn('down')} sinks. Lime lamps on the north wall lead to a way into B1.`), 9);
   if (swimming !== was && play && !below && Math.abs(pl.p.z - PIPE.lock) > 3) { const hard = clamp(Math.abs(pl.v.y) / 40, .12, .4); snd.splash(hard); if (swimming) { ocean.splash(pl.p); if (tag.active) race.stop(); } }
   if (sunk && !dip && !below && first && G.uDetail.value) uFin.drops.value = 1; // water runs off the visor
   sunk = dip; snd.deep(sunk); uFin.deep.value = lerp(uFin.deep.value, sunk && !calm ? 1 : 0, 1 - Math.exp(-dt * 4)); if (!sunk) uFin.deep.value = 0;
@@ -458,8 +486,8 @@ function doorways() {
   ride = { train: kind === 'metro' ? -1 : train, metro: kind === 'metro', old: kind === 'old', car, look: kind === 'old' ? undefined : trainLook() };
   aboard(v3(at.x, Math.max(.02, at.y), at.z));
   for (const p of [camP]) { p.x -= o.x; p.y -= o.y; p.z -= o.z; turned(p, -o.a); } turned(pl.v, -o.a);
-  if (kind === 'old') tip('old', `Rust Line. Next stop: ${nextOld(stop)}. ${say3('Fly', 'F', pad.face(3))} gets you off anywhere.`, 7);
-  else { seen.delete('train'); tip('train', `Change the station and the carriage changes with it. ${say3('Fly', 'F', pad.face(3))} gets you off anywhere.`, 7); }
+  if (kind === 'old') tip('old', `Rust Line. Next stop: ${nextOld(stop)}. ${say3('Fly', key('fly'), btn('fly'))} gets you off anywhere.`, 7);
+  else { seen.delete('train'); tip('train', `Change the station and the carriage changes with it. ${say3('Fly', key('fly'), btn('fly'))} gets you off anywhere.`, 7); }
 }
 function stepOff() {
   const { a } = ride, o = berth.pose, name = berth.stop.name; leaveTrain(); turned(pl.v, a); turned(camP, a); camP.x += o.x; camP.y += o.y; camP.z += o.z;
@@ -490,7 +518,7 @@ function board(x = pl.p.x, z = pl.p.z, under = false) {
     ride = { train: under ? -1 : nearestTrain(now2002, x, z), metro: under, car: partyCar };
     partyCar.warm(rd, cam, scene);
     settle(-3.6);
-    seen.delete('train'); tip('train', `Change the station and the carriage changes with it. ${say3('Fly', 'F', pad.face(3))} gets you off.`, 7);
+    seen.delete('train'); tip('train', `Change the station and the carriage changes with it. ${say3('Fly', key('fly'), btn('fly'))} gets you off.`, 7);
   });
 }
 // Make the carriage that ride points to the player's surroundings.
@@ -521,7 +549,7 @@ function boardOld(stop = oldStopNear(pl.p.x, pl.p.z, below, 1e9)) {
     oldCar ||= buildOldCar(scene);
     ride = { train: callOld(now2002, stop), metro: false, old: true, car: oldCar };
     settle(-2.4);
-    tip('old', `Rust Line. Next stop: ${nextOld(stop)}. ${say3('Fly', 'F', pad.face(3))} gets you off.`, 7);
+    tip('old', `Rust Line. Next stop: ${nextOld(stop)}. ${say3('Fly', key('fly'), btn('fly'))} gets you off.`, 7);
   });
 }
 const upstairs = stop => !stop.py && !stop.under; // the ring is on the street below the platform
@@ -624,7 +652,7 @@ function setDisplay(on) {
   $('display').checked = on;
   $('hud').classList.toggle('bare', !on);
   $('showDisplay').hidden = on || !touch;
-  if (mode === 'play') hint(on ? 'Display on' : touch ? 'Display off' : 'Display off. Press O to bring it back', 2.4);
+  if (mode === 'play') hint(on ? 'Display on' : touch ? 'Display off' : `Display off. ${say3('', key('display'), btn('display')) ? `Press ${say3('', key('display'), btn('display'))}` : 'Use the menu'} to bring it back`, 2.4);
 }
 $('display').onchange = e => setDisplay(e.target.checked);
 $('showDisplay').onclick = () => setDisplay(true);
@@ -645,16 +673,16 @@ function setFirstPerson(enabled) {
 syncView();
 viewOption.onchange = () => setFirstPerson(viewOption.checked);
 const trial = createRace(scene, pl, store, hint), runs = createRuns(scene, pl, store, hint), conga = createConga(8), tag = createTag(scene, pl, { hint, chime: () => snd.chime(), tight: p => tight(p) });
-const battle = createBattle(scene, pl, { hint, store, snd, groove: q => dancePose(q, false), words: () => say3('Watch the moves, then tap the arrows as they reach the line.', 'Watch the moves, then press W A S D or the arrow keys as each arrow reaches the line. Enter ends it.', `Watch the moves, then press the D-pad or the four buttons as each arrow reaches the line. ${pad.face(5)} ends it.`) });
+const battle = createBattle(scene, pl, { hint, store, snd, groove: q => dancePose(q, false), words: () => say3('Watch the moves, then tap the arrows as they reach the line.', `Watch the moves, then press ${moveKeys()} or the arrow keys as each arrow reaches the line. ${key('jobs')} ends it.`, `Watch the moves, then press the D-pad or the four buttons as each arrow reaches the line. ${pad.label(8)} ends it.`) });
 // The ring trial and the two casual races share one set of rules for the rest of the game.
 const race = {
   get active() { return trial.active || runs.active || tag.active || battle.active || !!roofs?.active || !!xeno?.active; }, get waiting() { return trial.waiting || runs.waiting || tag.waiting || !!roofs?.waiting; },
   stop() { trial.stop(); runs.stop(); tag.stop(); battle.stop(); roofs?.stop(); raids?.stop(); xeno?.stop(); }, launch() { trial.launch(); },
-  update(dt) { if (xeno.active) xeno.update(dt * focus.self, { punch: keys.KeyE || pad.down(2), up: keys.Space || pad.down(0), blast: keys.KeyB || pad.down(4), tower: keys.KeyY || pad.down(11) }, dt * focus.rate); else if (battle.active) { const id = activeTrack(heard()); if (battle.update(dt, pulse(snd, id, TRACKS[id].bpm)) === 'end') { pl.yaw = pl.face + Math.PI; snapCam(); } } else if (roofs.active) { if (roofs.update(dt) === 'end') snd.chime(); } else if (trial.active) trial.update(dt); else if (tag.active) tag.update(dt, t, W, !!club); else { const now = runs.update(dt, first); if (now === 'back') snapCam(); } }
+  update(dt) { if (xeno.active && !btn('shock') && padHeld('kick')) { if (longY < 9 && (longY += dt) > .35) { longY = 9; xeno.shock(); } } else longY = 0; if (xeno.active) xeno.update(dt * focus.self, { punch: keys.KeyE || padHeld('punch'), kick: keys.KeyG || kicking || padHeld('kick'), up: keys.Space || padHeld('up'), blast: keys.KeyB || padHeld('blast'), tower: keys.KeyY || padHeld('tower') }, dt * focus.rate); else if (battle.active) { const id = activeTrack(heard()); if (battle.update(dt, pulse(snd, id, TRACKS[id].bpm)) === 'end') { pl.yaw = pl.face + Math.PI; snapCam(); } } else if (roofs.active) { if (roofs.update(dt) === 'end') snd.chime(); } else if (trial.active) trial.update(dt); else if (tag.active) tag.update(dt, t, W, !!club); else { const now = runs.update(dt, first); if (now === 'back') snapCam(); } }
 };
 let roofs = null; // built with the city
 /* Fighting: what came out of the planet in 2602, and the special unit of the police before that. */
-let xeno = null; const eraNow = () => eras.on ? null : eras.to, FIGHT = { KeyE: 'punch', KeyQ: 'dash', KeyR: 'shock', KeyT: 'rubble', KeyB: 'blast', KeyY: 'tower', KeyZ: 'style', Enter: 'leave', NumpadEnter: 'leave', Escape: 'leave' }, FIGHTPAD = { 1: 'dash', 2: 'punch', 3: 'shock', 5: 'rubble', 4: 'blast', 11: 'tower', 13: 'style', 8: 'leave' };
+let xeno = null; const eraNow = () => eras.on ? null : eras.to, FIGHT = { KeyE: 'punch', KeyQ: 'dash', KeyR: 'shock', KeyT: 'rubble', KeyG: 'kick', KeyB: 'blast', KeyY: 'tower', KeyZ: 'style', Leave: 'leave', Escape: 'leave' };
 function toggleFight() {
   closeSheets(); if (xeno.active) return xeno.stop(xeno.kind === 'swat' ? 'You break away. The rest are still after you.' : 'You leave them to it.');
   if (mode !== 'play' || fadeFn || race.active || tied()) return;
@@ -701,11 +729,11 @@ function machBar() {
   $('fight').classList.toggle('mach', !!mach.eye);
   const b = $('mach'), c = mach.charge; if (c < 1) machBar.t = 1.4; else if (machBar.t > 0) machBar.t -= .016; const show = machBar.t > 0 && !xeno.active && display; if (b.hidden === show) b.hidden = !show; if (show) { b.style.setProperty('--k', c * 100 + '%'); const w = c < 1 ? 'Mach' : 'Mach ready'; if (b.textContent !== w) b.textContent = w; }
 }
-function fightLabels(on) { document.body.classList.toggle('fighting', on); for (const [id, a, b] of [['act', 'Punch', 'Dance'], ['fly', 'Dash', 'Fly'], ['view', 'Shock', 'View'], ['sit', 'Rubble', 'Sit']]) $('t-' + id).textContent = on ? a : b; if (on) $('t-fly').classList.remove('on'); else $('t-fly').classList.toggle('on', pl.fly); }
+function fightLabels(on) { document.body.classList.toggle('fighting', on); for (const [id, a, b] of [['act', 'Punch', 'Dance'], ['fly', 'Dash', 'Fly'], ['view', 'Shock', 'View'], ['sit', 'Kick', 'Sit']]) $('t-' + id).textContent = on ? a : b; if (on) $('t-fly').classList.remove('on'); else $('t-fly').classList.toggle('on', pl.fly); }
 function startRoof(r) {
   closeSheets(); if (fadeFn || mode !== 'play' || tied()) return; if (eras.on) return hint('The years are still going by.', 2);
   flash(() => { race.stop(); endConga(); flyer.gone(); changeLevel(false); setTiming('normal', true); danceOn = false; pl.fly = false; $('t-fly').classList.remove('on'); moves.stop(); raceStart = snd.c?.currentTime || 0; shift.race = 0;
-    roofs.launch(r, say3('Hold Boost and push forward. Up jumps, Down slides. Run at walls, boxes and edges and the rest happens by itself.', 'Hold Shift and W. Space jumps, C slides under bars. Run at walls, boxes and edges and the rest happens by itself. F gives up.', `Hold the right trigger and push forward. ${pad.face(0)} jumps, left trigger slides. Run at walls, boxes and edges and the rest happens by itself. ${pad.face(3)} gives up.`)); });
+    roofs.launch(r, say3('Hold Boost and push forward. Up jumps, Down slides. Run at walls, boxes and edges and the rest happens by itself.', `Hold ${key('run')} and ${key('forward')}. ${key('up')} jumps, ${key('down')} slides under bars. Run at walls, boxes and edges and the rest happens by itself. ${key('fly')} gives up.`, `Hold ${btn('run')} and push forward. ${btn('up')} jumps, ${btn('down')} slides. Run at walls, boxes and edges and the rest happens by itself. ${btn('fly')} gives up.`)); });
 }
 function startRun(r, rival) { // rival: what the first of the others wears
   closeSheets();
@@ -730,7 +758,7 @@ function sendSwat(n) { stand(); endConga(); flyer.gone(); setTiming('normal', tr
 function landHard(k) { if (wreck.crater(pl.p, clamp(1.4 + (k - 25) * .055, 1.4, 3.8), eraNow() ?? 0)) { snd.boom?.(clamp(k / 60, .4, 1)); snd.hit?.(.6); wreck.jolt(clamp(k / 90, .2, .6), pl.p); } }
 function crash(n, k) { const chase = heat.active && !heat.deal, broke = wreck.ram(W, pl, n, k, eraNow(), chase); if (!broke) return; if (broke === 'tower' && (eraNow() === 1 || !heat.on || loot.active)) hint('Timber! The repair robots are on their way.', 4); heat.crime(broke, eraNow()); }
 /* Focus: slow time in a fight or a chase, sloth time in hiding, and quick dodges. */
-const focus = createFocus({ hint, snd, near3: say3f, padName: i => pad.face(i), usingPad: () => pad.using, held: keys, button: i => pad.down(i) }), ghost = { value: 0 };
+const focus = createFocus({ hint, snd, near3: say3f, usingPad: () => pad.using, held: c => held.has(c), button: i => pad.down(i) }), ghost = { value: 0 };
 $('quick').checked = focus.prompts = store.get('quick', true); $('quick').onchange = e => { focus.prompts = e.target.checked; store.set('quick', e.target.checked); };
 function say3f(...a) { return say3(...a); }
 // What X does right now, or nothing if it only changes the speed of the city.
@@ -749,7 +777,7 @@ function focusing(dt, held) {
   const kind = focusKind(), b = $('focusButton'); if (!held) focus.update(dt, { kind: focus.mode === 'sloth' && kind === 'slow' ? 'sloth' : kind, still: pl.v.length() < 1.8, seen: heat.hot || heat.seen || loot.seen, fight: xeno.active });
   if (kind && !sitting && timing !== 'normal') setTiming('normal', true);
   ghost.value += ((focus.cloaked ? .56 : 0) - ghost.value) * Math.min(1, dt * 5); if (ghost.value < .01) ghost.value = 0;
-  b.hidden = !kind || xeno.active; if (!b.hidden) { b.style.setProperty('--k', focus.store * 100 + '%'); b.classList.toggle('low', focus.store < .3 && !focus.mode); b.textContent = (touch && !pad.using ? '' : pad.using ? 'Stick / ' : 'X / ') + (focus.mode ? 'Back to normal time' : kind === 'slow' ? 'Slow time' : 'Hide in sloth time'); }
+  b.hidden = !kind || xeno.active; if (!b.hidden) { b.style.setProperty('--k', focus.store * 100 + '%'); b.classList.toggle('low', focus.store < .3 && !focus.mode); b.textContent = (touch && !pad.using ? '' : pad.using ? btn('focus') && btn('focus') + ' / ' : key('focus') + ' / ') + (focus.mode ? 'Back to normal time' : kind === 'slow' ? 'Slow time' : 'Hide in sloth time'); }
   // Your visor takes the knocks: a crack for each stage of bad health, and it mends as you do.
   const hp = xeno.active || eraNow() === 1 ? xeno.me.hp : 100, c = uFin.cracked.value, eyes = first && mode === 'play' && !sunk, at = hp < 16 ? 4 : hp < 30 ? 3 : hp < 44 ? 2 : hp < 60 ? 1 : 0; if (at > hurtGlass && eyes) snd.crack(); hurtGlass = at;
   ['x', 'y', 'z', 'w'].forEach((k, i) => { const to = at > i && eyes ? 1 : 0; c[k] = eyes ? c[k] + (to - c[k]) * Math.min(1, dt * (to ? 22 : 1.4)) : 0; if (c[k] < .004) c[k] = 0; });
@@ -797,7 +825,7 @@ function toggleConga() {
   if (conga.active) return endConga(true);
   if (!club || ride || race.active || sitting) { if (!sitting) hint('Find a dance floor first, then start a conga line.', 2.5); return; }
   danceOn = true; conga.start(pl.p, pl.face, p => !W.solid(p.x, p.y + .8, p.z) && Math.abs(W.floor(p.x, p.z, p.y) - p.y) < .6);
-  hint(say3('Lead the way. The line follows you on foot or in the air.', 'Lead the way, on foot or in the air. K ends the line.', 'Lead the way, on foot or in the air. Up on the D-pad ends the line.'), 5);
+  hint(say3('Lead the way. The line follows you on foot or in the air.', `Lead the way, on foot or in the air. ${key('conga')} ends the line.`, `Lead the way, on foot or in the air. ${btn('conga') || btn('sky')} ends the line.`), 5);
 }
 function endConga(say) { if (!conga.active) return; conga.stop(); danceOn = false; if (say) hint('The line breaks up.', 1.8); }
 function toggleRace() {
@@ -812,7 +840,9 @@ function toggleRace() {
   race.launch();
   snapCam();
 }
-$('raceStart').onclick = toggleRace; $('tagStart').onclick = toggleTag; for (const r of ROUTES) $('roof-' + r.id).onclick = () => { if (roofs.run === r) { race.stop(); closeSheets(); } else startRoof(r); }; $('loftStart').onclick = () => sheet('loftS'); $('sparStart').onclick = toggleSpar; $('raidStart').onclick = toggleRaid; $('f-mach').onclick = () => mach.go(canMach()); for (const k of ['blast', 'tower']) { const b = $('f-' + k); b.addEventListener('pointerdown', e => { e.preventDefault(); xeno?.hold(k, true); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => xeno?.hold(k, false)); } $('f-style').onclick = () => { xeno.style(); canvas.focus(); }; $('shopStart').onclick = () => sheet('shopS'); $('focusButton').onclick = $('fightFocus').onclick = () => { useFocus(); canvas.focus(); }; $('fightStart').onclick = $('fightQuit').onclick = () => { toggleFight(); canvas.focus(); }; $('battleStart').onclick = $('battleButton').onclick = $('battleQuit').onclick = () => { toggleBattle(); canvas.focus(); }; for (const r of RUNS) $('run-' + r.id).onclick = () => runs.run === r ? (race.stop(), closeSheets()) : startRun(r); $('congaButton').onclick = $('congaMenu').onclick = () => { closeSheets(); toggleConga(); canvas.focus(); };
+$('raceStart').onclick = toggleRace; $('tagStart').onclick = toggleTag; for (const r of ROUTES) $('roof-' + r.id).onclick = () => { if (roofs.run === r) { race.stop(); closeSheets(); } else startRoof(r); }; $('loftStart').onclick = () => sheet('loftS'); $('sparStart').onclick = toggleSpar; $('raidStart').onclick = toggleRaid; $('f-mach').onclick = () => mach.go(canMach()); $('f-rubble').onclick = () => xeno.rubble();
+// The combos of every style, in the menu. P is a punch, K a kick.
+$('combos').innerHTML = STYLES.map(s => { const seen = new Set(); return `<h4>${s.name}</h4><dl>${strings(s.id).filter(([, n]) => !seen.has(n) && seen.add(n)).map(([k, n]) => `<div><dt>${k.length > 5 ? k[0] + ' × ' + (k.length - (k.at(-1) !== k[0])) + (k.at(-1) !== k[0] ? ' ' + k.at(-1) : '') : [...k].join(' ')}</dt><dd>${n}</dd></div>`).join('')}</dl>`; }).join(''); for (const k of ['blast', 'tower']) { const b = $('f-' + k); b.addEventListener('pointerdown', e => { e.preventDefault(); xeno?.hold(k, true); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => xeno?.hold(k, false)); } $('f-style').onclick = () => { xeno.style(); canvas.focus(); }; $('shopStart').onclick = () => sheet('shopS'); $('focusButton').onclick = $('fightFocus').onclick = () => { useFocus(); canvas.focus(); }; $('fightStart').onclick = $('fightQuit').onclick = () => { toggleFight(); canvas.focus(); }; $('battleStart').onclick = $('battleButton').onclick = $('battleQuit').onclick = () => { toggleBattle(); canvas.focus(); }; for (const r of RUNS) $('run-' + r.id).onclick = () => runs.run === r ? (race.stop(), closeSheets()) : startRun(r); $('congaButton').onclick = $('congaMenu').onclick = () => { closeSheets(); toggleConga(); canvas.focus(); };
 let playlist = '';
 function playlistTarget(raw) {
   let url;
@@ -839,7 +869,7 @@ function refreshPlaylist() {
   $('playlistOpen').textContent = target ? 'Open in ' + target.service : 'Open playlist';
   $('playlistBack').hidden = !playlist;
   $('playlistNote').textContent = raw && !target ? 'Use a Spotify playlist URL or a YouTube link containing list=.' :
-    playlist ? 'Game music is off. Control playback in the other tab. Press R in the city to restore game music.' : playlistHelp;
+    playlist ? 'Game music is off. Control playback in the other tab. Press ' + key('nextStation') + ' in the city to restore game music.' : playlistHelp;
 }
 $('playlistLink').oninput = refreshPlaylist;
 $('playlistForm').onsubmit = e => {
@@ -964,9 +994,9 @@ function playStation() {
 function selectSky(i, announce=true) { skyI=i; store.set('mergedSky', i); document.body.dataset.sky=i===1?'night':i===0?'blue':'day'; document.querySelectorAll('[data-sky-choice]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.skyChoice===i))); $('b-sky').title=skyName(i)+' · T to cycle skies'; if(announce && mode!=='title') hint(skyName(i),2); }
 function nextSky() { skyBefore = null; selectSky((skyI+1)%4); }
 document.querySelectorAll('[data-sky-choice]').forEach(b=>b.onclick=()=>{selectSky(+b.dataset.skyChoice); if(mode==='play') canvas.focus();}); selectSky(skyI,false); function nextPic() { pic = (pic + 1) % PICS.length; scale = 1; frames = slow = fast = 0; store.set('quality', pic); size(); hint('Picture: ' + PICS[pic].name, 2); }
-function sheet(id) { closeSheets(); document.exitPointerLock?.(); $(id).hidden = false; $(id).querySelector('[data-close]').focus(); if (id === 'mapS') drawMap(); if (id === 'loftS') loot.write(); if (id === 'shopS') shop.write(); } function closeSheets() { document.querySelectorAll('.sheet').forEach(s => s.hidden = true); canvas.focus(); }
+function sheet(id) { closeSheets(); document.exitPointerLock?.(); $(id).hidden = false; $(id).querySelector('[data-close]').focus(); if (id === 'mapS') drawMap(); if (id === 'loftS') loot.write(); if (id === 'shopS') shop.write(); } function closeSheets() { controls.close(); document.querySelectorAll('.sheet').forEach(s => s.hidden = true); canvas.focus(); }
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheets); document.querySelectorAll('.sheet').forEach(s => s.addEventListener('pointerdown', e => e.target === s && closeSheets()));
-$('b-map').onclick = $('mini').onclick = () => sheet('mapS'); $('b-menu').onclick = () => sheet('menuS'); $('b-sky').onclick = nextSky; $('b-pic').onclick = nextPic; $('prev').onclick = () => skip(-1); $('next').onclick = () => skip(1); $('b-wheel').onclick = () => { closeSheets(); setMode('wheel'); }; $('b-drift').onclick = () => { closeSheets(); startDrift(); };
+$('b-map').onclick = $('mini').onclick = () => sheet('mapS'); $('keysStart').onclick = () => sheet('keysS'); $('b-menu').onclick = () => sheet('menuS'); $('b-sky').onclick = nextSky; $('b-pic').onclick = nextPic; $('prev').onclick = () => skip(-1); $('next').onclick = () => skip(1); $('b-wheel').onclick = () => { closeSheets(); setMode('wheel'); }; $('b-drift').onclick = () => { closeSheets(); startDrift(); };
 $('vol').value = store.get('vol', 80); snd.vol = $('vol').value / 100; $('vol').oninput = e => { snd.setVol(e.target.value / 100); store.set('vol', +e.target.value); }; $('sens').value = sens * 100; $('sens').oninput = e => { sens = e.target.value / 100; store.set('sens', sens); }; $('inv').checked = inv; $('inv').onchange = e => { inv = e.target.checked; store.set('inv', inv); }; $('calm').checked = calm; $('calm').onchange = e => { calm = e.target.checked; store.set('calm', calm); };
 $('disc').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('discn').textContent = 'Reading ' + f.name; try { if (!snd.c) startSound(); const b = await snd.c.decodeAudioData(await f.arrayBuffer()); snd.addDisc(b, f.name.replace(/\.[^.]+$/, '')); if (playlist) restoreMusic(); stations.disc = { name: 'Your track', list: ['disc'] }; listStations(); setStation('disc'); $('discn').textContent = 'Now playing ' + f.name; } catch { $('discn').textContent = 'That file could not be read as audio. Try an MP3 or WAV.'; } };
 const hold = (id, k, tap) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); keys[k] = true; tap?.(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => keys[k] = false); }; hold('t-up', 'Space', () => act.Space()); hold('t-down', 'KeyC'); hold('t-run', 'ShiftLeft', () => machTap()); $('t-fly').onclick = () => xeno.active ? xeno.dash() : act.KeyF(); $('t-act').onclick = () => xeno.active || act.KeyE(); $('t-act').addEventListener('pointerdown', () => xeno.active && xeno.press(true)); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('t-act').addEventListener(n, () => xeno?.press(false)); $('t-view').onclick = () => xeno.active ? xeno.shock() : act.KeyV();
@@ -1129,44 +1159,60 @@ const pad = createPad({
   onChange(on, name) {
     $('padStatus').textContent = on ? name + ' connected.' : 'No controller found. Connect one, then press any button on it.';
     if (mode === 'title') $('padTitle').textContent = on ? `${name} connected. Press ${pad.face(0)} to enter.` : '';
-    else hint(on ? `${name} connected. ${pad.face(4)} opens the menu and controls.` : `${name} disconnected.`, 5);
+    else hint(on ? `${name} connected. ${btn('menu')} opens the menu and controls.` : `${name} disconnected.`, 5);
     if (!on && mode === 'play' && race.active && !openSheet()) sheet('menuS'); // pauses the race
   },
-  onUse(on) { document.body.classList.toggle('padnav', on); }
+  onUse(on) { document.body.classList.toggle('padnav', on); showKeys(); }
 });
+loadBinds(store, (i, short) => pad.label(i, short)); const padHeld = id => pad.down(padOf(id));
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, e => { if (e.isTrusted) pad.release(); }, true);
+const controls = createControls({ store, touch, pad }), keyUsed = c => ACTIONS.some(a => keyOf(a.id) === c);
+// Wherever the page names a key: data-key always the keyboard, data-k whatever is in use. A list of ids is joined up.
+function showKeys() {
+  const pads = pad.using;
+  for (const e of document.querySelectorAll('[data-key]')) e.textContent = e.dataset.key.split(' ').map(e.dataset.mouse === '' ? keyWords : key).join(' ');
+  for (const e of document.querySelectorAll('[data-btn]')) e.textContent = btn(e.dataset.btn) || 'No button';
+  for (const e of document.querySelectorAll('[data-k]')) { const id = e.dataset.k, s = pads ? btn(id, true) : key(id); const own = e.parentNode.firstChild; e.textContent = id === 'mach' ? (pads ? btn('run') : key('run') === 'Shift' ? '\u21e7' : key('run')).replace(/.+/, '$& \u00d72') : e.dataset.pre && s ? e.dataset.pre + s : s; e.hidden = !s || own !== e && own.textContent.trim() === s; }
+  if (!sitting) $('sitButton').textContent = 'Sit down / ' + key('sit');
+  $('view').setAttribute('aria-label', `The city. Walk with ${moveKeys()}, press ${key('fly')} to fly, drag or use the mouse to look.`);
+}
+onBinds(showKeys); showKeys();
 const openSheet = () => document.querySelector('.sheet:not([hidden])');
 const say3 = (tap, key, button) => touch && !pad.using ? tap : pad.using ? button : key;
-const PADDOSE = { 14: 'gel', 12: 'rush', 15: 'flare' }; // supplies from the outfitter
-const padPlay = { 0: 'Space', 1: 'KeyV', 2: 'KeyE', 3: 'KeyF', 5: 'KeyR', 8: 'KeyM', 9: 'KeyH', 10: 'KeyX', 11: 'KeyZ', 12: 'KeyT', 13: 'KeyP', 14: 'BracketLeft', 15: 'BracketRight' };
-const padIdle = { 3: 'KeyV', 5: 'KeyR', 12: 'KeyT', 14: 'BracketLeft', 15: 'BracketRight' };
 // Runs every frame in every mode, so a controller also works on the title screen and in menus.
 function padInput(now) {
   pad.poll();
   if (!pad.connected) return;
-  const hit = i => pad.pressed.has(i), sheetOpen = openSheet();
-  if (hit(7) && !sheetOpen) machTap();
+  if (!pad.pressed.size && !openSheet()) return;
+  const hit = i => pad.pressed.has(i), sheetOpen = openSheet(), on = id => hit(padOf(id));
+  if (controls.waiting) { for (const i of pad.pressed) { controls.press(i); break; } return; }
+  if (on('run') && !sheetOpen) machTap();
   if (mode === 'title') {
     if ((hit(0) || hit(9)) && !$('enter').disabled) {
       $('enter').click();
       setTimeout(() => { if (snd.c?.state === 'suspended') hint('Your browser is holding the sound back. Click or press any key once to hear it.', 10); }, 900);
     }
-  } else if (sheetOpen) {
-    if (hit(1) || hit(8) || hit(9)) closeSheets();
+  } else if (sheetOpen) { // in here A and B always choose and go back
+    if (hit(1) || hit(8) || hit(9) || on('menu') && !hit(0)) closeSheets();
     else padMenu(sheetOpen, now, hit(0));
-  } else if (mode === 'play' && [...pad.pressed].some(i => focus.press(i))) { // dodged
+  } else if (mode === 'play' && focus.prompt && [...pad.pressed].some(i => focus.press(i))) { // dodged
   } else if (heat?.deal && mode === 'play') { if (hit(2)) heat.answer(true); else if (hit(1)) heat.answer(false);
   } else if (mode === 'channel') {
-    if (hit(3)) channel.reset();
+    if (on('menu')) setMode('play');
+    else if (on('up') || on('run') || on('down')) return; // steering, see step
+    else if (hit(3)) channel.reset();
     else if (hit(2)) setEndless(!endless);
-    else if (hit(1) || hit(9)) setMode('play');
+    else if (hit(1)) setMode('play');
   } else if (isIdle(mode)) {
-    if (hit(0) || hit(1) || hit(9)) setMode('play');
-    else for (const i of pad.pressed) if (padIdle[i] && (i !== 3 || mode === 'drift')) act[padIdle[i]]();
-  } else if (battle.active) { if (hit(9)) sheet('menuS'); else if (hit(8)) toggleBattle(); else for (const i of pad.pressed) battle.pad(i); }
-  else if (xeno.active) { for (const i of pad.pressed) { if (i === 10) { useFocus(); continue; } if (PADDOSE[i]) { shop.take(PADDOSE[i]); continue; } const move = FIGHTPAD[i]; if (move) move === 'leave' ? toggleFight() : xeno[move](); else if (i === 0 ? !xeno.swinging : i === 9) act[padPlay[i]](); } }
-  else if (club && !race.active && hit(13)) toggleBattle();
-  else for (const i of pad.pressed) if (hunted() && shop.count(PADDOSE[i])) shop.take(PADDOSE[i]); else if (padPlay[i]) { act[i === 12 && (club || conga.active) ? 'KeyK' : padPlay[i]](); if (openSheet() || mode !== 'play') break; }
+    for (const i of pad.pressed) { const id = padFor(i, 'city')?.id; if (['nextStation', 'prevStation', 'sky', 'prevSong', 'nextSong', 'mute'].includes(id)) act[padFor(i, 'city').code](); else if (id === 'fly' && mode === 'drift') act.KeyV(); else if (id !== 'fly' && (i < 2 || ['menu', 'up', 'view'].includes(id))) { setMode('play'); break; } }
+  } else if (battle.active) { for (const i of pad.pressed) if (i < 4 || i > 11 && i < 16) battle.pad(i); else if (i === 9 || on('menu')) { sheet('menuS'); break; } else if (i === 8) { toggleBattle(); break; } }
+  else for (const i of pad.pressed) {
+    const a = padFor(i, place()); if (!a || a.id === 'run' || a.id === 'down') continue; const c = a.code;
+    if (a.padIn === 'kit') { if (xeno.active || shop.count(a.id)) { shop.take(a.id); continue; } const b = padFor(i, 'city'); if (b) act[b.code](); }
+    else if (xeno.active) { const move = FIGHT[c]; if (move) move === 'leave' ? toggleFight() : xeno[move](); else if (c === 'KeyX') useFocus(); else if (c !== 'Space' || !xeno.swinging) act[c](); }
+    else act[club && !race.active && a.id === 'drift' ? 'Enter' : a.id === 'sky' && (club || conga.active) ? 'KeyK' : c]();
+    if (openSheet() || mode !== 'play') break;
+  }
 }
 function padMenu(box, now, click) {
   const items = [...box.querySelectorAll('button,summary,select,input:not([type=text]):not([type=file])')].filter(e => !e.disabled && e.getClientRects().length);
@@ -1177,7 +1223,8 @@ function padMenu(box, now, click) {
     else for (let i = 0; i < 5; i++) x > 0 ? el.stepUp() : el.stepDown();
     for (const type of ['input', 'change']) el.dispatchEvent(new Event(type, { bubbles: true }));
   } else if (x || y) {
-    const next = items[at < 0 ? 0 : (at + (y || x) + items.length) % items.length];
+    const col = y && el?.dataset.col, row = col && items.filter((e, i) => e.dataset.col === col && (y > 0 ? i > at : i < at)); // in a table up and down keep to the column
+    const next = row?.length ? row.at(y > 0 ? 0 : -1) : items[at < 0 ? 0 : (at + (y || x) + items.length) % items.length];
     next?.focus(); next?.scrollIntoView({ block: 'nearest' });
   } else if (click) el?.click();
 }
@@ -1198,7 +1245,7 @@ function dancePose(q, air, id = heard()) {
 const tight = p => !ride && (below ? warren.lower.inside(p) : (p.y < 180 && inWarren(p) || p.y < 47 && inMall(p)) && ((p.y < 14 && !inMall(p)) || [[5, 0], [-5, 0], [0, 5], [0, -5]].some(([a, b]) => W.solid(p.x + a, p.y + 1, p.z + b))));
 const moves = createParkour(pl);
 function move(dt) {
-  const open = battle.active || heat.frozen || !!document.querySelector('.sheet:not([hidden])'), g = open || !pad.connected ? null : { x: pad.x, y: pad.y, up: pad.down(0), dn: pad.down(4) || pad.down(6), run: pad.down(7) }, K = c => !open && keys[c];
+  const open = battle.active || heat.frozen || !!document.querySelector('.sheet:not([hidden])'), g = open || !pad.connected ? null : { x: pad.x, y: pad.y, up: padHeld('up'), dn: padHeld('down') || !xeno.active && !padFor(4, 'city') && pad.down(4), run: padHeld('run') }, K = c => !open && keys[c];
   if (g) turn(pad.lookX * 1020 * dt, pad.lookY * 780 * dt);
   let ix = (K('KeyD') || K('ArrowRight') ? 1 : 0) - (K('KeyA') || K('ArrowLeft') ? 1 : 0) + stick.x + (g?.x || 0), iz = (K('KeyS') || K('ArrowDown') ? 1 : 0) - (K('KeyW') || K('ArrowUp') ? 1 : 0) + stick.y + (g?.y || 0); const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; } const run = K('ShiftLeft') || K('ShiftRight') || g?.run, moving = l > .1; if (moving && !pl.fly && !conga.active) danceOn = false; if (conga.active && !danceOn && !sitting) danceOn = true; if (sitting && (moving || K('Space') || K('KeyC') || g?.up || g?.dn)) stand();
   const sy = Math.sin(pl.yaw), cy = Math.cos(pl.yaw); rgt.set(cy, 0, -sy); const p = pl.p, v = pl.v, rush = mach.step(dt, !!run);
@@ -1223,14 +1270,14 @@ function move(dt) {
   else if (pl.fly) { const k = clamp(sp / 24, 0, 1), fl = Math.sin(t * 1.6) * .1; q[0] = lerp(-.25 + fl, .32, k); q[1] = lerp(.7, .26, k) + fl; q[2] = -.2; q[3] = lerp(-.25 - fl, sp > 40 ? -2.95 : .32, k); q[4] = lerp(-.7, -.26, k) - fl; q[5] = -.2; q[6] = lerp(-.35 + fl, .06, k); q[7] = lerp(.7, .12, k); q[8] = lerp(-.05 - fl, .1, k); q[9] = lerp(.35, .3, k); }
   else if (moves.pose(q, wv)) { }
   else if (!pl.ground) { q[0] = -.8; q[1] = .7; q[3] = -.8; q[4] = -.7; q[2] = q[5] = -.5; q[6] = -.6; q[7] = 1; q[8] = .15; q[9] = .5; }
-  else if (hs > .5) { const a = hs > 7 ? .95 : .58, s = Math.sin(wv), c = Math.cos(wv); /* positive hip angles swing back; each knee bends as its leg comes forward */ q[6] = -s * a; q[8] = s * a; q[7] = Math.max(0, c) * a * 1.5 + .05; q[9] = Math.max(0, -c) * a * 1.5 + .05; q[0] = s * a * .9; q[3] = -s * a * .9; q[2] = q[5] = hs > 7 ? -1.5 : -.35; q[10] = Math.abs(c) * .05 - .03; q[11] = hs > 7 ? .22 : .05; }
+  else if (hs > .5) { const a = hs > 7 ? .95 : .58, s = Math.sin(wv), c = Math.cos(wv); /* positive hip angles swing back; each knee bends as its leg comes forward */ q[6] = -s * a; q[8] = s * a; q[7] = Math.max(0, c) * a * 1.5 + .05; q[9] = Math.max(0, -c) * a * 1.5 + .05; q[0] = s * a * .9; q[3] = -s * a * .9; q[2] = q[5] = hs > 7 ? -1.5 : -.35; q[10] = Math.abs(c) * .05 - .03; q[11] = hs > 7 ? .22 : .05; const g = hs > 7 ? 1 : .5; q[12] = -s * .16 * g; q[13] = c * .035 * g; q[16] = -.12 * g; q[18] = Math.max(0, -s) * .55 * g; q[19] = Math.max(0, s) * .55 * g; q[14] = .03; q[15] = -.03; q[20] = q[21] = hs > 7 ? .9 : .3; } // hips and shoulders against each other, up on the toes behind
   else if (danceOn) dancePose(q, false);
-  else { q[0] = Math.sin(t * 1.3) * .04 - .05; q[3] = -q[0] - .1; q[2] = q[5] = -.2; q[7] = q[9] = .04; }
+  else { q[0] = Math.sin(t * 1.3) * .04 - .05; q[3] = -q[0] - .1; q[2] = q[5] = -.2; q[7] = q[9] = .04; q[20] = q[21] = .28; q[13] = Math.sin(t * .45) * .025; q[17] = Math.sin(t * .31) * Math.sin(t * .83) * .5; q[14] = .05; q[15] = -.05; }
   if (loot.holding && !sitting && !moves.state && !battle.active) loot.pose(q);
-  if (xeno.active) spin += xeno.pose(q);
-  if (bump > 0) { q[10] -= bump; q[6] -= bump * 1.6; q[8] -= bump * 1.6; q[7] += bump * 3; q[9] += bump * 3; bump = Math.max(0, bump - dt * 1.6); } const kk = 1 - Math.exp(-dt * (xeno.active ? 34 : danceOn || pl.ground ? 22 : 8)); for (let i = 0; i < 12; i++) pose[i] += (q[i] - pose[i]) * kk;
+  if (xeno.active) { spin += xeno.pose(q); lift += xeno.rise; }
+  if (bump > 0) { q[10] -= bump; q[6] -= bump * 1.6; q[8] -= bump * 1.6; q[7] += bump * 3; q[9] += bump * 3; bump = Math.max(0, bump - dt * 1.6); } const kk = 1 - Math.exp(-dt * (xeno.active ? xeno.stiff ? 1e5 : 34 : danceOn || pl.ground ? 22 : 8)); if (pl.fly || hs > 7) q[20] = q[21] = Math.max(q[20], .75); q[26] = clamp(sp / 26, 0, 1.2); blink = t > blink + .13 ? t + 1.6 + Math.random() * 3.4 : blink; q[27] = t > blink ? 1 : 0; for (let i = 0; i < JOINTS; i++) pose[i] += (q[i] - pose[i]) * kk;
   const tl = pl.fly ? clamp(hs / 24, 0, 1) * 1.25 - clamp(v.y / 40, -1, 1) * .9 * clamp(hs / 10, 0, 1) : 0; pl.tilt += (tl * (danceOn ? .3 : 1) - pl.tilt) * Math.min(1, dt * 4); pl.roll += ((pl.fly ? clamp(-da * 1.6, -.8, .8) : moves.roll) - pl.roll) * Math.min(1, dt * (pl.fly ? 4 : 12));
-  hero.position.copy(p); hero.position.y += lift; if (pl.fly) hero.position.y += Math.sin(t * 1.7) * .06; heroMesh.position.y = -.95; hero.position.y += .95; hero.rotation.set(0, 0, 0); hero.rotation.order = 'YXZ'; hero.rotation.y = pl.face + spin; hero.rotation.x = pl.tilt; hero.rotation.z = pl.roll;
+  hero.position.copy(p); hero.position.y += lift; if (pl.fly) hero.position.y += Math.sin(t * 1.7) * .06; heroMesh.position.y = -.95; hero.position.y += .95; hero.rotation.set(0, 0, 0); hero.rotation.order = 'YXZ'; hero.rotation.y = pl.face + spin; hero.rotation.x = pl.tilt + (xeno.active ? xeno.flip : 0); hero.rotation.z = pl.roll;
   { const fl = pl.ground ? p.y : W.floor(p.x, p.z, p.y), up = p.y - fl, k = 1 + up * .3; heroShade.visible = !first && !sunk && !swimming && !perch && up < 5; if (heroShade.visible) { if (heroShade.parent !== hero.parent) hero.parent.add(heroShade); heroShade.position.set(p.x, fl, p.z); heroShade.scale.set(k, 1, k); } }
   // light trails from the float pack
   hero.updateMatrixWorld(); const pa = trail.m.geometry.attributes.position, tk = trail.m.material.uniforms.k; tk.value = lerp(tk.value, pl.fly ? clamp((sp - 5) / 30, 0, 1) * .9 : 0, Math.min(1, dt * 3)); for (let s = 0; s < 2; s++) { tmp.set(s ? .1 : -.1, .05, -.2).applyMatrix4(hero.matrixWorld); const a = trail.pts[s]; if (!a.length || a[0].distanceTo(tmp) > .5) { a.unshift(tmp.clone()); if (a.length > trailN) a.pop(); } for (let i = 0; i < trailN; i++) { const q2 = i ? a[Math.min(i, a.length - 1)] : tmp, w = .055 * (1 - i / trailN), b = (i * 2 + s * trailN * 2); pa.setXYZ(b, q2.x, q2.y + w, q2.z); pa.setXYZ(b + 1, q2.x, q2.y - w, q2.z); } } pa.needsUpdate = true; trail.m.visible = tk.value > .01;
@@ -1269,7 +1316,7 @@ function camera(dt) {
     const f = mach.focus, new_ = !camera.away; camera.away = true; heroVis = true; if (new_) { cam.position.copy(mach.eye); camera.at = f.clone(); } camera.at.lerp(tmp.copy(f).setY(f.y + 5), 1 - Math.exp(-dt * 17)); cam.up.set(0, 1, 0); cam.lookAt(camera.at); if (Math.abs(cam.fov - 66) > .1) { cam.fov = 66; cam.updateProjectionMatrix(); } wreck.jar(cam, now2002); return;
   }
   const p = pl.p, sp = pl.v.length(), cp = Math.cos(pl.pitch), hx = -Math.sin(pl.yaw) * cp, hy = Math.sin(pl.pitch), hz = -Math.cos(pl.yaw) * cp; const fov = 62 + (pl.fly ? clamp(sp / 62, 0, 1) * (calm ? 6 : 22) : 0) + (mach.on && !calm ? 12 : 0) + (cam.aspect < .8 ? 10 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix(); }
-  camera.h = lerp(camera.h ?? 1.6, sitting ? (pl.fly ? 1.25 : .95) : pl.fly ? 1.25 : 1.6, sitting || camera.low ? Math.min(1, dt * 5) : 1); camera.low = sitting || (camera.low && Math.abs(camera.h - (pl.fly ? 1.25 : 1.6)) > .02); camera.duck = lerp(camera.duck ?? 0, moves.down, Math.min(1, dt * 12)); tgt.set(p.x, p.y + camera.h - camera.duck, p.z); heroVis = !first; if (first) { cam.position.copy(tgt); if (danceOn) cam.position.y += pose[10]; } else { const D = Math.min(xeno.view(cd), (club && !club.roof) || tight(p) ? 4.2 : 99) + (pl.fly ? clamp(sp / 62, 0, 1) * 3.5 : 0); off.set(-hx, -hy + xeno.lift(), -hz).normalize(); const sx = Math.cos(pl.yaw) * .5, sz = -Math.sin(pl.yaw) * .5; let d = .5; for (; d < D; d += .18) { const x = tgt.x + off.x * d + sx * d / D, y = tgt.y + off.y * d, z = tgt.z + off.z * d + sz * d / D; if (!mach.on && W.blocks(x, y, z) || y < W.base(x, z, y) + .22) break; } d = Math.max(.6, d - .25); camera.d = camSnap || d < camera.d ? d : lerp(camera.d, d, Math.min(1, dt * 4)); d = camera.d; tmp.set(tgt.x + off.x * d + sx * d / D, tgt.y + off.y * d, tgt.z + off.z * d + sz * d / D); if (camSnap) camP.copy(tmp); else camP.lerp(tmp, 1 - Math.exp(-dt * (mach.on ? 75 : 26))); cam.position.copy(camP); if (d < 1.1) heroVis = false; } camSnap = false;
+  camera.h = lerp(camera.h ?? 1.6, sitting ? (pl.fly ? 1.25 : .95) : pl.fly ? 1.25 : 1.6, sitting || camera.low ? Math.min(1, dt * 5) : 1); camera.low = sitting || (camera.low && Math.abs(camera.h - (pl.fly ? 1.25 : 1.6)) > .02); camera.duck = lerp(camera.duck ?? 0, moves.down, Math.min(1, dt * 12)); tgt.set(p.x, p.y + camera.h - camera.duck, p.z); if (slide.lengthSq() > 1e-4) { slide.multiplyScalar(Math.exp(-dt * 11)); if (!first) tgt.add(slide); } heroVis = !first; if (first) { cam.position.copy(tgt); if (danceOn) cam.position.y += pose[10]; } else { const D = Math.min(xeno.view(cd), (club && !club.roof) || tight(p) ? 4.2 : 99) + (pl.fly ? clamp(sp / 62, 0, 1) * 3.5 : 0); off.set(-hx, -hy + xeno.lift(), -hz).normalize(); const sx = Math.cos(pl.yaw) * .5, sz = -Math.sin(pl.yaw) * .5; let d = .5; for (; d < D; d += .18) { const x = tgt.x + off.x * d + sx * d / D, y = tgt.y + off.y * d, z = tgt.z + off.z * d + sz * d / D; if (!mach.on && W.blocks(x, y, z) || y < W.base(x, z, y) + .22) break; } d = Math.max(.6, d - .25); camera.d = camSnap || d < camera.d ? d : lerp(camera.d, d, Math.min(1, dt * 4)); d = camera.d; tmp.set(tgt.x + off.x * d + sx * d / D, tgt.y + off.y * d, tgt.z + off.z * d + sz * d / D); if (camSnap) camP.copy(tmp); else camP.lerp(tmp, 1 - Math.exp(-dt * (mach.on ? 75 : 26))); cam.position.copy(camP); if (d < 1.1) heroVis = false; } camSnap = false;
   tmp.set(cam.position.x + hx, cam.position.y + hy + xeno.tilt(), cam.position.z + hz); cam.up.set(0, 1, 0); cam.lookAt(tmp); if (!calm) cam.rotateZ(-pl.roll * .16); xeno.shake(cam, now2002); wreck.jar(cam, now2002);
 }
 camera.d = 4; let driftT = .055; const path = [[-42, 34, 140, 0, 60, 0], [-42, 10, 62, -4, 20, -10], [-14, 7, 42, 4, 24, -10], [38, 8, 34, 10, 30, -60], [42, 9, -30, 0, 20, -150], [38, 24, -108, 0, 16, -168], [-20, 27, -126, -10, 16, -168], [-42, 22, -112, -70, 10, -84], [-42, 9, -50, -84, 12, -84], [-42, 8, 26, -66, 8, 84], [-42, 30, 100, -90, 40, 84], [-42, 112, 190, -168, 60, 344], [-110, 130, 262, -100, 50, 200], [0, 150, 275, 0, 70, 0], [-30, 100, 210, 0, 70, 0]];
@@ -1297,7 +1344,7 @@ function supply(id) {
 const portraits = {}; let studio = null;
 function portrait(kind, id) {
   const key = kind + id; if (portraits[key]) return portraits[key]; if (!matOut || !W) return null;
-  const w = 192, h = 240; studio ||= { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(24, w / h, .1, 20), rt: new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, samples: 4 }), px: new Float32Array(w * h * 4), canvas: Object.assign(document.createElement('canvas'), { width: w, height: h }), m: heroMat(null, new Float32Array([.1, .24, -.25, -.1, -.24, -.25, -.06, .08, .08, .06, 0, 0])) };
+  const w = 192, h = 240; studio ||= { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(24, w / h, .1, 20), rt: new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, samples: 4 }), px: new Float32Array(w * h * 4), canvas: Object.assign(document.createElement('canvas'), { width: w, height: h }), m: heroMat(null, Object.assign(new Float32Array(JOINTS), [.1, .24, -.25, -.1, -.24, -.25, -.06, .08, .08, .06, 0, 0])) };
   const s = studio, back = kind === 'packs', g = figure(back ? { ...OUTFITS.float, pack: id } : { ...OUTFITS[id], pack: false }), mesh = new THREE.Mesh(g, s.m), a = back ? 3.5 : .5; mesh.position.set(-34, 60, 40); mesh.frustumCulled = false; s.scene.add(mesh); s.cam.position.set(-34 + Math.sin(a) * (back ? 3.7 : 4.7), back ? 61.45 : 61.2, 40 + Math.cos(a) * (back ? 3.7 : 4.7)); s.cam.lookAt(-34, back ? 61.18 : 60.92, 40);
   const was = rd.getRenderTarget(), col = rd.getClearColor(new THREE.Color()), al = rd.getClearAlpha(); rd.setRenderTarget(s.rt); rd.setClearColor(0, 0); rd.clear(); rd.render(s.scene, s.cam); rd.readRenderTargetPixels(s.rt, 0, 0, w, h, s.px); rd.setRenderTarget(was); rd.setClearColor(col, al); s.scene.remove(mesh); g.dispose();
   const lum = []; for (let i = 0; i < s.px.length; i += 16) if (s.px[i + 3] > .5) lum.push(Math.max(s.px[i], s.px[i + 1], s.px[i + 2])); lum.sort((p, q) => p - q); const k = .8 / Math.max(.02, lum[lum.length * .93 | 0] || 1), x = s.canvas.getContext('2d'), im = x.createImageData(w, h);
@@ -1453,7 +1500,7 @@ function step(dt) {
     const steer = clamp(Number(!!(keys.KeyD || keys.ArrowRight || pad.down(15)))-Number(!!(keys.KeyA || keys.ArrowLeft || pad.down(14))) + pad.x, -1, 1);
     const lift = clamp(Number(!!(keys.KeyW || keys.ArrowUp || pad.down(12))) - Number(!!(keys.KeyS || keys.ArrowDown || pad.down(13))) - pad.y, -1, 1);
     if (mode === 'drift') channel.cruise(dt,calm);
-    else channel.update(dt,steer,lift,keys.ShiftLeft || keys.ShiftRight || pad.down(0) || pad.down(7),keys.Space || pad.down(6),calm);
+    else channel.update(dt,steer,lift,keys.ShiftLeft || keys.ShiftRight || padHeld('up') || padHeld('run'),keys.Space || padHeld('down'),calm);
     uFin.fade.value = 1; uFin.drops.value = uFin.rush.value = uFin.lens.value = uFin.deep.value = 0; snd.deep(false);
     if (snd.c) {
       snd.tempo = 1;
@@ -1484,25 +1531,25 @@ function step(dt) {
     club = ride ? ride.club : below ? (basement.inside(pl.p) ? basement.club : null) : (mach.on ? null : eras.at < .5 && CLUBS.find(c => c.inside(pl.p))) || (den?.inside(pl.p) ? den : null);
     if (club && club === den && !denFound) { denFound = true; store.set('den', true); seen.add('inden'); listPlaces(); hint('You found NINE DRAGONS. It is on your map now.', 6); }
     const hatch = nearbyHatch(pl.p,below);
-    const stop = !ride && !below && padNear(pl.p), door = atDoor(), tubeStop = atMetro(), old = atOld(), press = pad.using ? pad.face(2) : 'E';
+    const stop = !ride && !below && padNear(pl.p), door = atDoor(), tubeStop = atMetro(), old = atOld(), press = pad.using ? btn('use', true) || pad.face(2) : key('use');
     if ((spotAge -= dt) <= 0) { spotAge = .12; resting = seatHere(); }
     showLift(); const call = !lift && liftCall(), calling = call && call[0].at !== call[1];
     const seat = resting && !sitting && !lift && !(club?.lift && club.lift.some(q => pl.p.distanceTo(q) < 3.2));
     const prize = !ride && !below && loot.near(pl.p), contest = !ride && !below && (runs.near(pl.p) || (!pl.fly && roofs.near(pl.p))), nest = !ride && !pl.fly && wastes.near(below);
-    $('congaButton').hidden = !(conga.active || (danceOn && club && !ride)) || race.active; $('congaButton').textContent = (pad.using ? '\u2191' : 'K') + (conga.active ? ' / End the line' : ' / Conga line');
+    $('congaButton').hidden = !(conga.active || (danceOn && club && !ride)) || race.active; $('congaButton').textContent = (pad.using ? btn('conga', true) || btn('sky', true) : key('conga')) + (conga.active ? ' / End the line' : ' / Conga line');
     $('hatchAction').hidden = !(flyer.asking || (ride ? door || seat : prize || nest || contest || lift || calling || seat || hatch || stop || old || tubeStop || atRunner())) || race.active;
     if (flyer.asking) $('hatchAction').textContent = press + (flyer.trip.kind === 'tag' ? ' / Play tag' : flyer.trip.kind === 'race' ? ' / Race the ' + flyer.trip.c.name : ' / Follow to ' + flyer.trip.name);
-    else if (lift) { const i = lift.want; $('hatchAction').textContent = lift.moving ? 'Going to: ' + lift.stops[lift.to].name : press + (i >= 0 ? ' / ' + lift.stops[i].name : ' / Pick a floor'); tip('car', say3('Tap a floor to go there.', 'Press E until the floor you want lights up, or click it.', `Press ${pad.face(2)} until the floor you want lights up.`), 6); }
+    else if (lift) { const i = lift.want; $('hatchAction').textContent = lift.moving ? 'Going to: ' + lift.stops[lift.to].name : press + (i >= 0 ? ' / ' + lift.stops[i].name : ' / Pick a floor'); tip('car', say3('Tap a floor to go there.', `Press ${key('use')} until the floor you want lights up, or click it.`, `Press ${btn('use')} until the floor you want lights up.`), 6); }
     else if (prize) $('hatchAction').textContent = press + ' / ' + prize.label;
     else if (nest) $('hatchAction').textContent = press + ' / Guard the scavengers';
     else if (contest) $('hatchAction').textContent = press + (contest.along ? ' / Roof run: ' : ' / Race the ') + contest.name;
     else if (door) $('hatchAction').textContent = press + ' / Get off'; else if (old) $('hatchAction').textContent = press + (upstairs(old) ? ' / Up to the platform' : ' / Ride the Rust Line'); else if (tubeStop || stop) $('hatchAction').textContent = press + ' / Up to the platform';
-    else if (atRunner()) { $('hatchAction').textContent = press + (endless ? ' / Endless sewer run' : ' / Sewer run'); tip('runner', say3('Tap the button to get in and start the sewer run. Endless is in the menu.', 'Press E to get in and start the sewer run. L switches endless on or off.', `Press ${pad.face(2)} to get in and start the sewer run. Endless is in the menu.`)); }
+    else if (atRunner()) { $('hatchAction').textContent = press + (endless ? ' / Endless sewer run' : ' / Sewer run'); tip('runner', say3('Tap the button to get in and start the sewer run. Endless is in the menu.', `Press ${key('use')} to get in and start the sewer run. ${key('endless')} switches endless on or off.`, `Press ${btn('use')} to get in and start the sewer run. Endless is in the menu.`)); }
     else if (calling) $('hatchAction').textContent = call[0].moving ? 'The lift is coming' : press + ' / Call the lift';
-    else if (hatch) $('hatchAction').textContent = (pad.using ? pad.face(2) : 'E') + (below ? ' / Street' : ' / Underground');
+    else if (hatch) $('hatchAction').textContent = press + (below ? ' / Street' : ' / Underground');
     else if (seat) $('hatchAction').textContent = press + ' / Sit';
-    $('battleButton').hidden = !club || !!ride || race.active || sitting || conga.active; if (!$('battleButton').hidden) $('battleButton').textContent = (pad.using ? '\u2193' : touch ? '' : 'Enter') + (touch && !pad.using ? 'Dance battle' : ' / Dance battle');
-    const l = CLUBS.find(c => c.lift).lift; if (l.some(q => pl.p.distanceTo(q) < 3.2)) tip('lift' + (t / 12 | 0), say3('Tap Dance to ride the lift', 'Press E to ride the lift', `Press ${pad.face(2)} to ride the lift`), 2.5); if (club && !ride) tip('in' + club.id, `${club.name}. ${say3('Tap Dance', 'Press E', 'Press ' + pad.face(2))} to dance.`, 4); } else { if (mode === 'wheel') wheelView(); else if (inTunnels()) driftTunnels(dt); else drift(dt); club = null; }
+    $('battleButton').hidden = !club || !!ride || race.active || sitting || conga.active; if (!$('battleButton').hidden) $('battleButton').textContent = (pad.using ? btn('jobs', true) || btn('drift', true) : touch ? '' : key('jobs')) + (touch && !pad.using ? 'Dance battle' : ' / Dance battle');
+    const l = CLUBS.find(c => c.lift).lift; if (l.some(q => pl.p.distanceTo(q) < 3.2)) tip('lift' + (t / 12 | 0), say3('Tap Dance to ride the lift', `Press ${key('use')} to ride the lift`, `Press ${btn('use')} to ride the lift`), 2.5); if (club && !ride) tip('in' + club.id, `${club.name}. ${say3('Tap Dance', 'Press ' + key('use'), 'Press ' + btn('use'))} to dance.`, 4); } else { if (mode === 'wheel') wheelView(); else if (inTunnels()) driftTunnels(dt); else drift(dt); club = null; }
   if (mode !== 'play') berth.on = false;
   warpBeats();
   const riding = ride && mode === 'play';
@@ -1572,14 +1619,14 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
   heat = createHeat(scene, pl, store, { hint, snd, purse: () => loot.save.credits, pay: n => loot.pay(n), near3: say3, focus, special: sendSwat, go: s => { const h = PLACES[1]; go(h.p, h.y, h.n); hint(s, 7); } });
   $('police').checked = heat.on; $('police').onchange = e => { heat.on = e.target.checked; };
   mach = createMach(scene, city.world, pl, { hint, snd, soft: () => calm, xeno: () => xeno, wreck: () => wreck, near3: say3, era: eraNow, broke: () => { if (xeno.active) raids?.broke('front'); }, done: machDone, gear, fly: afloat });
-  xeno = createXeno(scene, city.world, pl, { mach: () => mach.charge, hint, snd, pay: n => loot.pay(n), soft: () => calm, changed: fightLabels, near3: say3, focus, store, tower: { grab: (p, f) => !below && eraNow() !== null && wreck.grab(p, f, eraNow()), carry: (p, f, dt) => wreck.carry(p, f, dt * Math.max(0, 1 - ruin())), hurl: to => { raids?.broke('tower'); return wreck.hurl(to); }, get grip() { return wreck.grip; } }, over: (how, kind) => kind === 'spar' ? 0 : kind === 'raid' ? raids.ended(how) : kind === 'swat' ? heat.swatOver(how) : wastes.ended(how, kind), bang: (p, n, R = 1.3) => { raids?.broke('front'); if (!below) wreck.blast(p, n, R, eraNow() ?? 0) || wreck.smash(p, n, 0, 0); }, dent: (p, r) => { if (!below) wreck.crater(p, r, eraNow() ?? 0); } });
+  xeno = createXeno(scene, city.world, pl, { body: () => ({ pose, hero }), moved: from => slide.add(from.sub(pl.p)).clampLength(0, 9), mach: () => mach.charge, hint, snd, pay: n => loot.pay(n), soft: () => calm, changed: fightLabels, near3: say3, focus, store, tower: { grab: (p, f) => !below && eraNow() !== null && wreck.grab(p, f, eraNow()), carry: (p, f, dt) => wreck.carry(p, f, dt * Math.max(0, 1 - ruin())), hurl: to => { raids?.broke('tower'); return wreck.hurl(to); }, get grip() { return wreck.grip; } }, over: (how, kind) => kind === 'spar' ? 0 : kind === 'raid' ? raids.ended(how) : kind === 'swat' ? heat.swatOver(how) : wastes.ended(how, kind), bang: (p, n, R = 1.3) => { raids?.broke('front'); if (!below) wreck.blast(p, n, R, eraNow() ?? 0) || wreck.smash(p, n, 0, 0); }, dent: (p, r) => { if (!below) wreck.crater(p, r, eraNow() ?? 0); } });
   wastes = createWastes(scene, city.world, pl, store, { hint, snd, xeno, pay: n => loot.pay(n), purse: () => loot.save.credits, near3: say3, ready: ready4it, collapse: s => { const h = PLACES.find(p => p.n === 'The Warren'); go(h.p, h.y, h.n); hint(s, 7); } }); $('hazards').checked = wastes.on; $('hazards').onchange = e => { wastes.on = e.target.checked; };
   raids = createInvasion(scene, city.world, pl, store, { hint, snd, xeno, focus, heat: () => heat, wreck: () => wreck, pay: n => loot.pay(n), near3: say3, ready: ready4it, soft: () => calm }); $('raids').checked = raids.on; $('raids').onchange = e => { raids.on = e.target.checked; };
   wreck = createWreck(scene, city, { snd, soft: () => calm, open: noFall, crush: (p, r) => heat.crush(p, r), slam: (p, r, flying) => xeno.flatten(p, r, flying), shove: from => { if (xeno.active) xeno.hurt(22, from, 16); hint('Mind your head!', 2); } });
   { const at = rd.getRenderTarget(); rd.setRenderTarget(rt); rd.compileAsync(wreck.root, cam, scene).then(() => { const now = rd.getRenderTarget(); rd.setRenderTarget(rt); const p = rd.compileAsync(scene, cam); rd.setRenderTarget(now); return p; }).catch(() => { }); /* and the clubs and far districts: at mach speed they come up all at once */ rd.setRenderTarget(at); }
   storm = createStorm(scene, city.world, (late, loud) => { if (!inTunnels() && !below) snd.thunder(late, loud * (sunk ? .3 : club || ride ? .25 : 1)); });
   say('Getting everybody dressed'); await wait(); sew(); say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose, ghost); heroMesh = new THREE.Mesh(figure(dressed()), matOut); scene.add(heroShade); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
-  baseMap(); const enter = snds => { if (snds) startSound(); $('title').classList.add('gone'); setTimeout(() => $('title').hidden = true, 800); uFin.fade.value = 0; setMode('play'); canvas.focus(); hint(say3('Stick to move, drag to look, Fly to take off.', 'W A S D to move, mouse to look, F to fly. Switch Day / Night any time. Follow the music to MOTION.', `Left stick to move, right stick to look, ${pad.face(3)} to fly. ${pad.face(4)} opens the menu and controls.`), 8); };
+  baseMap(); const enter = snds => { if (snds) startSound(); $('title').classList.add('gone'); setTimeout(() => $('title').hidden = true, 800); uFin.fade.value = 0; setMode('play'); canvas.focus(); hint(say3('Stick to move, drag to look, Fly to take off.', `${moveKeys()} to move, mouse to look, ${key('fly')} to fly. Switch Day / Night any time. Follow the music to MOTION.`, `Left stick to move, right stick to look, ${btn('fly')} to fly. ${btn('menu')} opens the menu and controls.`), 8); };
   step(.016); say('Switching on the lights'); await wait(); render(); say(''); $('enter').textContent = 'Enter the city'; $('enter').disabled = false; $('silent').hidden = false; $('enter').onclick = () => enter(true); $('silent').onclick = () => enter(false);
   window.__city = { G, life, get wreck() { return wreck; }, shop, gear, portrait, get raids() { return raids; }, get mach() { return mach; }, get pace() { return pace; }, get wastes() { return wastes; }, get storm() { return storm; }, get eras() { return eras; }, timeLapse, get city() { return city; }, get warren() { return warren; }, get den() { return den; }, get mall() { return mall; }, get visor() { return visor; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, battle, toggleBattle, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get lift() { return lift; }, get deck() { return deck; }, get timing() { return timing; }, moves, keys, get loot() { return loot; }, get xeno() { return xeno; }, get heat() { return heat; }, guide, guidance, focus, useFocus, toggleFight, sheet, closeSheets, get roofs() { return roofs; }, startRoof, ROUTES, cross, ocean, get sunk() { return sunk; }, get swimming() { return swimming; }, uFin, flyer, tag, toggleTag, startTag, runs, RUNS, startRun, conga, toggleConga, warp, liftCall, readDecks, decks, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, berth, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
   requestAnimationFrame(loop);

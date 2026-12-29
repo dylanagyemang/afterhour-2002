@@ -66,6 +66,10 @@ vec3 fresh(vec3 b){float hi=max(b.r,max(b.g,b.b)),s=(hi-min(b.r,min(b.g,b.b)))/m
  return mix(vec3(mix(.8,.97,smoothstep(.05,.6,hi))),b/max(hi,.05)*.95,smoothstep(.55,.8,s)*step(b.g,max(b.r,b.b)*.98));}
 `;
 
+// The joints of a body with a pose of its own. For left and right: arm swing 0 3, spread 1 4, elbow 2 5, thigh 6 8, knee 7 9. Then 10 bob, 11 lean,
+// 12 turn of the chest, 13 bend to the side, 14 15 legs apart, 16 nod, 17 look, 18 19 toes, 20 21 fists, 22 23 arms round, 24 frown, 25 shout,
+// 26 wind in hair and coat tails, 27 eyes shut.
+export const JOINTS = 28;
 const VERT = /* glsl */`
 attribute vec3 aCol; attribute float aGlow;
 varying vec3 vW,vN,vC; varying vec2 vUv; varying float vG;
@@ -79,7 +83,7 @@ attribute vec3 iCol;
 #ifdef PERSON
 attribute float aPart; varying vec4 vP; varying vec4 vT; // vP: place on the resting body and what it is made of. vT: second colour and the print
 #ifdef AVATAR
-uniform float uP[12];
+uniform float uP[${JOINTS}];
 #else
 attribute vec4 iA,iPal,iPal2; uniform float uCB,uCrowd;
 vec3 dye(float f){vec3 c=vec3(mod(f,256.),mod(floor(f/256.),256.),floor(f/65536.))/255.;return c*c;}
@@ -91,11 +95,12 @@ vec3 rz(vec3 p,float a,float px,float py){float c=cos(a),s=sin(a);p.xy-=vec2(px,
 void main(){
  vec3 p=position,n=normal; vC=aCol; vG=aGlow; vUv=uv;
 #ifdef PERSON
- float aL=0.,sL=.1,eL=-.15,aR=0.,sR=-.1,eR=-.15,tL=0.,kL=.05,tR=0.,kR=.05,bob=0.,lean=0.,nod=0.,sway=0.,oL=0.,oR=0.,look=0.,hip=0.;
+ float aL=0.,sL=.1,eL=-.15,aR=0.,sR=-.1,eR=-.15,tL=0.,kL=.05,tR=0.,kR=.05,bob=0.,lean=0.,nod=0.,sway=0.,oL=0.,oR=0.,look=0.,hip=0.,turn=0.,side=0.,fL=0.,fR=0.,gL=0.,gR=0.,yL=0.,yR=0.,mood=0.,shout=0.,wind=0.,shut=0.;
  float Y=p.y; vP=vec4(p,uv.y); vT=vec4(0.);
  if(aPart>1.5&&aPart<5.5){vP.x-=sign(p.x)*.236;vT.w=-1.;}else if(aPart>5.5&&aPart<9.5){vP.x-=sign(p.x)*.1;vT.w=-2.;}
  #ifdef AVATAR
   aL=uP[0];sL=uP[1];eL=uP[2];aR=uP[3];sR=uP[4];eR=uP[5];tL=uP[6];kL=uP[7];tR=uP[8];kR=uP[9];bob=uP[10];lean=uP[11];
+  turn=uP[12];side=uP[13];oL=uP[14];oR=uP[15];nod=uP[16];look=uP[17];fL=uP[18];fR=uP[19];gL=uP[20];gR=uP[21];yL=uP[22];yR=uP[23];mood=uP[24];shout=uP[25];wind=uP[26];shut=uP[27];
  #else
   float st=iA.y,sd=iA.w,b=uCB+uCrowd+sd*.12,s1=sin(3.14159*b),pu=pow(abs(cos(3.14159*b)),3.);
   // Every dance has two moves. People change over on their own phrase.
@@ -121,21 +126,32 @@ void main(){
   float bd=iPal2.z,sh=fract(sd*13.)*2.-1.,body=1.-smoothstep(1.46,1.52,Y)*.7;p.x*=1.+body*(bd*.09+sh*mix(-.05,.06,smoothstep(.9,1.35,Y)));p.z*=1.+body*bd*.13;
  #endif
  // Joints turn a little at a time over the length of a sleeve or a knee, so nothing comes apart.
- float q=aPart,tw=clamp((aL-aR)*.14,-.24,.24);
- if(q>9.5){float s=smoothstep(-.12,.12,p.x),fr=smoothstep(-.12,.1,p.z),k=smoothstep(1.02,.7,Y),t=mix(tR,tL,s),far=mix(max(tL,tR),min(tL,tR),fr);t=mix(t,far,.6)*k;p=rx(p,t,.92);n=rx(n,t,0.);}
+ float q=aPart,tw=clamp((aL-aR)*.14,-.24,.24)+turn;
+ if(q>9.5){float s=smoothstep(-.12,.12,p.x),fr=smoothstep(-.12,.1,p.z),k=smoothstep(1.02,.7,Y),t=mix(tR,tL,s),far=mix(max(tL,tR),min(tL,tR),fr);t=mix(t,far,.6)*k+wind*k*(.35+.12*sin(uTime*9.+p.x*7.));p=rx(p,t,.92);n=rx(n,t,0.);t=mix(oR,oL,s)*k*.8;p=rz(p,t,0.,.92);n=rz(n,t,0.,0.);}
  else if(q>5.5){
-  bool l=q<7.5;float t=l?tL:tR,k=l?kL:kR,o=l?oL:oR,x=l?.1:-.1,hw=smoothstep(1.03,.84,Y),kw=smoothstep(.6,.4,Y),f=t+k,a=-(f<0.?f*.75:f*.12)*smoothstep(.15,.07,Y);
+  bool l=q<7.5;float t=l?tL:tR,k=l?kL:kR,o=l?oL:oR,x=l?.1:-.1,hw=smoothstep(1.03,.84,Y),kw=smoothstep(.6,.4,Y),f=t+k,a=(-(f<0.?f*.75:f*.12)*(1.-min(abs(o),1.))+(l?fL:fR))*smoothstep(.15,.07,Y);
   p=rx(p,a,.1);n=rx(n,a,0.);p=rx(p,k*kw,.5);n=rx(n,k*kw,0.);p=rx(p,t*hw,.92);n=rx(n,t*hw,0.);p=rz(p,o*hw,x,.92);n=rz(n,o*hw,0.,0.);
  }
  else if(q>1.5){
-  bool l=q<3.5;float a=l?aL:aR,s=l?sL:sR,e=(l?eL:eR)*smoothstep(1.22,1.06,Y),x=l?.2:-.2;
-  p=rx(p,e,1.14);n=rx(n,e,0.);p=rx(p,a,1.42);n=rx(n,a,0.);p=rz(p,s,x,1.42);n=rz(n,s,0.,0.);p=ry(p,tw);n=ry(n,tw);
+  bool l=q<3.5;float a=l?aL:aR,s=l?sL:sR,e=(l?eL:eR)*smoothstep(1.22,1.06,Y),x=l?.2:-.2,g=l?gL:gR,w=l?yL:yR;
+  if(g>.01&&Y<.86){float sg=l?1.:-1.; // the hand closes: two joints for the fingers, and the thumb folds over them
+   if(position.z<.046){float i=-sg*g*1.75*smoothstep(.773,.757,Y),j=-sg*g*1.5*smoothstep(.808,.79,Y);p=rz(p,i,sg*.232,.765);n=rz(n,i,0.,0.);p=rz(p,j,sg*.232,.798);n=rz(n,j,0.,0.);}
+   else{float i=-sg*g*.95*smoothstep(.86,.82,Y);p=rz(p,i,sg*.236,.85);n=rz(n,i,0.,0.);p.z-=.012*g*smoothstep(.86,.8,Y);}}
+  p=rx(p,e,1.14);n=rx(n,e,0.);p=rx(p,a,1.42);n=rx(n,a,0.);p=rz(p,s,x,1.42);n=rz(n,s,0.,0.);if(w!=0.){p.x-=x;p=ry(p,w);p.x+=x;n=ry(n,w);}p=ry(p,tw);n=ry(n,tw);
  }
  else{
   float hd=q>.5?smoothstep(1.46,1.56,Y):0.,tt=q>.5?tw*(1.-hd)+look*hd:tw*smoothstep(.95,1.28,Y);
+  #ifdef AVATAR // a face: brows, lids and mouth, and whatever hangs loose from the head
+  if(q>1.1){
+   if(q<1.2){float k=smoothstep(1.74,1.42,Y);p.z-=wind*k*.2;p.y+=wind*k*.07;p.xz+=vec2(sin(uTime*11.+Y*17.),cos(uTime*9.+Y*13.))*.012*k*(.25+wind);}
+   else if(q<1.3)p.y+=mood*(abs(p.x)*.26-.0185);
+   else if(q<1.4)p.y=mix(p.y,1.6435,min(.96,shut+.22*mood));
+   else p.y=1.5715+(p.y-1.5715)*(q>1.48?.12+shout*3.2:1.)+(q<1.44?-.013*shout:q<1.48?.006*shout:-.003*shout);
+  }
+  #endif
   p=rx(p,nod*hd,1.5);n=rx(n,nod*hd,0.);p=ry(p,tt);n=ry(n,tt);
  }
- if(q<5.5){float lw=q>1.5?1.:smoothstep(.86,1.08,Y);p=rx(p,lean*lw,.92);n=rx(n,lean*lw,0.);p.x+=sway*max(0.,p.y-.9)*1.25;}
+ if(q<5.5){float lw=q>1.5?1.:smoothstep(.86,1.08,Y);p=rx(p,lean*lw,.92);n=rx(n,lean*lw,0.);p=rz(p,side*lw,0.,.92);n=rz(n,side*lw,0.,0.);p.x+=sway*max(0.,p.y-.9)*1.25;}
  p.x+=hip*smoothstep(.1,.9,p.y);
  p.y+=bob*(q>5.5&&q<9.5?mix(smoothstep(.04,.5,Y),1.,smoothstep(.8,1.3,q<7.5?-tL:-tR)):1.); // feet stay put when the body dips, but go along with a raised thigh: sitting, kneeling
  #ifndef AVATAR
