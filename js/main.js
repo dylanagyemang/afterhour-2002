@@ -205,7 +205,7 @@ const mouseCode = b => mode === 'play' ? mouseFor(b, place()) : '';
 canvas.addEventListener('contextmenu', e => { if (mouseCode(2)) e.preventDefault(); });
 addEventListener('mousedown', e => { const c = e.target === canvas && !openSheet() && mouseCode(e.button); if (!c) return; if (e.button) e.preventDefault(); const src = 'Mouse' + e.button; if (focus.prompt && focus.key(mouseFor(e.button, 'fight'))) return; if (!battle.active && !heat?.deal) pressed(c, { repeat: false, target: canvas, preventDefault() { } }, src); });
 addEventListener('mouseup', e => { if (e.button > 2 && held.has('Mouse' + e.button)) e.preventDefault(); letGo('Mouse' + e.button); }); // or the browser would go back a page
-const act = { KeyB: () => timeLapse(), KeyK: () => toggleConga(), KeyU: startChannel, KeyJ: toggleRace, Enter: () => club && !ride ? toggleBattle() : sheet('loftS'), KeyY: () => toggleTag(), Space() { if (sitting) return stand(); if (pl.fly || (ride && !pl.ground)) return; if (race.waiting || moves.jump()) { pl.jumpT = t; return; } if (pl.ground) { pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else if (!roofs.active) setFly(true); }, KeyF() { if (roofs.active) { race.stop(); hint('You leave the run. Your float pack is back.', 2.5); } ride ? getOff() : setFly(!pl.fly); }, KeyV() { mode === 'drift' ? nextDrift() : setFirstPerson(!first); }, KeyZ() { sitting ? stand() : sit(); }, KeyX() { if (useFocus() || heat.active) return; if (!race.active) setTiming((sitting ? { slow: 'normal', normal: 'fast', fast: 'slow' } : { normal: 'slow', slow: 'fast', fast: 'normal' })[timing]); }, KeyE() { use(); }, KeyR() { tune(1); }, KeyQ() { tune(-1); }, BracketLeft() { skip(-1); }, BracketRight() { skip(1); }, KeyO() { setDisplay(!display); }, KeyL() { setEndless(!endless); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { skyHeld(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyI() { setMode(mode === 'wheel' ? 'play' : 'wheel'); }, KeyP() { mode === 'drift' ? setMode('play') : startDrift(); } };
+const act = { KeyB: () => timeLapse(), modes: () => { modeHold.t = 0; }, KeyK: () => toggleConga(), KeyU: startChannel, KeyJ: toggleRace, Enter: () => club && !ride ? toggleBattle() : sheet('loftS'), KeyY: () => toggleTag(), Space() { if (sitting) return stand(); if (pl.fly || (ride && !pl.ground)) return; if (race.waiting || moves.jump()) { pl.jumpT = t; return; } if (pl.ground) { pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else if (!roofs.active) setFly(true); }, KeyF() { if (roofs.active) { race.stop(); hint('You leave the run. Your float pack is back.', 2.5); } ride ? getOff() : setFly(!pl.fly); }, KeyV() { mode === 'drift' ? nextDrift() : setFirstPerson(!first); }, KeyZ() { sitting ? stand() : sit(); }, KeyX() { if (useFocus() || heat.active) return; if (!race.active) setTiming((sitting ? { slow: 'normal', normal: 'fast', fast: 'slow' } : { normal: 'slow', slow: 'fast', fast: 'normal' })[timing]); }, KeyE() { use(); }, KeyR() { tune(1); }, KeyQ() { tune(-1); }, BracketLeft() { skip(-1); }, BracketRight() { skip(1); }, KeyO() { setDisplay(!display); }, KeyL() { setEndless(!endless); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { skyHeld(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyI() { setMode(mode === 'wheel' ? 'play' : 'wheel'); }, KeyP() { mode === 'drift' ? setMode('play') : startDrift(); } };
 // Every key and mouse button first becomes the code the game knows it by, see binds.js. held remembers which one it became.
 const held = new Map(), place = () => xeno?.active ? 'fight' : hunted() ? 'hunt' : 'city';
 const hold1 = (src, c) => { if (held.has(src) && held.get(src) !== c) letGo(src); held.set(src, c); keys[c] = true; };
@@ -226,7 +226,34 @@ const skyHold = { t: -1, tap: null, on: false };
 function skyHeld(tap = nextSky) { if (mode !== 'play') return tap(); if (skyHold.t < 0) { skyHold.t = 0; skyHold.tap = tap; } }
 // Sink: held with your feet on the ground and nothing going on, it opens the dance battle or the heists and deliveries.
 const sinkHold = { t: 0, ok: false };
+// Held on the ground: a short list of the games of the year you are in.
+const modeHold = { t: -1 };
+function holdModes(dt) {
+  const m = modeHold; if (m.t < 0) return; if (openSheet() || xeno.active || battle.active || race.active || fadeFn) { m.t = -1; return; }
+  if (!(keys.modes || padHeld('modes'))) { m.t = -1; return; } if ((m.t += dt) < .35) return; m.t = -1;
+  if (eras.on) return hint('The years are still going by.', 2); if (tied() || hunted()) return hint(BUSY, 3); if (ride) return hint('Get off the train first.', 2.5); if (swimming || sunk) return hint('Come out of the water first.', 2.5); if (pl.fly || !pl.ground) return hint('Land first, then hold it again to see the games of this year.', 3);
+  sheet('modesS');
+}
+// Games: words, what they are, the years they are in (all if left out), what starts them, and where they cannot start.
+const GAMES = [
+  ['Siege of the Warren', 'Hold off six waves. 345 credits', [1], () => toggleSiege()],
+  ['Guard the scavengers', 'Nine crates out of the old mall', [1], () => toggleFight()],
+  ['Invasion', 'Defend the city from what comes through', [-1, 0], () => toggleRaid(), () => below || club || inMall(pl.p) || inWarren(pl.p)],
+  ['Possessed club', 'Get out, then knock it out of them', [0, 1], () => togglePossession()],
+  ['Dance battle', 'Copy the moves on the beat', null, () => toggleBattle(), () => eras.to === 1 && !club], // in 2602 only the places under the street and in the Warren still play
+  ['Heists and deliveries', 'Relics, drones and parcels', null, () => sheet('loftS')],
+  ['Pit: 1 v 1', 'Take the next place on the list', null, () => enterPit('duel')],
+  ['Pit: free for all', 'You and five others in the cage', null, () => enterPit('all', 5)],
+  ['Jetpack race', 'Rings all over the city', null, () => toggleRace()],
+  ['Roof run', 'Over the roofs on foot', null, () => startRoof([...ROUTES].sort((a, b) => Math.hypot(a.ring[0] - pl.p.x, a.ring[1] - pl.p.z) - Math.hypot(b.ring[0] - pl.p.x, b.ring[1] - pl.p.z))[0])],
+  ['Tag', 'Four flyers, one of them it', null, () => toggleTag()],
+  ['Sewer run', 'Through the tunnel at full speed', null, () => startChannel()]
+];
+function listGames() {
+  $('modesS').querySelector('h2').textContent = 'Games in ' + YEARS[eras.to]; $('modesBody').innerHTML = GAMES.map(([n, d, when, , not], i) => when && !when.includes(eras.to) || not?.() ? '' : `<button data-game="${i}"><b>${n}</b><small>${d}</small></button>`).join('');
+}
 function holding(dt) {
+  holdModes(dt);
   const s = skyHold, d = sinkHold, open = openSheet(); if (mode !== 'play') { s.t = -1; d.ok = false; return; }
   if (s.t >= 0) { if (open || xeno.active || battle.active) s.t = -1; else if (!(keys.KeyT || padHeld('sky') || s.on)) { s.t = -1; s.tap(); } else if ((s.t += dt) >= .5) { s.t = -1; timeLapse(); } } $('b-sky').classList.toggle('held', s.t > .12);
   const still = pl.ground && !pl.fly && !sitting && !swimming && !open && !fadeFn && !xeno.active && !battle.active && !race.active && !hunted() && !mach.on && Math.hypot(pl.v.x, pl.v.z) < 1.5;
@@ -274,7 +301,7 @@ function pressed(c, e, src) {
   if (e.target.tagName === 'BUTTON' && (src === 'Space' || src === 'Enter')) return; if (/^(Space|Arrow|Enter|NumpadEnter)/.test(src)) e.preventDefault();
   if (once) act[c]?.(); hold1(src, c);
 }
-addEventListener('keyup', e => letGo(e.code)); addEventListener('blur', () => { skyHold.t = -1; skyHold.on = sinkHold.ok = false; for (const k in keys) keys[k] = false; xeno?.press(false); for (const k of ['blast', 'tower']) xeno?.hold(k, false); });
+addEventListener('keyup', e => letGo(e.code)); addEventListener('blur', () => { skyHold.t = modeHold.t = -1; skyHold.on = sinkHold.ok = false; for (const k in keys) keys[k] = false; xeno?.press(false); for (const k of ['blast', 'tower']) xeno?.hold(k, false); });
 /* Sitting down. While seated, time can run slow, normal or fast. Moving, jumping, dancing or travelling stands you up. */
 /* On your feet the same three speeds are bullet time and sloth time: only the city changes, you move and fly as always. */
 const PACE = { slow: .2, normal: 1, fast: 9 }, TIMING = { slow: 'Slow time', normal: 'Normal time', fast: 'Fast time' }, ROAMING = { slow: 'Bullet time. The city all but stops around you.', normal: 'Normal time', fast: 'Sloth time. The city races past you.' };
@@ -652,7 +679,7 @@ function use() {
   stand();
   if (race.active || fadeFn) return;
   if (atPit()) return heat.busy() || sheet('rankS'); if (flyer.asking) { danceOn = false; return flyer.accept(W); }
-  if (!ride && !pl.fly && wastes.near(below)) return startMission();
+  if (!ride && !below && siege.near(pl.p)) return toggleSiege(); if (!ride && !pl.fly && wastes.near(below)) return startMission();
   if (lift) { const s = lift.press(); return hint(s.name, 1.6); }
   if (ride) { if (atDoor()) getOff(); else if (resting) sit(resting); else danceOn = !danceOn; return; }
   if (!below && loot.near(pl.p)) return heat.busy() || loot.use(loot.near(pl.p));
@@ -730,16 +757,17 @@ const ready4it = () => { stand(); endConga(); flyer.gone(); setTiming('normal', 
 const roomToFight = () => mode === 'play' && !fadeFn && !race.active && !eras.on && !below && !ride && !club && !swimming && !heat.active && !loot.active && !inMall(pl.p) && !inWarren(pl.p);
 function callOut() { if (!roomToFight()) return hint('Go out into the open first.', 2); ready4it(); xeno.again(); }
 // The Pit and the ranking lists, and flyers with somebody after them.
-let pit = null, trouble = null;
+let pit = null, trouble = null; const BUSY = 'Finish what you are doing first, and lose anyone who is after you.';
 function enterPit(what, n) {
-  closeSheets(); if (mode !== 'play' || fadeFn || race.active || tied()) return; if (eras.on) return hint('The years are still going by.', 2); if (sunk) return hint('Come out of the water first.', 2);
+  closeSheets(); if (race.active || tied()) return hint(BUSY, 3); if (mode !== 'play' || fadeFn) return; if (eras.on) return hint('The years are still going by.', 2); if (sunk) return hint('Come out of the water first.', 2);
   flash(() => { changeLevel(true); ready4it(); const c = basement.pit; pl.fly = false; $('t-fly').classList.remove('on'); pl.p.set(c.x - 9, B1, c.z); pl.v.set(0, 0, 0); pl.ground = true; pl.yaw = -Math.PI / 2; pl.pitch = -.06; pl.face = Math.PI / 2; pit.begin(what, n); snapCam(); });
 }
 function outOfPit() { const c = basement.pit; if (!below) return; pl.p.set(c.gate.x - 4.4, B1, c.z); pl.v.set(0, 0, 0); pl.yaw = -Math.PI / 2; pl.face = Math.PI / 2; snapCam(); }
 const atPit = () => below && !ride && basement.pit.near(pl.p);
 let poss = null, siege = null, crowd = null; // when something gets into a club; the Warren under attack; and the friends who come when you call
+let siegeDue = false; // picked in another year: it begins once you are there
 function toggleSiege() {
-  closeSheets(); if (xeno.active) return toggleFight(); if (mode !== 'play' || fadeFn || race.active || tied()) return; if (eras.on) return hint('The years are still going by.', 2); if (eras.to !== 1) { timeLapse(1); if (eras.on) hint('When you get to 2602, pick the siege again, or wait for a red flare over the Warren.', 7); return; } if (ride) return hint('Get off the train first.', 2.5);
+  siegeDue = false; closeSheets(); if (xeno.active) return toggleFight(); if (race.active || tied()) return hint(BUSY, 3); if (mode !== 'play' || fadeFn) return; if (eras.on) return hint('The years are still going by.', 2); if (eras.to !== 1) { timeLapse(1); if (eras.on) { siegeDue = true; hint('Off to 2602. The siege begins as soon as you get there.', 7); } return; } if (ride) return hint('Get off the train first.', 2.5);
   flash(() => { changeLevel(false); ready4it(); pl.fly = false; $('t-fly').classList.remove('on'); pl.p.set(-318, city.world.floor(-318, 112, 1.5), 112); pl.v.set(0, 0, 0); pl.yaw = Math.PI; pl.pitch = -.05; pl.face = 0; siege.fight(); snapCam(); });
 }
 function togglePossession() {
@@ -774,6 +802,7 @@ function surviving(dt) {
   focus.field = !xeno.active ? 1 : xeno.kind === 'raid' ? raids.awe ? .16 : .5 : wreck.job?.thrown && wreck.job.st === 'fall' ? .4 : 1;
   raids.update(dt, dt * focus.rate, { W, era: eraNow(), busy: heat.active || heat.deal || !!poss.now || !!siege.now, open: out && !race.active && !loot.active && !fadeFn && !swimming && p.y < 60 && Math.abs(p.x) < 385 && Math.abs(p.z) < 300 });
   poss.update(dt, { club: roomNow(), era: eraNow(), open: (eraNow() === 0 || eraNow() === 1 && !siege.now) && !below && !ride && !race.active && !battle.active && !xeno.active && !loot.active && !heat.active && !heat.deal && !fadeFn && !raids.active }); xeno.cool(dt); { const b = $('beckon'), show = xeno.beckon > 0 && roomToFight(); if (b.hidden === show) { b.hidden = !show; b.textContent = say3('', key('taunt') + ' / ', (btn('taunt') || btn('style')) + ' / ') + 'Taunt something stronger'; } }
+  if (siegeDue && eras.to !== 1) siegeDue = false; if (siegeDue && eraNow() === 1 && !fadeFn && !xeno.active && !ride) toggleSiege();
   siege.update(dt * focus.rate, { era: eraNow(), out, often: wastes.on, open: !below && !ride && !race.active && !loot.active && !fadeFn && !swimming && !poss.now && !trouble.now }); crowd.update(dt, dt * focus.rate, { W, open: mode === 'play' && !below && !ride && eraNow() !== null });
   trouble.update(dt * focus.rate, { W, era: eraNow(), open: out && !poss.now && !siege.now && !below && !race.active && !loot.active && !heat.active && !heat.deal && !fadeFn && !swimming && !sitting && !conga.active && !flyer.asking && !raids.active && p.y < 90 && Math.abs(p.x) < 370 && Math.abs(p.z) < 285 });
   wastes.update(dt * focus.rate, { W, era: eraNow(), sky: skyI, below, out: out && !siege.on, open: out && !poss.now && !siege.now && !race.active && !loot.active && !fadeFn && Math.abs(p.x) < 385 && Math.abs(p.z) < 300 });
@@ -897,7 +926,7 @@ function toggleRace() {
   race.launch();
   snapCam();
 }
-$('raceStart').onclick = toggleRace; $('tagStart').onclick = toggleTag; for (const r of ROUTES) $('roof-' + r.id).onclick = () => { if (roofs.run === r) { race.stop(); closeSheets(); } else startRoof(r); }; $('loftStart').onclick = () => sheet('loftS'); $('sparStart').onclick = toggleSpar; $('raidStart').onclick = toggleRaid; $('possStart').onclick = togglePossession; $('siegeStart').onclick = toggleSiege; $('f-crew').onclick = () => { xeno.crew(); canvas.focus(); }; $('rankStart').onclick = () => sheet('rankS'); $('beckon').onclick = () => callOut(); $('lockOn').checked = store.get('lockOn', true); $('lockOn').onchange = e => { xeno.aim.follow = e.target.checked; }; { const b = $('f-target'); b.addEventListener('pointerdown', e => { e.preventDefault(); touchAim = true; xeno.target(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => { touchAim = false; }); b.addEventListener('click', e => { if (!e.detail) xeno.target(); }); } $('f-taunt').onclick = () => { xeno.taunt(); canvas.focus(); }; $('f-mach').onclick = () => mach.go(canMach()); $('f-rubble').onclick = () => xeno.rubble();
+$('raceStart').onclick = toggleRace; $('tagStart').onclick = toggleTag; for (const r of ROUTES) $('roof-' + r.id).onclick = () => { if (roofs.run === r) { race.stop(); closeSheets(); } else startRoof(r); }; $('loftStart').onclick = () => sheet('loftS'); $('sparStart').onclick = toggleSpar; $('raidStart').onclick = toggleRaid; $('possStart').onclick = togglePossession; $('siegeStart').onclick = toggleSiege; $('modesBody').onclick = e => { const b = e.target.closest('[data-game]'); if (b) { closeSheets(); GAMES[b.dataset.game][3](); } }; $('b-fights').onclick = $('fightsStart').onclick = () => sheet('fightS'); $('fightS').addEventListener('click', e => { const g = e.target.closest('[data-pit]')?.dataset.pit; if (g) g === 'list' ? sheet('rankS') : enterPit(g.startsWith('all') ? 'all' : g, +g.slice(3) || 0); }); $('f-crew').onclick = () => { xeno.crew(); canvas.focus(); }; $('rankStart').onclick = () => sheet('rankS'); $('beckon').onclick = () => callOut(); $('lockOn').checked = store.get('lockOn', true); $('lockOn').onchange = e => { xeno.aim.follow = e.target.checked; }; { const b = $('f-target'); b.addEventListener('pointerdown', e => { e.preventDefault(); touchAim = true; xeno.target(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => { touchAim = false; }); b.addEventListener('click', e => { if (!e.detail) xeno.target(); }); } $('f-taunt').onclick = () => { xeno.taunt(); canvas.focus(); }; $('f-mach').onclick = () => mach.go(canMach()); $('f-rubble').onclick = () => xeno.rubble();
 // The combos of every style, in the menu. P is a punch, K a kick.
 $('combos').innerHTML = STYLES.map(s => { const seen = new Set(); return `<h4>${s.name}</h4><dl>${strings(s.id).filter(([, n]) => !seen.has(n) && seen.add(n)).map(([k, n]) => `<div><dt>${k.length > 5 ? k[0] + ' × ' + (k.length - (k.at(-1) !== k[0])) + (k.at(-1) !== k[0] ? ' ' + k.at(-1) : '') : [...k].join(' ')}</dt><dd>${n}</dd></div>`).join('')}</dl>`; }).join(''); for (const k of ['blast', 'tower']) { const b = $('f-' + k); b.addEventListener('pointerdown', e => { e.preventDefault(); xeno?.hold(k, true); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => xeno?.hold(k, false)); } $('f-style').onclick = () => { xeno.style(); canvas.focus(); }; $('shopStart').onclick = () => sheet('shopS'); $('focusButton').onclick = $('fightFocus').onclick = () => { useFocus(); canvas.focus(); }; $('fightStart').onclick = $('fightQuit').onclick = () => { toggleFight(); canvas.focus(); }; $('battleStart').onclick = $('battleButton').onclick = $('battleQuit').onclick = () => { toggleBattle(); canvas.focus(); }; for (const r of RUNS) $('run-' + r.id).onclick = () => runs.run === r ? (race.stop(), closeSheets()) : startRun(r); $('congaButton').onclick = $('congaMenu').onclick = () => { closeSheets(); toggleConga(); canvas.focus(); };
 let playlist = '';
@@ -1051,7 +1080,7 @@ function playStation() {
 function selectSky(i, announce=true) { skyI=i; store.set('mergedSky', i); document.body.dataset.sky=i===1?'night':i===0?'blue':'day'; document.querySelectorAll('[data-sky-choice]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.skyChoice===i))); $('b-sky').title=skyName(i)+'. Tap for the next one, hold to change the era.'; if(announce && mode!=='title') hint(skyName(i),2); }
 function nextSky() { skyBefore = null; selectSky((skyI+1)%4); }
 document.querySelectorAll('[data-sky-choice]').forEach(b=>b.onclick=()=>{selectSky(+b.dataset.skyChoice); if(mode==='play') canvas.focus();}); selectSky(skyI,false); function nextPic() { pic = (pic + 1) % PICS.length; scale = 1; frames = slow = fast = 0; store.set('quality', pic); size(); hint('Picture: ' + PICS[pic].name, 2); }
-function sheet(id) { closeSheets(); document.exitPointerLock?.(); $(id).hidden = false; $(id).querySelector('[data-close]').focus(); if (id === 'mapS') drawMap(); if (id === 'loftS') loot.write(); if (id === 'shopS') shop.write(); if (id === 'rankS') pit.write(); } function closeSheets() { controls.close(); document.querySelectorAll('.sheet').forEach(s => s.hidden = true); canvas.focus(); }
+function sheet(id) { closeSheets(); document.exitPointerLock?.(); $(id).hidden = false; $(id).querySelector('[data-close]').focus(); if (id === 'mapS') drawMap(); if (id === 'loftS') loot.write(); if (id === 'shopS') shop.write(); if (id === 'rankS') pit.write(); if (id === 'modesS') { listGames(); $('modesBody').querySelector('button').focus(); } if (id === 'fightS') { $('fightS').querySelector('[data-pit=cup]').disabled = loot.save.credits < 30; $('siegeStart').querySelector('b').textContent = siege.on ? 'Leave the siege' : 'Siege of the Warren'; } } function closeSheets() { controls.close(); document.querySelectorAll('.sheet').forEach(s => s.hidden = true); canvas.focus(); }
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheets); document.querySelectorAll('.sheet').forEach(s => s.addEventListener('pointerdown', e => e.target === s && closeSheets()));
 $('b-map').onclick = $('mini').onclick = () => sheet('mapS'); $('keysStart').onclick = () => sheet('keysS'); $('b-menu').onclick = () => sheet('menuS'); $('b-sky').onclick = e => { if (!e.detail) nextSky(); }; $('b-sky').onpointerdown = e => { if (e.button) return; skyHold.on = true; skyHeld(); }; for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('b-sky').addEventListener(n, () => { skyHold.on = false; if (n !== 'pointerup' && skyHold.t >= 0) skyHold.t = -1; }); $('b-sky').oncontextmenu = e => e.preventDefault(); $('b-pic').onclick = nextPic; $('prev').onclick = () => skip(-1); $('next').onclick = () => skip(1); $('b-wheel').onclick = () => { closeSheets(); setMode('wheel'); }; $('b-drift').onclick = () => { closeSheets(); startDrift(); };
 $('vol').value = store.get('vol', 80); snd.vol = $('vol').value / 100; $('vol').oninput = e => { snd.setVol(e.target.value / 100); store.set('vol', +e.target.value); }; $('sens').value = sens * 100; $('sens').oninput = e => { sens = e.target.value / 100; store.set('sens', sens); }; $('inv').checked = inv; $('inv').onchange = e => { inv = e.target.checked; store.set('inv', inv); }; $('calm').checked = calm; $('calm').onchange = e => { calm = e.target.checked; store.set('calm', calm); };
@@ -1251,7 +1280,7 @@ function padInput(now) {
       setTimeout(() => { if (snd.c?.state === 'suspended') hint('Your browser is holding the sound back. Click or press any key once to hear it.', 10); }, 900);
     }
   } else if (sheetOpen) { // in here A and B always choose and go back
-    if (hit(1) || hit(8) || hit(9) || on('menu') && !hit(0)) closeSheets();
+    if (hit(1) || hit(8) || hit(9) || on('menu') && !hit(0) || sheetOpen.id === 'modesS' && on('modes') && !hit(0)) closeSheets();
     else padMenu(sheetOpen, now, hit(0));
   } else if (mode === 'play' && poss?.film) { if (hit(0) || hit(2) || hit(9)) poss.skip();
   } else if (mode === 'play' && focus.prompt && [...pad.pressed].some(i => focus.press(i))) { // dodged
@@ -1600,10 +1629,11 @@ function step(dt) {
     if ((spotAge -= dt) <= 0) { spotAge = .12; resting = seatHere(); }
     showLift(); const call = !lift && liftCall(), calling = call && call[0].at !== call[1];
     const seat = resting && !sitting && !lift && !(club?.lift && club.lift.some(q => pl.p.distanceTo(q) < 3.2));
-    const prize = !ride && !below && loot.near(pl.p), contest = !ride && !below && (runs.near(pl.p) || (!pl.fly && roofs.near(pl.p))), nest = !ride && !pl.fly && wastes.near(below);
+    const prize = !ride && !below && loot.near(pl.p), contest = !ride && !below && (runs.near(pl.p) || (!pl.fly && roofs.near(pl.p))), nest = !ride && !pl.fly && wastes.near(below), siren = !ride && !below && siege.near(pl.p);
     $('congaButton').hidden = !(conga.active || (danceOn && club && !ride)) || race.active; $('congaButton').textContent = (pad.using ? btn('conga', true) || btn('sky', true) : key('conga')) + (conga.active ? ' / End the line' : ' / Conga line');
-    $('hatchAction').hidden = !(flyer.asking || (ride ? door || seat : prize || nest || contest || lift || calling || seat || hatch || atPit() || stop || old || tubeStop || atRunner())) || race.active;
+    $('hatchAction').hidden = !(flyer.asking || (ride ? door || seat : siren || prize || nest || contest || lift || calling || seat || hatch || atPit() || stop || old || tubeStop || atRunner())) || race.active;
     if (flyer.asking) $('hatchAction').textContent = press + (flyer.trip.kind === 'tag' ? ' / Play tag' : flyer.trip.kind === 'race' ? ' / Race the ' + flyer.trip.c.name : ' / Follow to ' + flyer.trip.name);
+    else if (siren) $('hatchAction').textContent = press + ' / Start the siege';
     else if (atPit()) $('hatchAction').textContent = press + ' / Fight in the Pit';
     else if (lift) { const i = lift.want; $('hatchAction').textContent = lift.moving ? 'Going to: ' + lift.stops[lift.to].name : press + (i >= 0 ? ' / ' + lift.stops[i].name : ' / Pick a floor'); tip('car', say3('Tap a floor to go there.', `Press ${key('use')} until the floor you want lights up, or click it.`, `Press ${btn('use')} until the floor you want lights up.`), 6); }
     else if (prize) $('hatchAction').textContent = press + ' / ' + prize.label;

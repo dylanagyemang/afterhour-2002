@@ -34,6 +34,7 @@ export const ACTIONS = [
   ['era', 'Super time lapse', 'In the city', 'KeyB', 'KeyB', null, 'city', 'city'],
   ['sky', 'Next sky (hold: super time lapse)', 'In the city', 'KeyT', 'KeyT', 12, 'city', 'city'],
   ['jobs', 'Dance battle, heists and deliveries', 'In the city', 'Enter', 'Enter', null, 'city', 'city'],
+  ['modes', 'Games of this year (hold on foot)', 'In the city', 'modes', 'Backquote', 4, 'city', 'city'],
   ['race', 'Jetpack race', 'In the city', 'KeyJ', 'KeyJ', null, 'city', 'city'],
   ['tag', 'Game of tag', 'In the city', 'KeyY', 'KeyY', null, 'city', 'city'],
   ['conga', 'Conga line', 'In the city', 'KeyK', 'KeyK', null, 'city', 'city'],

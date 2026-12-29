@@ -244,7 +244,7 @@ Above ground, 2602 is out to get you. A bar at the top left shows your health an
 
 ### Guarding the scavengers
 
-Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaza, below a green sign. Press **E** next to one, or choose **Guard the scavengers** in the menu. Three of them go into the ruined mall to empty nine crates while monsters come at them from all sides.
+Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaza, below a green sign. Press **E** next to one, or choose **Guard the scavengers** under **Fights**. Three of them go into the ruined mall to empty nine crates while monsters come at them from all sides.
 
 - Hit a monster that is after a scavenger and it turns on you.
 - When someone goes down, stand next to them for a couple of seconds to help them up. If all three are down, the mission is lost.
@@ -340,7 +340,7 @@ On a controller, tap the right trigger twice. On a phone, tap **Boost** twice, o
 
 ## Invasions in 1982 and 2002
 
-Every few minutes, while you are out in the open and nothing else is going on, the sky may tear open and the monsters of 2602 drop into the street. **Menu → Invasion** starts one at once, and **Random invasions in 1982 and 2002** turns the random ones off.
+Every few minutes, while you are out in the open and nothing else is going on, the sky may tear open and the monsters of 2602 drop into the street. **Fights → Invasion** starts one at once, and **Random invasions in 1982 and 2002** turns the random ones off.
 
 - **The whole battle runs in bullet time.** Everything but you moves at half speed. **X** slows it further.
 - **They go for people and buildings too.** One leaps at somebody, or spits fire at a person or a front. The view turns towards it, time almost stops and a key lights up. Press it before the ring closes and you punch the monster away or shoot the fire out of the air. Look around yourself and the view lets go.
@@ -354,7 +354,7 @@ Each invasion you beat makes the next one harder, up to a colossus in the fifth.
 
 ## Fighting styles and powers
 
-These work in every fight: ambushes, missions and the special unit. **Menu → Training** starts a practice fight wherever you stand, in any year. It costs nothing and pays nothing.
+These work in every fight: ambushes, missions and the special unit. **Fights → Training** starts a practice fight wherever you stand, in any year. It costs nothing and pays nothing.
 
 **Z** changes your style, also in the middle of a fight. The browser remembers it.
 
@@ -376,7 +376,7 @@ The styles are the list `STYLES` at the top of `js/xeno.js`. Holding and throwin
 
 ## The Pit and the rankings
 
-A cage in B1, north-east of SUMP. Walk up to the gate, or open **Rankings** in the menu.
+A cage in B1, north-east of SUMP. Pick a fight under **Fights** (in the top bar, or first in the menu) and you go straight there, or walk up to the gate.
 
 - **One against one:** beat whoever stands one place above you and their place is yours. Ten named fighters, each with a style.
 - **Free for all:** four, five or six others, who fight each other as well. The last one standing gets 50, 70 or 95 credits.
@@ -411,11 +411,11 @@ Outside, knock it out of them. Five come after you, then five more, and then wha
 
 In 2602 the clubs have been dark for centuries, but in one of the five people are standing, facing the stage. You get a warning at the door. Go in and wait a moment, and it begins. More of them come than in 2002, the last one brings skitters, and it pays 150 credits. A few minutes later it is another club.
 
-Start one yourself with **Possessed club** in the menu, or switch them off with **Possession in clubs**. With **Softer light shows** on, the film has no blur. It lives in `js/possessed.js`.
+Start one yourself with **Possessed club** under **Fights**, or switch them off with **Possession in clubs**. With **Softer light shows** on, the film has no blur. It lives in `js/possessed.js`.
 
 ## Siege of the Warren
 
-Everyone left in 2602 lives in the Warren, behind a shield that runs on three generators in the street. Now and then a red flare goes up over it: get there within 100 seconds and hold the street. If you do not, they manage without you. You can also start it with **Siege of the Warren** in the menu.
+Everyone left in 2602 lives in the Warren, behind a shield that runs on three generators in the street. Now and then a red flare goes up over it: get there within 100 seconds and hold the street. If you do not, they manage without you. To start it yourself, press **E** at the siren post in front of the Warren in 2602, or choose **Siege of the Warren** under **Fights**. From another year you travel to 2602 first and it begins when you arrive.
 
 - **Six waves.** The third and the sixth bring something big. You lose when all three generators are out, when you go down, or when you leave.
 - **Most of them go for the generators.** Hit one and it turns on you. Between waves people patch the generators up.
@@ -470,6 +470,7 @@ These are the keys you start with. The rest of this page uses them too.
 - WASD / mouse: walk and look
 - F: fly, Space: rise, C: descend, Shift: boost
 - C held for half a second while you stand still on the ground: heists and deliveries, or a dance battle in a club (**Enter** does the same)
+- ` (left of 1) held on the ground: a short list of the games and fights of the year you are in
 - Z: sit down or stand up
 - X: change how fast time runs, sitting (slow, normal, fast) or moving (bullet time, sloth time)
 - B: super time lapse to the far future, the opening year or back to 2002
@@ -492,6 +493,7 @@ Connect an Xbox, PlayStation or similar controller by USB or Bluetooth and press
 - Left stick: move, right stick: look
 - A / Cross: jump or rise, Y / Triangle: fly, RT / R2: boost, LT / L2: sink, or held while standing on the ground: heists and deliveries, or a dance battle in a club
 - X / Square: dance, lift or hatch, B / Circle: change view, or go back in menus
+- LB / L1 held while you stand on the ground: a short list of the games and fights of the year you are in. Stick or D-pad picks, A / Cross starts, B / Circle or LB / L1 closes
 - RB / R1: station, D-pad left and right: previous and next song, D-pad up: sky (conga line in a club), held: change the era, D-pad down: drift camera
 - Menu / Options: menu, View / Create: map. In menus, the stick or D-pad moves, A / Cross selects
 - Sewer run: steer in all four directions with the left stick or D-pad, A or RT boosts, LT brakes, Y / Triangle retries, X / Square switches endless on or off, B / Circle leaves
