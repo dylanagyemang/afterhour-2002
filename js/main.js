@@ -1374,6 +1374,20 @@ function dancePose(q, air, id = heard()) {
 // Above the first floors it only counts while a wall is near.
 const tight = p => !ride && (below ? warren.lower.inside(p) : (p.y < 180 && inWarren(p) || p.y < 47 && inMall(p)) && ((p.y < 14 && !inMall(p)) || [[5, 0], [-5, 0], [0, 5], [0, -5]].some(([a, b]) => W.solid(p.x + a, p.y + 1, p.z + b))));
 const moves = createParkour(pl), motion = createMotion();
+// While a target is locked you keep your front to it whichever way you go. Only a sprint turns you round: away from it, or anywhere while it is far off.
+let fled = false, hipT = 0;
+function facing(v, hs, run, rush) {
+  const a = xeno.active && !rush && !battle.active && xeno.mode === 'fight' && xeno.aim.sure ? xeno.aim.at : null, me = xeno.me; if (!a || me.atk || me.lunge || me.tower || me.charge) { if (!a) fled = false; return null; }
+  const x = a.p.x - pl.p.x, z = a.p.z - pl.p.z, l = Math.hypot(x, z); if (l < .3) return null; if (!run || me.dash > 0 || me.duck > 0 || me.knockT > 0) fled = false; else if (hs > 2) fled = l > (fled ? 20 : 24) || (v.x * x + v.z * z) / (hs * l) < (fled ? -.1 : -.35); return fled ? null : a;
+}
+// Steps in any direction with your front to them, guard up. f: how much of it goes forward (-1: straight back), x: how much goes to the left.
+// Each leg swings along the way you go, and its knee bends as it swings. Returns how far the hips turn into the step.
+function sidestep(q, w, hs, f, x) {
+  const fast = clamp((hs - 5) / 4, 0, 1), a = lerp(.5, f > 0 ? .85 : .66, fast), s = Math.sin(w), c = Math.cos(w), wide = Math.abs(x), k = Math.max(0, f);
+  q[6] = -s * a * f - .1; q[8] = s * a * f - .1; q[7] = Math.max(0, c) * a * 1.3 + .16; q[9] = Math.max(0, -c) * a * 1.3 + .16; q[14] = .05 + wide * .15 + s * a * .36 * x; q[15] = -.05 - wide * .15 - s * a * .36 * x;
+  q[0] = lerp(-.75, s * a * .8, k * .6); q[3] = lerp(-.95, -s * a * .8, k * .6); q[2] = q[5] = -1.55; q[1] = .16; q[4] = -.16; q[10] = Math.abs(c) * .04 - .06; q[11] = f > 0 ? .06 + .14 * f * fast : .04 + .1 * f * fast; q[13] = -x * (.05 + .1 * fast); q[16] = -.05; q[18] = Math.max(0, -s) * .4; q[19] = Math.max(0, s) * .4; q[20] = q[21] = .9;
+  return clamp(x * (f < -.3 ? -.5 : .5), -.5, .5);
+}
 function move(dt) {
   const open = battle.active || heat.frozen || !!document.querySelector('.sheet:not([hidden])'), g = open || !pad.connected ? null : { x: pad.x, y: pad.y, up: padHeld('up'), dn: padHeld('down') || !xeno.active && !padFor(4, 'city') && pad.down(4), run: padHeld('run') }, K = c => !open && keys[c];
   if (g && !(xeno.active && xeno.aim.flick(pad.lookX, dt))) turn(pad.lookX * 1020 * dt, pad.lookY * 780 * dt);
@@ -1391,23 +1405,24 @@ function move(dt) {
   if (!below && !pl.fly && !city.world.dry && p.y < -.6 && !warren.lower.shaftAt(p)) { setFly(true); if (p.y > -2) p.y = -1.1; } if (!below) edge(p); else if (!ride) tunnelLoop(p); if (p.y > 330) { p.y = 330; v.y = Math.min(0, v.y); }
   if (perch) { p.copy(perch.at); v.set(0, 0, 0); pl.ground = true; }
   // pose
-  const hs = Math.hypot(v.x, v.z), sp = v.length(); let dF = pl.face; if (hs > .6) dF = Math.atan2(v.x, v.z); else if (danceOn && club?.djSpot) dF = Math.atan2(club.djSpot.x - p.x, club.djSpot.z - p.z); let da = ((dF - pl.face + Math.PI) % 6.28318 + 6.28318) % 6.28318 - Math.PI; pl.face += da * Math.min(1, dt * 9); pl.walk += hs * dt * (hs > 7 ? 1.75 : 2.9); const q = poseT; let spin = 0; let lift = 0; q.fill(0); q[1] = .12; q[4] = -.12; const wv = pl.walk;
+  const hs = Math.hypot(v.x, v.z), sp = v.length(); let dF = pl.face; const foe = facing(v, hs, !!run && moving, !!rush); if (foe) dF = Math.atan2(foe.p.x - p.x, foe.p.z - p.z); else if (hs > .6) dF = Math.atan2(v.x, v.z); else if (danceOn && club?.djSpot) dF = Math.atan2(club.djSpot.x - p.x, club.djSpot.z - p.z); let da = ((dF - pl.face + Math.PI) % 6.28318 + 6.28318) % 6.28318 - Math.PI; pl.face += da * Math.min(1, dt * (foe ? 15 : 9)); const go = foe ? v.x * Math.sin(pl.face) + v.z * Math.cos(pl.face) : hs, off = foe ? v.x * Math.cos(pl.face) - v.z * Math.sin(pl.face) : 0, ahead = foe ? Math.max(0, go) : hs, sf = foe ? Math.hypot(ahead, v.y) : sp; pl.go = go; pl.off = off; pl.walk += hs * dt * (hs > 7 ? 1.75 : 2.9); const q = poseT; let spin = 0, lift = 0, hips = 0; q.fill(0); q[1] = .12; q[4] = -.12; const wv = pl.walk;
   if (battle.active) { const o = battle.pose(q); spin = o.spin; lift = o.lift; }
   else if (sitting) { q[0] = q[3] = dangle ? -.35 : .55; q[1] = .28; q[4] = -.28; q[2] = q[5] = dangle ? -.35 : -.05; const swing = dangle && !perch?.feet ? Math.sin(t * 1.4) * .12 : 0; q[6] = q[8] = dangle ? -1.5 : -2; q[7] = (dangle ? 1.45 : 1.3) + swing; q[9] = (dangle ? 1.45 : 1.45) - swing; q[10] = pl.fly ? -.3 : -.74; q[11] = dangle ? .02 : -.14; }
   else if (conga.active) congaPose(q, congaBeat(), pl.fly, true);
   else if (pl.fly && danceOn) spin = dancePose(q, true);
   else if (swimming && pl.fly) { const k = clamp(sp / 10, 0, 1), f = Math.sin(t * (3 + 5 * k)) * (.18 + .24 * k), a = Math.sin(t * 1.9); q[0] = lerp(-.4 + a * .25, -2.75, k); q[3] = lerp(-.4 - a * .25, -2.75, k); q[1] = lerp(.8, .16, k); q[4] = -q[1]; q[2] = q[5] = lerp(-.4, -.08, k); q[6] = f; q[8] = -f; q[7] = .12 + Math.max(0, -f) * .9; q[9] = .12 + Math.max(0, f) * .9; }
-  else if (pl.fly) motion.fly(q, { sp, hs, vy: v.y }, t);
+  else if (pl.fly) motion.fly(q, { sp: sf, hs: ahead, vy: v.y, go, off }, t);
   else if (moves.pose(q, wv)) { }
-  else if (!pl.ground) { const deep = p.y - W.floor(p.x, p.z, p.y); motion.air(q, { vy: v.y, hs, left: v.y < -.5 ? deep / -v.y : 9, walk: wv }, t); }
+  else if (!pl.ground) { const deep = p.y - W.floor(p.x, p.z, p.y); motion.air(q, { vy: v.y, hs: ahead, left: v.y < -.5 ? deep / -v.y : 9, walk: wv }, t); }
+  else if (foe && hs > .5) hips = sidestep(q, wv, hs, go / hs, off / hs);
   else if (hs > .5) { const a = hs > 7 ? .95 : .58, s = Math.sin(wv), c = Math.cos(wv); /* positive hip angles swing back; each knee bends as its leg comes forward */ q[6] = -s * a; q[8] = s * a; q[7] = Math.max(0, c) * a * 1.5 + .05; q[9] = Math.max(0, -c) * a * 1.5 + .05; q[0] = s * a * .9; q[3] = -s * a * .9; q[2] = q[5] = hs > 7 ? -1.5 : -.35; q[10] = Math.abs(c) * .05 - .03; q[11] = hs > 7 ? .22 : .05; const g = hs > 7 ? 1 : .5; q[12] = -s * .16 * g; q[13] = c * .035 * g; q[16] = -.12 * g; q[18] = Math.max(0, -s) * .55 * g; q[19] = Math.max(0, s) * .55 * g; q[14] = .03; q[15] = -.03; q[20] = q[21] = hs > 7 ? .9 : .3; } // hips and shoulders against each other, up on the toes behind
   else if (danceOn) dancePose(q, false);
   else { q[0] = Math.sin(t * 1.3) * .04 - .05; q[3] = -q[0] - .1; q[2] = q[5] = -.2; q[7] = q[9] = .04; q[20] = q[21] = .28; q[13] = Math.sin(t * .45) * .025; q[17] = Math.sin(t * .31) * Math.sin(t * .83) * .5; q[14] = .05; q[15] = -.05; }
   if (loot.holding && !sitting && !moves.state && !battle.active) loot.pose(q);
-  if (xeno.active) { spin += xeno.pose(q); lift += xeno.rise; } const ram = mach.pose(q); if (ram !== null) spin = lift = 0;
+  if (xeno.active) { spin += xeno.pose(q); lift += xeno.rise; } hipT += (hips - hipT) * Math.min(1, dt * 11); if (Math.abs(hipT) > .003 && !xeno.swinging) { spin += hipT; q[12] -= hipT * .8; q[17] -= hipT * .9; } const ram = mach.pose(q); if (ram !== null) spin = lift = 0;
 if (pl.ground) motion.foot(); if (!battle.active && !sitting && !pl.fly && ram === null && !(xeno.active && xeno.swinging)) lift += motion.crouch(q, clamp((hs - 1) / 4, 0, 1), dt);
   if (pl.fly || hs > 7) q[20] = q[21] = Math.max(q[20], .75); q[26] = clamp(sp / 26, 0, 1.2); blink = t > blink + .13 ? t + 1.6 + Math.random() * 3.4 : blink; q[27] = t > blink ? 1 : 0; motion.ease(pose, q, dt, pl.fly && !danceOn ? 'fly' : pl.ground || pl.fly ? 'ground' : 'air', xeno.active ? 1 - Math.exp(-dt * (xeno.stiff ? 1e5 : 34)) : 0);
-  motion.lean(pl, { fly: pl.fly, air: !pl.ground && !pl.fly && !moves.state, sp, hs, vy: v.y, turn: da, roll: moves.roll, dance: danceOn, still: !!rush }, dt);
+  motion.lean(pl, { fly: pl.fly, air: !pl.ground && !pl.fly && !moves.state, sp: sf, hs: ahead, vy: v.y, turn: da, roll: moves.roll, dance: danceOn, still: !!rush, go, off }, dt);
   hero.position.copy(p); hero.position.y += lift; if (pl.fly) hero.position.y += Math.sin(t * 1.7) * .06; heroMesh.position.y = -.95; hero.position.y += .95; hero.rotation.set(0, 0, 0); hero.rotation.order = 'YXZ'; hero.rotation.y = pl.face + spin; if (ram !== null) { pl.tilt = ram; pl.face = Math.atan2(v.x, v.z); hero.rotation.y = pl.face; if (mach.shot) pose.set(q); } hero.rotation.x = pl.tilt + (xeno.active && ram === null ? xeno.flip : 0); hero.rotation.z = pl.roll;
   { const fl = pl.ground ? p.y : W.floor(p.x, p.z, p.y), up = p.y - fl, k = 1 + up * .3; heroShade.visible = !first && !sunk && !swimming && !perch && up < 5; if (heroShade.visible) { if (heroShade.parent !== hero.parent) hero.parent.add(heroShade); heroShade.position.set(p.x, fl, p.z); heroShade.scale.set(k, 1, k); } }
   // light trails from the float pack
@@ -1712,7 +1727,7 @@ function step(dt) {
   }
   rain.visible = rainV > .02 && !loot.inside(cam.position) && !(club && !club.roof) && !(inMall(cam.position) && cam.position.y < 48) && !(inWarren(cam.position) && city.world.ceil(cam.position.x, cam.position.z, cam.position.y) < 1e8); const lighting = below && mode === 'play' && !ride ? (warren.lower.inside(pl.p) || pl.p.y > -3 ? null : basement.pit.inside(pl.p) ? basement.pit : basement.club) : club || (poss?.room?.inside(pl.p) && poss.room) || (mode === 'play' && !ride && eras.at < .5 && inMall(pl.p) && pl.p.y < 47.5 ? mall.room : null);
   // First person looks through a visor: rain on it, blur at speed, a hint of lens.
-  { const eyes = first && mode === 'play' && G.uDetail.value > 0, K = k => 1 - Math.exp(-dt * k), sp = ride ? 0 : pl.v.length(), wet = eyes && rain.visible && !inTunnels() && !ride && !sunk ? rainV : 0; uFin.lens.value = eyes ? 1 : 0; uFin.drops.value += (wet - uFin.drops.value) * K(wet ? 1.2 : .7); if (!eyes || sunk) uFin.drops.value = 0; uFin.rush.value = eyes && !calm ? lerp(uFin.rush.value, clamp((sp - 12) / 45, 0, 1), K(4)) : 0; if (poss?.blur > .01) uFin.rush.value = poss.blur; }
+  { const eyes = first && mode === 'play' && G.uDetail.value > 0, K = k => 1 - Math.exp(-dt * k), sp = ride ? 0 : pl.v.length(), wet = eyes && rain.visible && !inTunnels() && !ride && !sunk ? rainV : 0; uFin.lens.value = eyes ? 1 : 0; { const to = first && mode === 'play' && !club && !ride && skyI === 1 ? Math.max(0, G.uEra.value) : 0; G.uBio.value = mode === 'play' && first ? G.uBio.value + (to - G.uBio.value) * K(2.6) : 0; if (G.uBio.value < .004 && !to) G.uBio.value = 0; } uFin.drops.value += (wet - uFin.drops.value) * K(wet ? 1.2 : .7); if (!eyes || sunk) uFin.drops.value = 0; uFin.rush.value = eyes && !calm ? lerp(uFin.rush.value, clamp((sp - 12) / 45, 0, 1), K(4)) : 0; if (poss?.blur > .01) uFin.rush.value = poss.blur; }
   { const on = first && mode === 'play' && display && !eras.to && !eras.on && !ride && !below && !sunk && !club && inMall(cam.position) && cam.position.y < 47.5 && !document.querySelector('.sheet:not([hidden])'); if (on) visor ||= createVisor(mall.adverts, mall.fronts); visor?.update(dt, on, cam, pl, calm); }
   { const on = first && mode === 'play' && display && (guided || rifts?.now) && !sunk && !eras.on && !document.querySelector('.sheet:not([hidden])'), { goal, danger } = on ? guidance() : NOWHERE; guide.update(dt, on, cam, pl, goal, danger, calm); }
   tide(dt);

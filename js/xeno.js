@@ -9,6 +9,7 @@
 import { createAim } from './aim.js';
 import * as THREE from 'three';
 import { Beams, GB, clamp, lerp, mat } from './core.js';
+import { slip } from './motion.js';
 import { Jet, flyPose } from './jets.js';
 import { figure } from './people.js';
 import { BLOWS, BURST, KATA, VANISH, limb, next, ready, strike as act } from './kata.js';
@@ -397,7 +398,7 @@ export function createXeno(scene, world, pl, { hint, snd, pay, soft, changed, ne
       if (mode === 'down') { q[0] = q[3] = -.7; q[2] = q[5] = -.3; q[6] = q[8] = -.4; q[7] = q[9] = 2.1; q[10] = -.62; q[11] = .5; return 0; } if (!mode) return 0;
       if (me.stun > 0) { q[0] = q[3] = -.5; q[1] = .8; q[4] = -.8; q[2] = q[5] = -.6; q[11] = -.3; return 0; }
       if (surge.pose(q)) return 0; if (me.duck > 0) { weave(q, me.sway); return 0; }
-      if (me.dash > 0) { q[0] = q[3] = .7; q[2] = q[5] = -.4; q[6] = -.7; q[7] = 1; q[8] = .7; q[9] = .5; q[11] = .5; return 0; }
+      if (me.dash > 0 && (pl.go < 12 || Math.abs(pl.off) > 12)) { slip(q, clamp(pl.go / 25, -1, 1), clamp(pl.off / 25, -1, 1)); return 0; } if (me.dash > 0) { q[0] = q[3] = .7; q[2] = q[5] = -.4; q[6] = -.7; q[7] = 1; q[8] = .7; q[9] = .5; q[11] = .5; return 0; }
       if (me.tower) { const g = Math.min(1, me.tower / .5), s = Math.sin(clock * 21) * .03; q[0] = q[3] = lerp(-.4, -2.75, g) + s; q[1] = .5; q[4] = -.5; q[2] = q[5] = -.25; q[6] = -.5; q[7] = .7; q[8] = .35; q[9] = .35; q[10] = -.1; q[11] = lerp(.3, -.2, g); return 0; }
       if (me.charge > .1) { const g = Math.min(1, me.charge / .4), s = Math.sin(clock * 34) * .02 * g; q[0] = .35 * g + s; q[1] = -.5; q[2] = -1.5; q[3] = .55 * g + s; q[4] = -.1; q[5] = -1.3; q[6] = -.55; q[7] = .8; q[8] = .45; q[9] = .5; q[10] = -.14; q[11] = .22; return -.75 * g; }
       if (me.cast > 0 && me.kind === 'taunt') { const s = Math.sin(clock * 11); q.fill(0, 0, 18); q[0] = -.35; q[1] = .55; q[2] = -1.7; q[3] = -1.45; q[4] = -.12; q[5] = -.55 - .5 * Math.max(0, s); q[6] = .18; q[7] = .05; q[8] = -.16; q[9] = .1; q[11] = -.14; q[12] = .3; q[16] = -.2; q[21] = Math.max(0, s); return .35; }

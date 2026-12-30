@@ -271,6 +271,7 @@ Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaz
 - **Point Blank:** press **B** after two or more blows for a blast at arm's length.
 - **R** is the shockwave: a small burst of your own aura that throws or staggers everyone around you. It does not break windows.
 - **Q** dashes, and nothing hits you for a moment. Tap it twice and you shoot straight up to your target, face to face, on the ground or in the air. Press punch on the way and it lands as you arrive. It works on a controller (**B** twice) and with the **Dash** button too. **R** is a shockwave for when they crowd you.
+- **Face your target:** while the camera follows your target, you keep your front to it. Walk, fly or dash backwards or sideways and you back off or circle with your guard up. To turn round and run, hold **Shift** while you move away.
 - **Weave:** press **Q** just as a punch, a kick, a claw or a light shot is about to land and you slip it on the spot instead. You can weave three times in a row before Dash has to charge. Steer away from them and you dash clear as usual. Weaving does not work against monsters as big as a warden, beams, acid, rams or explosions: get out of their way.
 - **Signs:** **Dodged** lights up beside you when a blow has missed, with how many weaves you have left in a row. **Staggered** (amber) stands over whoever is off balance, and **Counter!** (green, with the keys) over the one you are close enough to counter. The bar under it runs out as they recover. They live in `js/signs.js`.
 - **Stagger and counter:** whoever misses you may lose their balance. Weak ones do at once. Strong ones often keep coming, but each miss in a row makes it likelier. A quick-time dodge or counter staggers whoever attacked. So can landing several blows in a row (about four on weak ones, eight on the strongest) or the shockwave: anyone it does not stagger is thrown back as before. **Punch** while they stagger and they stay open for a whole combo, which ends in a great blow. **Kick** for the great blow at once: slow motion, seen from the side; light ones fly right across the street, the heaviest are only pushed back. The odds and distances are at the top of `js/counter.js`.
@@ -519,6 +520,8 @@ It lives in `js/rifts.js`.
 ## The visor guide
 
 In first person (**V**) your visor shows the way during deliveries, heists, roof runs, races and tag, and to the nearest hiding place in a chase. Brackets mark the goal when it is in view. Otherwise an arrow on a ring shows which way to turn: top is ahead, bottom is behind you. Drones, police and xenoforms that come close show as red arcs on the same ring, with the distance to the nearest. **Visor guide in first person** in the menu turns it off.
+
+**Night in 2602:** after dark your visor picks up the light in living things. Moss, creepers, trees and the algae on the dry sea bed glow in teal, green and blue. You only see it in first person.
 
 ## Company in the air
 

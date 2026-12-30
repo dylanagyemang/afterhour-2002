@@ -11,6 +11,12 @@ export function flyPose(q, speed, t) {
   q[6] = lerp(-.42, .1, k) + b * .05 + buzz; q[7] = lerp(.8, .1, k) + a * .06; q[8] = lerp(.02, .05, k) - a * .05 - buzz; q[9] = lerp(.3, .2, k) + .18 * f; q[10] = 0; q[11] = -.03 * h;
 }
 
+// A dash back or to the side with your front to them. f: forward (-1: straight back), x: to your left
+export function slip(q, f, x) {
+  const b = Math.max(0, -f), s = Math.abs(x); mix(q, 1, { 0: -.7, 3: -.95, 1: .3, 4: -.3, 2: -1.35, 5: -1.35, 11: -.3 * b + .16 * s, 13: -.34 * x, 16: .15 * b, 10: -.1, 20: 1, 21: 1 });
+  q[6] = -.75 * b - .3 * s; q[7] = .45 * b + .7 * s; q[8] = -.25 * b - .3 * s; q[9] = .75 * b + .7 * s; q[14] = .1 - x * .42; q[15] = -.1 - x * .42; q[18] = q[19] = .4;
+}
+
 export function createMotion() {
   const V = new Float32Array(64), S = { tilt: 0, roll: 0, gain: 0, turn: 0 }; let dip = 0, dipV = 0, firm = 13, kneel = 0, soft = 0, lead = 1, was = 0, up = 0, sky = 0, fresh = true;
   const spring = (x, to, v, w, dt) => { const d = x - to, e = Math.exp(-w * dt), j = (v + w * d) * dt; return [to + (d + j) * e, (v - w * j) * e]; };
@@ -31,13 +37,15 @@ export function createMotion() {
       mix(q, sky, { 0: -.35 + wave, 3: -.35 - w2, 1: 1.42 + w2 * .5, 4: -1.42 + wave * .5, 2: -.8 + w2, 5: -.8 - wave, 6: .16, 7: .62 + wave, 8: .16, 9: .62 - w2, 14: .24, 15: -.24, 16: -.55, 18: .5, 19: .5 }); // a long way down: flat on the wind
       mix(q, reach, { [A]: -.42, [B]: .5, [T]: -.2, [U]: .42, 0: -.5, 3: -.5, 1: .8, 4: -.8, 2: -.45, 5: -.45, 11: .14, 14: .06, 15: -.06, 16: .25, 18: 0, 19: 0 }); // feet first
     },
-    // In flight. o: sp, hs, vy, turn (-1 to 1)
+    // In flight. o: sp, hs, vy, turn (-1 to 1), go and off (speed ahead and to the left while your front stays on a target)
     fly(q, o, t) {
       if (was !== 2) { up = was === 0 ? 1 : 0; was = 2; } flyPose(q, o.sp, t); const k = rise(1, 25, o.sp), slow = 1 - rise(3, 11, o.hs), climb = rise(3, 12, o.vy) * slow, sink = rise(2, 10, -o.vy) * slow, brake = clamp(-S.gain / 26, 0, 1), turn = S.turn;
       q[16] = -.5 * clamp(S.tilt, 0, 1.2) + .05; q[17] = turn * .55 + Math.sin(t * .31) * Math.sin(t * .83) * .3 * (1 - k); q[18] = q[19] = lerp(.45, .8, k); q[13] = -turn * .16;
       mix(q, Math.max(climb, up), { 0: .22, 3: .22, 1: .22, 4: -.22, 2: -.2, 5: -.2, 6: .08, 7: .16, 8: .02, 9: .1, 16: -.3, 18: .85, 19: .85 }); // straight up like a rocket
       mix(q, sink, { 0: -.45, 3: -.45, 1: .95, 4: -.95, 2: -.6, 5: -.6, 6: -.5, 7: .8, 8: -.2, 9: .62, 16: .3, 18: .25, 19: .25 });
       mix(q, brake * .85, { 0: -.85, 3: -.85, 1: .75, 4: -.75, 2: -.5, 5: -.5, 6: -.8, 7: .62, 8: -.55, 9: .5, 18: .1, 19: .1 }); // legs swing forward to stop
+      const back = rise(2, 18, -(o.go || 0)), x = clamp((o.off || 0) / 20, -1, 1); // backwards the legs trail in front, sideways they trail behind you to the other side
+      mix(q, back, { 0: -.75, 3: -.95, 1: .3, 4: -.3, 2: -1.2, 5: -1.2, 6: -.75, 7: .5, 8: -.4, 9: .75, 16: .2 }); mix(q, Math.abs(x) * (1 - back), { 0: -.55, 3: -.8, 1: .34, 4: -.34, 2: -1.1, 5: -1.1 }); q[14] -= x * .34; q[15] -= x * .34; q[13] -= x * .14;
       q[1] += Math.max(0, turn) * .45 * k; q[4] -= Math.max(0, -turn) * .45 * k; q[7] += Math.max(0, turn) * .35 * k; q[9] += Math.max(0, -turn) * .35 * k;
     },
     foot() { was = 0; },
@@ -58,9 +66,9 @@ export function createMotion() {
     // How the whole body leans. o: fly, sp, hs, vy, turn (radians still to go), roll (from running along a wall), dance
     lean(pl, o, dt) {
       if (S.sp === undefined) S.sp = o.sp; const g = dt > 0 ? (o.sp - S.sp) / dt : 0; S.sp = o.sp; S.gain += (clamp(g, -60, 60) - S.gain) * (1 - Math.exp(-dt * 7)); S.turn += (clamp(o.turn * 1.3, -1, 1) * rise(2, 14, o.hs) - S.turn) * (1 - Math.exp(-dt * 6));
-      const k = rise(1, 24, o.hs), to = o.fly ? (k * 1.25 - clamp(o.vy / 40, -1, 1) * .9 * clamp(o.hs / 10, 0, 1) + clamp(S.gain / 60, -.42, .2) * (o.still ? 0 : 1)) * (o.dance ? .3 : 1) : o.air ? sky * 1.22 : 0; if (!o.air) sky = 0;
+      const k = rise(1, 24, o.hs), to = o.fly ? (k * 1.25 - clamp(o.vy / 40, -1, 1) * .9 * clamp(o.hs / 10, 0, 1) + clamp(S.gain / 60, -.42, .2) * (o.still || o.go < -2 ? 0 : 1) - .38 * rise(2, 20, -(o.go || 0))) * (o.dance ? .3 : 1) : o.air ? sky * 1.22 : 0; if (!o.air) sky = 0;
       if (Math.abs(pl.tilt - S.tilt) > .01) S.tv = 0; [pl.tilt, S.tv] = spring(pl.tilt, to, S.tv || 0, o.fly ? 6.5 : o.air ? (sky < .5 ? 11 : 4.5) : 16, dt); S.tilt = pl.tilt;
-      [pl.roll, S.rv] = spring(pl.roll, o.fly ? -S.turn * .78 : o.roll, S.rv || 0, o.fly ? 7 : 18, dt);
+      [pl.roll, S.rv] = spring(pl.roll, o.fly ? -S.turn * .78 - clamp((o.off || 0) / 22, -1, 1) * .4 : o.roll, S.rv || 0, o.fly ? 7 : 18, dt);
     }
   };
 }

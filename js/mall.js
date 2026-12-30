@@ -164,7 +164,7 @@ const aged = (frag, age = 'other') => frag.replace('void main(){', 'void body(){
 void main(){body();float e=eraAt(p);if(e==0.)return;vec3 c=gl_FragColor.rgb,m=normalize(n),r;float d=distance(cameraPosition,p),lum=max(c.r,max(c.g,c.b)),id=hash(floor(p.xz/9.)+floor(p.y/6.)*3.);vec2 s=p.xz-MID;
   float in1=1.-max(outside(s),step(TOP-.5,p.y)),open=1.-smoothstep(12.,52.,length(s));vec3 l=uAmbSky*(.75+.35*m.y)+uAmbGnd*.35+uKey*max(dot(m,uSunDir),0.);
   if(e>0.){l=mix(l,uAmbSky*(.28+.5*open+.16*m.y)+.04,in1);r=${AGES[age][0]};
-    ${age === 'plant' ? '' : 'vec4 v=wilds(p,m,d);r=mix(r,v.rgb*l*1.1,v.a);'}
+    ${age === 'plant' ? '' : 'vec4 v=wilds(p,m,d);r=mix(r,v.rgb*l*1.1,v.a);r+=bio(face2(p,m),d)*v.a;'}
     bool here=outside(cameraPosition.xz-MID)<.5&&cameraPosition.y<TOP+1.;vec3 to=p-cameraPosition;r=mix(r,here?uAmbSky*.34:skyCol(normalize(vec3(to.x,max(to.y,0.)*.6,to.z))),here?1.-exp(-d*.006):min(.78+.19*uMist,1.-exp(-d*uFog*(.55+.6*uMist))));
     ${age === 'glass' ? 'if(hash(floor(vec2(p.x+p.z,p.y)*vec2(.9,1.3)))<.62*e)discard;r=vec3(.5,.56,.48)*l;' : ''}c=mix(c,r,e);
   }else{l=mix(l,vec3(.92,.95,1.)*(.9+.1*m.y),in1);r=${AGES[age][1]};c=mix(c,r,-e);}

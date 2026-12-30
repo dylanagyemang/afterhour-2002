@@ -22,14 +22,14 @@ export const G = {
   uLM: U(null), uUnder: U(null), uHoles: U(Array.from({ length: 6 }, () => new THREE.Vector4(1e6, 1e6, 1e6, 1e6))), uRefl: U(null), uReflMat: U(new THREE.Matrix4()), uBeat: U(0), uCrowd: U(0), uPulse: U(0),
   uTall: U(null), uEnvA: U(null), uEnvB: U(null), uEnvPA: U(v3()), uEnvPB: U(v3()), uEnvMix: U(1), uEnvOn: U(0),
   uMist: U(0), uFlash: U(0), uBolt: U(v3(0, .3, 1)), // the storm of 1982: fog in the streets, the light of a strike and where it came from
-  uEra: U(0), uOld: U(0), // the super time lapse: -1 the clean past, 0 now, 1 the far future. uOld is the same for rooms, which only change if they ask to
+  uEra: U(0), uOld: U(0), uBio: U(0), // the super time lapse: -1 the clean past, 0 now, 1 the far future. uOld is the same for rooms, which only change if they ask to. uBio: how much the visor shows of the light in the overgrowth
 };
 
 // Who is about in the streets, from 0 to 1. The time lapse changes these, and the city reads them every frame.
 export const life = { people: 1, cars: 1, air: 1, show: 1, sound: 1 }; // air: flying traffic, ferries and couriers. show, sound: club lights and music
 
 export const COMMON = /* glsl */`
-uniform float uDetail,uTime,uWorld,uLamp,uWin,uFog,uWet,uStars,uCloud,uBeat,uPulse,uNight,uEra,uMist,uFlash; uniform vec3 uBolt;
+uniform float uDetail,uTime,uWorld,uLamp,uWin,uFog,uWet,uStars,uCloud,uBeat,uPulse,uNight,uEra,uMist,uFlash,uBio; uniform vec3 uBolt;
 uniform vec3 uSkyTop,uSkyMid,uSkyHor,uSunDir,uSunCol,uAmbSky,uAmbGnd,uKey;
 float hash(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -61,6 +61,12 @@ vec4 wilds(vec3 p,vec3 n,float d){ // moss on what lies flat, curtains of creepe
  float leaf=vnoise(w*5.)*.55+vnoise(w*13.+3.)*.45,f=mix(hang-.02,lie+.1,up)+.15*exp(-max(p.y,0.)*.16)+(leaf-.5)*.24*near;
  vec3 c=mix(vec3(.075,.15,.05),vec3(.32,.45,.15),mix(.45,smoothstep(.25,.75,leaf),near))*(.65+.7*vnoise(w*.35+19.));
  return vec4(c,smoothstep(.56,.6+.05*(1.-near),f));}
+// The light that lives in moss, creepers and algae after dark. w: the place on the surface. It comes in patches with bright veins and
+// specks, and swells and fades slowly like breath.
+vec3 bio(vec2 w,float d){if(uBio<=.003)return vec3(0.);
+ float near=1.-smoothstep(10.,70.,d),n=vnoise(w*.13+31.),bed=smoothstep(.34,.72,n*.6+vnoise(w*.47+7.)*.4),vein=1.-smoothstep(.015,.10,abs(vnoise(w*1.5+3.*vnoise(w*.6))-.5)),speck=smoothstep(.70,.88,vnoise(w*12.+5.));
+ vec3 c=mix(vec3(.02,.92,.80),vec3(.16,1.,.36),smoothstep(.6,.8,vnoise(w*.071+3.)));c=mix(c,vec3(.10,.42,1.2),smoothstep(.48,.7,vnoise(w*.093+61.)));
+ return c*((.06+.94*bed)*(.17+near*(.72*vein*vein+1.25*speck)+.2*(1.-near))+.04)*(.74+.26*sin(uTime*.55+n*14.))*uBio;}
 vec3 accent(float h){return h<.4?vec3(.93,.10,.05):h<.62?vec3(1.,.42,.02):h<.82?vec3(1.,.78,.04):vec3(.04,.38,.86);}
 vec3 fresh(vec3 b){float hi=max(b.r,max(b.g,b.b)),s=(hi-min(b.r,min(b.g,b.b)))/max(hi,.02); // new paint: white, or one strong colour
  return mix(vec3(mix(.8,.97,smoothstep(.05,.6,hi))),b/max(hi,.05)*.95,smoothstep(.55,.8,s)*step(b.g,max(b.r,b.b)*.98));}
@@ -331,7 +337,7 @@ void main(){
  for(int i=0;i<6;i++){vec4 h=uHoles[i];if(vW.x>h.x&&vW.z>h.y&&vW.x<h.z&&vW.z<h.w)discard;} // stairs and lifts go down here
  #endif
  #endif
- vec3 L;
+ vec3 L,alive=vec3(0.); // alive: what the overgrowth gives off
  #ifdef INTERIOR
   #ifdef PERSON
   float er=0.;
@@ -430,7 +436,7 @@ void main(){
     vec2 ray=vec2(dot(V,vec3(N.z,0.,-N.x)),V.y)/max(.3,dot(N,V)),q=z-ray*.24,e=min(z,cs-z),b=min(q,cs-q),aa=vec2(fw*1.2+.01);
     vec2 o=smoothstep(rim-aa,rim+aa,e),i=smoothstep(rim-aa,rim+aa,b);float open=mix(o.x*o.y,.55,smoothstep(.5,1.3,fw)),inner=mix(i.x*i.y,.8,smoothstep(.3,.9,fw));
     vec3 w=mix(g*L,mix(g*L*.42,vec3(.025,.03,.03)+g*L*.07,inner),open);
-    c=mix(c,mix(w,v.rgb*L*1.15,v.a*(1.-.6*open)),fut);
+    c=mix(c,mix(w,v.rgb*L*1.15,v.a*(1.-.6*open)),fut);alive=bio(face2(vW,N),dist)*v.a*(1.-.6*open)*fut;
   }
   if(past>0.){ // the day it opened: white panels, one strong colour here and there, glass full of sky
     float bid=hash(floor(vUv/64.)+.3),band=N.y>.6?0.:bid>.9?1.:bid>.62?step(mod(cell.x,9.),1.5):0.;vec2 s=abs(f-.5);
@@ -463,7 +469,7 @@ void main(){
   }
   vec3 c=base*t.rgb*L;
   c=mix(c,(1.-filth*.7)*(t.rgb*L*.32)+(1.-filth*.45)*t.rgb*room*vG*flick*1.45*mix(clamp(uLamp+.25,0.,1.),1.,max(kin,under)),t.a);
-  if(er>0.){vec4 v=wilds(vW,N,dist);c=mix(c,v.rgb*(L+.05)*1.1,v.a*er*.8);}
+  if(er>0.){vec4 v=wilds(vW,N,dist);c=mix(c,v.rgb*(L+.05)*1.1,v.a*er*.8);alive=bio(face2(vW,N),dist)*v.a*er*.8;}
   if(past>0.)c=mix(c,mix(vec3(.9,.92,.94)*(.55+.45*dot(t.rgb,vec3(.33)))*L*1.1,c,t.a*.7),past*.85);
  #elif defined(CHROME)
   vec3 cr=chromeCol(reflect(-V,N));
@@ -471,7 +477,7 @@ void main(){
   if(uEnvOn>.5)cr=mix(cr*.35,envAt(vW+reflect(-V,N)*30.,0.)*1.15,.85);
   #endif
   vec3 c=cr*base+L*base*.12+glow*base*(1.-fut);
-  if(fut>0.){vec4 v=wilds(vW,N,dist);c=mix(c,mix(mix(beton(vW,N,dist)*L*.8,c,.2),v.rgb*L,v.a),fut);}
+  if(fut>0.){vec4 v=wilds(vW,N,dist);c=mix(c,mix(mix(beton(vW,N,dist)*L*.8,c,.2),v.rgb*L,v.a),fut);alive=bio(face2(vW,N),dist)*v.a*fut;}
   #ifdef INTERIOR
   c=mix(c*uCA*2.,c*(L*.6),.6)+pow(max(dot(reflect(-V,N),normalize(uPL[0]-vW)),0.),12.)*uPC[0]*.5;
   #endif
@@ -515,7 +521,7 @@ void main(){
     vec2 q=abs(fract(g/2.8+.12*vnoise(g*.3))-.5);float joint=smoothstep(.43,.5,max(q.x,q.y)+(lf-.5)*.12),crack=1.-smoothstep(.0,.035,abs(vnoise(g*.31+.6*vnoise(g*1.4))-.5));
     vec3 slab=beton(vW,N,dist)*mix(.62,.95,step(.5,kind))*(1.-.35*crack),grass=mix(vec3(.11,.21,.06),vec3(.42,.48,.19),mix(.45,lf,fine))*(.7+.6*vnoise(g*.21+5.));
     float over=kind>2.5?1.:smoothstep(.50,.56,m1+.10*(lf-.5)*fine+.34*max(joint,crack*.8));
-    base=mix(base,mix(slab,grass,over),fut);pud=mix(pud,smoothstep(.62,.72,vnoise(g*.07+3.))*(1.-over),fut);glow*=1.-fut;
+    base=mix(base,mix(slab,grass,over),fut);pud=mix(pud,smoothstep(.62,.72,vnoise(g*.07+3.))*(1.-over),fut);glow*=1.-fut;alive=bio(g,dist)*over*fut*.8;
   }
   if(past>0.){vec2 q=abs(fract(g/4.2)-.5);float line=step(kind,.5)*step(.7,max(vC.r,max(vC.g,vC.b))),s=1.-.1*smoothstep(.488,.496,max(q.x,q.y))*(1.-aa);
     vec3 b=kind<.5?vec3(.60,.64,.68):kind<1.5?vec3(.90,.92,.94)*s:kind<2.5?vec3(.95)*s:vec3(.80,.90,.74);base=mix(base,mix(b,fresh(vC),line),past);pud*=1.-.75*past;}
@@ -570,7 +576,7 @@ void main(){
   vec3 nn=normalize(vec3(dn.x,1.,dn.y)); float fr=.12+.88*pow(1.-max(dot(nn,V),0.),4.);
   vec2 r=vR.xy/vR.w+dn*.5; vec3 rf=vec3(0.);for(int i=0;i<4;i++)rf+=texture2D(uRefl,r+vec2(0.,(float(i)-1.5)*.012)).rgb;
   vec3 c=mix(mix(vec3(.01,.07,.12),uSkyMid,.45),rf*.25,clamp(fr+.12,0.,1.)); c+=smoothstep(.055,.075,length(dn))*uSkyHor*.12;
-  c=mix(c,c*vec3(.72,.86,.66)+vec3(.015,.03,.012),fut);c=mix(c,c*.72+uSkyMid*vec3(.05,.3,.32),past);
+  c=mix(c,c*vec3(.72,.86,.66)+vec3(.015,.03,.012),fut);if(uEra>0.&&uBio>0.)alive=(bio(q*.35+dn*9.,dist)*.5+vec3(.04,.5,.85)*uBio*smoothstep(.035,.07,length(dn))*smoothstep(.35,.65,vnoise(q*.05+uTime*.02))*.45)*uEra; // algae light up where the water stirsc=mix(c,c*.72+uSkyMid*vec3(.05,.3,.32),past);
  #else
   #ifdef MAP
   vec4 t=texture2D(map,vUv); base*=t.rgb;
@@ -611,7 +617,7 @@ void main(){
   #ifdef LEAF
   if(dist<2.4&&hash(floor(gl_FragCoord.xy))>smoothstep(.9,2.4,dist))discard; // never a wall of leaf in your face
   if(vG<-.5){glow=0.;float a=vnoise(vec2((vW.x+vW.z)*9.,vW.y*1.7)),b=vnoise(vec2((vW.x-vW.z)*26.,vW.y*5.));base*=.3+.9*smoothstep(.2,.75,a*.65+b*.35);base=mix(base,vec3(.15,.24,.08),smoothstep(.5,.75,vnoise(vW.xz*3.+vW.y*.9)+.25*N.y)*.7);}
-  else{ vec4 t=texture2D(map,vUv);if(t.g<mix(.5,.26,smoothstep(8.,60.,dist)))discard;base*=.24+1.5*t.r;base=mix(base,mix(vec3(.95,.72,.15),vec3(.93,.93,.86),smoothstep(.55,.9,t.b))*(.35+.75*t.r),smoothstep(.2,.5,t.b)); }
+  else{ vec4 t=texture2D(map,vUv);if(t.g<mix(.5,.26,smoothstep(8.,60.,dist)))discard;base*=.24+1.5*t.r;base=mix(base,mix(vec3(.95,.72,.15),vec3(.93,.93,.86),smoothstep(.55,.9,t.b))*(.35+.75*t.r),smoothstep(.2,.5,t.b));alive=bio(vec2(vW.x+vW.y*.6,vW.z-vW.y*.5),dist)*(.3+1.1*t.r)*.8; }
   #elif defined(BED)
   { // the sea floor, dry for so long that the top of it is meadow
     vec2 g=vW.xz;float y=vW.y,fine=1.-smoothstep(8.,60.,dist),lf=vnoise(g*vec2(9.,13.))*.5+vnoise(g*vec2(31.,23.))*.5,n=vnoise(g*.05)*.6+vnoise(g*.31)*.4;
@@ -619,18 +625,19 @@ void main(){
     vec3 mud=mix(vec3(.40,.36,.29),vec3(.56,.52,.43),n)*(1.-.5*crack)*(.85+.3*lf*fine),grass=mix(vec3(.13,.22,.07),vec3(.45,.48,.21),mix(.45,lf,fine))*(.7+.6*vnoise(g*.13+5.));
     base=mix(mud,grass,smoothstep(-.8,.8,y+12.6+(n-.5)*9.));base=mix(base,vec3(.13,.19,.09)*(.7+.6*lf),smoothstep(-14.4,-15.3,y+(n-.5)*1.2)*.85);
     base=mix(base,beton(vW,N,dist)*.8,smoothstep(.75,.5,N.y));vec4 v=wilds(vW,N,dist);base=mix(base,v.rgb,v.a*smoothstep(.75,.5,N.y));
+    float slime=smoothstep(-14.0,-15.3,y+(n-.5)*1.2);alive=bio(face2(vW,N),dist)*max(max(smoothstep(-.8,.8,y+12.6+(n-.5)*9.)*.7,slime*1.25),v.a*smoothstep(.75,.5,N.y));
   }
   #elif !defined(PERSON)
   if(fut>0.){
     vec4 v=wilds(vW,N,dist);vec2 w=face2(vW,N);
    #ifdef SWAYTREE
-    vec3 r=vC.g>vC.r?mix(vec3(.10,.17,.05),vec3(.30,.40,.13),vnoise(vN.xy*9.+vN.z*5.)*.6+vnoise(vN.zy*21.)*.4)*1.1:base;v.a=0.;
+    vec3 r=vC.g>vC.r?mix(vec3(.10,.17,.05),vec3(.30,.40,.13),vnoise(vN.xy*9.+vN.z*5.)*.6+vnoise(vN.zy*21.)*.4)*1.1:base;v.a=0.;if(vC.g>vC.r)alive=bio(vec2(vW.x+vW.y*.6,vW.z-vW.y*.5),dist)*.7*fut;
    #elif defined(TINT)||defined(GLOSS)
     vec3 r=mix(mix(vec3(.30,.29,.27),base*.45,.35),vec3(.37,.19,.10),smoothstep(.4,.62,vnoise(w*1.3)*.6+vnoise(w*4.7)*.4))*(.6+.7*vnoise(w*6.1));
    #else
     vec3 r=mix(base*.4+.05,beton(vW,N,dist),.72);
    #endif
-    base=mix(base,mix(r,v.rgb,v.a),fut);glow*=1.-fut;
+    base=mix(base,mix(r,v.rgb,v.a),fut);glow*=1.-fut;if(v.a>0.)alive=bio(w,dist)*v.a*fut;
   }
   if(past>0.){
    #ifdef SWAYTREE
@@ -678,6 +685,10 @@ void main(){
    c+=shine*(1.-clamp(glow,0.,1.))*(1.-.9*fut);
   #endif
  #endif
+ #if !defined(PERSON)&&!defined(HIDE)
+ c*=1.-.34*uBio*fut; // the visor turns the rest down a little
+ #endif
+ c+=alive;
  #ifdef ALPHA
   alpha=uAlpha+(1.-uAlpha)*pow(1.-max(dot(N,V),0.),2.); 
  #endif

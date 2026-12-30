@@ -38,7 +38,7 @@ const material = era => new THREE.ShaderMaterial({
         vec3 l=uAmbSky*(.75+.35*n.y)+uAmbGnd*.35+uKey*max(dot(n,uSunDir),0.);vec4 v=wilds(vP,n,dist);vec3 g=beton(vP,n,dist);
         if(vI.x<.5&&abs(n.y)<.5){vec2 cell=vec2(abs(n.x)>abs(n.z)?vP.z:vP.x,vP.y)/vec2(9.,7.),f=abs(fract(cell)-.5);g*=1.-.8*mix(smoothstep(.42,.38,f.x)*smoothstep(.36,.3,f.y),.45,smoothstep(.35,1.,max(fwidth(cell.x),fwidth(cell.y))));}
         if(vI.x>3.5)g=mix(g*.7,vec3(.33,.17,.09),.6);
-        c=mix(c,mix(g,v.rgb,v.a)*l,e);glow*=1.-e;
+        c=mix(c,mix(g,v.rgb,v.a)*l,e);c+=bio(face2(vP,n),dist)*v.a*e;glow*=1.-e;
       }else if(e<0.){vec3 l=uAmbSky*(.75+.35*n.y)+uAmbGnd*.35+uKey*max(dot(n,uSunDir),0.);
         vec3 w=vec3(.95,.97,1.);if(vI.x<.5&&abs(n.y)<.5){vec2 cell=vec2(abs(n.x)>abs(n.z)?vP.z:vP.x,vP.y)/vec2(6.,7.),f=abs(fract(cell)-.5);w=mix(w,uSkyMid*.75,.75*mix(smoothstep(.42,.38,f.x)*smoothstep(.4,.34,f.y),.5,smoothstep(.35,1.,max(fwidth(cell.x),fwidth(cell.y)))));if(vI.y>.9)w*=accent(fract(vI.y*50.));}else w*=mix(vec3(.88),vec3(1.),smoothstep(.1,.6,dot(vC,vec3(.33))));
         if(vI.x<2.5||vI.x>3.5)c=mix(c,w*l,-e);glow*=mix(1.,.5,-e);}
