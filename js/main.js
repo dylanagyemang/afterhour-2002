@@ -1549,7 +1549,7 @@ const dressed = () => ({ ...myLook.fit(), pack: gear.pack });
 /* The outfitter, and what its supplies do. */
 let myLook = null, posing = null; // posing: your body on the turntable of the look page
 const shop = createShop(store, { purse: () => loot?.save.credits || 0, pay: n => loot?.pay(n), hint, snd, near3: (...a) => say3(...a), picture: portrait, worn: dressUp, picked: () => myLook?.preset(), use: supply });
-myLook = createLook(store, { owned: id => shop.owns(id), outfit: () => shop.outfit, wardrobe: () => shop.wardrobe, choose: id => shop.wear(id), changed: dressUp, paint: turntable, soft: () => calm });
+myLook = createLook(store, { owned: id => shop.owns(id), outfit: () => shop.outfit, wardrobe: () => shop.wardrobe, choose: id => shop.wear(id), changed: dressUp, paint: turntable, snap: hairdo, soft: () => calm });
 outfitId = shop.outfit; dressUp();
 function dressUp() { const s = shop; outfitId = s.outfit; const [a, b] = s.trail.c; trail.m.material.uniforms.c0.value.set(...a); trail.m.material.uniforms.c1.value.set(...b); { const c = q => new THREE.Color(...q); const r = !!s.trail.c.rain; flame.tint(c(a), c(b), r); wake.tint(c(a), c(b), r); trail.m.material.uniforms.rain.value = r ? 1 : 0; } $('outfit').innerHTML = s.wardrobe.map(o => `<option value="${o.id}">${o.name}</option>`).join(''); $('outfit').value = outfitId; if (heroMesh) { heroMesh.geometry.dispose(); heroMesh.geometry = figure(dressed()); } hero.scale.setScalar(myLook.tall); if (posing) { posing.geometry.dispose(); posing.geometry = figure({ ...myLook.posed(), pack: false }); } }
 for (const b of document.querySelectorAll('[data-look]')) b.onclick = () => sheet('lookS'); $('shopBody').addEventListener('click', e => { if (e.target.closest('[data-look]')) sheet('lookS'); });
@@ -1568,14 +1568,25 @@ function byDay(f) {
   try { f(); } finally { for (const k in was) if (was[k].clone) G[k].value.copy(was[k]); else G[k].value = was[k]; rainV = r; stormV = s; }
 }
 // You, turned to an angle, for the look page. The exposure is set once, by the float suit, so that dark clothes stay dark.
-let table = null;
+let table = null; const developed = {}, tone = pass({ t: { value: null }, k: { value: 1 } }, 'uniform sampler2D t;uniform float k;void main(){vec4 c=texture2D(t,vec2(vUv.x,1.-vUv.y));gl_FragColor=vec4(sqrt(clamp(c.rgb/max(c.a,.02)*k,0.,1.)),c.a);}');
+function develop(kind, mesh, cam, w, h, canvas) { // takes the picture, finishes it on the graphics card and puts it on the canvas
+  let T = developed[kind]; if (!T || T.w !== w || T.h !== h) { T?.rt.dispose(); T?.out.dispose(); T = developed[kind] = { w, h, rt: new THREE.WebGLRenderTarget(w, h, { type: hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: 4 }), out: new THREE.WebGLRenderTarget(w, h, { depthBuffer: false }), im: new ImageData(w, h) }; T.px = new Uint8Array(T.im.data.buffer); }
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } cam.aspect = w / h; cam.updateProjectionMatrix(); mesh.position.set(-34, 60, 40); mesh.frustumCulled = false; studio.scene.add(mesh);
+  const was = rd.getRenderTarget(), col = rd.getClearColor(new THREE.Color()), al = rd.getClearAlpha(); rd.setRenderTarget(T.rt); rd.setClearColor(0, 0); rd.clear(); byDay(() => rd.render(studio.scene, cam)); studio.scene.remove(mesh);
+  tone.uniforms.t.value = T.rt.texture; fsq.material = tone; rd.setRenderTarget(T.out); rd.render(fsc, ocam); rd.readRenderTargetPixels(T.out, 0, 0, w, h, T.px); rd.setRenderTarget(was); rd.setClearColor(col, al); canvas.getContext('2d').putImageData(T.im, 0, 0);
+}
+function studied() { // the room, the camera and the exposure
+  if (!matOut || !W) return false; portrait('clothes', shop.outfit); if (!studio) return false; if (table) return true; const w = 132, h = 200, rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType }), px = new Float32Array(w * h * 4), cam = new THREE.PerspectiveCamera(22.5, w / h, .1, 20), m = new THREE.Mesh(figure({ ...OUTFITS.float, pack: false }), studio.m), lum = [];
+  m.position.set(-34, 60, 40); m.rotation.y = .42; m.frustumCulled = false; studio.scene.add(m); cam.position.set(-34, 61.1, 45.25); cam.lookAt(-34, 60.99, 40); const was = rd.getRenderTarget(), col = rd.getClearColor(new THREE.Color()), al = rd.getClearAlpha(); rd.setRenderTarget(rt); rd.setClearColor(0, 0); rd.clear(); byDay(() => rd.render(studio.scene, cam)); rd.readRenderTargetPixels(rt, 0, 0, w, h, px); rd.setRenderTarget(was); rd.setClearColor(col, al); studio.scene.remove(m); m.geometry.dispose(); rt.dispose();
+  for (let i = 0; i < px.length; i += 16) if (px[i + 3] > .5) lum.push(Math.max(px[i], px[i + 1], px[i + 2])); lum.sort((p, q) => p - q); tone.uniforms.k.value = .8 / Math.max(.02, lum[lum.length * .93 | 0] || 1); table = { cam, one: new THREE.PerspectiveCamera(22.5, 1, .1, 20) }; return true;
+}
 function turntable(angle, canvas, near = 0) { // near: 1 is close to the face
-  if (!matOut || !W) return; const w = 264, h = 400; portrait('clothes', shop.outfit); if (!studio) return;
-  table ||= { rt: new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, samples: 4 }), px: new Float32Array(w * h * 4), cam: new THREE.PerspectiveCamera(22.5, w / h, .1, 20), k: 0 }; const T = table, s = studio;
-  if (canvas.width !== w) { canvas.width = w; canvas.height = h; } const shoot = mesh => { mesh.position.set(-34, 60, 40); mesh.rotation.y = angle; mesh.frustumCulled = false; s.scene.add(mesh); const tall = mesh.scale.y; T.cam.position.set(-34, lerp(61.1, 60 + 1.66 * tall, near), lerp(45.25, 41.4, near)); T.cam.lookAt(-34, lerp(60.99, 60 + 1.655 * tall, near), 40); const was = rd.getRenderTarget(), col = rd.getClearColor(new THREE.Color()), al = rd.getClearAlpha(); rd.setRenderTarget(T.rt); rd.setClearColor(0, 0); rd.clear(); byDay(() => rd.render(s.scene, T.cam)); rd.readRenderTargetPixels(T.rt, 0, 0, w, h, T.px); rd.setRenderTarget(was); rd.setClearColor(col, al); s.scene.remove(mesh); };
-  if (!T.k) { const m = new THREE.Mesh(figure({ ...OUTFITS.float, pack: false }), s.m), lum = []; shoot(m); m.geometry.dispose(); for (let i = 0; i < T.px.length; i += 16) if (T.px[i + 3] > .5) lum.push(Math.max(T.px[i], T.px[i + 1], T.px[i + 2])); lum.sort((p, q) => p - q); T.k = .8 / Math.max(.02, lum[lum.length * .93 | 0] || 1); }
-  posing ||= new THREE.Mesh(figure({ ...myLook.posed(), pack: false }), s.m); posing.scale.setScalar(myLook.tall); shoot(posing); const x = canvas.getContext('2d'), im = T.im ||= x.createImageData(w, h);
-  for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { const q = (y * w + i) * 4, o = ((h - 1 - y) * w + i) * 4; for (let c = 0; c < 3; c++) im.data[o + c] = 255 * Math.min(1, Math.sqrt(Math.max(0, T.px[q + c] * T.k))); im.data[o + 3] = 255 * Math.min(1, T.px[q + 3]); } x.putImageData(im, 0, 0);
+  if (!studied()) return; const w = clamp(Math.round((canvas.clientWidth || 264) * Math.min(2, devicePixelRatio) / 8) * 8, 176, 640), h = Math.round(w * 400 / 264), cam = table.cam;
+  posing ||= new THREE.Mesh(figure({ ...myLook.posed(), pack: false }), studio.m); posing.scale.setScalar(myLook.tall); posing.rotation.y = angle; const tall = myLook.tall; cam.position.set(-34, lerp(61.1, 60 + 1.66 * tall, near), lerp(45.25, 41.4, near)); cam.lookAt(-34, lerp(60.99, 60 + 1.655 * tall, near), 40); develop('you', posing, cam, w, h, canvas);
+}
+// Your head with one hairstyle, for its button. False while the pieces are still being made.
+function hairdo(look, canvas) {
+  if (!studied()) return false; const mesh = new THREE.Mesh(figure({ ...look, pack: false }), studio.m), z = Math.min(2, devicePixelRatio) > 1 ? 168 : 96; if (!mesh.geometry.userData.whole) { mesh.geometry.dispose(); return false; } mesh.rotation.y = .5; const cam = table.one; cam.position.set(-34, 61.72, 41.62); cam.lookAt(-34, 61.67, 40); develop('hair', mesh, cam, z, z, canvas); mesh.geometry.dispose(); return true;
 }
 const portraits = {}, css2 = c => `rgb(${c.map(v => Math.round(Math.sqrt(v) * 255)).join()})`; let studio = null;
 function portrait(kind, id) {

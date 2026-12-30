@@ -18,7 +18,7 @@ export const STYLES = {
   chill: { ask: ['There is a pool on the roof at SOFT RESET. Come and float about?', 'You look relaxed already. SOFT RESET is even better. Follow me?'] },
   race: {}
 };
-export const outfit = id => { const o = dressed(id); return figure({ ...o, visor: o.extra !== 'shades' && o.extra !== 'mask', ink: { ...o.ink, glass: o.ink.trim, glow: o.ink.trim } }); };
+export const outfit = id => { const o = dressed(id); return figure({ ...o, visor: !['shades', 'mask', 'glasses'].some(e => o.extra.includes(e)), ink: { ...o.ink, glass: o.ink.trim, glow: o.ink.trim } }); };
 
 /* ---------- finding the way ---------- */
 const LINES = [-294, -210, -126, -42, 42, 126, 210, 294], LEVELS = [24, 34, 46, 62];

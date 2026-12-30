@@ -2,7 +2,9 @@
 // so it costs two draw calls and no assets. It has its own haze because street fog would hide it at night.
 import * as THREE from 'three';
 import { SPAN, Trails, blurred } from './trails.js';
-import { COMMON, G, LM_SIZE, WARREN, life, rgb, rng, v3 } from './core.js';
+import { parts as geometry, roadway, standing } from './piers.js';
+import { MODELS, paintOf } from './vehicles.js';
+import { Beams, COMMON, G, LM_SIZE, WARREN, life, rgb, rng, v3 } from './core.js';
 
 // Each bridge ends in a gate that leads to the other bridge, so the city loops round.
 export const BRIDGES = [{ side: 1, z: 42 }, { side: -1, z: -126 }], GATE = 752;
@@ -61,7 +63,7 @@ export function boxes(list, era = { value: 0 }) { // era: G.uEra for what ages w
   return m;
 }
 
-export function buildHorizon(scene, world, glow) {
+export function buildHorizon(scene, world, glow, autos) { // autos: how js/city.js draws cars, in full close by and roughly from afar
   const R = rng(7741), list = [], steel = rgb('#aebcc4'), dark = rgb('#2b3a44'), cyan = rgb('#6fe4ff'), amber = rgb('#ffb060');
   const walls = ['#8fa0ab', '#6f8391', '#a7a39a', '#59707f', '#8c6f62', '#b6c1c7'].map(rgb);
 
@@ -90,7 +92,7 @@ export function buildHorizon(scene, world, glow) {
     world.box(side * x, z, 5, 21.2, 18, 21);
     for (const e of [-1, 1]) list.push({ p: [side * x + e * 2.6, 18.4, z], s: [.2, .3, 16.4], c: amber, kind: LIGHT });
   };
-  for (const { side, z } of BRIDGES) {
+  const road = geometry(); for (const { side, z } of BRIDGES) {
     const x0 = 396, x1 = 850, mid = side * (x0 + x1) / 2, y = 12;
     list.push({ p: [mid, y - 1, z], s: [x1 - x0, 2, 17], c: steel });
     world.box(mid, z, x1 - x0, 17, y - 2, y);
@@ -104,7 +106,7 @@ export function buildHorizon(scene, world, glow) {
       list.push({ p: [side * px, (top + low) / 2, z], s: [1.6, top - low, 7], c: dark });
     }
     for (let i = 0; i < n; i++) { const h = (i + .5) / n * y; world.box(side * (foot + (i + .5) / n * run), z, run / n, 11, h < 2.6 ? 0 : h - .8, h); }
-    list.push({ p: [mid, y + .03, z], s: [x1 - x0, .06, 13.6], c: rgb('#1d262c') }, { p: [mid, y + .07, z], s: [x1 - x0, .06, .3], c: amber });
+    roadway(road, side, x0, x1, y, z, glow);
     for (const s of [-1, 1]) {
       list.push({ p: [mid, y + .9, z + s * 8.3], s: [x1 - x0, .25, .25], c: cyan, kind: LIGHT });
     }
@@ -121,21 +123,25 @@ export function buildHorizon(scene, world, glow) {
       list.push({ p: [side * px, 66, z], s: [3, 3, 19], c: steel });
     }
   }
-  scene.add(boxes(list, G.uEra));
+  scene.add(boxes(list, G.uEra), standing(road));
 
   /* ---- ferries circling the island, cars on the bridges ---- */
   const hull = rgb('#e9f0f3'), parts = [[0, .4, 0, 7, 3.4, 26, hull, PLAIN], [0, 3.4, -1, 5.6, 2.8, 17, hull, PLAIN], [0, 3.5, -1, 5.8, .9, 15.5, rgb('#ffe2a8'), LIGHT], [0, 6, 2, 3.6, 2.2, 5, rgb('#ff6410'), PLAIN]];
-  const carParts = [[0, .75, 0, 1.9, .8, 4.4, null, PLAIN], [0, 1.4, -.2, 1.6, .6, 2.2, dark, PLAIN], [0, .8, 2.2, 1.6, .22, .08, rgb('#fff0cf'), LIGHT], [0, .85, -2.2, 1.6, .2, .08, rgb('#ff3020'), LIGHT]];
-  const paint = ['#e9f0f3', '#ff6410', '#2b7fd0', '#c42b2b', '#59707f', '#f2c21c'].map(rgb), cars = Array.from({ length: 44 }, (_, i) => ({ side: i % 2 ? 1 : -1, lane: i % 4 < 2 ? 1 : -1, s: (i >> 2) * 41 + R() * 16 }));
+  // Two lanes each way: vans, lorries and buses keep to the outer one, cars overtake on the inner one. The same models drive through the city.
+  const paint = ['#e9f0f3', '#ff6410', '#2b7fd0', '#c42b2b', '#59707f', '#f2c21c', '#1c2226', '#8fa9a0', '#6a2f5c'], pick = rng(451), cars = Array.from({ length: 72 }, (_, i) => {
+    const fast = i >> 2 & 1, n = i >> 3, chance = pick(), kind = fast || chance < .4 ? 0 : chance < .78 ? 1 : 2, model = pick() * MODELS[kind].length | 0, c = paintOf(kind, model, kind === 2 ? '#ffffff' : paint[pick() * paint.length | 0]);
+    return { side: i % 2 ? 1 : -1, lane: i % 4 < 2 ? 1 : -1, out: fast ? 1.85 : 5, v: fast ? 21 : 14.5, s: n * 50 + pick() * 22, kind, model, rgb: rgb(c), far: c };
+  });
   const boats = Array.from({ length: 9 }, (_, i) => ({ r: [560, 610, 655][i % 3], a: i / 9 * TAU + R(), v: (i % 2 ? 1 : -1) * (7 + R() * 5) }));
   const spec = (list, tint) => list.map(([x, y, z, w, h, d, c, kind]) => ({ p: [x, y, z], s: [w, h, d], c: c || tint, kind }));
-  const fleet = boxes([...boats.flatMap(() => spec(parts)), ...cars.flatMap((_, i) => spec(carParts, paint[i % paint.length]))], G.uEra);
+  const fleet = boxes(boats.flatMap(() => spec(parts)), G.uEra), rough = [0, 1, 2].map(k => autos.rough(k, cars.filter(c => c.kind === k))), heads = new Beams(cars.length), lamp = new THREE.Color('#fff2d0'), nose = v3(), where = v3(); scene.add(...rough, heads.mesh);
+  [0, 1, 2].forEach(k => cars.filter(c => c.kind === k).forEach((c, i) => c.i = i));
   scene.add(fleet);
   const boat = new THREE.Matrix4(), part = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = v3(0, 1, 0), at = v3(), one = v3(1, 1, 1);
-  const shape = list => list.map(([x, y, z, w, h, d]) => new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y, z)), local = shape(parts), carLocal = shape(carParts);
-  const trails = new Trails(scene, cars.map(() => [[-.6, .8, .13], [.6, .8, .13]]), 24);
-  return t => {
-    fleet.visible = life.air > 0 || life.cars > 0;
+  const shape = list => list.map(([x, y, z, w, h, d]) => new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y, z)), local = shape(parts);
+  const trails = new Trails(scene, cars.map(({ kind }) => { const w = [.62, .7, .95][kind]; return [[-w, .8, .13], [w, .8, .13]]; }), 24);
+  return (t, cam) => {
+    fleet.visible = life.air > 0;
     boats.forEach(({ r, a, v }, i) => {
       const q = a + t * v / r;
       at.set(Math.sin(q) * r, -.9 + Math.sin(t * .7 + i) * .15, Math.cos(q) * r);
@@ -143,20 +149,21 @@ export function buildHorizon(scene, world, glow) {
       if (i >= boats.length * life.air) boat.makeScale(0, 0, 0);
       local.forEach((m, k) => fleet.setMatrixAt(i * parts.length + k, part.multiplyMatrices(boat, m)));
     });
-    const first = boats.length * parts.length;
-    cars.forEach(({ side, lane, s }, i) => {
-      const run = (s + t * 15) % 451, x = side * (lane > 0 ? 400 + run : 851 - run), east = side * lane;
-      at.set(x, 12.06, (side > 0 ? 42 : -126) + east * 3.6); // keep right
-      boat.compose(at, turn.setFromAxisAngle(up, east * Math.PI / 2), one);
-      if (blurred() || i >= cars.length * life.cars) boat.makeScale(0, 0, 0);
-      carLocal.forEach((m, k) => fleet.setMatrixAt(first + i * carParts.length + k, part.multiplyMatrices(boat, m)));
+    const near = Math.abs(cam.x) > 260;
+    cars.forEach(({ side, lane, s, v, out, kind, model, i: n, rgb }, i) => {
+      const run = (s + t * v) % 451, x = side * (lane > 0 ? 400 + run : 851 - run), east = side * lane, gone = blurred() || i >= cars.length * life.cars;
+      at.set(x, 12.06, (side > 0 ? 42 : -126) + east * out); // keep right
+      boat.compose(at, turn.setFromAxisAngle(up, east * Math.PI / 2), one); nose.set(east, -.05, 0);
+      heads.set(i, where.copy(at).addScaledVector(nose, 2.1).setY(12.7), nose, 13, .25, 1.7, lamp, gone ? 0 : .16 * G.uLamp.value);
+      if (gone || near && at.distanceToSquared(cam) < 8100 && autos.fine.put(kind, model, boat, rgb)) boat.makeScale(0, 0, 0);
+      rough[kind].setMatrixAt(n, boat);
     });
-    fleet.instanceMatrix.needsUpdate = true;
+    fleet.instanceMatrix.needsUpdate = true; for (const m of rough) m.instanceMatrix.needsUpdate = true; heads.done();
     if (!trails.begin()) return;
-    cars.forEach(({ side, lane, s }, i) => {
+    cars.forEach(({ side, lane, s, v, out }, i) => {
       if (i >= cars.length * life.cars) return trails.hide(i);
-      const run = (s + t * 15) % 451, east = side * lane;
-      trails.put(i, (q, o) => { if (q < 0) return false; o.x = side * (lane > 0 ? 400 + q : 851 - q); o.y = 12.06; o.z = (side > 0 ? 42 : -126) + east * 3.6; o.a = east * Math.PI / 2; }, run, 15 * SPAN);
+      const run = (s + t * v) % 451, east = side * lane;
+      trails.put(i, (q, o) => { if (q < 0) return false; o.x = side * (lane > 0 ? 400 + q : 851 - q); o.y = 12.06; o.z = (side > 0 ? 42 : -126) + east * out; o.a = east * Math.PI / 2; }, run, v * SPAN);
     });
     trails.done();
   };

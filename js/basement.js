@@ -201,7 +201,7 @@ export function buildBasement(lower) {
         tone=aCol;
         #endif
         o=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader:LIGHT+`uniform vec3 tint;uniform float lamp;uniform sampler2D map;varying vec3 p,n,o,tone;varying vec2 vUv;
+    fragmentShader:LIGHT+`uniform vec3 tint;uniform float lamp;uniform sampler2D map;uniform highp sampler2DArray uRelief;varying vec3 p,n,o,tone;varying vec2 vUv;
       void main(){
         vec3 eye=cameraPosition-vec3(0.,${Y.toFixed(1)},0.),c;
         #ifndef BODY
@@ -236,7 +236,8 @@ export function buildBasement(lower) {
           vec2 course=vec2(uv.x/1.6+.5*floor(uv.y/.8),uv.y/.8);vec2 seam=abs(fract(course)-.5);
           float far=smoothstep(8.,34.,length(p-eye));
           float joint=smoothstep(.44,.49,max(seam.x,seam.y))*(1.-far)*step(abs(n.y),.5);
-          vec3 base=mix(vec3(dot(tint,vec3(.33))),tint,.4)*vec3(1.5,1.42,1.25);
+          vec3 base=mix(vec3(dot(tint,vec3(.33))),tint,.4)*vec3(1.5,1.42,1.25),N=n;float pit=.5;
+          vec2 lean=vec2(0.);if(uDetail>0.&&far<1.){vec4 a=texture(uRelief,vec3(uv*.55,1.));lean=(a.xy-.50196)*1.5+smoothstep(vec2(.44),vec2(.49),seam)*sign(fract(course)-.5)*step(abs(n.y),.5)*.8;pit=grain=a.z;} // lumps, pits and the joints between blocks
           base*=(.45+.9*stain)*(.82+.36*grain*(1.-far))*(1.-.55*drip)*(1.-.5*joint);
           base=mix(base,vec3(.15,.062,.022)*(.5+stain),rust*.65);
           if(uDetail>0.){
@@ -246,6 +247,8 @@ export function buildBasement(lower) {
             vec2 bq=vec2(uv.x/.46+.5*floor(uv.y/.16),uv.y/.16),bf=abs(fract(bq)-.5);
             vec3 brick=mix(mix(vec3(.26,.15,.1),vec3(.19,.15,.12),hash(floor(bq)+3.))*(.6+.7*hash(floor(bq))),vec3(.2,.19,.16),near*.8*max(smoothstep(.39,.45,bf.y),smoothstep(.46,.485,bf.x)));
             base=mix(base,brick*(.5+.8*stain)*(1.-.5*drip),gone)*(1.+.35*lip)*1.3;
+            lean=mix(lean,lean*.6+smoothstep(vec2(.44,.38),vec2(.49,.47),bf)*sign(fract(bq)-.5)*1.1,gone);
+            N=normalize(n+(abs(n.y)>.5?vec3(lean.x,0.,lean.y):vec3(abs(n.z)*lean.x,lean.y,abs(n.x)*lean.x))*near);
             float lime=smoothstep(.66,.86,vnoise(vec2(uv.x*1.9+50.,uv.y*.11)))*smoothstep(.35,.6,vnoise(uv*vec2(3.,1.)+9.))*side; // white runs where water comes through
             base=mix(base,vec3(.2,.205,.18),lime*.55);
             float slime=smoothstep(3.4,0.,p.y)*smoothstep(.36,.66,vnoise(uv*.7+70.)*.7+vnoise(uv*4.1)*.3)+.6*smoothstep(.62,.8,vnoise(uv*.33+90.));
@@ -254,8 +257,8 @@ export function buildBasement(lower) {
             base*=1.-.6*near*(1.-smoothstep(0.,.007,abs(vnoise(uv*.6+20.+.5*vnoise(uv*4.)+.16*vnoise(uv*15.))-.5)))*smoothstep(.48,.58,vnoise(uv*.8+8.)); // cracks
           }
           base*=.45+.55*smoothstep(0.,1.8,p.y); // tide mark
-          c=base*(vec3(.17,.215,.205)+lightAt(p,n)*2.9);
-          float wet=pow(max(0.,1.-abs(dot(normalize(eye-p),n))),3.)*(.3+.7*drip);
+          c=base*(vec3(.17,.215,.205)*(.7+.6*pit)+lightAt(p,N)*2.9);
+          float wet=pow(max(0.,1.-abs(dot(normalize(eye-p),N))),3.)*(.3+.7*drip)*(.4+1.2*pit);
           c+=lightAt(p,vec3(0.,1.,0.))*wet*.09;
         }
         gl_FragColor=vec4(foggy(c,p,eye),1.);

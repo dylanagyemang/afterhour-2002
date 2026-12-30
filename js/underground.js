@@ -219,7 +219,8 @@ function shell(length) {
           brick=mix(brick,vec3(.36,.34,.29),(1.-smoothstep(8.,24.,dist))*max(smoothstep(.39,.45,bf.y),smoothstep(.46,.485,bf.x)));
           brick*=(.55+.45*smoothstep(.18,.42,torn))*(.65+.5*noise(u*2.1));
           c=mix(c*(1.-.45*smoothstep(.1,.17,torn)),brick,gone);
-          N=normalize(mix(N,n,gone));
+          vec2 lean=smoothstep(vec2(.43,.36),vec2(.49,.47),bf)*sign(fract(bq)-.5)*(1.-smoothstep(8.,24.,dist))+(vec2(noise(u*23.),noise(u*23.+40.))-.5)*.5;
+          N=normalize(mix(N,normalize(n)+along*lean.x+up*lean.y,gone));
         }
         vec3 extra=vec3(0.);
         if(wall){

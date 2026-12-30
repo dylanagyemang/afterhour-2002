@@ -1,10 +1,10 @@
 // Surfaces with depth: asphalt, stone and render that catch the light from the side, and rain that stands and runs on things. The pictures
 // are made here when the game loads, so nothing is downloaded. The shader that uses them is in js/core.js, look for "real".
-// So far it is a trial on one street. STREET says where: x, z, how far it reaches, and how strong it is (0 switches it off).
+// They cover the city in all three years, the Warren and everything below ground. STRONG says how much: 0 switches it off.
 import * as THREE from '../vendor/three.module.min.js';
 import { G } from './core.js';
 
-export const STREET = [42, 78, 96, 1];
+export const STRONG = 1;
 const S = 512;
 
 function noise(cells, seed) { // soft noise that repeats, one value for every point
@@ -39,5 +39,5 @@ export function carve() {
     }
   });
   const t = new THREE.DataArrayTexture(data, S, S, 3); Object.assign(t, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true });
-  G.uRelief.value = t; G.uReal.value.set(...STREET);
+  G.uRelief.value = t; G.uReal.value = STRONG;
 }

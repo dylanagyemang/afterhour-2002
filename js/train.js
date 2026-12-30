@@ -1,11 +1,12 @@
 // The monorail line. It comes in beside the west bridge, crosses the city and leaves beside the east bridge.
 // Both ends sit behind a gate, so trains loop round the world the same way the road does.
 import * as THREE from 'three';
-import { G, GB, mat, rgb, v3 } from './core.js';
+import { G, GB, mat, rgb, rng, v3 } from './core.js';
 import { station } from './platforms.js';
 import { SPAN, Trails, blurred } from './trails.js';
 import { GATE, boxes } from './horizon.js';
 import { tiles } from './doors.js';
+import { parts, pier, standing } from './piers.js';
 
 const BEAM = 14, FLOOR = 15.4, CARS = 4, GAP = 15.8, SPEED = 24, PUSH = 2.2, DWELL = 9, END = GATE + 8;
 export const SPACING = GAP, PARTY = 1; // this carriage of every train has the dance floor
@@ -177,8 +178,8 @@ export function buildTrain(scene, world, glow) {
     for (const k of [-1, 1]) list.push({ p: [x + Math.cos(a) * .68 * k, BEAM + .65, z - Math.sin(a) * .68 * k], s: [.05, .25, 6.2], r: [0, a, 0], c: cyan, kind: LIGHT });
   }
   /* pillars: clear of junctions on land, evenly spaced over the water */
-  const pillar = (x, z, foot) => {
-    list.push({ p: [x, (BEAM + foot) / 2, z], s: [1.5, BEAM - foot, 1.5], c: white }, { p: [x, BEAM - .6, z], s: [2.6, 1.2, 2.6], c: white });
+  const legs = parts(), chance = rng(77), pillar = (x, z, foot, a) => {
+    pier(legs, chance, x, z, a, foot, BEAM);
     world.box(x, z, 1.5, 1.5, foot, BEAM);
   };
   let last = -99;
@@ -187,13 +188,13 @@ export function buildTrain(scene, world, glow) {
     const q = Math.abs(u - x) > .9 ? x : Math.abs(w - z) > .9 ? z : null; // skip the curves
     if (q === null || s - last < 30) continue;
     const m = ((q % 84) + 84) % 84;
-    if (wet ? s - last >= 42 : Math.abs(m - 24) < .6 || Math.abs(m - 60) < .6) { pillar(x, z, wet ? -6 : 0); last = s; }
+    if (wet ? s - last >= 42 : Math.abs(m - 24) < .6 || Math.abs(m - 60) < .6) { pillar(x, z, wet ? -6 : 0, Math.atan2(u - x, w - z)); last = s; }
   }
   /* stations */
   for (const { x, z, px, pz } of STOPS) {
     const ew = Math.abs(pz - z) > Math.abs(px - x), side = ew ? Math.sign(pz - z) : Math.sign(px - x);
     const put = (along, out, y, l, h, d, c, kind = PLAIN) => list.push({ p: ew ? [x + along, y, z + side * out] : [x + side * out, y, z + along], s: ew ? [l, h, d] : [d, h, l], c, kind });
-    pillar(x, z, 0);
+    pillar(x, z, 0, ew ? Math.PI / 2 : 0);
     put(0, 5.25, 14.65, 30, 1.2, 5.5, white); put(0, 2.42, 15.05, 30, .08, .08, amber, LIGHT); put(0, 3.6, 13.6, 2, 1.1, 8.4, white); for (const k of [-10, 10]) put(k, 5.2, 13.8, .7, .6, 5, white);
     put(0, 5.55, 19.5, 30.6, .12, 5.6, dark); put(0, 2.74, 19.42, 30.6, .3, .06, cyan, LIGHT);
     ew ? world.box(x, z + side * 5.25, 30, 5.5, 14.05, 15.25) : world.box(x + side * 5.25, z, 5.5, 30, 14.05, 15.25);
@@ -209,7 +210,7 @@ export function buildTrain(scene, world, glow) {
     list.push({ p: [x, 21.6, z], s: [4, 1.6, 8.4], c: dark }, { p: [x, 17, z], s: [.2, 7.6, 6.4], c: cyan, kind: FIELD });
     for (const e of [-1, 1]) list.push({ p: [x + e * 2.1, 21, z], s: [.2, .3, 6.4], c: amber, kind: LIGHT });
   }
-  scene.add(boxes(list, G.uEra));
+  scene.add(boxes(list, G.uEra), standing(legs));
 
   /* carriages */
   const shells = new THREE.InstancedMesh(shell().geo(), mat({ defs: ['GLOSS'] }), TRAINS * CARS); shells.frustumCulled = false; scene.add(shells);

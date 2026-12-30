@@ -44,14 +44,14 @@ function paint() {
 
 /* ---------- light ---------- */
 const VERT = `attribute vec3 aCol;attribute float aGlow;uniform float uSlide;varying vec3 p,n,k,L,N;varying vec2 q;varying float g;void main(){L=position;L.x+=uSlide;vec4 w=modelMatrix*vec4(L,1.);p=w.xyz;N=normal;n=mat3(modelMatrix)*normal;k=aCol;q=uv;g=aGlow;gl_Position=projectionMatrix*viewMatrix*w;}`;
-const FRAG = `uniform sampler2D map;uniform mat4 modelMatrix;uniform vec4 uBox;uniform vec3 uTube,uLampC;uniform float uIn,uOld;varying vec3 p,n,k,L,N;varying vec2 q;varying float g;
+const FRAG = `uniform sampler2D map;uniform highp sampler2DArray uRelief;uniform mat4 modelMatrix;uniform vec4 uBox;uniform vec3 uTube,uLampC;uniform float uIn,uOld;varying vec3 p,n,k,L,N;varying vec2 q;varying float g;
 float sunIn(vec3 l,vec3 s){ // the roof, its gaps, the posts and the gates all throw shadows
   if(s.y<.02)return 0.;float a=1.;float t=(uBox.w-l.y)/s.y;if(t>0.){vec3 h=l+s*t;if(abs(h.x)<uBox.x&&h.z>uBox.y+.3&&h.z<uBox.z+.4){float sky=smoothstep(.40,.42,abs(fract(h.z/2.6+.1)-.5))*step(.12,abs(fract(h.x/2.5)-.5)*2.5/1.25);a*=.04+.9*sky;}
     for(int i=0;i<4;i++){vec3 r=l+s*((uBox.w-.3-float(i)*.14-l.y)/s.y);a*=smoothstep(.03,.09,abs(fract(r.x/2.5+.5)-.5)*2.5+(r.z<uBox.y+.3||r.z>uBox.z+.4||abs(r.x)>uBox.x||l.y>uBox.w-1.?9.:0.));}}
   float v=uBox.z-1.05,u=(v-l.z)/s.z;if(u>.05){vec3 h=l+s*u;if(h.y<uBox.w&&abs(h.x)<uBox.x)a*=smoothstep(.12,.17,abs(fract(h.x/5.+.5)-.5)*5.);}
   u=(uBox.y+.25-l.z)/s.z;if(u>.05){vec3 h=l+s*u;if(h.y<1.3&&abs(h.x)<uBox.x)a*=mix(1.,.15,1.-uOld);}return a;}
 void main(){vec4 t=texture2D(map,q);vec3 m=normalize(n),v=normalize(cameraPosition-p),N2=normalize(N);float d=distance(p,cameraPosition),near=1.-smoothstep(30.,80.,d);
-  vec3 c=k*t.rgb;vec2 w=abs(N.y)>.5?L.xz:vec2(abs(N.x)>.5?L.z:L.x,L.y);float st=vnoise(w*1.3+p.y)*.6+vnoise(w*5.7)*.4;c*=mix(1.,.70+.45*st,.8);if(uOld>.5)c=mix(c,c*vec3(.62,.40,.27)+vec3(.03,.012,0.),smoothstep(.50,.74,vnoise(w*2.1+3.)*.7+vnoise(w*9.)*.3)*.7*step(q.y,.09));
+  vec3 c=k*t.rgb;vec2 w=abs(N.y)>.5?L.xz:vec2(abs(N.x)>.5?L.z:L.x,L.y);float st=vnoise(w*1.3+p.y)*.6+vnoise(w*5.7)*.4;c*=mix(1.,.70+.45*st,.8);if(uDetail>0.&&d<40.&&g<.5){vec4 a=texture(uRelief,vec3(w*.8,1.));vec2 s=(a.xy-.50196)*(1.-smoothstep(14.,40.,d))*mix(.4,.8,uOld);vec3 z=abs(N.y)>.5?vec3(s.x,0.,s.y):vec3(abs(N.z)*s.x,s.y,abs(N.x)*s.x);N2=normalize(N2+z);m=normalize(mat3(modelMatrix)*N2);c*=.9+.2*a.z;}if(uOld>.5)c=mix(c,c*vec3(.62,.40,.27)+vec3(.03,.012,0.),smoothstep(.50,.74,vnoise(w*2.1+3.)*.7+vnoise(w*9.)*.3)*.7*step(q.y,.09));
   vec3 lt;if(uIn>.5)lt=uLampC*.17;else{vec3 s=normalize(transpose(mat3(modelMatrix))*uSunDir);lt=uAmbSky*(.42+.30*m.y)+uAmbGnd*.35;float f=max(dot(m,uSunDir),0.);if(f>0.)lt+=uKey*f*sunIn(L+N2*.03,s)*1.15;}
   float lamp=uIn>.5?1.:min(uLamp+.12,1.);vec2 o=vec2(uTube.x-L.z,uTube.y-L.y);float r2=dot(o,o),in1=smoothstep(uBox.x+5.,uBox.x-2.,abs(L.x));float gap=.72+.28*cos(L.x*6.28318/2.5);
   lt+=uLampC*lamp*in1*(.22+1.35*max(dot(N2.zy,o)/sqrt(r2+.05),0.))/(1.+r2*.13)*mix(1.,gap,uTube.z);

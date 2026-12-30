@@ -16,7 +16,7 @@ export function createPossession(scene, world, pl, store, { clubs, hint, snd, xe
   const eyes = new THREE.InstancedMesh(new THREE.BoxGeometry(.042, .024, .024), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, .7, .6) }), 180); eyes.visible = false; eyes.frustumCulled = false; eyes.count = 0;
 
   // Clothes of the club, a grey face, and eyes that glow.
-  function body(id, n) { const k = id + n; if (!looks.has(k)) { const d = dressed(id, rng(n * 131 + id.length * 17 + 5)); looks.set(k, figure({ ...d, extra: d.extra === 'shades' || d.extra === 'mask' ? 'none' : d.extra, visor: true, pack: false, ink: { ...d.ink, skin: '#8b8f9c', glass: '#ff2a44', glow: '#ff2a44' } })); } return looks.get(k); }
+  function body(id, n) { const k = id + n; if (!looks.has(k)) { const d = dressed(id, rng(n * 131 + id.length * 17 + 5)); looks.set(k, figure({ ...d, extra: d.extra.filter(e => !['shades', 'mask', 'glasses'].includes(e)), visor: true, pack: false, ink: { ...d.ink, skin: '#8b8f9c', glass: '#ff2a44', glow: '#ff2a44' } })); } return looks.get(k); }
   const person = (c, i) => ({ name: 'Possessed', style: ['street', 'cyclone', 'street', 'flurry'][i % 4], hp: 88, hit: .5, speed: 7.4 + (i % 3) * .5, pace: .9, wait: 1.1, wind: .5, len: 3, guard: 0, size: 1, wild: true, dress: () => body(c.id, i % LOOKS) });
 
   /* ---- the ones on the floor ---- */

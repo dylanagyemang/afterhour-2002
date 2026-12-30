@@ -8,6 +8,7 @@ import { FONTS, cv, tex } from './textures.js';
 import { station } from './platforms.js';
 import { drawn, hurry, measure, nextIn, railLanes, railTrail, timetable, track } from './train.js';
 import { tiles } from './doors.js';
+import { parts, standing, trestle } from './piers.js';
 import { Trails, blurred } from './trails.js';
 
 const X = 384.5, Z = 300.5, LANE = 127.6, HIDE = 345; // the shore viaduct, the B1 track and how far out of sight B1 trains start
@@ -208,7 +209,7 @@ export const oldSign = i => { const n = q => OLD_STOPS[(q + 4) % 4].name; return
 /* ---------- the viaduct ---------- */
 export function buildOldLine(scene, world, glow, light) {
   const platforms = [], list = [], PLAIN = 1, LIGHT = 2, RUST = 4, r = rng(1961), iron = rgb('#5a4336'), dark = rgb('#33291f'), wood = rgb('#4a3d30'), rail = rgb('#8a7768'), conc = rgb('#76736a'), black = [.004, .004, .004], amber = rgb('#ff9a3a'), red = rgb('#ff3a20');
-  const add = (p, s, c, kind = RUST, turn = [0, 0, 0]) => list.push({ p, s, c, kind, r: turn });
+  const legs = parts(), add = (p, s, c, kind = RUST, turn = [0, 0, 0]) => list.push({ p, s, c, kind, r: turn });
   const nearPad = (x, z) => OLD_STOPS.some(q => !q.under && !q.py && Math.hypot(q.px - x, q.pz - z) < 4.5);
   const clear = (x, z) => ![42, -126].some(b => Math.abs(z - b) < 7.5) && !nearPad(x, z) && !within(x, z); // no legs in the bridge ramps, on the rings or in the Warren
   const within = (x, z) => Math.abs(x - INSIDE.x) < 9 && z > INSIDE.z0 - 3 && z < INSIDE.z1 + 3;
@@ -227,10 +228,8 @@ export function buildOldLine(scene, world, glow, light) {
     }
     if (s % 12 === 0 && y > 2.4 && clear(x, z)) { // trestle, with a brace across it
       const h = y - 1.2;
-      for (const k of [-1, 1]) { const lx = x + c * k * 1.75, lz = z - n * k * 1.75; add([lx, h / 2 + .1, lz], [.36, h, .36], iron, RUST, [0, a, 0]); add([lx, .4, lz], [.8, .6, .8], conc, RUST, [0, a, 0]); world.box(lx, lz, .5, .5, 0, h); }
-      add([x, h - .2, z], [4.4, .5, .5], iron, RUST, [0, a, 0]);
-      const up = Math.max(1, h - 2.9), tilt = Math.atan2(up, 3.4); // braces stay above head height
-      for (const k of [-1, 1]) add([x, h - .5 - up / 2, z], [Math.hypot(up, 3.4), .14, .1], dark, RUST, [0, a, k * tilt]);
+      for (const k of [-1, 1]) world.box(x + c * k * 1.75, z - n * k * 1.75, .5, .5, 0, h);
+      trestle(legs, a, x, z, h);
     }
     if (s % 48 === 24 && y > 2.4 && !within(x, z)) { const lit = r() < .62; add([x, y - 1.3, z], [.3, .14, 1.1], lit ? amber : dark, lit ? LIGHT : RUST, [0, a, 0]); if (lit) { light(x, z, 9, '#ff8a3a', .5); glow.push([x, y - 1.5, z, '#ff9a4a', 1.5]); } }
   }
@@ -271,7 +270,7 @@ export function buildOldLine(scene, world, glow, light) {
       for (const s of [-1, 1]) { add([x + s * 4.1, low + h / 2, z + g * .15], [.9, h + .6, .7], conc); add([x + s * 3.55, low + h - 1, z + g * .52], [.34, .34, .1], s > 0 ? amber : red, LIGHT); glow.push([x + s * 3.55, low + h - 1, z + g * .7, s > 0 ? '#ffb060' : '#ff3a20', 1.6]); }
       add([x, 24.3, z + g * .15], [9.1, .8, .8], conc); }
     light(x + 3, stop, 14, '#ffc080', .5); }
-  scene.add(boxes(list, G.uEra));
+  scene.add(boxes(list, G.uEra), standing(legs, true));
 
   const cars = new THREE.InstancedMesh(oldShell().geo(), mat({ defs: ['MAP'], map: oldSkin() }), OLD.cars); cars.frustumCulled = false; scene.add(cars);
   const streaks = oldTrails(scene, false);
