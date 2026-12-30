@@ -67,6 +67,8 @@ Everyone drawn as a full character (you, SWAT, the Pit fighters, racers and othe
 
 Cars, buses, flying cars and drones are built by `js/vehicles.js`: four street cars, a van, a lorry, a double-decker, four flying cars, and police, hunter and courier drones. Within about 60 metres of the camera you see the full design. Further off, a simpler one takes its place.
 
+Traffic is run by `js/traffic.js`. Cars keep their distance, brake for you and stop at the lights. Each junction lets one direction go at a time, and the lights change sooner when someone is waiting.
+
 ## Super time lapse
 
 Press **B**, hold **T** or the **Sky** button for half a second, tap **Era**, or pick a year under **Menu → Sound and picture** to run the city through the centuries around you. Day and night roll over while the years count by, which takes 10 to 13 seconds. Each press or hold goes on to the far future, then back to the opening year, then home to 2002.

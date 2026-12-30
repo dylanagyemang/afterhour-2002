@@ -9,6 +9,7 @@ import { buildHorizon } from './horizon.js';
 import { buildTrain } from './train.js';
 import { openSea, seaFloor } from './ocean.js';
 import { Fleet, MODELS, paintOf } from './vehicles.js';
+import { Traffic } from './traffic.js';
 
 export const P = 84, EDGE = 304; // block pitch, island half-size
 export const EDGE_X = EDGE + P;
@@ -100,7 +101,7 @@ const PAINT = ['#b8c4ca', '#1d4fa8', '#c4221b', '#12212b', '#f2c200', '#3a8f8a',
 
 export function buildCity(scene) {
   const R = rng(20001), w = new World(), pick = a => a[R() * a.length | 0];
-  const gF = [0, 1, 2, 3, 4].map(() => new GB()), M = new GB(), S = new GB(), A = new GB(), C = new GB(), GR = new GB(), MK = new GB(), GP = new GB(), glow = [], lamps = [], trees = [], parked = [[], []], lights = [], L = (x, z, r, c, a = 1) => lights.push([x, z, r, c, a]);
+  const gF = [0, 1, 2, 3, 4].map(() => new GB()), M = new GB(), S = new GB(), A = new GB(), C = new GB(), GR = new GB(), MK = new GB(), GP = new GB(), glow = [], lamps = [], trees = [], signals = [], parked = [[], []], lights = [], L = (x, z, r, c, a = 1) => lights.push([x, z, r, c, a]);
   const shopT = shops(), adT = ads();
 
   /* ---- ground ---- */
@@ -174,7 +175,7 @@ export function buildCity(scene) {
         else if (q < .66) { m.box(-1.5, 0, -.6, .1, 2.5, .1, steel).box(1.5, 0, -.6, .1, 2.5, .1, steel).box(0, 2.5, -.1, 3.6, .12, 1.5, rgb('#e2231a')).box(0, .3, -.62, 3, 2, .03, [.6, .85, .92], .22).box(0, .5, -.35, 2.6, .07, .4, rgb('#ff6410')); A.at(x, .15, z, a).quad(v3(1.75, .5, .5), v3(1.75, .5, -.5), v3(1.75, 2.4, -.5), v3(1.75, 2.4, .5), v3(1, 0, 0), adUV(R() * 4 | 0, 's'), [1, 1, 1], .95).home(); w.seat(x - nx * .35, .72, z - nz * .35, a, 1); L(x, z, 5, '#eafaff', .6); }
         else if (q < .8) for (let i = -2; i <= 2; i++) m.cyl(i * .8, 0, .85, 0, .07, .07, 6, white); M.home(); GP.home(); }
       if (Math.abs(cx + nx * 42) < 374 && Math.abs(cz + nz * 42) < 290 && !special) for (let t = -20; t <= 20; t += 5.6) if (R() < .42) { const [x, z] = at(t + R() * .4, 33.6), v = R() < .16 ? 1 : 0; parked[v].push([x, 0, z, a + Math.PI / 2 + (R() < .5 ? 0 : Math.PI), 1, pick(PAINT)]); w.box(x, z, s % 2 ? 1.8 : 4.2, s % 2 ? 4.2 : 1.8, 0, v ? 2 : 1.35); }
-      { const [x, z] = at(-28.5, 28.5); M.at(x, .15, z, a).cyl(0, 0, 3.2, 0, .07, .07, 6, dark).box(0, 2.4, .12, .32, .95, .22, rgb('#151c20')); M.box(0, 3.02, .24, .18, .18, .03, [1, .12, .05], (ix + iz) & 1 ? 2 : .15).box(0, 2.76, .24, .18, .18, .03, [1, .65, .05], .15).box(0, 2.5, .24, .18, .18, .03, [.1, 1, .5], (ix + iz) & 1 ? .15 : 2).home(); }
+      { const [x, z] = at(-28.5, 28.5); M.at(x, .15, z, a).cyl(0, 0, 3.2, 0, .07, .07, 6, dark).box(0, 2.4, .12, .32, .95, .22, rgb('#151c20')); M.box(0, 3.02, .24, .18, .18, .03, [.16, .03, .02]).box(0, 2.76, .24, .18, .18, .03, [.16, .1, .02]).box(0, 2.5, .24, .18, .18, .03, [.02, .14, .08]).home(); signals.push([x, z, a]); }
     }
   }
   GR.box(WARREN.x, 0, WARREN.z, 148, .15, 148, rgb('#6a665c'), 0, { uv: 1 });
@@ -225,7 +226,7 @@ export function buildCity(scene) {
   { const r = rng(82); for (const c of cars) { c.m = c.k === 0 ? [0, 0, 1, 2, 2, 3][r() * 6 | 0] : r() * MODELS[c.k].length | 0; c.c = paintOf(c.k, c.m, c.c); } } // which design
   const fleets = [0, 1, 2, 3].map(k => { const l = cars.filter(c => c.k === k), g = carGeo(k), cm = mat({ defs: ['TINT', 'GLOSS'] }), me = inst(g.clone(), cm, l.map(c => [0, 0, 0, 0, 1, c.k === 0 && c.c === '#ffffff' ? '#c4161c' : c.c])); if (parked[k]) { const q = scatter(g, cm, parked[k]); q.forEach(m => { m.userData.all = m.count; m.userData.kind = k; }); kerb.push(...q); scene.add(...q); } scene.add(me); return { me, l }; });
   const fine = new Fleet(scene, mat({ defs: ['TINT', 'GLOSS'] })), stood = [], sat = kerb.flatMap(me => { const k = me.userData.kind, out = []; for (let i = 0; i < me.userData.all; i++) { const at = new THREE.Matrix4(); me.getMatrixAt(i, at); const c = me.geometry.attributes.iCol, n = Math.abs(Math.round(at.elements[12] * 7 + at.elements[14] * 13)), m = k ? n % 2 : [0, 1, 0, 3, 2, 3][n % 6]; const red = !k && m === 2; if (red) c.setXYZ(i, ...rgb('#c4161c')); out.push({ me, i, k, m, at, x: at.elements[12], z: at.elements[14], c: red ? [1, 1, 1] : [c.getX(i), c.getY(i), c.getZ(i)] }); } return out; }), nil = new THREE.Matrix4().makeScale(0, 0, 0), look = v3(1e6, 0, 0); let nearT = 0;
-  cars.forEach(c => c.rgb = rgb(c.c));
+  cars.forEach(c => c.rgb = rgb(c.c)); const flow = new Traffic(scene, cars.filter(c => !c.y), off, signals);
   // Every street car leaves three trails spread along its route, as if the shutter had been open for a while.
   const shots = cars.flatMap(c => c.y ? [[c, 0, 0]] : [[c, 0, 0], [c, .34, .5], [c, .67, -.45]]), trails = new Trails(scene, shots.map(([c, , lane]) => { const w = [.62, .7, .95, .75][c.k], y = c.y ? 0 : .65, half = c.y ? .16 : .1; return [[lane - w, y, half], [lane + w, y, half]]; })), carPath = c => (s, o) => { c.q.at(s, o); o.y = c.y; }; cars.forEach(c => c.path = carPath(c));
   const heads = new Beams(cars.length); scene.add(heads.mesh);
@@ -303,7 +304,7 @@ export function buildCity(scene) {
     board: time => Math.round((Math.PI / 4 - time * wheelSpeed) / cabinSpacing),
     position: cabinPosition
   };
-  const city = { sea, sky, wheelRide, world: w, addLight: L, glow, buildLight, map: { shops: S }, ground, cars, plots, tower, M, A, GP };
+  const city = { sea, sky, wheelRide, world: w, addLight: L, glow, buildLight, map: { shops: S }, ground, cars, traffic: flow, plots, tower, M, A, GP };
   const d = new THREE.Object3D(), o = {}, fv = v3(), hc = col('#fff2d0'), JET = col('#ff7a30'), dn = v3();
   city.finishGlow = () => scene.add(glows(glow, G.uEra));
   // t and dt are city time, which can run slow or fast. Small wobbles keep to the ordinary clock.
@@ -320,7 +321,7 @@ export function buildCity(scene) {
     updateTrain(t, riding, cam, dt);
     updateOld(t, old, cam, dt);
     { const a = t * .022; blimp.position.set(Math.sin(a) * 190, 172 + Math.sin(t * .2) * 4, Math.cos(a) * 190); blimp.rotation.y = a + Math.PI / 2; }
-    let n = 0; const lit = G.uLamp.value; for (const f of fleets) { f.l.forEach((c, i) => { let v = c.v; if (!c.y && pl.y < 2 && !gone) { const dx = pl.x - c.x, dz = pl.z - c.z; if (dx * dx + dz * dz < 90) { const f2 = Math.sin(c.a) * dx + Math.cos(c.a) * dz, sd = Math.abs(Math.cos(c.a) * dx - Math.sin(c.a) * dz); if (f2 > 0 && sd < 1.8) v = 0; } } c.cv = lerp(c.cv ?? v, v, Math.min(1, dt * 4)); c.s += c.cv * dt; c.q.at(c.s, o); const ha = c.v < 0 ? o.a + Math.PI : o.a; c.x = o.x; c.z = o.z; c.a = ha; d.position.set(o.x, c.y + (c.y ? Math.sin(calmT + i) * .8 : 0), o.z); d.rotation.set(0, ha, 0); const no = off(c); d.scale.setScalar(gone || no ? 0 : 1); d.updateMatrix(); f.me.setMatrixAt(i, !gone && !no && d.position.distanceToSquared(cam) < (c.k > 1 ? FULL * 1.6 : FULL) && fine.put(c.k, c.m, d.matrix, c.rgb) ? nil : d.matrix); fv.set(Math.sin(ha), c.y ? 0 : -.05, Math.cos(ha)); if (c.y) { dn.copy(fv).multiplyScalar(-1); heads.set(n++, d.position.clone().addScaledVector(fv, -2.2), dn, 16, .5, .1, JET, no ? 0 : .5 * dim); } else heads.set(n++, d.position.clone().addScaledVector(fv, 2.1).setY(.62), fv, 13, .25, 1.7, hc, no ? 0 : .16 * lit * dim); }); f.me.instanceMatrix.needsUpdate = true; } fine.done(); heads.done(); d.scale.setScalar(1);
+    flow.step(dt, pl.y < 2 ? pl : null, gone); if (!gone) flow.show(); let n = 0; const lit = G.uLamp.value; for (const f of fleets) { f.l.forEach((c, i) => { if (c.y) c.s += c.v * dt; c.q.at(c.s, o); const ha = c.v < 0 ? o.a + Math.PI : o.a; c.x = o.x; c.z = o.z; c.a = ha; d.position.set(o.x, c.y + (c.y ? Math.sin(calmT + i) * .8 : 0), o.z); d.rotation.set(0, ha, 0); const no = off(c); d.scale.setScalar(gone || no ? 0 : 1); d.updateMatrix(); f.me.setMatrixAt(i, !gone && !no && d.position.distanceToSquared(cam) < (c.k > 1 ? FULL * 1.6 : FULL) && fine.put(c.k, c.m, d.matrix, c.rgb) ? nil : d.matrix); fv.set(Math.sin(ha), c.y ? 0 : -.05, Math.cos(ha)); if (c.y) { dn.copy(fv).multiplyScalar(-1); heads.set(n++, d.position.clone().addScaledVector(fv, -2.2), dn, 16, .5, .1, JET, no ? 0 : .5 * dim); } else heads.set(n++, d.position.clone().addScaledVector(fv, 2.1).setY(.62), fv, 13, .25, 1.7, hc, no ? 0 : .16 * lit * dim); }); f.me.instanceMatrix.needsUpdate = true; } fine.done(); heads.done(); d.scale.setScalar(1);
     if (trails.begin()) { shots.forEach(([c, ahead], i) => off(c) ? trails.hide(i) : trails.put(i, c.path, c.s + ahead * c.q.len, Math.min(c.q.len * .9, Math.abs(c.v) * SPAN), Math.sign(c.v))); trails.done(); }
     walk.visible = !gone; // people blur away in a long exposure
     if (G.uDetail.value) {
