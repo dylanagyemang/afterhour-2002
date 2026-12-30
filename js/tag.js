@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Beams, clamp } from './core.js';
 import { Jet, flyPose } from './jets.js';
 import { open, outfit, STYLES } from './flyer.js';
+// With `maze` it is played inside the Warren: nobody can leave, and they find their way by the net of js/alleys.js.
 
 const V = THREE.Vector3, TIME = 120, WIDE = 115, REACH = 2.6, NAMES = ['Juno', 'Pixel', 'Dex', 'Mika', 'Zed', 'Nova', 'Rio', 'Kit', 'Sora', 'Bex', 'Ty', 'Lux'];
 const COLOURS = ['#22d8ff', '#ff4fd0', '#c9f02e'], IT = '#ff8a1a';
@@ -13,11 +14,11 @@ function label(name, colour) { // name over the head, seen through walls
   x.beginPath(); x.moveTo(112, 60); x.lineTo(144, 60); x.lineTo(128, 82); x.closePath(); x.lineWidth = 6; x.stroke(); x.fill();
   const m = new THREE.CanvasTexture(c); m.colorSpace = THREE.SRGBColorSpace; return m;
 }
-export function createTag(scene, pl, { hint, chime, tight }) {
+export function createTag(scene, pl, { hint, chime, tight, alleys }) {
   const hud = document.getElementById('race'), glow = new Beams(24), tmp = new V(), dir = new V(), hot = new THREE.Color(IT); scene.add(glow.mesh); glow.mesh.visible = false;
   const others = [0, 1, 2].map(n => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true, sizeAttenuation: false })); s.scale.set(.18, .0675, 1); s.renderOrder = 9; s.layers.set(1); s.visible = false; scene.add(s); return { n, jet: new Jet(n), p: null, v: new V(), want: new V(), sign: s, it: 0, trail: [] }; });
   for (const a of others) a.p = a.jet.p;
-  const you = { you: true, p: pl.p, v: pl.v, it: 0, trail: [], name: 'You' }, all = [you, ...others]; let on = false, clock = 0, it = you, last = null, since = 0, out = 0, fuel = 1, dry = false, bye = 0, mid = new V(), tail = [];
+  const you = { you: true, p: pl.p, v: pl.v, it: 0, trail: [], name: 'You' }, all = [you, ...others]; let maze = false, field = null, fieldAt = -1, prize = null; let on = false, clock = 0, it = you, last = null, since = 0, out = 0, fuel = 1, dry = false, bye = 0, mid = new V(), tail = [];
   const free = (W, p) => !W.solid(p.x, p.y + .3, p.z) && !W.solid(p.x, p.y + 1, p.z) && !W.solid(p.x, p.y + 1.7, p.z);
   const hide = () => { for (const a of others) { a.jet.hide(); a.sign.visible = false; } glow.mesh.visible = false; };
   function sign(a) { const c = a === it ? IT : COLOURS[a.n], key = a.name + c; if (a.key === key) return; a.key = key; a.sign.material.map?.dispose(); a.sign.material.map = label(a.name, c); a.sign.material.needsUpdate = true; }
@@ -40,7 +41,16 @@ export function createTag(scene, pl, { hint, chime, tight }) {
     for (let y = Math.max(a.y, b.y) + 6; y < 200; y += 14) for (const c of [new V(a.x, y, a.z), new V(b.x, y, b.z)]) if (c.distanceToSquared(a) > 4 && open(W, a, c) && open(W, c, b)) return c;
     return null;
   }
+  // In the alleys: the way to the nearest of them, or to wherever whoever is it takes longest to get to.
+  function lost(W, a, t) {
+    if (a.p.distanceToSquared(a.was) > 2) { a.was.copy(a.p); a.held = t; } else if (t - a.held > 1.3 && since > 2.5) { a.held = t; const n = alleys.points[alleys.find(a.p)]; a.p.copy(open(W, a.p, n) ? a.p.clone().lerp(n, .5) : n); }
+    const burst = (t + a.n * 2.3) % 7 < 2.2; let speed;
+    if (a === it) { const [prey] = all.filter(b => b !== a && b !== (since < 5 ? last : null)).sort((b, c) => b.p.distanceTo(a.p) - c.p.distanceTo(a.p)); speed = since < 2 ? 0 : burst ? 18 : 13.4; a.way = alleys.sweep(alleys.find(prey.p), a.way || undefined); if (open(W, a.p, prey.p)) tmp.copy(prey.p).addScaledVector(prey.v, .15); else alleys.next(a.p, a.way, tmp); }
+    else { const n = alleys.find(it.p); if (n !== fieldAt || !field) { field = alleys.sweep(n, field || undefined); fieldAt = n; } const d = field[alleys.find(a.p)]; speed = d > 14 ? 6 : burst && d < 7 ? 16.5 : 12.4; alleys.escape(a.p, field, tmp); }
+    a.want.subVectors(tmp, a.p); const l = a.want.length() || 1; a.want.multiplyScalar(Math.min(speed, l * 6) / l);
+  }
   function think(W, a, t) {
+    if (maze) return lost(W, a, t);
     // Hung up on a corner: a short hop in any open direction.
     if (a.p.distanceToSquared(a.was) > 2) { a.was.copy(a.p); a.held = t; }
     if (t - a.held > .9 && since > 2) { a.held = t; for (let k = 0; k < 30; k++) { dir.set(Math.random() - .5, Math.random() - .3, Math.random() - .5).normalize(); tmp.copy(a.p).addScaledVector(dir, 3); if (free(W, tmp) && free(W, tmp.addScaledVector(dir, -1.5))) { a.want.copy(dir).multiplyScalar(14); a.v.copy(a.want); a.think = .55; return; } } }
@@ -70,21 +80,22 @@ export function createTag(scene, pl, { hint, chime, tight }) {
   }
   const secs = v => `${Math.floor(v / 60)}:${String(Math.floor(v % 60)).padStart(2, '0')}`, ordinal = n => ['1st', '2nd', '3rd', '4th'][n - 1];
   return {
-    get active() { return on; }, get waiting() { return on && clock < 0; }, get it() { return it; }, get fuel() { return fuel; }, get clock() { return clock; }, others, you, mid,
+    get active() { return on; }, get maze() { return on && maze; }, get waiting() { return on && clock < 0; }, get it() { return it; }, get fuel() { return fuel; }, get clock() { return clock; }, others, you, mid,
     dots: () => on ? others.map(a => ({ p: a.p, col: a === it ? IT : COLOURS[a.n] })) : [],
-    stop() { if (!on) return; on = false; hud.hidden = true; bye = 0; hide(); },
+    stop() { if (!on) return; on = false; hud.hidden = true; bye = 0; hide(); if (maze) alleys.show(false); },
     // Shift gives a burst that runs dry, so nobody can simply outrun the rest.
     speed(run, dt, slow) { const go = run && !dry; fuel = clamp(fuel + (go ? -dt / 3.2 : dt / 5), 0, 1); if (fuel <= 0) dry = true; else if (fuel > .35) dry = false; return (go ? 36 : 23) * (slow ? .55 : 1); },
     // friend: whoever asked you, already here.
-    launch(W, friend) {
-      on = true; clock = -3; bye = 0; out = 0; fuel = 1; dry = false; last = null; tail.length = 0; mid.copy(pl.p); hud.hidden = false; const names = [...NAMES].sort(() => Math.random() - .5), kinds = Object.keys(STYLES).sort(() => Math.random() - .5);
+    launch(W, friend, inside) { // inside: { pay } for the game in the Warren
+      maze = !!inside; prize = inside?.pay; field = null; fieldAt = -1; if (maze) alleys.ready(W); on = true; clock = -3; bye = 0; out = 0; fuel = 1; dry = false; last = null; tail.length = 0; mid.copy(pl.p); hud.hidden = false; const names = [...NAMES].sort(() => Math.random() - .5), kinds = Object.keys(STYLES).sort(() => Math.random() - .5);
       you.it = 0; you.trail.length = 0;
       others.forEach((a, i) => {
-        a.name = names[i]; a.it = 0; a.trail.length = 0; a.v.set(0, 0, 0); a.want.set(0, 0, 0); a.think = i * .05; a.over = 0; a.held = 0; a.was = new V(0, -99, 0);
+        a.name = names[i]; a.it = 0; a.jet.scan(false); a.trail.length = 0; a.v.set(0, 0, 0); a.want.set(0, 0, 0); a.think = i * .05; a.over = 0; a.held = 0; a.was = new V(0, -99, 0);
         if (i === 0 && friend) { a.jet.wear(friend.look); a.p.copy(friend.p); } else {
           a.jet.wear(outfit(kinds[i])); a.p.copy(pl.p); let found = false;
           for (const d of [17, 11, 6, 3]) for (let k = 0; k < 12 && !found; k++) { const w = pl.yaw + Math.PI + (i - 1) * .7 + k * 2.4, q = tmp.set(pl.p.x + Math.sin(w) * d, pl.p.y + (Math.random() - .3) * d * .3, pl.p.z + Math.cos(w) * d); if (q.y > 1 && open(W, pl.p, q)) { a.p.copy(q); found = true; } }
         }
+        if (maze) { const d = alleys.sweep(alleys.find(pl.p)); let n = alleys.any(); for (let k = 0; k < 80; k++) { const m = alleys.any(); if (d[m] > 3 && d[m] < 9 && all.every(b => b === a || b.p.distanceTo(alleys.points[m]) > 3)) { n = m; break; } } a.p.copy(alleys.points[n]); a.was.copy(a.p); }
         a.jet.face = Math.atan2(pl.p.x - a.p.x, pl.p.z - a.p.z);
       });
       it = all[Math.random() * 4 | 0]; for (const a of others) sign(a);
@@ -96,22 +107,22 @@ export function createTag(scene, pl, { hint, chime, tight }) {
       for (const a of all) if (!a.trail.length || a.trail[0].distanceToSquared(a.p) > 9) { a.trail.unshift(a.p.clone()); if (a.trail.length > 24) a.trail.pop(); }
       for (const a of others) { if ((a.think -= dt) <= 0) { a.think = .14 + Math.random() * .06; think(W, a, t); } fly(W, a, dt); }
       if (since > 2) for (const a of all) if (a !== it && !(a === last && since < 5) && a.p.distanceTo(it.p) < (it === you ? REACH + .6 : REACH)) { pass(a, it); break; }
-      const away = indoors || pl.p.distanceTo(mid) > WIDE + 35; out = away ? out + dt : 0;
+      const away = indoors || !maze && pl.p.distanceTo(mid) > WIDE + 35; out = away ? out + dt : 0;
       if (away && it !== you) { if (out - dt === 0) hint(indoors ? 'No hiding indoors! Come back out.' : 'Too far out! Come back or you are it.', 3); if (out > 6) { pass(you, it); hint('You left the game area. You are it!', 3); out = 0; } }
       if (clock >= TIME) {
-        const rank = [...all].sort((a, b) => a.it - b.it), n = rank.indexOf(you) + 1; hint(n === 1 ? `Time! You win. It for only ${Math.round(you.it)} s.` : `Time! You came ${ordinal(n)}. ${rank[0].name} wins with ${Math.round(rank[0].it)} s, you had ${Math.round(you.it)} s.`, 7);
+        const rank = [...all].sort((a, b) => a.it - b.it), n = rank.indexOf(you) + 1, won = maze ? [50, 25, 10, 0][n - 1] : 0; if (won) prize?.(won); if (maze) alleys.show(false); hint(n === 1 ? `Time! You win. It for only ${Math.round(you.it)} s.${won ? ` +${won} credits.` : ''}` : `Time! You came ${ordinal(n)}. ${rank[0].name} wins with ${Math.round(rank[0].it)} s, you had ${Math.round(you.it)} s.${won ? ` +${won} credits.` : ''}`, 7);
         on = false; hud.hidden = true; bye = 4; return 'end';
       }
       const bar = Math.round(fuel * 5); hud.textContent = `${it === you ? 'YOU ARE IT' : it.name + ' is it'}  \u00b7  ${secs(TIME - clock)}  \u00b7  you: ${Math.floor(you.it)} s  \u00b7  boost ${'\u25ae'.repeat(bar)}${'\u25af'.repeat(5 - bar)}`;
     },
     // Bodies, names and the glow round whoever is it. Also waves them off afterwards.
-    draw(dt, t, clubs) {
-      if (!on && bye <= 0) return; if (!on && (bye -= dt) <= 0) return hide();
+    draw(dt, t, clubs, eyes) { // eyes: you look through the visor, which sees them through walls
+      if (!on && bye <= 0) return; if (!on && (bye -= dt) <= 0) return hide(); if (maze && on) alleys.show(true, pl.p);
       for (const a of others) {
         const { jet } = a; if (!on) { a.v.set(0, bye < 2.4 ? 16 : 0, 0); a.p.addScaledVector(a.v, dt); }
         const sp = a.v.length(), flat = Math.hypot(a.v.x, a.v.z), look = flat > 2 ? Math.atan2(a.v.x, a.v.z) : Math.atan2(pl.p.x - a.p.x, pl.p.z - a.p.z), turn = Math.atan2(Math.sin(look - jet.face), Math.cos(look - jet.face)); jet.face += turn * Math.min(1, dt * 7);
         jet.tilt += (clamp(flat / 24, 0, 1) * 1.2 - jet.tilt) * Math.min(1, dt * 4); flyPose(jet.goal, sp, t + a.n); if (a === it && sp > 6 && on) { jet.goal[0] = -2.9; jet.goal[3] = -2.9; } else if (!on || clock < 0) { jet.goal[3] = -2.75; jet.goal[4] = -.35 + Math.sin(t * 8 + a.n) * .3; }
-        jet.show(dt, scene, clubs.find(c => c.inside(a.p))?.env || null, 0, clamp(-turn, -.6, .6)); a.sign.visible = on; a.sign.position.set(a.p.x, a.p.y + 2.5, a.p.z);
+        jet.show(dt, scene, clubs.find(c => c.inside(a.p))?.env || null, 0, clamp(-turn, -.6, .6)); jet.scan(eyes && on, a === it ? hot : (a.tint ||= new THREE.Color(COLOURS[a.n]))); a.sign.visible = on; a.sign.position.set(a.p.x, a.p.y + 2.5, a.p.z);
       }
       glow.mesh.visible = on && clock >= 0; if (!glow.mesh.visible) return;
       const p = it.p, N = 10; if (!tail.length || tail[0].distanceTo(p) > 1.2) { tail.unshift(p.clone()); if (tail.length > 24 - N) tail.pop(); }

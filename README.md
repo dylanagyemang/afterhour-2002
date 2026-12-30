@@ -202,15 +202,49 @@ Press **Y** or choose **Menu → Play tag** to play against three other flyers, 
 
 Names float over the others, even behind buildings, and dots on the small map show where they are. **Shift** gives a short burst that needs time to recharge. Stay in the air, within about 150 metres of the start and out of the clubs, or you become it. Press **Y** again to stop.
 
+**Warren tag** (games menu, or **Menu → Warren tag**) is the same game strictly inside the Warren, above ground. A net of light marks the edge when you come near it, and nobody gets out. Third place or better pays 50, 25 or 10 credits. In first person (**V**) your visor shows the others through the walls. The ways through the alleys are in `js/alleys.js`.
+
+## Warren manhunt
+
+Start it from the games menu or **Menu → Warren manhunt**. Four to six flyers hunt you through the Warren. You get 12 seconds to hide, then you have to stay free for two and a half minutes.
+
+- **Hide:** stand still out of their sight and press **X** for camouflage. Time slows down, and they fly past unless they almost touch you.
+- **Run:** once they are after you, **X** is fast motion instead, for getting away when they are close. **Shift** boosts.
+- **Slip away:** just before one of them grabs you a key lights up. Press it in time and you are out of reach for a moment. Each time you get less time for it.
+- **See them coming:** each of them searches with a cone of light, amber while they look and red when they are after you. In first person (**V**) you also see them through walls.
+
+Staying free pays 25 credits and 15 more for each hunter. **Y** ends the game. It lives in `js/manhunt.js`.
+
 ## Dance battles
 
 Press **Enter** in any club, SUMP or NINE DRAGONS. The crowd walks over and makes a ring, and someone steps up. They show a round of moves, then you repeat it: press **W A S D** or the arrow keys as each arrow reaches the line (tap the lanes on a phone; D-pad or the four buttons on a controller). There are five rounds, and each win brings a better rival, up to the fourth level. The arrows follow the beat of the song that is playing. **Enter** or **Esc** leaves.
 
 ## Parkour and roof runs
 
-On foot, hold **Shift** and run at things. You vault boxes, pull yourself up ledges, run along walls when you jump beside them, and slide under bars with **C**. **Space** jumps off a wall. This works everywhere, in every era.
+On foot, hold **Shift** and run at things. This works everywhere, in every era.
 
-Two timed routes cross the rooftops without the float pack. Start from the rings on the street or the roof, or from the menu. Fall and you go back to the last mark. Your best run comes along beside you as a second runner.
+- **Vault and slide:** you go over boxes and pull yourself up ledges by yourself. **C** slides under bars.
+- **Run along walls:** jump beside a wall. **Space** jumps off it.
+- **Climb:** run straight at a wall and keep pushing. The run-up carries you the first few metres, then you go on hand over hand, up to about 20 metres before your arms give out. Push to the side to shift along, **Space** to jump off. You get your strength back on the ground.
+- **Super jump:** hold **Space**. The faster you run, the longer it lifts you: 3 metres standing still, 15 at a run, and nearly 30 with the best soles. A tap is still a small hop, and a second press in the air still takes off.
+
+The outfitter sells **Sprung soles**: walk, run and climb up to 60% faster.
+
+### Mach running
+
+Buy **Mach running** from the outfitter (500 credits). On the ground, press **Shift** twice and hold it. You drop into a starting crouch, the shock wave goes off, and you run at 95 metres a second for up to 16 seconds. Steer with the mouse.
+
+- **Buildings below about 60 metres:** you run up the front, over the roof and down the other side without slowing down. Windows burst on the way.
+- **Taller ones:** straight through, and you leave a tunnel behind. The police hear about it.
+- **The Warren:** nothing breaks there. You run along the walls and upside down under the floors, across the gaps between them, and in the lower Warren too. It is slower so that you can steer.
+- **Water** carries you as long as you keep running.
+- **Space** leaps, higher if you hold it. **Space** again in the air, or **F**, turns the run into mach flight. Touch the ground in mach flight and you run on.
+
+It is `js/stride.js`, and `js/mach.js` starts and ends it. In a fight, **Shift** twice is still the mach strike.
+
+### Roof runs
+
+Two timed routes cross the rooftops without the float pack. Soles, long climbs, super jumps and mach running do not count there. Start from the rings on the street or the roof, or from the menu. Fall and you go back to the last mark. Your best run comes along beside you as a second runner.
 
 - **South roofs:** 440 metres over roofs, along two facades and up a round tower. Gold: 56 seconds.
 - **West side:** 385 metres, through the gap between two towers. Gold: 50 seconds.
@@ -236,7 +270,8 @@ Spend credits under **Menu → Outfitter**, or from the loft page. Heists, couri
 - **Jetpacks:** Kestrel wings turn faster, Twin turbines and Comet are faster. Each has its own shape, and the exhaust comes in thirteen colours. **No pack, just aura** has you fly on your own power, with a flame round you and a trail behind you when you charge, warp or vanish. Races and tag ignore the pack, so your times stay comparable.
 - **Exhaust:** its colour is also that of your aura, your blasts and your beam. **Rainbow** runs through all of them, along the trail, the flame and the beam, slowly and without flashing.
 - **Guns:** they change what a quick tap on Blast does. The Spark pistol hits harder, Twin pistols fire two bolts, the Burst rifle four, the Scatter gun eight in a cone, and one shot from the Rail cannon goes through everyone in its way. Charged blasts still come from your bare hands. In the Pit guns do 40% less damage, the Rail cannon 64% less. The list is `GUNS` in `js/guns.js`.
-- **Abilities:** the explosion, see [Powering up](#powering-up-and-exploding).
+- **On foot:** sprung soles, three levels: walk, run and climb faster and jump higher from a run.
+- **Abilities:** the explosion, see [Powering up](#powering-up-and-exploding), and [mach running](#mach-running).
 - **Clothes:** ten more outfits, from a skater's shorts to a dojo gi, arena armour and a halo.
 
 Prices, levels and what each thing does are in the lists at the top of `js/shop.js`; the other modules read the result from `gear`.

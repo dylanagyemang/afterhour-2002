@@ -1,15 +1,19 @@
 // Mach boost. Tap boost twice and hold it: you go faster than sound, every window you pass bursts, and walls are no longer in the way:
 // you leave a hole where you go in and another where you come out. In a fight the same move is a strike: you hit the strongest of them,
-// carry it through the front of a building, out again higher up, and drive it into the street.
+// carry it through the front of a building, out again higher up, and drive it into the street. On foot you run as fast, see js/stride.js,
+// and the two change into each other: a second jump takes off, and touching the ground sets you running.
 import * as THREE from 'three';
 import { Beams, GB, clamp, lerp, mat } from './core.js';
 import { btn, key } from './binds.js';
+import { createStride } from './stride.js';
+import { inWarren } from './warren.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), TAU = Math.PI * 2;
+const FAR = 16; // seconds of running on a full charge
 const SHOVE = .8, SPEED = 175, LONG = 2.6, LEAST = .4, STEP = .5, REFILL = 7, REST = 13; // metres and seconds. REST: to the next strike in a fight
 const REACH = 75, STRONG = 270; // how far away somebody can be, and how much health makes them worth a building
 
-export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, near3, era, broke, done, gear, fly, cars }) {
+export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, near3, era, broke, done, gear, fly, cars, place, deep, off }) {
   const tmp = new V(), dir = new V(), look = new V(), side = new V(), Q = new THREE.Quaternion(), M4 = new THREE.Matrix4(), S = new V();
   let on = null, charge = 1, rest = REFILL, tapped = -9, clock = 0, told = false, cone = 0, dark = 0; // on: { kind: 'free' or 'strike', ... }
 
@@ -66,6 +70,28 @@ export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, nea
   // The rooms you see on the way, from where you went in.
   function rooms(p, d) { let l = 0; while (l < 64 && at(tmp.copy(p).addScaledVector(d, l + 1))) l++; const n = Math.min(18, Math.floor((l - 1) / 4)); bore.count = Math.max(0, n); if (n < 1) return; Q.setFromUnitVectors(tmp.set(0, 0, 1), d); if (Math.abs(d.y) < .9) { M4.lookAt(S.set(0, 0, 0), side.copy(d).negate(), UP); Q.setFromRotationMatrix(M4); } for (let i = 0; i < n; i++) bore.setMatrixAt(i, M4.compose(tmp.copy(p).addScaledVector(d, 2.6 + i * 4).setY(p.y + 1 + d.y * (2.6 + i * 4)), Q, S.set(1, 1, 1))); bore.instanceMatrix.needsUpdate = true; bore.visible = true; dark = .1; }
 
+  /* ---- on foot ---- */
+  const feet = createStride(place, pl, deep), maze = (p, pad) => deep() || inWarren(p, pad); let knew = false;
+  function sprint() {
+    const d = ahead(new V()).setY(0).normalize(); fly(false); on = { kind: 'run', towers: 0, t: 0, d, left: 1, inside: false, thin: false, walls: 0, houses: 0, panes: 0, run: 0, dust: 0, loud: 0 }; feet.begin(on, 8); const c = pl.p.clone().setY(pl.p.y + 1), tame = maze(pl.p, 8); thunder(.8); if (!deep()) wreck().jolt(.4, pl.p); if (!deep()) blow(c, d, tame ? 12 : 26, .4, tame ? 0 : 36, .85);
+    if (!deep() && roll('burst', c.setY(c.y - .25), d, 1.5, 5.2, [[.7, .3, 2], [1.1, .5, 1.8], [1.5, .3, 1.3], [2.4, 1, .5]], .15, [], .35)) { wave.film = true; wave.long = 1.4; shot.set = true; } else ring(c, d, 9, .6);
+    if (!knew) { knew = true; hint(near3('Keep holding Boost and steer. Run at a wall and you run up it. Up jumps, and once more in the air takes off.', `Keep holding ${key('run')} and steer with the mouse. Run at a wall and you run up it. ${key('up')} jumps, and once more in the air takes off.`, `Keep holding ${btn('run') || 'boost'} and steer. Run at a wall and you run up it. ${btn('up') || 'Jump'} jumps, and once more in the air takes off.`), 4.5); }
+  }
+  // What the feet report: a new surface, the top of a house, its far edge, a landing.
+  function heard(what, o, hit = 0) {
+    const p = tmp.copy(o.c).clone(), hard = what === 'land' ? clamp(hit / 40, .25, 1) : .4; if (deep()) return snd.hit?.(hard * .6); ring(p.clone().addScaledVector(o.n, .3), o.n, what === 'land' ? 3 + hard * 5 : 3.4, .45); snd.hit?.(hard * .8); wreck().jolt(hard * .3, p); if (o.alley) return; wreck().rubble(p.clone().addScaledVector(o.n, .3), 3, .8, 6, .4); wreck().smoke(p, 3, 2, 4, 1.6); if (what === 'land' && hit > 34) wreck().crater(p, 2.6, era());
+  }
+  function dash1(dt, held, x, up) {
+    const o = on, p = o.c; o.t += dt; o.left = Math.max(0, o.left - dt / FAR); o.loose = held ? 0 : (o.loose || 0) + dt; feet.step(o, dt, x, up, gear.foot, heard, (q, a, b) => { if (through(q, a, b, 2.4) && q.inside) rooms(b, q.d); });
+    if ((o.loud -= dt) < 0) { o.loud = .3; snd.noise?.('lowpass', 420, 90, .22, .16); }
+    if (!o.air && (o.dust += o.sp * dt) > 6) { o.dust = 0; if (!deep()) wreck().smoke(p.clone().addScaledVector(o.n, .2), 1, .6, 2, .9, .4); }
+    if (!maze(p, 26) && !o.inside && (o.run += o.sp * dt) > 8) { o.run = 0; const n = wreck().sonic(p.clone().addScaledVector(o.n, 1), Math.abs(o.d.y) > .6 ? new V().crossVectors(o.n, UP) : o.d, 25, era()); o.panes += n; if (n && era() !== 1 && (o.glass = (o.glass || 0) - 1) < 0) { o.glass = 3; snd.glass?.(); } }
+    if ((!o.left || o.loose > .14 && o.t > LEAST) && !o.inside) stop();
+  }
+  // From your feet into the air at the same speed, and back down again. What is left of the charge stays what it is.
+  function rise() { const o = on, d = ahead(new V()); d.y = Math.max(d.y, .3); if (Math.hypot(o.d.x, o.d.z) > .3 || o.air) { const f = o.air ? o.v : o.d; d.x = f.x; d.z = f.z; d.setY(0).setLength(.95); d.y = Math.max(.3, Math.sin(pl.pitch)); } d.normalize(); if (o.n.y < -.5) d.y = -.1; pl.p.addScaledVector(o.n, .3); pl.pitch = Math.max(pl.pitch, .28); fly(true); Object.assign(o, { kind: 'free', d, inside: at(pl.p), thin: false, run: 0, t: LONG * (1 - Math.max(.38, o.left)) }); shot = null; const c = pl.p.clone().setY(pl.p.y + 1); ring(c, d, 9, .6); ring(c, d, 5, .4); thunder(.7); wreck().jolt(.35, pl.p); }
+  function touch() { const o = on, left = Math.max(.3, 1 - o.t / LONG), d = o.d.clone(), hit = -d.y * SPEED; fly(false); pl.p.y = world.floor(pl.p.x, pl.p.z, pl.p.y + .5); Object.assign(o, { kind: 'run', left, d, dust: 0, loud: 0, loose: 0, inside: false }); feet.begin(o, SPEED * .7); heard('land', o, Math.min(60, hit)); }
+
   /* ---- free flight ---- */
   const ahead = out => { const c = Math.cos(pl.pitch); return out.set(-Math.sin(pl.yaw) * c, Math.sin(pl.pitch), -Math.cos(pl.yaw) * c); };
   function free() {
@@ -75,7 +101,7 @@ export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, nea
   function cruise(dt, held) {
     const o = on, p = pl.p; o.t += dt; o.d.lerp(ahead(look), 1 - Math.exp(-dt * 3.4)).normalize(); const go = SPEED * Math.min(1, .35 + o.t * 3.5) * dt, n = Math.ceil(go / STEP), h = go / n;
     for (let i = 0; i < n; i++) {
-      const a = p.clone(); p.addScaledVector(o.d, h); const f = Math.max(world.base(p.x, p.z, p.y), 0) + .5; if (p.y < f) p.y = f; if (p.y > 318) p.y = 318; if (through(o, a, p, 2.4) && o.inside) rooms(p, o.d);
+      const a = p.clone(); p.addScaledVector(o.d, h); const f = Math.max(world.base(p.x, p.z, p.y), 0) + .5; if (p.y < f) { p.y = f; if (gear.stride && o.d.y < -.04 && !o.inside && !xeno().active) return touch(); } if (p.y > 318) p.y = 318; if (through(o, a, p, 2.4) && o.inside) rooms(p, o.d);
       if ((o.run += h) > 7) { o.run = 0; if (!o.inside) o.panes += wreck().sonic(p, o.d, 25, era()); }
     }
     pl.v.copy(o.d).multiplyScalar(SPEED); if ((o.t > LONG || !held && o.t > LEAST) && !o.inside) stop();
@@ -123,8 +149,8 @@ export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, nea
   // Hurt it, but never so much that it is gone before it lands.
   function bite(a, n) { const hp = a.hp; xeno().damage(a, n, pl.p); if (a.hp <= 0) { if (hp <= 0) return; a.hp = 1; } a.st = 'led'; }
   function stop() {
-    const o = on; if (!o) return; if (o.kind === 'free') flush(); shot = null; on = null; if (o.a?.st === 'led') { o.a.lead = null; o.a.st = 'chase'; o.a.t = 0; o.a.cd = 1; o.a.air = true; } charge = 0; rest = o.kind === 'free' ? REFILL : REST;
-    if (o.kind === 'free') { pl.v.copy(o.d).multiplyScalar(Math.min(gear.top, 48)); snd.noise?.('bandpass', 1500, 200, .6, .16, .8); } else pl.v.set(0, 0, 0); done(o);
+    const o = on; if (!o) return; if (o.kind !== 'strike') flush(); shot = null; on = null; if (o.a?.st === 'led') { o.a.lead = null; o.a.st = 'chase'; o.a.t = 0; o.a.cd = 1; o.a.air = true; } charge = o.kind === 'run' ? o.left * .9 : 0; rest = o.kind === 'strike' ? REST : REFILL;
+    if (o.kind === 'run') { feet.end(o); if (pl.ground) { if (!deep()) wreck().smoke(pl.p.clone(), 4, 2, 5, 1.8); snd.noise?.('bandpass', 900, 200, .4, .2, .8); } done(o); } else if (o.kind === 'free') { pl.v.copy(o.d).multiplyScalar(Math.min(gear.top, 48)); snd.noise?.('bandpass', 1500, 200, .6, .16, .8); } else pl.v.set(0, 0, 0); done(o);
   }
 
   const api = {
@@ -133,31 +159,36 @@ export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, nea
     film(dt) { if (!shot) return dt; const s = shot; s.t += dt; if (s.t >= s.long) { shot = null; return dt; } const u = clamp((s.t / s.long - .74) / .26, 0, 1); return dt * lerp(s.slow, 1, u * u); },
     // Puts the camera there.
     frame(cam) { const s = shot, u = s.t / s.long, k = u * u * (3 - 2 * u), a = s.turn * (k - .5), c = Math.cos(a), n = Math.sin(a); look.copy(s.eye).sub(s.mid).multiplyScalar(s.kind === 'hit' ? 1.08 - .16 * k : (.96 + .1 * k) * (s.at ? lerp(.5, .95, clamp((s.t - s.at) / .5, 0, 1) ** .6) : 1)); cam.position.set(s.mid.x + look.x * c - look.z * n, s.mid.y + look.y, s.mid.z + look.x * n + look.z * c); cam.up.set(0, 1, 0); cam.lookAt(s.mid); const f = (s.kind === 'hit' ? 52 : 64) + (cam.aspect < .8 ? 16 : 0); if (Math.abs(cam.fov - f) > .05) { cam.fov = f; cam.updateProjectionMatrix(); } },
-    get wave() { return wave; }, spread,
+    get wave() { return wave; }, spread, puff(p, r) { ring(tmp.copy(p).setY(p.y + .2).clone(), UP, r, .5); wreck().smoke(p.clone(), 4, 1.6, 4, 1.5); },
     // For whoever lets go of a lot at once where they stand (js/surge.js): a wave that takes the windows with it, and a shot of it. at: seconds into the shot
     // when the view draws back.
     burst(p, d, { far = 30, rays = 40, k = 1, col } = {}) { blow(p, d, far, .55, rays, k, col); if (shot) { wave.film = true; wave.long = 1.3; } wreck().jolt(.5, p); },
     shoot(kind, p, d, long, near, spots, slow, at = 0) { if (on || shot || !roll(kind, p, d, long, near, spots, slow)) return false; shot.at = at; return true; },
     // Fist first. Says how far the body leans, or null if you stand as you like.
-    pose(q) { if (on?.kind !== 'strike' && !shot || shot && shot.kind !== 'burst' && shot.kind !== 'hit') return null; const hit = shot?.kind === 'hit', d = on?.d || shot.d; if (shot?.kind === 'burst') { const k = Math.min(1, shot.t / shot.long * 1.6); q.fill(0); q[0] = .5 * k; q[3] = .5 * k; q[1] = .5; q[4] = -.5; q[2] = q[5] = -.7; q[6] = -1.1 * k; q[7] = 1.7 * k; q[8] = .25; q[9] = .5; q[11] = .25; q[20] = q[21] = 1; q[24] = .8; return .35 + .5 * k; } q.fill(0); q[3] = hit ? -2.62 : -2.75; q[4] = -.04; q[5] = -.05; q[0] = .55; q[1] = .35; q[2] = -1.5; q[6] = -.55; q[7] = 1.2; q[8] = .15; q[9] = .25; q[12] = .3; q[16] = -.5; q[20] = q[21] = 1; q[24] = 1; q[25] = .8; return 1.12 - Math.asin(clamp(d.y, -1, 1)) * .8; },
-    get on() { return on; }, get charge() { return on ? 0 : charge; }, set charge(v) { charge = v; }, get eye() { return on?.eye || null; }, get focus() { return on?.q; }, REST,
+    pose(q) { if (on?.kind === 'run') return feet.pose(q, on, shot?.set ? shot.t / shot.long : null); if (on?.kind !== 'strike' && !shot || shot && shot.kind !== 'burst' && shot.kind !== 'hit') return null; const hit = shot?.kind === 'hit', d = on?.d || shot.d; if (shot?.kind === 'burst') { const k = Math.min(1, shot.t / shot.long * 1.6); q.fill(0); q[0] = .5 * k; q[3] = .5 * k; q[1] = .5; q[4] = -.5; q[2] = q[5] = -.7; q[6] = -1.1 * k; q[7] = 1.7 * k; q[8] = .25; q[9] = .5; q[11] = .25; q[20] = q[21] = 1; q[24] = .8; return .35 + .5 * k; } q.fill(0); q[3] = hit ? -2.62 : -2.75; q[4] = -.04; q[5] = -.05; q[0] = .55; q[1] = .35; q[2] = -1.5; q[6] = -.55; q[7] = 1.2; q[8] = .15; q[9] = .25; q[12] = .3; q[16] = -.5; q[20] = q[21] = 1; q[24] = 1; q[25] = .8; return 1.12 - Math.asin(clamp(d.y, -1, 1)) * .8; },
+    // The run: which way your head points and where your eyes are. Null if you do not run.
+    get run() { return on?.kind === 'run' ? on : null; }, eyes: (o, out) => { out.copy(o.c).addScaledVector(o.n, .95).add(o.slip); return out.addScaledVector(o.up, .65); }, place: (hero, lean) => feet.place(on, hero, lean),
+    // Jump: off the surface, and once more to take off. now: at once
+    leap(now) { const o = on; if (o?.kind !== 'run' || o.inside) return; if (shot) shot = null; if (o.air || now) { if (deep()) { stop(); off(); } else rise(); } else { feet.leap(o); snd.whoosh?.(true); ring(o.c, o.n, 4, .4); } },
+    get on() { return on; }, get charge() { return on ? on.kind === 'run' ? on.left : 0 : charge; }, set charge(v) { charge = v; }, get eye() { return on?.eye || null; }, get focus() { return on?.q; }, REST,
     // Boost was pressed. The second time in a row it goes off.
     tap(can) { if (clock - tapped > .34) { tapped = clock; return false; } tapped = -9; return api.go(can); },
     // can: true, or the reason why not ('' to say nothing).
     go(can) {
       if (on) return false; if (can !== true) { if (can) hint(can, 2.4); return false; } if (charge < 1) { hint(`Mach boost is still charging. ${Math.ceil((1 - charge) * rest)} seconds.`, 1.6); return false; }
-      if (!xeno().active) { free(); return true; } const a = xeno().mode === 'fight' && target(); if (!a) { hint('Nobody close enough for a mach strike.', 1.8); return false; } strike(a); return true;
+      if (!xeno().active) { gear.stride && pl.ground && !pl.fly ? sprint() : free(); return true; } const a = xeno().mode === 'fight' && target(); if (!a) { hint('Nobody close enough for a mach strike.', 1.8); return false; } strike(a); return true;
     },
     // Once a frame before you are moved. True: it moves you itself. dt: your time. held: boost is still down
-    step(dt, held) { if (!on) return false; if (shot?.kind === 'burst') { pl.v.copy(on.d).multiplyScalar(4); pl.p.addScaledVector(pl.v, dt); return true; } if (shot?.kind === 'hit' && on.from) { hold(dt); return true; } if (on.kind === 'free') cruise(dt, held); else charge1(dt); return true; },
+    // x: how far you push to the side, up: jump is down
+    step(dt, held, x = 0, up = false) { if (!on) return false; if (on.kind === 'run') { if (xeno().active) { stop(); return false; } const s = shot?.set ? shot.t / shot.long : 1; if (s < .62) { pl.v.set(0, 0, 0); pl.ground = true; } else dash1(dt, held, x, up); return true; } if (shot?.kind === 'burst') { pl.v.copy(on.d).multiplyScalar(4); pl.p.addScaledVector(pl.v, dt); return true; } if (shot?.kind === 'hit' && on.from) { hold(dt); return true; } if (on.kind === 'free') cruise(dt, held); else charge1(dt); return true; },
     cancel() { shot = null; if (on) { on.inside = false; stop(); } bore.visible = false; },
     update(dt) { clock += dt; if (!on && charge < 1) { charge = Math.min(1, charge + dt / rest); if (charge === 1) snd.tick?.(true); } },
     draw(dt, t, cam) {
       const p = pl.p, fast = !!on; cone += ((fast ? 1 : 0) - cone) * Math.min(1, dt * (fast ? 14 : 5)); veil.visible = cone > .02 && !on?.eye && !shot;
-      shell.visible = skirt.visible = wave.on; if (wave.on) { const f = wave.k * (1 - wave.t / wave.long) ** .8 * (soft() ? .55 : 1); shell.position.copy(wave.p); shell.scale.setScalar(wave.r); shell.material.uniforms.k.value = f; const h = wave.p.y - wave.ground, low = h < wave.r; skirt.position.copy(wave.p); if (low) skirt.position.y = wave.ground + .15; skirt.scale.setScalar(Math.max(.1, low ? Math.sqrt(wave.r * wave.r - h * h) : wave.r)); skirt.visible = low; skirt.material.opacity = f * .7; } if (veil.visible) { const d = on ? on.d : tmp.copy(pl.v).normalize(); veil.material.uniforms.k.value = cone * (soft() ? .6 : 1); veil.material.uniforms.t.value = t; veil.position.copy(p).setY(p.y + 1); if (d.lengthSq() > .1) veil.quaternion.setFromUnitVectors(S.set(0, 0, 1), d); }
+      shell.visible = skirt.visible = wave.on; if (wave.on) { const f = wave.k * (1 - wave.t / wave.long) ** .8 * (soft() ? .55 : 1); shell.position.copy(wave.p); shell.scale.setScalar(wave.r); shell.material.uniforms.k.value = f; const h = wave.p.y - wave.ground, low = h < wave.r; skirt.position.copy(wave.p); if (low) skirt.position.y = wave.ground + .15; skirt.scale.setScalar(Math.max(.1, low ? Math.sqrt(wave.r * wave.r - h * h) : wave.r)); skirt.visible = low; skirt.material.opacity = f * .7; } if (veil.visible) { const d = on ? on.air ? tmp.copy(on.v).normalize() : on.d : tmp.copy(pl.v).normalize(); veil.material.uniforms.k.value = cone * (soft() ? .6 : 1) * (on?.kind === 'run' ? on.alley ? .12 : .34 : 1); veil.material.uniforms.t.value = t; veil.position.copy(p).setY(p.y + 1); if (d.lengthSq() > .1) veil.quaternion.setFromUnitVectors(S.set(0, 0, 1), d); }
       for (const m of rings) if (m.visible) { const u = m.userData; u.t += dt; const k = u.t / u.long; if (k >= 1) { m.visible = false; continue; } m.scale.setScalar(.5 + u.r * (1 - (1 - k) ** 3)); m.material.opacity = .8 * (1 - k) ** 1.5; }
       if (bore.visible) { dark = on?.inside || at(tmp.copy(cam.position).setY(cam.position.y - 1)) && dark > -.4 ? Math.min(dark - dt * .3, .1) : dark - dt * 1.4; if (dark <= 0 && !on?.inside) bore.visible = false; }
-      const show = on?.kind === 'free' && !shot && !soft(); if (show) { side.crossVectors(on.d, UP).normalize(); if (side.lengthSq() < .1) side.set(1, 0, 0); const up = S.crossVectors(side, on.d).clone(), si = side.clone(); dash.forEach((q, i) => { q.z -= dt * 120; if (q.z < -34) { q.z += 68; q.a = Math.random() * TAU; } tmp.copy(p).setY(p.y + 1).addScaledVector(si, Math.cos(q.a) * q.r).addScaledVector(up, Math.sin(q.a) * q.r).addScaledVector(on.d, q.z); lines.set(i, tmp, on.d, 11, .035, .02, ICE, .8); }); lines.done(); } lines.mesh.visible = show;
+      const show = on && on.kind !== 'strike' && !on.alley && !shot && !soft(); if (show) { side.crossVectors(on.d, UP).normalize(); if (side.lengthSq() < .1) side.set(1, 0, 0); const up = S.crossVectors(side, on.d).clone(), si = side.clone(); dash.forEach((q, i) => { q.z -= dt * 120; if (q.z < -34) { q.z += 68; q.a = Math.random() * TAU; } tmp.copy(p).setY(p.y + 1).addScaledVector(si, Math.cos(q.a) * q.r).addScaledVector(up, Math.sin(q.a) * q.r).addScaledVector(on.d, q.z); lines.set(i, tmp, on.d, 11, .035, .02, ICE, .8); }); lines.done(); } lines.mesh.visible = show;
     }
   };
   return api;

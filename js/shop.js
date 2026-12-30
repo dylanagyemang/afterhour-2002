@@ -6,7 +6,7 @@ import { btn, key } from './binds.js';
 import { GUNS, HANDS, gunOf } from './guns.js';
 import { RAIN } from './aura.js';
 
-export const gear = { hit: 1, blast: 1, psi: 1, armour: 1, coil: 1, wide: 1, toss: 1, focus: 1, tank: 1, refill: 1, top: 62, turn: 2.3, pack: 'float', nova: false, gun: HANDS, light: [[.05, .5, .9], [.75, 1, 1]] };
+export const gear = { hit: 1, blast: 1, psi: 1, armour: 1, coil: 1, wide: 1, toss: 1, focus: 1, tank: 1, refill: 1, foot: 1, stride: false, top: 62, turn: 2.3, pack: 'float', nova: false, gun: HANDS, light: [[.05, .5, .9], [.75, 1, 1]] };
 const RISING = 'I II III'.split(' '), KEEP = 5; // how many of one supply you can carry
 const UPGRADES = [
   { id: 'hit', kind: 'fight', name: 'Power gloves', what: n => `Punches land ${n * 15}% harder`, cost: [60, 130, 240], set: n => gear.hit = 1 + n * .15 },
@@ -17,7 +17,8 @@ const UPGRADES = [
   { id: 'psi', kind: 'fight', name: 'Psi amplifier', what: n => `Power for throwing towers fills ${n * 30}% faster`, cost: [60, 140, 260], set: n => gear.psi = 1 + n * .3 },
   { id: 'focus', kind: 'fight', name: 'Focus chip', what: n => `Slow time and hiding last ${n * 25}% longer`, cost: [50, 110, 200], set: n => gear.focus = 1 + n * .25 },
   { id: 'tank', kind: 'boost', name: 'Bigger boost tank', what: n => `Boost lasts ${n * 35}% longer`, cost: [50, 120, 220], set: n => gear.tank = 1 + n * .35 },
-  { id: 'refill', kind: 'boost', name: 'Fast charger', what: n => `Boost comes back ${n * 30}% faster`, cost: [40, 100, 190], set: n => gear.refill = 1 + n * .3 }
+  { id: 'refill', kind: 'boost', name: 'Fast charger', what: n => `Boost comes back ${n * 30}% faster`, cost: [40, 100, 190], set: n => gear.refill = 1 + n * .3 },
+  { id: 'foot', kind: 'foot', name: 'Sprung soles', what: n => `Walk, run and climb ${n * 20}% faster, and jump higher from a run`, cost: [50, 120, 220], set: n => gear.foot = 1 + n * .2 }
 ];
 export const SUPPLIES = [
   { id: 'gel', name: 'Medi-gel', short: 'Gel', what: 'Gives back 50 health', cost: 20 },
@@ -32,7 +33,8 @@ const PACKS = [
   { id: 'aura', name: 'No pack, just aura', what: 'A flame in your exhaust colour carries you, and trails behind when you charge or vanish', cost: 600, top: 80, turn: 3.3 }
 ];
 // What you learn once and keep.
-const ARTS = [{ id: 'nova', name: 'Explosion', what: 'Badly hurt, or full after powering up, let it all go at once: everyone and everything within 17 metres', cost: 450 }];
+const ARTS = [{ id: 'nova', name: 'Explosion', what: 'Badly hurt, or full after powering up, let it all go at once: everyone and everything within 17 metres', cost: 450, how: near3 => near3('Tap Explode when it lights up', `${key('nova')}, or ${key('kick')} while you hold ${key('blast')}`, `${btn('kick')} while you hold ${btn('blast')}`) },
+  { id: 'stride', name: 'Mach running', what: 'Run faster than sound: up a front, over the roof and down the other side, or straight through a tower. In the Warren along the walls and upside down', cost: 500, how: near3 => near3('On the ground tap Boost twice and hold it', `On the ground press ${key('run')} twice and hold it`, `On the ground press ${btn('run') || 'boost'} twice and hold it`) }];
 export const TRAILS = [
   { id: 'ice', name: 'Ice', cost: 0, c: [[.05, .5, .9], [.75, 1, 1]] }, { id: 'ember', name: 'Ember', cost: 30, c: [[.9, .16, .02], [1, .85, .4]] }, { id: 'lime', name: 'Lime', cost: 30, c: [[.2, .75, .05], [.9, 1, .5]] },
   { id: 'rave', name: 'Pink', cost: 30, c: [[.75, .04, .55], [1, .7, .95]] }, { id: 'gold', name: 'Gold', cost: 60, c: [[.8, .45, .02], [1, .95, .65]] },
@@ -40,7 +42,7 @@ export const TRAILS = [
   { id: 'sunset', name: 'Sunset', cost: 70, c: [[.95, .06, .36], [1, .82, .3]] }, { id: 'moon', name: 'Moonlight', cost: 80, c: [[.5, .58, .74], [1, 1, 1]] }, { id: 'shadow', name: 'Shadow', cost: 90, c: [[.13, 0, .24], [.62, .16, .9]] },
   { id: 'rainbow', name: 'Rainbow', cost: 150, c: RAIN.c, css: 'linear-gradient(90deg,#ff5a5a,#ffb03a,#f4ee4a,#54e070,#4ac8ff,#6a7bff,#d868ff)' }
 ];
-const TITLES = { fight: ['Fighting', 'Works against monsters and SWAT.'], boost: ['Boost', 'For chases, heists and courier shifts, where boost runs out.'] };
+const TITLES = { fight: ['Fighting', 'Works against monsters and SWAT.'], boost: ['Boost', 'For chases, heists and courier shifts, where boost runs out.'], foot: ['On foot', 'Roof runs stay fair: everyone runs the same there.'] };
 const css = c => `rgb(${c.map(v => Math.round(Math.sqrt(v) * 255)).join()})`;
 
 // purse and pay: your credits. worn: called when clothes, pack or trail change. picture(kind, id): a small picture or null. use(id): does
@@ -49,7 +51,7 @@ export function createShop(store, { purse, pay, hint, snd, worn, picture, use, n
   const page = document.getElementById('shopBody'), kit = document.getElementById('kit'), save = Object.assign({ up: {}, bag: {}, packs: [], clothes: [], trails: [], arts: [], guns: [], pack: 'float', trail: 'ice', gun: 'hands' }, store.get('shop', {})), keep = () => store.set('shop', save);
   let outfit = store.get('outfit', 'float'), kitWas = '';
   const level = id => Math.min(3, save.up[id] | 0), has = (kind, q) => !q.cost || save[kind].includes(q.id), clothes = Object.entries(OUTFITS).map(([id, o]) => ({ id, name: o.name, cost: o.cost || 0 }));
-  function apply() { for (const u of UPGRADES) u.set(level(u.id)); const p = PACKS.find(p => p.id === save.pack && has('packs', p)) || PACKS[0]; save.pack = p.id; Object.assign(gear, { top: p.top, turn: p.turn, pack: p.id, nova: save.arts.includes('nova') }); if (!TRAILS.some(q => q.id === save.trail && has('trails', q))) save.trail = 'ice'; if (!has('guns', gunOf(save.gun))) save.gun = 'hands'; gear.gun = gunOf(save.gun); gear.light = TRAILS.find(q => q.id === save.trail).c; if (!clothes.some(c => c.id === outfit && has('clothes', c))) outfit = 'float'; }
+  function apply() { for (const u of UPGRADES) u.set(level(u.id)); const p = PACKS.find(p => p.id === save.pack && has('packs', p)) || PACKS[0]; save.pack = p.id; Object.assign(gear, { top: p.top, turn: p.turn, pack: p.id, nova: save.arts.includes('nova'), stride: save.arts.includes('stride') }); if (!TRAILS.some(q => q.id === save.trail && has('trails', q))) save.trail = 'ice'; if (!has('guns', gunOf(save.gun))) save.gun = 'hands'; gear.gun = gunOf(save.gun); gear.light = TRAILS.find(q => q.id === save.trail).c; if (!clothes.some(c => c.id === outfit && has('clothes', c))) outfit = 'float'; }
   const buy = cost => { if (purse() < cost) return false; pay(-cost); snd.chime(); return true; };
   function wear(id) { const c = clothes.find(c => c.id === id); if (!c || !has('clothes', c)) return; outfit = id; store.set('outfit', id); worn(); }
   const api = {
@@ -62,9 +64,9 @@ export function createShop(store, { purse, pay, hint, snd, worn, picture, use, n
       const cr = purse(), card = (data, name, sub, { on = false, off = false, pic = '', pips = '' } = {}) => `<button ${data} ${off ? 'disabled' : ''} ${on === null ? '' : `aria-pressed="${on}"`}>${pic}<span>${name}</span>${pips}<small>${sub}</small></button>`;
       const pic = (kind, id) => { const p = picture(kind, id); return p ? `<img src="${p}" alt="" width="96" height="120">` : ''; }, choose = (kind, list, now, sub) => list.map(q => { const own = has(kind, q), on = own && now === q.id; return card(`data-${kind}="${q.id}"`, q.name, `${sub ? sub(q) + '. ' : ''}${on ? kind === 'clothes' ? 'Wearing it' : 'In use' : own ? 'Yours' : q.cost + ' credits'}`, { on, off: !own && cr < q.cost, pic: kind === 'trails' ? `<i class="stripe" style="background:${q.css || `linear-gradient(90deg,${css(q.c[1])},${css(q.c[0])})`}"></i>` : pic(kind, q.id) }); }).join('');
       page.innerHTML = `<p class="cr"><b>${cr}</b> credits. Heists, courier shifts, fights and the scavengers of 2602 pay more.</p>` +
-        ['fight', 'boost'].map(k => `<h3>${TITLES[k][0]}</h3><p>${TITLES[k][1]}</p><div class="shop">${UPGRADES.filter(u => u.kind === k).map(u => { const n = level(u.id), full = n > 2; return card(`data-up="${u.id}"`, `${u.name}${full ? '' : ' ' + RISING[n]}`, `${u.what(full ? 3 : n + 1)}. ${full ? 'All yours' : u.cost[n] + ' credits'}`, { on: full, off: !full && cr < u.cost[n], pips: `<em aria-label="Level ${n} of 3">${'\u25cf'.repeat(n)}${'\u25cb'.repeat(3 - n)}</em>` }); }).join('')}</div>`).join('') +
+        ['fight', 'boost', 'foot'].map(k => `<h3>${TITLES[k][0]}</h3><p>${TITLES[k][1]}</p><div class="shop">${UPGRADES.filter(u => u.kind === k).map(u => { const n = level(u.id), full = n > 2; return card(`data-up="${u.id}"`, `${u.name}${full ? '' : ' ' + RISING[n]}`, `${u.what(full ? 3 : n + 1)}. ${full ? 'All yours' : u.cost[n] + ' credits'}`, { on: full, off: !full && cr < u.cost[n], pips: `<em aria-label="Level ${n} of 3">${'\u25cf'.repeat(n)}${'\u25cb'.repeat(3 - n)}</em>` }); }).join('')}</div>`).join('') +
         `<h3>Guns</h3><p>For quick taps on Blast. Charged blasts still come from your bare hands. In the Pit guns do 40% less, the Rail cannon 64% less.</p><div class="shop pics">${choose('guns', GUNS, gear.gun.id, q => q.what)}</div>` +
-        `<h3>Abilities</h3><p>Learned once, yours for good.</p><div class="shop">${ARTS.map(q => { const own = has('arts', q); return card(`data-art="${q.id}"`, q.name, `${q.what}. ${own ? near3('Tap Explode when it lights up', `${key('nova')}, or ${key('kick')} while you hold ${key('blast')}`, `${btn('kick')} while you hold ${btn('blast')}`) : q.cost + ' credits'}`, { on: own, off: !own && cr < q.cost }); }).join('')}</div>` +
+        `<h3>Abilities</h3><p>Learned once, yours for good.</p><div class="shop">${ARTS.map(q => { const own = has('arts', q); return card(`data-art="${q.id}"`, q.name, `${q.what}. ${own ? q.how(near3) : q.cost + ' credits'}`, { on: own, off: !own && cr < q.cost }); }).join('')}</div>` +
         `<h3>Supplies</h3><p>Use them in a fight or a chase with <b>1</b>, <b>2</b> and <b>3</b>, a tap, or the D-pad. You can carry five of each.</p><div class="shop">${SUPPLIES.map(s => { const n = api.count(s.id); return card(`data-supply="${s.id}"`, s.name, `${s.what}. ${n >= KEEP ? 'Your bag is full' : s.cost + ' credits'}`, { on: null, off: n >= KEEP || cr < s.cost, pips: `<em>You have ${n}</em>` }); }).join('')}</div>` +
         `<h3>Jetpacks</h3><p>Races and tag stay fair: everyone flies the same there.</p><div class="shop pics">${choose('packs', PACKS, save.pack, q => q.what)}</div><h3>Exhaust</h3><p>Also the colour of your aura, your blasts and your beam.</p><div class="shop">${choose('trails', TRAILS, save.trail)}</div><h3>Clothes</h3><div class="shop pics">${choose('clothes', clothes, outfit)}</div>`;
     }

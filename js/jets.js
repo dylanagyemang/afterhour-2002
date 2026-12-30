@@ -23,6 +23,13 @@ export class Jet {
     this.group.visible = true; this.group.position.copy(this.p); this.group.position.y += .95; this.group.rotation.set(this.tilt, this.face + spin, roll);
   }
   hide() { this.group.visible = false; }
+  // Seen through walls: the same body as a glowing outline, only where something is in front of it.
+  scan(on, tint) {
+    if (!on) { if (this.ray) this.ray.visible = false; return; }
+    if (!this.ray) { const m = this.material(null), o = this.ray = new THREE.Mesh(this.mesh.geometry, new THREE.ShaderMaterial({ vertexShader: m.vertexShader, uniforms: { ...m.uniforms, tint: { value: new THREE.Color() } }, defines: m.defines, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, blending: THREE.AdditiveBlending,
+      fragmentShader: 'uniform vec3 tint;varying vec3 vN,vW;void main(){float r=1.-abs(dot(normalize(vN),normalize(cameraPosition-vW)));gl_FragColor=vec4(tint*(.22+1.1*r*r)*(.8+.2*step(.5,fract(vW.y*9.))),1.);}' })); o.position.copy(this.mesh.position); o.frustumCulled = false; o.renderOrder = 8; o.layers.set(1); this.group.add(o); }
+    this.ray.geometry = this.mesh.geometry; this.ray.visible = true; this.ray.material.uniforms.tint.value.copy(tint);
+  }
   // Other clothes. They belong to this one until lent to someone else.
   wear(geometry) { if (this.own) this.mesh.geometry.dispose(); this.mesh.geometry = geometry; this.own = true; }
   lend() { this.own = false; }
