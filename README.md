@@ -433,10 +433,10 @@ At two stars or more, SWAT flyers sometimes take over from the ordinary police w
 **How they arrive.** When a chase in the open turns into this fight, the ordinary police pull back and a **super cop** comes at you from behind, faster than sound, with one hand out. A key lights up for about a second.
 
 - **Press it, or dash,** and the super cop shoots past you and is gone. The whole team is right behind.
-- **Too slow** and you are hit, and you fight the super cop alone. It takes a run at you every few seconds: dodge, or stand so that it hits a wall and lies open. You cannot outrun it, only hide. Beating it pays 30 credits and gives you some health back, and then the team comes.
+- **Too slow** and it tackles you, however fast you are flying: it carries you off, drives you into the ground or the nearest wall, and you get up without your flight speed. Then you fight it alone. Every few seconds it takes a run at you and follows you wherever you go, faster than you can fly. A key lights up each time: press it or dash, or you are carried off again. Stand so that it hits a wall and it lies open. Fly far away or hide and it finds you, up to four times. Beating it pays 30 credits and gives you some health back, and then the team comes.
 - **The team** arrives at the same speed. In the air they run into you from all sides. On the ground they come down round you in a meteor stomp each. **Space** skips to the fight.
 
-With **Short films in fights and at mach boost** off, or in first person, the same happens around you while you keep moving. In alleys and halls the team comes in close by, without any of this. It lives in `js/entrance.js`.
+A mach boost does not save you: it waits about two seconds and then catches up. With **Short films in fights and at mach boost** off, or in first person, the same happens around you while you keep moving, and in first person you look the super cop in the face as it carries you. In alleys and halls the team comes in close by, without any of this. It lives in `js/entrance.js`.
 
 - **Riflemen** keep their distance. Their red aiming line stops moving just before they fire, so move then.
 - **Shield bearers** charge. Three punches, the last punch of a chain, the shockwave or rubble breaks the shield.
