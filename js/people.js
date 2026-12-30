@@ -466,7 +466,7 @@ export const OUTFITS = { // what you can wear yourself
   gleaner: { name: 'Gleaner', cost: 130, head: 'twins', top: 'wrap', bot: 'boot', extra: ['beads', 'rig'], ink: { top: '#f4d9c6', bot: '#7a4a5c', shoe: '#8a5638', trim: '#d9486a', glow: '#ffd27a', skin: '#8a5a3c', hair: '#c9502a' } },
   halo: { name: 'Halo', cost: 260, head: 'halo', top: 'suit', bot: 'tech', visor: true, ink: { top: '#ffffff', bot: '#eef4ff', shoe: '#ffffff', trim: '#bfe6ff', glass: '#fff0b0', glow: '#fff0b0', skin: '#8a5a3c', hair: '#f4f0e4' } }
 };
-export const heroMat = (env, P, ghost = { value: 0 }) => { const m = mat({ defs: ['PERSON', 'AVATAR'], side: THREE.DoubleSide, env, uniforms: { uP: { value: P }, uGhost: ghost, uWear, uFist, uFace, uSkin, uBumps, ...shadeOf(P).uniforms } }); m.onBeforeRender = (rd, scene, cam, geometry, mesh) => drawn(P, mesh); return m; };
+export const heroMat = (env, P, ghost = { value: 0 }, eyes = { value: 0 }) => { const m = mat({ defs: ['PERSON', 'AVATAR'], side: THREE.DoubleSide, env, uniforms: { uP: { value: P }, uGhost: ghost, uEyes: eyes, uWear, uFist, uFace, uSkin, uBumps, ...shadeOf(P).uniforms } }); m.onBeforeRender = (rd, scene, cam, geometry, mesh) => drawn(P, mesh); return m; };
 
 /* ---------- crowds ---------- */
 // A crowd is a list of places and poses that the city fills in. Each frame the people in view are dealt out to complete outfits,

@@ -10,8 +10,9 @@ export const ACTIONS = [
   ['right', 'Right', 'Moving', 'KeyD', 'KeyD', null, 'all', ''],
   ['run', 'Sprint or boost (twice: mach boost)', 'Moving', 'ShiftLeft', 'ShiftLeft', 7, 'all', 'all'],
   ['up', 'Jump, or rise', 'Moving', 'Space', 'Space', 0, 'all', 'all'],
-  ['down', 'Sink or slide (hold on foot: jobs, dance battle)', 'Moving', 'KeyC', 'KeyC', 6, 'all', 'all'],
+  ['down', 'Sink, slide, or roll as you land (hold on foot: jobs, dance battle)', 'Moving', 'KeyC', 'KeyC', 6, 'all', 'all'],
   ['fly', 'Fly, or get off a train', 'Moving', 'KeyF', 'KeyF', 3, 'all', 'city'],
+  ['spin', 'Quick turn (on foot)', 'Moving', 'spin', 'Digit9', null, 'all', ''],
   ['focus', 'Slow or fast time', 'Moving', 'KeyX', 'KeyX', 10, 'all', 'all'],
   ['view', 'First or third person', 'Moving', 'KeyV', 'KeyV', 1, 'all', 'city'],
   ['punch', 'Punch (hold: warp to the target, with Kick: grab)', 'Fighting', 'KeyE', 'KeyE', 2, 'fight', 'fight'],
@@ -31,7 +32,7 @@ export const ACTIONS = [
   ['rush', 'Adrenaline', 'Fighting', 'rush', 'Digit2', 12, 'kit', 'kit'],
   ['flare', 'Smoke flare', 'Fighting', 'flare', 'Digit3', 15, 'kit', 'kit'],
   ['use', 'Dance, use, ride or say yes', 'In the city', 'KeyE', 'KeyE', 2, 'city', 'city'],
-  ['sit', 'Sit or stand up', 'In the city', 'KeyZ', 'KeyZ', 11, 'city', 'city'],
+  ['sit', 'Sit or stand up (while you sprint: quick turn)', 'In the city', 'KeyZ', 'KeyZ', 11, 'city', 'city'],
   ['era', 'Super time lapse', 'In the city', 'KeyB', 'KeyB', null, 'city', 'city'],
   ['sky', 'Next sky (hold: super time lapse)', 'In the city', 'KeyT', 'KeyT', 12, 'city', 'city'],
   ['jobs', 'Dance battle, heists and deliveries', 'In the city', 'Enter', 'Enter', null, 'city', 'city'],
@@ -43,7 +44,7 @@ export const ACTIONS = [
   ['endless', 'Endless sewer run', 'In the city', 'KeyL', 'KeyL', null, 'city', 'city'],
   ['wheel', 'Ferris wheel view', 'In the city', 'KeyI', 'KeyI', null, 'city', 'city'],
   ['drift', 'Drift camera', 'In the city', 'KeyP', 'KeyP', 13, 'city', 'city'],
-  ['prevStation', 'Previous station, or say no', 'Music and menus', 'KeyQ', 'KeyQ', null, 'city', 'city'],
+  ['prevStation', 'Previous station, or say no (while you sprint: quick turn)', 'Music and menus', 'KeyQ', 'KeyQ', null, 'city', 'city'],
   ['nextStation', 'Next station', 'Music and menus', 'KeyR', 'KeyR', 5, 'city', 'city'],
   ['prevSong', 'Previous song', 'Music and menus', 'BracketLeft', 'BracketLeft', 14, 'city', 'city'],
   ['nextSong', 'Next song', 'Music and menus', 'BracketRight', 'BracketRight', 15, 'city', 'city'],
@@ -56,8 +57,8 @@ export const ACTIONS = [
 const byId = Object.fromEntries(ACTIONS.map(a => [a.id, a]));
 
 // Mouse buttons. The left one also turns the view, so it only takes fighting moves.
-export const MOUSE = [['Left button', 'punch', 'left click'], ['Wheel button', 'kick', 'the wheel button'], ['Right button', 'blast', 'right click'], ['Back button', '', 'the back button'], ['Forward button', '', 'the forward button']];
-export const mouseTakes = b => ACTIONS.filter(a => a.keyIn === 'fight' && a.id !== 'leave' || b && ['run', 'up', 'down', 'fly', 'focus', 'view'].includes(a.id));
+export const MOUSE = [['Left button', 'punch', 'left click'], ['Wheel button', 'kick', 'the wheel button'], ['Right button', 'blast', 'right click'], ['Back button', 'spin', 'the back button'], ['Forward button', '', 'the forward button']];
+export const mouseTakes = b => ACTIONS.filter(a => a.keyIn === 'fight' && a.id !== 'leave' || b && ['run', 'up', 'down', 'fly', 'spin', 'focus', 'view'].includes(a.id));
 
 const HERE = { city: ['all', 'city'], hunt: ['kit', 'all', 'city'], fight: ['all', 'fight', 'kit'] };
 const clash = (p, q) => !!p && !!q && (p === q || p === 'all' || q === 'all' || p !== 'city' && q !== 'city');

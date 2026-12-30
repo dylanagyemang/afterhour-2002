@@ -246,12 +246,21 @@ Press **Enter** in any club, SUMP or NINE DRAGONS. The crowd walks over and make
 On foot, hold **Shift** and run at things. This works everywhere, in every era.
 
 - **Vault and slide:** you go over boxes and pull yourself up ledges by yourself. **C** slides under bars.
-- **Run along walls:** jump beside a wall. **Space** jumps off it. Hold sprint while you fall and your feet catch the wall however fast you drop: along it if you look past it, up it if you look straight at it. Each catch costs grip, which comes back on the ground.
-- **Climb:** run straight at a wall and keep pushing. The run-up carries you the first few metres, then you go on hand over hand, up to about 30 metres before your arms give out. Push to the side to shift along, **Space** to jump off. You get your strength back on the ground.
+- **Run along walls:** jump beside a wall. **Space** jumps off it. You stay on for almost four seconds, over doors and windows, and in a corner you run up the next wall. Hold sprint while you fall and your feet catch the wall however fast you drop: along it if you look past it, up it if you look straight at it. Each catch costs grip, which comes back on the ground.
+- **Climb:** run straight at a wall and keep pushing. The run-up carries you the first few metres, then you go on hand over hand, up to about 50 metres before your arms give out. Push to the side to shift along, **Space** to jump off. You get your strength back on the ground.
 - **Grab a wall:** falling past one, press **E** and you hold on. You hang there without pushing. Push towards the wall to climb, away from it to climb down. **E** lets go, or gives you a new grip when your arms are done. In a fight **E** still punches.
+- **Momentum:** a sprint starts at about 10 metres a second and builds up to nearly 14 in three seconds. Vaults, wall runs, slides and rolls build it faster. Running into something or landing badly costs you most of it.
+- **Roll:** press **C** just before you land and you keep your speed. Land from more than about nine metres without one and you stumble.
+- **Quick turn:** **Q** or **Z** in a sprint turns you right round (the right stick on a controller, **9** at any time). On a wall you turn away from it, hold on for a second, and **Space** jumps where you look.
 - **Super jump:** hold **Space**. The faster you run, the longer it lifts you: 3 metres standing still, 15 at a run, and nearly 30 with the best soles. A tap is still a small hop, and a second press in the air still takes off.
 
 The outfitter sells **Sprung soles**: walk, run and climb up to 60% faster. With the third level a sprint builds up in about a second to 90% of the boost speed of the jetpack you wear, 56 to 76 metres a second. At full speed a faint aura in your exhaust colour trails behind you. You also vibrate, and run straight through small things: parked cars, lamp posts, trees and stalls. Walls and people still stop you. In first person you see the world through your own aura. Between the walls of the Warren and underground it stays slower, and in a chase it tires like your boost does.
+
+### In first person
+
+Press **V**. You see your own arms pump as you run, your hand on the wall, your hands on the edge you climb and your legs when you look down or slide. The view moves with your steps, dips when you land and widens with your speed. You hear your steps, and your breath when you have run for a while. **Head movement in first person** in the menu turns that off, keeps it light, or adds the whole turn of a roll.
+
+It is `js/freerun.js`: the numbers for momentum and landings are at the top. Roof runs and fights keep their fixed speed, and in the Warren games without flying the momentum is smaller, because the others do not get faster.
 
 ### Mach running
 

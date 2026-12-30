@@ -96,7 +96,7 @@ attribute vec3 iCol;
 #ifdef PERSON
 attribute float aPart,aWear; varying vec3 vRaw; varying vec2 vSew; varying vec4 vP; varying vec4 vT; // vP: place on the resting body and what it is made of. vT: second colour and the print
 #ifdef AVATAR
-uniform float uP[${JOINTS}]; attribute float aBind; uniform sampler2D uFist,uFace; // how much a point goes along with its limb, for bodies from js/sculptor.js. 2: all the way, the old way
+uniform float uP[${JOINTS}]; attribute float aBind; uniform float uEyes; uniform sampler2D uFist,uFace; // uEyes: seen by the one who is in it, so without a head.  how much a point goes along with its limb, for bodies from js/sculptor.js. 2: all the way, the old way
 #else
 attribute vec4 iA,iPal,iPal2; uniform float uCB,uCrowd;
 vec3 dye(float f){vec3 c=vec3(mod(f,256.),mod(floor(f/256.),256.),floor(f/65536.))/255.;return c*c;}
@@ -258,6 +258,9 @@ void main(){
  w.xz+=sin(uTime*1.2+w.xz*.4+w.y*.3)*.035*min(length(p),4.);
 #endif
  vW=w.xyz; vN=n; vR=uReflMat*w; gl_Position=projectionMatrix*viewMatrix*w;
+#ifdef AVATAR
+ if(uEyes>.5&&q>.5&&q<1.5)gl_Position=vec4(2.,2.,2.,1.);
+#endif
 }`;
 
 const FRAG = /* glsl */`
@@ -333,7 +336,7 @@ uniform float uRise;
 uniform float uOld;
 #endif
 #ifdef AVATAR
-uniform float uGhost;
+uniform float uGhost,uEyes;
 uniform highp sampler2DShadow uShMap; uniform mat4 uShM; uniform vec4 uShK; uniform vec3 uShD; // js/shade.js. uShK: how strong in the sun, how strong otherwise, one pixel
 float lightAt(vec3 p,vec3 n){if(uShK.y<=0.)return 1.;vec3 q=(uShM*vec4(p+n*.016+uShD*.01,1.)).xyz;q.z=min(q.z,.9995);float s=texture(uShMap,q)*2.;
  for(int i=0;i<8;i++){float a=float(i)*.7854+.3;s+=texture(uShMap,vec3(q.xy+vec2(cos(a),sin(a))*uShK.zw*((i&1)==1?2.6:1.5),q.z));}return s*.1;}
@@ -351,6 +354,7 @@ vec2 scales(vec3 p){vec3 i=floor(p-.5),f=p-i;float a=9.,b=9.;for(int k=0;k<8;k++
 #endif
 void main(){
  #ifdef AVATAR // see-through the old way: every other dot is missing
+ if(uEyes>.5&&vT.w>-.5&&(uEyes>1.5||vP.y>1.38||!gl_FrontFacing))discard;
  if(uGhost>.01){vec2 g=mod(floor(gl_FragCoord.xy*.5),4.);if((mod(g.x*2.+g.y*3.,4.)*4.+mod(g.x*3.+g.y,4.)+.5)/16.<uGhost)discard;}
  #endif
  vec3 N=normalize(vN); vec3 V=cameraPosition-vW; float dist=length(V); V/=dist;
