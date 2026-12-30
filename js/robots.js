@@ -3,18 +3,29 @@
 // (CC0), packed into models/robots.bin. Paint, rust and the way one movement runs into the next are made here.
 // To the rest of the game one of these is a Beast like those in js/beasts.js.
 import * as THREE from 'three';
-import { clamp, mat } from './core.js';
+import { GB, clamp, mat } from './core.js';
 
 const V = THREE.Vector3, Q = THREE.Quaternion, TAU = Math.PI * 2;
 // Two coats of paint, by the names of the materials: the unit's, and what is left of it in 2602. The second number is how much it shines by itself.
 const COATS = {
   law: { main: [[.035, .06, .15]], main2: [[.62, .67, .74]], edge: [[.8, .85, .9]], dark: [[.035, .04, .05]], eye: [[.25, .6, 1], 1.7], grey: [[.13, .15, .18]], light: [[.27, .3, .34]], accent: [[.95, .62, .06]], blade: [[.3, .75, 1], 1.1], rim: [[.75, .95, 1], 1.8] },
-  wild: { main: [[.33, .13, .05]], main2: [[.27, .25, .21]], edge: [[.42, .36, .28]], dark: [[.05, .045, .04]], eye: [[1, .12, .04], 2.2], grey: [[.12, .11, .1]], light: [[.22, .2, .17]], accent: [[.5, .3, .05]], blade: [[1, .3, .06], 1.1], rim: [[1, .62, .2], 1.8] }
+  wild: { main: [[.33, .13, .05]], main2: [[.27, .25, .21]], edge: [[.42, .36, .28]], dark: [[.05, .045, .04]], eye: [[1, .12, .04], 2.2], grey: [[.12, .11, .1]], light: [[.22, .2, .17]], accent: [[.5, .3, .05]], blade: [[1, .3, .06], 1.1], rim: [[1, .62, .2], 1.8] },
+  // Half machine, half what hatched: shell instead of paint, and embers where the lamps were.
+  xeno: { main: [[.075, .045, .09]], main2: [[.13, .075, .12]], edge: [[.5, .16, .06], .5], dark: [[.03, .022, .035]], eye: [[1, .34, .06], 2.6], grey: [[.06, .045, .07]], light: [[.17, .11, .15]], accent: [[.3, .07, .03], .25], blade: [[1, .36, .08], 1.5], rim: [[1, .7, .25], 2.1] }
 };
 const PART = { accent: 1, eye: 2, main: 3, main2: 3 }; // what the shader draws on it: warning stripes, the rings of a lens, plates of another colour
 const LOOPS = new Set(['idle', 'walk', 'run', 'shoot']), KINDS = ['blade', 'gunner', 'hulk', 'hornet', 'turret', 'cannon'], shapes = {}, pool = {}, skins = {};
 export const isRobot = k => KINDS.includes(k), ROBOTS = KINDS, built = () => !!shapes.blade;
-const paint = coat => skins[coat] ||= mat({ defs: ['ROBOT', 'GLOSS'], side: THREE.DoubleSide, uniforms: { uEra: { value: 0 }, uWorn: { value: coat === 'wild' ? 1 : .06 } } });
+const paint = coat => skins[coat] ||= mat({ defs: ['ROBOT', 'GLOSS'], side: THREE.DoubleSide, uniforms: { uEra: { value: 0 }, uWorn: { value: coat === 'wild' ? 1 : coat === 'xeno' ? .5 : .06 } } });
+// What has grown out of one of those: horns along the back and shoulders and blisters that glow. where: bone, middle, how wide, how large.
+const GROWN = { blade: [['chest', 0, 1.42, -.08, .3, .8], ['shoulderl', .2, 1.45, -.02, .12, .75], ['shoulderr', -.2, 1.45, -.02, .12, .75]], hulk: [['body', 0, 1.6, -.72, .8, 2], ['body', 0, .75, -.8, .6, 1.3], ['leg1l', 1.1, 1.5, -.05, .3, 1.35], ['leg1r', -1.1, 1.5, -.05, .3, 1.35]], gunner: [['body', 0, 1.2, -.2, .5, 1.2]], hornet: [['head', 0, .75, -.15, .3, .8]] }, SHELL = [.09, .05, .1], EMBER = [1, .3, .06]; let hide = null;
+function growth(b, s) {
+  hide ||= mat({ side: THREE.DoubleSide, uniforms: { uEra: { value: 0 } } }); const out = []; for (const [bone, x, y, z, w, k] of GROWN[b.kind] || []) {
+    const i = b.names.indexOf(bone); if (i < 0) continue; const g = new GB(); for (let n = 0; n < 9; n++) { const u = n / 8 * 2 - 1, r = (n * 7 % 5) / 5, h = (.3 + .32 * r) * k * (1.15 - .5 * Math.abs(u)); g.mtx(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-.75 - .5 * r, 0, -u * .85)).setPosition(u * w, -.06 * k * Math.abs(u), (n % 2) * -.12 * k)); g.lathe([[.075 * k, -.05], [.06 * k, h * .35], [.03 * k, h * .75], [0, h]], 6, [SHELL, SHELL, [.32, .1, .06], EMBER], .5); g.home(); }
+    for (let n = 0; n < 6; n++) { const u = n / 5 * 2 - 1; g.ball(u * w * .85, .03 * k, (n % 2 ? .1 : -.05) * k, (.045 + .02 * (n % 3)) * k, 6, EMBER, 1.7).ball(u * w * .7, -.05 * k, .03 * k, .1 * k, 6, SHELL, 0, .8); }
+    const m = new THREE.Mesh(g.geo(), hide), p = s.bones[i].p; m.position.set(x - p.x, y - p.y, z - p.z); m.frustumCulled = false; b.bones[i].add(m); out.push(m);
+  } return out;
+}
 let asked = null;
 export const assemble = () => asked ||= fetch(new URL('../models/robots.bin', import.meta.url)).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => {
   const n = new DataView(b).getUint32(0, true), { fps, mats, robots } = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)));
@@ -32,7 +43,7 @@ class Robot {
     const s = this.s = shapes[kind]; this.robot = true; this.kind = kind; this.names = s.bones.map(b => b.name); this.rest = s.bones.map(b => b.up < 0 ? b.p : b.p.clone().sub(s.bones[b.up].p)); this.bones = s.bones.map((b, i) => { const o = new THREE.Bone(); o.position.copy(this.rest[i]); return o; }); s.bones.forEach((b, i) => { if (b.up >= 0) this.bones[b.up].add(this.bones[i]); });
     this.mesh = new THREE.SkinnedMesh(s.geo.law, paint('law')); this.mesh.add(this.bones[0]); this.mesh.updateMatrixWorld(true); this.mesh.bind(new THREE.Skeleton(this.bones)); this.mesh.frustumCulled = false; this.wasQ = this.bones.map(() => new Q()); this.wasT = this.bones.map(() => new V()); this.reset();
   }
-  wear(coat) { this.mesh.geometry = this.s.geo[coat]; this.mesh.material = paint(coat); return this; }
+  wear(coat) { if (coat === 'xeno') this.grown ||= growth(this, this.s); for (const m of this.grown || []) m.visible = coat === 'xeno'; this.mesh.geometry = this.s.geo[coat]; this.mesh.material = paint(coat); return this; }
   reset() { this.clip = ''; this.at = Math.random() * 2; this.mix = 1; this.base = null; this.yaw = this.pitch = this.kick = 0; this.shot = 0; }
   // From one movement to the next: what it did just now fades out while the new one begins.
   go(name, soft = .14) { if (this.clip === name) return; this.bones.forEach((b, i) => { this.wasQ[i].copy(b.quaternion); this.wasT[i].copy(b.position); }); this.mix = this.clip ? 0 : 1; this.soft = soft; this.clip = name; this.at = LOOPS.has(name) ? Math.random() : 0; }

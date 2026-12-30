@@ -329,6 +329,7 @@ Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaz
 - **Grab and throw:** press punch and kick together (**E** and **G**, **X** and **Y** on a controller, both buttons on a touch screen). A grab goes through dodges and guards, so use it on whoever keeps slipping away. What follows is up to you: nothing for a **Giant swing**, steer away for a **Shoulder throw**, hold **Space** for a **Sky toss**, or grab in the air for a **Meteor drop**. Whoever is thrown into others knocks them down. Big ones go over your head, but a colossus is too heavy unless you are at full power. A blow that lands while you reach stops it.
 - **Getting out of a grab:** they may tear loose, or turn it round on you: press the key that lights up to hold on. Fighters, soldiers and monsters grab you too, and dodging does not help. Hit them first, press punch and kick yourself, or press the key that lights up to break free. The odds for each kind are at the top of `js/grapple.js`.
 - **The struggle:** strong ones may take your hands instead, and so does anybody you grab while they grab you. You stand hand in hand while both auras flare, seen close up from each side in turn. Press the keys as they light up to push. One miss is forgiven, the second throws you back. Win and they go over your head, for far more than a normal throw. Without quick keys the fresher of you wins, and with fight films off it plays in the normal view.
+- **Drain a boss:** once a boss has less than 30% of its health left, grab it from close by. You take hold and drink its power, seen in a short film, and get 45 health back. That finishes it. It works on bosses in the Pit, elders, colossi, hybrid walkers, captains, super soldiers and the hardest fighters. The fight panel tells you when one is weak enough.
 - **They dodge too:** people lean, slip, whirl, flip and roll out of the way, and small monsters hop aside. Your own dodges look different by where you steer: a backflip away from them, a low roll to the side, and a lean, slip or duck for a weave.
 - **Point Blank:** press **B** after two or more blows for a blast at arm's length.
 - **R** is the shockwave: a small burst of your own aura that throws or staggers everyone around you. It does not break windows.
@@ -496,6 +497,20 @@ The outfitter sells the **explosion**. Below 35 health, or for 14 seconds after 
 
 Wardens, elders, colossi, SWAT captains, super soldiers and the hardest fighters in the Pit can do it as well, mostly once they are badly hurt. A red circle shows how far it reaches. Get out of it, get behind a wall, dash just as it goes off, or hit them hard enough to stop it. Afterwards they are worn out for a moment. It lives in `js/surge.js`, and the flames in `js/aura.js`. **Short films in fights and at mach boost** turns the shots off.
 
+#### When they power up
+
+The strong ones power up as well: elders, wardens, colossi, hybrids, stalkers, captains, super soldiers, fighters in the Pit and the possessed. You sense danger, turn to them and lock on, in a short film that Space skips. Then they gather for about five seconds, less on Hard and Brutal. You can power up yourself in that time, whether you are spent or not, or stop them:
+
+| Who | What stops them |
+| --- | --- |
+| Possessed, stalkers, hybrid blades, ordinary fighters | Any blow |
+| Wardens, captains, elders, hybrid walkers, the hardest fighters | Finishers, blasts and throws. Light blows hardly count |
+| Colossi, super soldiers and bosses | Only finishers, blasts and throws |
+
+If they get there, they are at **full power** for 13 to 17 seconds. Their blows do 35% more, yours do 38% less, and they are 20% faster. Now and then they vanish and come out behind you with a blow: dash, or press the key that lights up. If you are at full power too, you may catch the fist or the foot in your hand without looking, and send them back.
+
+This is `js/menace.js`: who can do it and what it takes is the list `WHO` at the top. With **Short films in fights** off, or in first person, there are no films, only the warning and the lock.
+
 #### Their blasts, and beam against beam
 
 Some of those you fight charge a blast too: wardens, elders, colossi, stalkers, riflemen, captains and super soldiers of the special unit, fighters in the Pit and, less often, the possessed. Only one does it at a time. A ball of light grows in front of them, then a thin line shows where it will go. From then on they no longer turn, so step or dash off the line. Any blow stops an ordinary one, and a big one needs a heavy blow.
@@ -510,6 +525,8 @@ Some of those you fight charge a blast too: wardens, elders, colossi, stalkers, 
 
 Where no tower can be had, such as in the Pit, a boulder takes its place. With quick prompts switched off, a full charge beats an ordinary one and everything else is a draw. With **Short films in fights** off, the view stays behind you.
 
+**Both at full power:** the two beams swell until they dwarf you both. Stones rise, the ground breaks open, windows and fronts are torn away, and the view changes with every key. There are six keys, and you may miss once. Whoever wins, what is left of the beam ploughs on through the street behind the loser. Win and even the big ones go down under it. The robots repair the street afterwards.
+
 This is `js/clash.js`. Who can do it, how often and how hard it hits is the list `WHO` at the top.
 
 The styles are the list `STYLES` at the top of `js/xeno.js`. Holding and throwing a tower is `grab`, `carry` and `hurl` in `js/wreck.js`.
@@ -521,6 +538,7 @@ A cage in B1, north-east of SUMP. Pick a fight under **Fights** (in the top bar,
 - **One against one:** beat whoever stands one place above you and their place is yours. Ten named fighters, each with a style.
 - **Free for all:** four, five or six others, who fight each other as well. The last one standing gets 50, 70 or 95 credits.
 - **Tournament:** three rounds. It costs 30 credits to enter and pays 200, or 60 for second place.
+- **Survival:** waves of the possessed without end. The first brings four, later ones up to ten, and each wave is tougher and hits harder than the last. Skitters, spitters, stalkers and hybrids of xenoform and machine join in as you go. A boss comes with every fifth wave, and now and then in between: an elder, a warden, a hybrid walker or blade, and from the eleventh wave a colossus. [Drain it](#fighting) when it is weak. A wave pays 6 credits, and each one after it 3 more. You keep what you earned when you go down, and your best wave stays on the board.
 - **How hard:** pick it above the fights. This is for the Pit only; for all other fights see [How hard the other fights are](#how-hard-the-other-fights-are).
 
 | | Normal | Hard | Brutal |
@@ -528,6 +546,7 @@ A cage in B1, north-east of SUMP. Pick a fight under **Fights** (in the top bar,
 | Pay | 1 × | 1.5 × | 2.5 × |
 | Their blows | As they were | 25% stronger, quicker, less warning | 40% stronger, quicker still |
 | Health back between rounds | 35 | 15 | 15 |
+| Health back between waves | 28 | 18 | 12 |
 | Medi-gel in the cage | Yes | No | No |
 | At you at once in a free for all | 2 | 3 | 3 |
 

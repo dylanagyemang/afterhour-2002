@@ -18,7 +18,7 @@ const WARN = [2.7, 2.35, 2.05], HURT = .42, CALM = 15, GAP = 13; // seconds of w
 const HOT = ['#ff3a0c', '#ffd9a0'], BLUE = ['#2f6bff', '#e4f2ff'];
 
 // at(): the wider world, or null under a roof of its own. real(): seconds on the player's watch since the last picture. fell(p, v): brings a tower down.
-export function createSurge({ me, pl, foes, live, hard, all, world, base, plan, open, grade, focus, snd, soft, near3, hint, say, freeze, burst, pop, ring, damage, hurt, bang, dent, fell, clearShot, minded, wound, busy, mach, real, shots, tier, tint, puff }) {
+export function createSurge({ me, pl, foes, live, hard, all, world, base, plan, open, grade, focus, snd, soft, near3, hint, say, freeze, burst, pop, ring, damage, hurt, bang, dent, fell, clearShot, minded, wound, busy, mach, real, shots, tier, tint, puff, hue = () => HOT }) {
   let up = null, nova = null, tap = -9, clock = 0, rest = 0, wait = 0, gap = 6, told = 0, nags = 0, taught = 0, heads = 0, warned = 0, film = 0, was = false, tipT = 0, flung = 0; const tmp = new V(), o = new V(), walls = [];
   const flames = Array.from({ length: 3 }, () => { const f = new Flame(); all.add(f.g); return f; }), fires = Array.from({ length: 3 }, () => { const f = new Fire(); all.add(f.m); return f; }), storm = new Storm(), outer = new Flame(); all.add(storm.g, outer.g); let fireN = 0;
   const off = () => pl.p.y - world().floor(pl.p.x, pl.p.z, pl.p.y + .3), W2 = a => a.man && !a.d.hard ? null : WHO[a.kind];
@@ -31,7 +31,7 @@ export function createSurge({ me, pl, foes, live, hard, all, world, base, plan, 
   function press() { const twice = clock - tap < TWICE; tap = twice ? -9 : clock; if (twice && free() && may()) begin(); }
   function begin() {
     up = { k: 0, t: 0, beat: 0, cool: { ...me.cool }, mach: 1 - mach.charge(), focus: 1 - focus.store, power: 1 - me.power }; me.charge = 0; me.want.blast = false; me.atk = me.chase = null; me.str = ''; me.buf = 0; me.safe = Math.max(me.safe, .45); say('Powering up');
-    ring(pl.p, .4, 3.6, .5, tint()[0], false); for (const a of foes) if (live(a) && !a.big && !a.nova && !a.beam && a.st !== 'fly' && a.p.distanceTo(pl.p) < 3.4 + a.r) { a.st = 'hurt'; a.t = 0; a.stay = .6; a.move = ''; tmp.copy(a.p).sub(pl.p).setY(0).normalize(); a.v.x = tmp.x * 9; a.v.z = tmp.z * 9; }
+    ring(pl.p, .4, 3.6, .5, tint()[0], false); for (const a of foes) if (live(a) && !a.big && !a.nova && !a.rise && !a.beam && a.st !== 'fly' && a.p.distanceTo(pl.p) < 3.4 + a.r) { a.st = 'hurt'; a.t = 0; a.stay = .6; a.move = ''; tmp.copy(a.p).sub(pl.p).setY(0).normalize(); a.v.x = tmp.x * 9; a.v.z = tmp.z * 9; }
     snd.boom?.(.4); snd.notes?.([[70, 300, 0, LONG]], 'sawtooth', .05); snd.noise?.('bandpass', 260, 1300, LONG, .22, .8); if (told++ < 2) hint(near3('Keep holding Blast until you are full. A hard blow stops you.', `Keep holding ${key('blast')} until you are full. A hard blow stops you.`, `Keep holding ${btn('blast')} until you are full. A hard blow stops you.`), 3);
   }
   function drink(dt, held) {
@@ -69,11 +69,11 @@ export function createSurge({ me, pl, foes, live, hard, all, world, base, plan, 
     if (!open()) return; const W = world(), l = []; for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + Math.random() * .2, x = Math.sin(a), z = Math.cos(a), y = p.y + (i & 1 ? 5.5 : 1.2); for (let s = 1; s < R; s += .5) { if (!W.solid(p.x + x * s, y, p.z + z * s)) continue; const e = new V(p.x + x * s, y, p.z + z * s), n = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([u, v]) => new V(u, 0, v)).filter(n => n.x * x + n.z * z < -.2 && !W.solid(e.x + n.x * 1.4, y, e.z + n.z * 1.4)).sort((q, w) => q.x * x + q.z * z - w.x * x - w.z * z)[0]; if (n && l.every(q => q.e.distanceTo(e) > 4)) l.push({ e, n, s }); break; } }
     l.sort((a, b) => a.s - b.s); l.slice(0, most).forEach((q, i) => walls.push({ ...q, t: .05 + q.s / 60 + i * .03 })); if (tower && l[0]) walls.push({ ...l[0], t: .55, fall: l });
   }
-  function crumble(dt) { for (let i = walls.length - 1; i >= 0; i--) { const w = walls[i]; if ((w.t -= dt) > 0) continue; walls.splice(i, 1); if (w.dent) dent(pl.p, w.dent); else if (w.fall) w.fall.some(q => fell(q.e.clone().addScaledVector(q.n, -1.6), q.n.clone().multiplyScalar(-60))); else bang(w.e, w.n, 1.5 + Math.random() * .7); break; } }
+  function crumble(dt) { for (let i = walls.length - 1; i >= 0; i--) { const w = walls[i]; if ((w.t -= dt) > 0) continue; walls.splice(i, 1); if (w.dent) dent(w.at || pl.p, w.dent); else if (w.fall) w.fall.some(q => fell(q.e.clone().addScaledVector(q.n, -1.6), q.n.clone().multiplyScalar(-60))); else bang(w.e, w.n, 1.5 + Math.random() * .7); break; } }
 
   /* ---- theirs ---- */
   function starts(a, far) {
-    const w = W2(a); if (!w || a.st !== 'chase' || gap > 0 || a.beam || a.open > 0 || a.t < .25 || a.air && !a.swat || a.hp <= 0 || nova || up?.k > .8 || busy() || focus.prompt || far > w.R + 3 || foes.some(b => b.nova) || plan().quiet) return false;
+    const w = W2(a); if (!w || a.st !== 'chase' || gap > 0 || a.beam || a.open > 0 || a.t < .25 || a.air && !a.swat || a.hp <= 0 || nova || up?.k > .8 || busy() || focus.prompt || far > w.R + 3 || foes.some(b => b.nova || b.rise) || plan().quiet) return false;
     const low = !a.blown && a.hp < a.d.hp * HURT, calm = grade() > 0 && a.calm > CALM; if (!low && !calm) return false; if (low) a.blown = true; a.calm = 0; if (Math.random() > (low ? .75 + .12 * grade() : .5)) return false; return start(a);
   }
   function start(a) {
@@ -91,7 +91,12 @@ export function createSurge({ me, pl, foes, live, hard, all, world, base, plan, 
   }
 
   return {
-    full: FULL, get can() { return free() && may(); }, press, go, pulse, starts, theirs, took, stopIt, start, get up() { return up; }, get nova() { return nova; }, get holds() { return !!up || !!nova; }, get ready() { return ready() && !nova; }, get wait() { return wait; }, set wait(v) { wait = v; }, set gap(v) { gap = v; }, set film(v) { film = v; }, get tip() { return tipT > 0 && free() && may(); },
+    full: FULL, tear,
+    // Somebody is about to fill up, so you may as well, for so many seconds.
+    free(s) { rest = 0; me.spent = Math.max(me.spent || 0, s); was = true; tipT = s; },
+    // Two full powers have met and one of them burst: the widest explosion there is, the fronts all round, and holes in the street. inn: under a roof, where it stays small.
+    ruin(p, R, most, tower, c = tint()) { const k = open() ? 1 : .5; blow(p, R * k, c, R * 2.4, 70); fires[fireN++ % fires.length].go(p, R * k * .55, 1.7, c[0], c[1], c.rain); tear(p, R, most, tower); const f = world().floor(p.x, p.z, p.y + .5); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + Math.random(), l = i ? R * (.2 + Math.random() * .25) : 0; walls.push({ t: .08 + i * .13, dent: i ? 2.6 + Math.random() * 1.4 : 6, at: new V(p.x + Math.sin(a) * l, f, p.z + Math.cos(a) * l) }); } if (open()) for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; puff(new V(p.x + Math.sin(a) * R * .6, f + 1, p.z + Math.cos(a) * R * .6)); } snd.noise?.('lowpass', 900, 30, 2.8, .6); freeze(.06, .6); },
+    get can() { return free() && may(); }, press, go, pulse, starts, theirs, took, stopIt, start, get up() { return up; }, get nova() { return nova; }, get holds() { return !!up || !!nova; }, get ready() { return ready() && !nova; }, get wait() { return wait; }, set wait(v) { wait = v; }, set gap(v) { gap = v; }, set film(v) { film = v; }, get tip() { return tipT > 0 && free() && may(); },
     // How bright your own flame is.
     get glow() { return nova ? nova.off ? lerp(1.5, .2, clamp((nova.t - AT) / .9, 0, 1)) : .6 + nova.t / AT * .95 : up ? .8 + up.k * .8 : flung > 0 ? 1.2 : me.lit > 0 ? .5 * clamp(me.lit / 3, .3, 1) : 0; },
     // A blow lands on you while you gather. True: you stand firm.
@@ -99,14 +104,14 @@ export function createSurge({ me, pl, foes, live, hard, all, world, base, plan, 
     // held: Blast is down
     update(dt, held) {
       const r = real(); clock += dt; rest -= dt; wait -= r; gap -= dt; film -= r; tipT -= dt; me.spent = Math.max(0, (me.spent || 0) - dt); me.lit = Math.max(0, (me.lit || 0) - dt); flung = Math.max(0, flung - r); for (const a of foes) if (live(a)) a.calm = a.pop > .9 ? 0 : (a.calm || 0) + dt; crumble(dt);
-      const m = may() && !up && !nova; if (m && !was) { tipT = 5; if (told < 2 && nags++ < 4 && !focus.prompt) hint(near3('Spent? Tap Blast twice and hold it to power up again.', `Spent? Press ${key('blast')} twice and hold it to power up again.`, `Spent? Press ${btn('blast')} twice and hold it to power up again.`), 4); } was = m; if (nova) run(dt, r); else if (up) drink(dt, held);
+      const m = may() && !up && !nova; if (m && !was) { tipT = 5; if (told < 2 && !(me.lit > 0) && nags++ < 4 && !focus.prompt) hint(near3('Spent? Tap Blast twice and hold it to power up again.', `Spent? Press ${key('blast')} twice and hold it to power up again.`, `Spent? Press ${btn('blast')} twice and hold it to power up again.`), 4); } was = m; if (nova) run(dt, r); else if (up) drink(dt, held);
     },
     // True while you stand still for it.
     drive(dt, v) { if (!up && !nova) return false; const k = 1 - Math.min(1, dt * 9); v.x *= k; v.z *= k; if (pl.fly) v.y *= k; else if (!pl.ground) v.y = Math.max(v.y, -1); return true; },
     pose(q) { if (nova && !nova.off) { gather(q, Math.min(1, nova.t * 5), clock + nova.t, clamp((nova.t - .55) / .5, 0, 1)); return true; } if (nova || flung > 0 && !me.atk && me.dash <= 0) { fling(q, 1, clock); return true; } if (up) { const w = up.k * up.k; gather(q, Math.min(1, up.t * 6), clock); q[11] -= .4 * w; q[16] -= .35 * w; q[1] += .3 * w; q[4] -= .3 * w; q[2] = q[5] = lerp(q[2], -1.2, w); q[25] = Math.max(q[25], w); me.rise = off() < 1 ? .3 * w * (.85 + .15 * Math.sin(clock * 3)) : 0; if (me.rise > .05) { q[10] *= 1 - w; q[18] = q[19] = .6 * w; } return true; } /* the chest opens, the head goes back and the feet leave the ground */ return false; },
     draw(dt, r, cam) {
       { const c = tint(), k = nova ? nova.off ? 0 : 1 : up ? .45 + .55 * up.k : flung > 0 ? .9 : me.lit > 0 ? .3 * clamp(me.lit / 3, .3, 1) : 0, d = Math.max(0, off()); storm.tint(...c, c.rain); outer.tint(...c, c.rain); storm.show(r, pl.p, k, up ? up.k : 1, d, soft()); outer.show(r, pl.p, 2.3, .95, up ? .25 + .55 * up.k : flung > 0 ? .8 : 0, pl.v, cam, soft()); }
-      const s = soft(), l = foes.filter(a => live(a) && (a.nova || a.second)).sort((a, b) => !!b.nova - !!a.nova); flames.forEach((f, i) => { const a = l[i]; if (!a) return f.hide(); if (f.a_ !== a) { f.hide(); f.a_ = a; f.tint(a.kind === 'stalker' ? '#4a4cff' : HOT[0], a.kind === 'stalker' ? '#dfe4ff' : HOT[1]); } f.show(dt, a.p, a.h * (a.man || a.jet ? a.d.size : 1), a.r * (a.big ? .8 : 1), a.nova ? .45 + .85 * clamp(a.t / a.stay, 0, 1) : .28, a.v, cam, s); }); for (const f of fires) f.show(Math.max(dt, r * .8), s);
+      const s = soft(), rank = a => a.nova || a.rise ? 2 : a.lit > 0 ? 1 : 0, l = foes.filter(a => live(a) && (a.nova || a.rise || a.lit > 0 || a.second)).sort((a, b) => rank(b) - rank(a)); flames.forEach((f, i) => { const a = l[i]; if (!a) return f.hide(); const power = a.rise || a.lit > 0; if (f.a_ !== a || f.pow !== power) { if (f.a_ !== a) f.hide(); f.a_ = a; f.pow = power; const [x, y] = power ? hue(a) : a.kind === 'stalker' ? ['#4a4cff', '#dfe4ff'] : HOT; f.tint(x, y); } f.show(a.rise ? Math.max(dt, r * .7) : dt, a.p, a.h * (a.man || a.jet ? a.d.size : 1), a.r * (a.big ? .8 : 1), a.nova || a.rise ? .45 + .85 * clamp(a.t / a.stay + (a.rise?.real || 0) * .15, 0, 1) : a.lit > 0 ? .62 * clamp(a.lit / 3, .35, 1) : .28, a.v, cam, s); }); for (const f of fires) f.show(Math.max(dt, r * .8), s);
     },
     clear() { up = nova = null; walls.length = 0; tap = -9; flung = 0; gap = 6; tipT = 0; was = true; me.lit = me.spent = 0; for (const a of foes) a.nova = null; for (const f of flames) f.hide(); storm.hide(); outer.hide(); for (const f of fires) { f.long = 0; f.m.visible = false; } }
   };

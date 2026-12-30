@@ -14,7 +14,7 @@ export const TOGETHER = .1; // seconds between the two keys at most
 // What each kind does about it. loose: how often they tear free, turn: how often they turn it round, grab: how often they go for you, hit: what their throw does.
 const WHO = { man: { loose: .14, turn: .16, grab: .16, hit: 15, hands: .16 }, captain: { loose: .14, turn: .26, grab: .22, hit: 17, hands: .5 }, soldier: { loose: .12, turn: .28, grab: .26, hit: 21, hands: 1 }, shield: { loose: .22, turn: .1, grab: .12, hit: 13, hands: .15 }, rifle: { loose: .14, turn: .1, grab: 0, hit: 11, hands: .1 }, outlaw: { loose: .16, turn: .12, grab: .08, hit: 12, hands: .1 },
   stalker: { loose: .2, turn: .22, grab: .14, hit: 14, hands: .3 }, blade: { loose: .14, turn: .2, grab: .12, hit: 14, hands: .25 }, warden: { loose: 0, turn: 0, grab: .2, hit: 18, hands: 1 }, elder: { loose: 0, turn: 0, grab: .24, hit: 22, hands: 1 }, colossus: { loose: 0, turn: 0, grab: .2, hit: 25, hands: 1 } };
-const REST = { loose: .12, turn: .08, grab: 0, hit: 10, hands: 0 }, HARDER = [.8, 1, 1.25], GAP = [11, 8.5, 6.5], REACH = .32, BIG = 3.4;
+const REST = { loose: .12, turn: .08, grab: 0, hit: 10, hands: 0 }, HARDER = [.8, 1, 1.25], GAP = [11, 8.5, 6.5], REACH = .32, BIG = 3.4, WEAK = .3, DRINK = 2.9, GAIN = 45; // the last three: how little health a boss must have left, how long it takes to drain one, and what it gives you
 const ARMS = [['shL', 'elL', 'wrL', 'shR', 'elR', 'wrR'], ['upperarml', 'lowerarml', 'handl', 'upperarmr', 'lowerarmr', 'handr']];
 
 /* ---- how it looks ---- */
@@ -28,7 +28,18 @@ const HEAVE = pose({ aL: -1.1, sL: .1, eL: -.05, aR: -1.1, sR: -.1, eR: -.05, tL
 const LIMP = pose({ aL: -.5, sL: .75, eL: -.5, aR: -.4, sR: -.8, eR: -.6, tL: -.35, kL: .6, tR: .1, kR: .7, bob: 0, lean: .12, turn: 0, side: 0, nod: .2, fL: .7, fR: .6, gL: .2, gR: .2, shout: .7 });
 const TAKEN = pose({ aL: -1.25, sL: -.1, eL: -1.35, aR: -1.25, sR: .1, eR: -1.35, tL: -.55, kL: .9, tR: -.2, kR: .95, bob: 0, lean: -.12, turn: 0, nod: .15, fL: .7, fR: .7, gL: 1, gR: 1, shout: .5 });
 const PUSH = pose({ aL: -1.5, sL: .3, eL: -.7, aR: -1.5, sR: -.3, eR: -.7, tL: -.82, kL: .92, tR: .62, kR: .14, oL: .14, oR: -.14, bob: -.18, lean: .34, turn: 0, side: 0, nod: -.2, look: 0, fR: .55, gL: .62, gR: .62, shout: .55 });
+const DRAW = pose({ aL: -.2, sL: .35, eL: -1.5, aR: -1.45, sR: -.1, eR: -.2, tL: -.7, kL: .8, tR: .45, kR: .25, oL: .1, oR: -.1, bob: -.12, lean: .12, turn: .25, nod: -.05, fR: .5, gL: 1, gR: 0 });
 const FLOAT = { tL: -.5, kL: 1.0, tR: .22, kR: .95, bob: 0, fL: .6, fR: .6 };
+// The arms of a monster or a machine: left and right, shoulder, elbow and wrist. sh: how high the shoulders are, len: how long an arm is. A person has none of these but may use them.
+export function armsOf(a) {
+  if (a.jet) { const z = a.d.size; return { sh: 1.42 * z, len: .62 * z }; } const n = a.beast?.names, l = n && ARMS.find(l => l.every(x => n.includes(x))); if (!l) return null; const b = l.map(x => a.beast.bones[n.indexOf(x)]); a.beast.mesh.updateWorldMatrix(true, true); const p = b.map(o => o.getWorldPosition(new V())); let sh = (p[0].y + p[3].y) / 2 - a.p.y; if (!(sh > .5 && sh < 9)) sh = a.h * .72; return { bones: b, sh, len: p[0].distanceTo(p[1]) + p[1].distanceTo(p[2]) };
+}
+// One arm (0 left, 1 right) to a place: elbow and shoulder turn a little at a time until the hand is there. F: the way between the two of you.
+const pB = new V(), pE = new V(), pT = new V(), wQ = new THREE.Quaternion(), pQ = new THREE.Quaternion(), dQ = new THREE.Quaternion();
+export function bendArm(a, arms, n, F, to) {
+  const [sh, el, wr] = arms.bones.slice(n * 3, n * 3 + 3), w = n ? 1 : -1; if (!n) a.beast.mesh.updateWorldMatrix(true, true); el.getWorldPosition(pE); dQ.setFromAxisAngle(F, w * -.55); sh.getWorldQuaternion(wQ).premultiply(dQ); sh.parent.getWorldQuaternion(pQ).invert(); sh.quaternion.copy(pQ.multiply(wQ)); sh.updateWorldMatrix(false, true);
+  for (let n = 0; n < 9; n++) for (const b of n < 1 ? [sh] : [el, sh]) { b.getWorldPosition(pB); wr.getWorldPosition(pE); if (pE.distanceTo(to) < .02) return; dQ.setFromUnitVectors(pE.sub(pB).normalize(), pT.copy(to).sub(pB).normalize()); b.getWorldQuaternion(wQ).premultiply(dQ); b.parent.getWorldQuaternion(pQ).invert(); b.quaternion.copy(pQ.multiply(wQ)); b.updateWorldMatrix(false, true); }
+}
 const mix = (q, A, B, u) => { for (let i = 0; i < 26; i++) q[i] = lerp(A[i], B[i], u); };
 const keys = (q, l, t) => { let i = 1; while (i < l.length - 1 && t > l[i][0]) i++; mix(q, l[i - 1][1], l[i][1], flat(part(t, l[i - 1][0], l[i][0]))); };
 
@@ -36,8 +47,10 @@ export function createGrapple({ me, pl, live, foes, world, grade, hard, focus, s
   const flames = [new Flame(), new Flame()], storms = [new Storm(), new Storm()]; for (const f of flames) add(f.g); for (const s of storms) add(s.g);
   const M = new V(), F = new V(), S = new V(), tmp = new V(), tmp2 = new V(), c0 = new V(), mine = { p: null, yaw: 0, tilt: 0, rise: 0, size: 1 }, his = { ...mine }; let now = null, gap = 5, told = 0, taught = 0, shot = 0;
   const who = a => WHO[a.kind] || REST, turn = (a, b) => Math.atan2(b.x - a.x, b.z - a.z), near = w => Math.atan2(Math.sin(w), Math.cos(w)), size = a => a.jet ? a.d.size : 1, tall = a => a.h * size(a), pivot = a => a.jet ? .95 * a.d.size : a.d.walks ? 1.2 : .55;
-  const FREE = ['chase', 'wind', 'strike', 'hurt', 'down', 'fly'], can = a => live(a) && FREE.includes(a.st) && !a.d.fixed && a.kind !== 'ray' && !a.nova && a.hp > 0;
+  const FREE = ['chase', 'wind', 'strike', 'hurt', 'down', 'fly'], can = a => live(a) && FREE.includes(a.st) && !a.d.fixed && a.kind !== 'ray' && !a.nova && !(a.rise?.level > 2) && a.hp > 0;
   const armed = a => { if (a.jet) return true; const n = a.beast?.names; return !!n && ARMS.some(l => l.every(x => n.includes(x))); };
+  // Bosses, once they are nearly done for: a grab takes what is left of their power.
+  const weak = a => can(a) && (a.boss || a.called || a.d.hard || ['elder', 'colossus', 'captain', 'soldier', 'hulk'].includes(a.kind)) && a.hp < a.d.hp * WEAK;
   // Their middle at c, turned and tipped.
   function place(a, c, face, tilt) { a.p.set(c.x, c.y - pivot(a), c.z); a.face = face; a.v.set(0, 0, 0); a.grip.tilt = tilt; }
   function take(a, look) { a.lead = () => now?.a === a; a.st = 'led'; a.t = 0; a.move = ''; a.mark = a.rip = a.grab = null; a.beam = null; a.duck = a.fade = a.blockT = 0; a.dodge = null; a.air = true; a.thrown = false; a.v.set(0, 0, 0); if (a.ring) { a.ring.life = 0; a.ring = null; } a.grip = { tilt: 0, fast: 18, pose: look }; }
@@ -52,8 +65,8 @@ export function createGrapple({ me, pl, live, foes, world, grade, hard, focus, s
   }
   function caught(a) {
     const h = now, slips = a.duck > 0, w = who(a), k = HARDER[grade()], shaky = a.open > 0 || a.st === 'hurt' || a.st === 'down' || a.st === 'fly', up = a.st === 'wind' && a.move === 'grab';
-    if (a.kind === 'colossus' && !(me.lit > 0)) { now = null; me.stun = .35; me.knock.copy(pl.p).sub(a.p).setY(0).normalize().multiplyScalar(9); me.knockT = .2; a.cd = Math.min(a.cd, .4); say('Too heavy'); hint(`${nameOf(a)} is too heavy to grab, unless you are at full power.`, 3); snd.hit?.(.6); return; }
-    snd.hit?.(.5); freeze(.04, .1); burst(tmp.copy(a.p).setY(a.p.y + Math.min(1.3, tall(a) * .6)), 7, '#ffe2a0', 4, 3, .7); if (slips) say('Caught mid-dodge'); cheer?.(1);
+    if (a.kind === 'colossus' && !(me.lit > 0) && !weak(a)) { now = null; me.stun = .35; me.knock.copy(pl.p).sub(a.p).setY(0).normalize().multiplyScalar(9); me.knockT = .2; a.cd = Math.min(a.cd, .4); say('Too heavy'); hint(`${nameOf(a)} is too heavy to grab, unless you are at full power.`, 3); snd.hit?.(.6); return; }
+    if (weak(a)) return drain(a); snd.hit?.(.5); freeze(.04, .1); burst(tmp.copy(a.p).setY(a.p.y + Math.min(1.3, tall(a) * .6)), 7, '#ffe2a0', 4, 3, .7); if (slips) say('Caught mid-dodge'); cheer?.(1);
     if (armed(a) && (a.big || up || !shaky && Math.random() < (hard(a) ? Math.max(.6, w.hands) : w.hands * k))) return clasp(a);
     if (a.big && !(me.lit > 0) && a.kind !== 'ram' && a.kind !== 'hulk') { now = null; return; }
     take(a, q => { for (let i = 0; i < 26; i++) q[i] = h.st === 'hold' ? TAKEN[i] : LIMP[i]; if (h.st === 'swing') { q[0] = q[3] = -2.7; q[1] = .5; q[4] = -.5; q[6] = q[8] = -.05; q[7] = q[9] = .05; q[11] = -.1; } const s = Math.sin(h.t * 31) * .05; q[0] += s; q[3] -= s; });
@@ -103,7 +116,7 @@ export function createGrapple({ me, pl, live, foes, world, grade, hard, focus, s
   function clasp(a) {
     if (!armed(a)) { now = null; return; }
     const h = now = { st: 'hands', a, t: 0, real: 0, u: 0, want: 0, step: 'meet', next: 1.15, done: 0, miss: 0, tries: 0, f: turn(pl.p, a.p), y: pl.p.y, all: a.kind === 'colossus' ? 6 : hard(a) ? 5 : 4, view: -1, viewT: 0, side: 1, from: Float32Array.from(body().pose) }; still(); me.stun = me.knockT = me.reelT = 0; pl.v.set(0, 0, 0);
-    const z = size(a); if (a.jet) { h.sh = 1.42 * z; h.len = .62 * z; } else { const n = ARMS.find(l => l.every(x => a.beast.names.includes(x))), b = n.map(x => a.beast.bones[a.beast.names.indexOf(x)]); a.beast.mesh.updateWorldMatrix(true, true); const p = b.map(o => o.getWorldPosition(new V())); h.bones = b; h.sh = (p[0].y + p[3].y) / 2 - a.p.y; h.len = p[0].distanceTo(p[1]) + p[1].distanceTo(p[2]); if (!(h.sh > .5 && h.sh < 9)) h.sh = a.h * .72; }
+    Object.assign(h, armsOf(a));
     h.gap = .5 + h.len * .78; h.up = Math.max(0, h.sh - .08 * a.h / 1.8 - 1.42); if (h.up < .22) h.up = 0; h.floor = world().floor(a.p.x, a.p.z, a.p.y + .6); if (a.p.y - h.floor < .5) a.p.y = h.floor; h.base = a.p.y; h.at = pl.p.clone();
     take(a, q => hands(q, a)); a.grip.fast = 1e4; a.grip.arms = h.bones ? bend : null; arm(a); h.c = (() => { const [x, y] = tint(); return [x, y]; })(); flames.forEach((f, i) => f.tint(...(i ? [col(a), '#ffe9c9'] : h.c), i ? false : h.c.rain)); storms.forEach((s, i) => s.tint(...(i ? [col(a), '#ffe9c9'] : h.c), i ? false : h.c.rain)); set(0); h.eye = films() ? wide() : null; shot++;
     freeze(.06, .24); snd.boom?.(1); snd.hit?.(1); pop(M, 2, '#ffffff', .3); burst(M, 20, '#fff0cc', 8, 5); ring(tmp.copy(M).setY(h.base + .05), .4, 6, .5, '#ffd9a0', false); say('Hand to hand'); cheer?.(3); hint(taught++ < 3 ? `${nameOf(a)} takes your hands. Hit the keys as they light up and push!` : 'Push!', taught < 4 ? 4 : 1.6);
@@ -121,11 +134,7 @@ export function createGrapple({ me, pl, live, foes, world, grade, hard, focus, s
     else if (u < 0) { q[6] -= .22 * -u; q[7] += .5 * -u; q[8] += .1 * u; q[9] += .55 * -u; q[10] -= .12 * -u; } if (near_()) q[11] = .15; q[11] += u * (near_() ? .1 : .3) + b; q[13] = Math.sin(h.real * 1.7) * .05 + b * .5; q[16] = lerp(-.34, .08, clamp(.5 + u * .5, 0, 1)) + (own ? -.05 * Math.min(4, h.up) : a.big ? .1 : 0) - b; q[24] = 1; q[25] = clamp(.45 + .3 * Math.sin(h.real * 2.6 + (own ? 0 : 2)) - u * .3, .1, 1);
     const B = own ? mine : his; for (const [id, side] of own ? [['hL', 1], ['hR', -1]] : [['hR', 1], ['hL', -1]]) { palm(side, own ? -1 : 1, tmp); if (own && h.real < .16) { const v = h.real / .16; for (const i of id[1] === 'L' ? [0, 1, 2] : [3, 4, 5]) q[i] = lerp(h.from[i], q[i], v); } reachFor(q, id, into(B, tmp), 1); }
   }
-  // The arms of a monster: elbow and shoulder turn a little at a time until the hand is there.
-  const pB = new V(), pE = new V(), wQ = new THREE.Quaternion(), pQ = new THREE.Quaternion(), dQ = new THREE.Quaternion();
-  function bend(a) {
-    const h = now; if (!h?.bones) return; a.beast.mesh.updateWorldMatrix(true, true); h.bones.forEach((_, i) => { if (i % 3) return; const [sh, el, wr] = h.bones.slice(i, i + 3), w = i ? 1 : -1; el.getWorldPosition(pE); dQ.setFromAxisAngle(F, w * -.55); sh.getWorldQuaternion(wQ).premultiply(dQ); sh.parent.getWorldQuaternion(pQ).invert(); sh.quaternion.copy(pQ.multiply(wQ)); sh.updateWorldMatrix(false, true); palm(w, 1.6 * Math.min(2, h.len), tmp2); for (let n = 0; n < 9; n++) for (const b of n < 1 ? [sh] : [el, sh]) { b.getWorldPosition(pB); wr.getWorldPosition(pE); if (pE.distanceTo(tmp2) < .02) return; dQ.setFromUnitVectors(pE.sub(pB).normalize(), tmp.copy(tmp2).sub(pB).normalize()); b.getWorldQuaternion(wQ).premultiply(dQ); b.parent.getWorldQuaternion(pQ).invert(); b.quaternion.copy(pQ.multiply(wQ)); b.updateWorldMatrix(false, true); } });
-  }
+  const bend = a => { if (now?.bones) for (const n of [0, 1]) bendArm(a, now, n, F, palm(n ? 1 : -1, 1.6 * Math.min(2, now.len), tmp2)); };
   function ask() {
     const h = now, left = Math.max(2, h.all - h.done); if (focus.offer(1, () => { if (now === h) { h.step = 'won'; h.next = .75; h.want = 1; h.view = -1; } }, { combo: left, steps: left, real: [1.25, 1.05, .9][grade()], title: 'Push', badge: 'Push', done: 'Overpowered!', fail: 'You give way', step() { if (now !== h) return focus.drop(); h.done++; h.want = .15 + .5 * h.done / h.all - h.miss * .15; h.surge = 1; snd.hit?.(.35); pop(M, 1, '#dff6ff', .2); look(); }, lose() { if (now !== h) return; h.miss++; h.want -= .55; snd.hit?.(.6); if (h.miss > 1) { h.step = 'lost'; h.next = .6; h.want = -1; h.view = -1; } else { h.step = 'wait'; h.next = .9; h.tries = 0; look(1); } } })) { h.step = 'ask'; look(0); return; }
     if (focus.prompts && h.tries++ < 6) { h.next = .25; return; } h.step = 'auto'; h.next = 1.6; h.want = me.lit > 0 || me.hp > 55 ? .5 : -.3; // no quick keys: the fresher one wins
@@ -143,6 +152,25 @@ export function createGrapple({ me, pl, live, foes, world, grade, hard, focus, s
     const h = now, a = h.a; calm(); focus.fill(.25); burst(M, 34, h.c[1], 11, 7, 1.4); pop(M, 3, '#dff6ff', .4); snd.boom?.(1); freeze(.08, .26); say('Overpowered'); cheer?.(3); take(a, q => { for (let i = 0; i < 26; i++) q[i] = LIMP[i]; }); Object.assign(h, { won: true, t: 0, real: 0, st: 'heave', long: .92, y: pl.p.y, end: wish.lengthSq() > .02 ? Math.atan2(wish.x, wish.z) : h.f, at: a.p.clone().setY(a.p.y + pivot(a)) }); me.safe = 1.2;
   }
   function lost() { const h = now, a = h.a; calm(); now = null; free(a, 'strike', .4); a.done = true; a.air = false; me.safe = 0; me.stun = 0; burst(M, 26, col(a), 10, 6, 1.3); snd.boom?.(1); hurt(who(a).hit * 1.35, a.p, 22); say('Thrown back'); }
+
+  /* ---- the last of their power ---- */
+  // One hand on their chest. What is left in them runs up your arm, their flame goes out and yours grows, and then they drop.
+  const orbs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.05, 1), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .85 }), 56), oM = new THREE.Matrix4(), oC = new THREE.Color(), oD = new THREE.Color(); orbs.frustumCulled = false; orbs.visible = false; orbs.renderOrder = 7; for (let i = 0; i < 56; i++) orbs.setColorAt(i, oC); add(orbs);
+  function drain(a) {
+    const h = now = { st: 'drain', a, t: 0, real: 0, u: 0, want: 0, f: turn(pl.p, a.p), y: pl.p.y, base: a.p.y, floor: world().floor(a.p.x, a.p.z, a.p.y + .6), hp0: a.hp, me0: me.hp, view: -1, viewT: 0, at: pl.p.clone(), from: Float32Array.from(body().pose) }; still(); me.stun = me.knockT = me.reelT = 0; pl.v.set(0, 0, 0); if (h.base - h.floor < .5) h.base = h.floor;
+    const z = size(a), top = a.jet ? 1.24 * z : a.d.walks ? a.h * .66 : a.h * .55; h.top = top; h.up = Math.max(0, top - 1.75); if (h.up < .2) h.up = 0; h.gap = a.jet ? .78 : Math.max(a.r * .8, .4) + .55; take(a, q => limp(q)); a.grip.fast = 14; arm(a); h.c = (() => { const [x, y] = tint(); return [x, y]; })(); flames.forEach((f, i) => f.tint(...(i ? [col(a), '#ffe9c9'] : h.c))); storms.forEach((s, i) => s.tint(...(i ? [col(a), '#ffe9c9'] : h.c))); near_drain(0); h.eye = films() ? wide() : null; shot++;
+    freeze(.05, .2); snd.hit?.(.8); snd.boom?.(.6); snd.notes?.([[90, 420, .2, DRINK - .3]], 'sawtooth', .05); snd.noise?.('bandpass', 300, 1500, DRINK, .22, .9); say('Power drain'); hint(`You take what ${nameOf(a)} has left.`, 2.4); cheer?.(3);
+  }
+  function near_drain(u) { const h = now, a = h.a, go = flat(u); F.set(Math.sin(h.f), 0, Math.cos(h.f)); S.set(F.z, 0, -F.x); a.p.y = h.base + (a.jet ? .22 * go : 0); a.v.set(0, 0, 0); a.face = h.f + PI; pl.face = h.f; pl.p.x = lerp(h.at.x, a.p.x - F.x * h.gap, go); pl.p.z = lerp(h.at.z, a.p.z - F.z * h.gap, go); pl.p.y = lerp(h.at.y, h.base + h.up, go); pl.v.set(0, 0, 0); if (h.up) pl.ground = false; M.copy(a.p).addScaledVector(F, -(a.jet ? .17 : a.r * .5)).setY(a.p.y + h.top); mine.p = pl.p; mine.yaw = pl.face; }
+  function limp(q) { const h = now; if (!h) return; const u = flat(h.t / .5), s = Math.sin(h.real * 33) * .03; q[0] = -.25 + s; q[1] = .55 * u; q[2] = -.35; q[3] = -.25 - s; q[4] = -.55 * u; q[5] = -.35; q[6] = -.12; q[7] = .55 * u; q[8] = .12; q[9] = .4 * u; q[11] = -.3 * u; q[16] = -.6 * u; q[18] = q[19] = .7 * u; q[25] = .8 * (1 - h.real / DRINK * .7); }
+  function drink(dt, real) {
+    const h = now, a = h.a; if (!foes.includes(a) || a.hp <= 0) { if (foes.includes(a)) free(a); now = null; return; } near_drain(h.real / .2); a.grip.tilt = a.jet ? 0 : -.1 * flat(h.real / .6); me.safe = 1; me.buf = 0; const u = clamp((h.real - .45) / (DRINK - .8), 0, 1); h.u = u; a.hp = Math.max(1, lerp(h.hp0, 1, u)); me.hp = Math.max(me.hp, Math.min(100, h.me0 + GAIN * u)); h.surge = .5 + .3 * Math.sin(h.real * 5);
+    if (Math.random() < real * (soft() ? 5 : 20) * (.3 + u)) { const w = Math.random() * 6.3; burst(tmp.set(pl.p.x + Math.sin(w) * 1.6, h.floor + .1, pl.p.z + Math.cos(w) * 1.6), 1, '#c9c2b4', .5, 7, 1); } if (h.real < DRINK) return;
+    now = null; free(a, 'hurt', .5); a.air = false; pl.p.y = Math.max(h.up ? h.y : pl.p.y, world().floor(pl.p.x, pl.p.z, pl.p.y + .6)); me.spent = 9; me.safe = 1; focus.fill(.5); burst(M, 30, h.c[1], 9, 6, 1.3); pop(tmp.copy(pl.p).setY(pl.p.y + 1.1), 3, h.c[1], .45); ring(pl.p, .4, 6, .5, h.c[0], false); snd.boom?.(1); freeze(.06, .24); damage(a, 60, pl.p, 'away', .9); pl.yaw = pl.face + PI; pl.pitch = -.05; say('Drained'); const got = Math.round(me.hp - h.me0); hint(got > 0 ? `${got} health taken from ${nameOf(a)}.` : `Nothing is left of ${nameOf(a)}.`, 3);
+  }
+  // Lights that run from them to you, in a wide coil at first and close along your arm at the end.
+  function flow(r) { const h = now, on = h?.st === 'drain' && h.real > .3 && h.real < DRINK; orbs.visible = on; if (!on) return; const from = tmp2.copy(M).addScaledVector(F, .12), k = Math.min(1, (h.real - .3) * 2, (DRINK - h.real) * 4); oC.set(col(h.a)); oD.set(h.c[1]); for (let i = 0; i < 56; i++) { const u = (h.real * (.55 + i % 5 * .06) + i / 56 * 3.7) % 1, w = i * 2.4 + h.real * 5, R = Math.sin(u * PI) * (.12 + i % 7 * .05) * (h.a.big ? 1.5 : 1), s = k * Math.sin(u * PI) ** .5 * (.5 + i % 3 * .35); tmp.copy(from).lerp(c0.copy(pl.p).setY(pl.p.y + 1.25), u).addScaledVector(S, Math.cos(w) * R); tmp.y += Math.sin(w) * R; orbs.setMatrixAt(i, oM.makeScale(s, s, s).setPosition(tmp)); orbs.setColorAt(i, pcol.copy(oC).lerp(oD, u)); } orbs.instanceMatrix.needsUpdate = orbs.instanceColor.needsUpdate = true; } const pcol = new THREE.Color();
+  function sip(q) { const h = now, u = flat(h.real / .2), v = flat((h.real - 1) / 1.2), s = Math.sin(h.real * 39) * .012 * (soft() ? .3 : 1); for (let i = 0; i < 26; i++) q[i] = lerp(h.from[i], DRAW[i], u); q[0] = lerp(q[0], .25, v); q[1] = lerp(q[1], .75, v); q[2] = lerp(q[2], -1.35, v); q[11] += s - .16 * v; q[16] -= .3 * v; q[25] = .5 * v; if (h.up > 0) { q[6] = FLOAT.tL; q[7] = FLOAT.kL; q[8] = FLOAT.tR; q[9] = FLOAT.kR; q[10] = 0; q[18] = q[19] = .6; } reachFor(q, 'hR', into(mine, tmp.copy(M)), u); }
 
   /* ---- what you look like, and them with you ---- */
   function step(dt) {
@@ -164,7 +192,7 @@ export function createGrapple({ me, pl, live, foes, world, grade, hard, focus, s
   }
   // Your pose. Returns nothing when none of this is going on.
   function stance(q) {
-    const h = now; if (!h) return false; me.flip = h.flip || 0; me.rise = 0; const t = h.t, u = t / (h.long || 1); if (h.st === 'hands') { hands(q); return true; }
+    const h = now; if (!h) return false; me.flip = h.flip || 0; me.rise = 0; const t = h.t, u = t / (h.long || 1); if (h.st === 'hands') { hands(q); return true; } if (h.st === 'drain') { sip(q); return true; }
     if (h.st === 'reach') { const v = flat(t / .13); for (let i = 0; i < 26; i++) q[i] = lerp(h.from[i], GO[i], v); if (pl.fly || off() > .8) { q[6] = -.3; q[7] = .5; q[8] = .3; q[9] = .5; } return true; }
     if (h.st === 'held') { mix(q, TAKEN, TAKEN, 0); const s = Math.sin(h.real * 17) * .3; q[6] += s; q[8] -= s; q[7] += s * .5; grip(q, h, h.a, .1, 1.3, true); return true; } if (h.st === 'thrown') { mix(q, LIMP, LIMP, 0); return true; }
     if (h.st === 'hold') { mix(q, GO, HOLD, flat(t / .14)); if (h.fate || h.long === 9) { const s = Math.sin(h.real * 33) * .05; q[11] += s; q[13] = s; } grip(q, h, h.a, .16, 1.28); return true; }
@@ -176,10 +204,12 @@ export function createGrapple({ me, pl, live, foes, world, grade, hard, focus, s
   function ankles(q, h) { const a = h.a; mine.p = pl.p; mine.yaw = pl.face; F.set(Math.sin(pl.face), 0, Math.cos(pl.face)); S.set(F.z, 0, -F.x); const l = pivot(a), y = a.p.y + l; for (const [id, k] of [['hL', 1], ['hR', -1]]) { tmp.copy(a.p).addScaledVector(F, -l * (a.jet || a.d.walks ? .84 : .5)).addScaledVector(S, k * .11); tmp.y = y; reachFor(q, id, into(mine, tmp), 1); } }
 
   /* ---- the camera ---- */
+  // While you drain them: round to the side and in, first on the hand, then up to your face as it fills you.
+  function watch(cam) { const h = now, e = h.eye, u = flat(h.real / DRINK), w = e.w + near(h.f + PI * .72 * Math.sign(near(e.w - h.f) || 1) - e.w) * .45 * u, R = e.R * lerp(.95, .62, flat(h.real / 1.6)), j = soft() ? 0 : .004 * (.4 + h.u); cam.up.set(0, 1, 0); tmp.copy(pl.p).setY(pl.p.y + 1.35).lerp(M, .55 - .25 * u); cam.position.set(tmp.x + Math.sin(w) * R + Math.sin(h.real * 53) * j, Math.max(e.y, tmp.y - .5) + Math.sin(h.real * 61) * j, tmp.z + Math.cos(w) * R); cam.lookAt(tmp); const fov = cam.aspect < .8 ? 58 : 44; if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); } }
   // Wide: from low at the side, the first angle with nothing in the way. Then close: a face, and in front of it the hands.
   function wide() { const h = now, W = world(), a = h.a, high = innerWidth < innerHeight, R = clamp(h.gap * .9 + 2.1 + (a.big ? a.h * .75 : 0), 3.2, 14) * (high ? 1.75 : 1); for (const w of [1.35, -1.35, 1.05, -1.05, .7, -.7, 2, -2]) { const p = new V(M.x + Math.sin(h.f + PI + w) * R, 0, M.z + Math.cos(h.f + PI + w) * R); p.y = Math.max(h.base + .55, W.floor(p.x, p.z, h.base + 1) + .4); let ok = true; for (let i = 1; i <= 20 && ok; i++) { tmp.copy(M).lerp(p, i / 19); ok = !W.solid(tmp.x, tmp.y, tmp.z); } if (ok) return { w: h.f + PI + w, R, y: p.y }; } return { w: h.f + PI + .6, R: 2.6, y: M.y + .4 }; }
   function frame(cam) {
-    const h = now, a = h.a, high = cam.aspect < .8, j = soft() ? 0 : .004 + .006 * (h.surge || 0) + (h.real > .9 ? .003 : 0), sh = Math.sin(h.real * 51) * j, sv = Math.sin(h.real * 63 + 1) * j; let fov; cam.up.set(0, 1, 0);
+    if (now.st === 'drain') return watch(cam); const h = now, a = h.a, high = cam.aspect < .8, j = soft() ? 0 : .004 + .006 * (h.surge || 0) + (h.real > .9 ? .003 : 0), sh = Math.sin(h.real * 51) * j, sv = Math.sin(h.real * 63 + 1) * j; let fov; cam.up.set(0, 1, 0);
     if (h.view < 0) { const e = h.eye, w = e.w + Math.min(h.real, 9) * .03, R = e.R * (1 - .12 * flat(h.real / 1.2)); cam.position.set(M.x + Math.sin(w) * R + sh, e.y + sv, M.z + Math.cos(w) * R); cam.lookAt(tmp.copy(M).setY(lerp(h.base, M.y, .72) + (a.big ? .35 * (a.h - 1.8) * .3 : 0))); fov = high ? 58 : 46; }
     else { const you = h.view === 0, z = you ? 1 : Math.max(1, tall(a) / 1.8), d = you ? 1 : -1, k = h.side, drift = Math.min(h.viewT, 3) * .02; // between the arms of the other one, so that the hands frame the face
       if (you) tmp2.copy(pl.p).setY(pl.p.y + 1.56).addScaledVector(F, .1); else tmp2.copy(a.p).setY(h.base + (a.jet ? 1.56 * size(a) : h.sh + .16 * a.h / 1.8)).addScaledVector(F, -.1 * z);
@@ -187,15 +217,15 @@ export function createGrapple({ me, pl, live, foes, world, grade, hard, focus, s
     if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); }
   }
   return {
-    go, begin, run, reach, clasp, stance, frame, wide: () => shot, get on() { return !!now; }, get st() { return now?.st || ''; }, get now() { return now; }, get seen() { return now?.st === 'hands' && !!now.eye; }, get hands() { return now?.st === 'hands'; }, set gap(v) { gap = v; },
+    go, begin, run, reach, clasp, stance, frame, wide: () => shot, get on() { return !!now; }, get st() { return now?.st || ''; }, get now() { return now; }, get seen() { return (now?.st === 'hands' || now?.st === 'drain') && !!now.eye; }, get hands() { return now?.st === 'hands' || now?.st === 'drain'; }, weak, drain, get spare() { return now ? null : foes.find(a => weak(a) && a.p.distanceTo(pl.p) < a.r + 6) || null; }, set gap(v) { gap = v; },
     // The other one's body is in the way of a close picture.
     get view() { return now?.st === 'hands' && now.eye ? now.view : -1; }, reaches: a => !!a.grab, wait: GO,
     // A blow got through to you first.
     hit() { if (now?.st === 'reach') now = null; },
     drive(dt, v) { const h = now; if (!h) return false; if (h.st === 'reach') { const a = h.a; if (a) { tmp.copy(a.p).sub(pl.p); const y = tmp.y, l = Math.hypot(tmp.x, tmp.z) || 1, s = clamp((l - a.r * .7 - .6) / .05, 0, 19); v.x = tmp.x / l * s; v.z = tmp.z / l * s; pl.face = Math.atan2(tmp.x, tmp.z); if (pl.fly || off() > .7 || a.swat) v.y = clamp(y * 9, -18, 18); } else { v.x = Math.sin(pl.face) * 6; v.z = Math.cos(pl.face) * 6; } return true; } v.set(0, 0, 0); if (off() > .3) pl.ground = false; return true; },
     // True while nothing else in the fight should move. real: seconds on your own clock.
-    update(dt, real) { gap -= dt; me.cool.grab = Math.max(0, (me.cool.grab || 0)); if (!now) return false; const h = now; h.t += dt; h.real += real; if (h.st === 'hands') { struggle(dt, real); return now?.st === 'hands'; } step(dt); return false; },
-    draw(dt, cam) { const h = now, on = h?.st === 'hands', k = on ? flat((h.real - .25) / 1.1) : 0, s = soft(); for (let i = 0; i < 2; i++) { const a = i ? h?.a : null, f = flames[i], o = storms[i]; if (!on) { if (f.k > .01) f.k *= .8; if (f.k <= .01) { f.hide(); o.hide(); } else { f.show(dt, f.p, f.h, f.r, 0, null, cam, s); o.show(dt, f.p, 0, .5, 0, s); } continue; } const close = h.view >= 0 && h.eye, u = i ? -h.u : h.u; (f.p ||= new V()).copy(i ? a.p : pl.p); f.h = i ? tall(a) : 1.85; f.r = i ? Math.max(.5, a.r * .8) : .5; f.show(dt, f.p, f.h, f.r, k * (.62 + .3 * u + .35 * (h.surge || 0)) * (close ? h.view === i ? 1.7 : 0 : 1), null, cam, s); o.show(dt, f.p, close ? 0 : k * (.6 + .3 * u), .4, f.p.y - h.floor, s); } },
+    update(dt, real) { gap -= dt; me.cool.grab = Math.max(0, (me.cool.grab || 0)); if (!now) return false; const h = now; h.t += dt; h.real += real; if (h.st === 'hands') { struggle(dt, real); return now?.st === 'hands'; } if (h.st === 'drain') { drink(dt, real); return now?.st === 'drain'; } step(dt); return false; },
+    draw(dt, cam) { flow(dt); const h = now, sips = h?.st === 'drain', on = h?.st === 'hands' || sips, k = on ? flat((h.real - .25) / 1.1) : 0, s = soft(); for (let i = 0; i < 2; i++) { const a = i ? h?.a : null, f = flames[i], o = storms[i]; if (!on) { if (f.k > .01) f.k *= .8; if (f.k <= .01) { f.hide(); o.hide(); } else { f.show(dt, f.p, f.h, f.r, 0, null, cam, s); o.show(dt, f.p, 0, .5, 0, s); } continue; } const close = h.view >= 0 && h.eye, u = sips ? i ? 1 - h.u * 3 : h.u * 2 : i ? -h.u : h.u; (f.p ||= new V()).copy(i ? a.p : pl.p); f.h = i ? tall(a) : 1.85; f.r = i ? Math.max(.5, a.r * .8) : .5; f.show(dt, f.p, f.h, f.r, k * (.62 + .3 * u + .35 * (h.surge || 0)) * (close ? h.view === i ? 1.7 : 0 : 1), null, cam, s); o.show(dt, f.p, close ? 0 : k * (sips ? .3 : .6 + .3 * u), .4, f.p.y - h.floor, s); } },
     clear() { if (now?.a?.grip) free(now.a); if (now) focus.drop(); now = null; gap = 5; me.cool.grab = 0; for (const f of flames) f.hide(); for (const s of storms) s.hide(); }
   };
 }

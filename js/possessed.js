@@ -7,17 +7,19 @@ import { Beams, clamp, lerp, rng } from './core.js';
 import { dressed, figure } from './people.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), TAU = Math.PI * 2, STARE = 4.2, TURN = .95, RUN = 1.25, OUT = 1.9, FILM = TURN + RUN + OUT, LOOKS = 6, WAGES = [15, 25, 70], LATER = [20, 35, 95], WAKE = .6;
-const ease = u => u * u * (3 - 2 * u);
+const ease = u => u * u * (3 - 2 * u), looks = new Map();
+// Clothes of the club, a grey face, and eyes that glow.
+function body(id, n) { const k = id + n; if (!looks.has(k)) { const d = dressed(id, rng(n * 131 + id.length * 17 + 5)); looks.set(k, figure({ ...d, extra: d.extra.filter(e => !['shades', 'mask', 'glasses'].includes(e)), visor: true, pack: false, ink: { ...d.ink, skin: '#8b8f9c', glass: '#ff2a44', glow: '#ff2a44' } })); } return looks.get(k); }
+// Somebody who is not alone in there. Also in the Pit, js/pit.js.
+export const possessed = (id, i) => ({ name: 'Possessed', style: ['street', 'cyclone', 'street', 'flurry'][i % 4], hp: 88, hit: .5, speed: 7.4 + (i % 3) * .5, pace: .9, wait: 1.1, wind: .5, len: 3, guard: 0, size: 1, wild: true, dress: () => body(id, i % LOOKS) });
 
 export function createPossession(scene, world, pl, store, { clubs, hint, snd, xeno, ready, soft, fame, snap }) {
-  const tmp = new V(), at = new V(), look = new V(), eye = new V(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new V(), E = new THREE.Euler(), looks = new Map(), ICE = new THREE.Color('#9fd8ff');
+  const tmp = new V(), at = new V(), look = new V(), eye = new V(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new V(), E = new THREE.Euler(), ICE = new THREE.Color('#9fd8ff');
   let on = store.get('possessed', true), wait = 70 + Math.random() * 60, now = null, was = null, haunt = 0, blur = 0, lair = null, last = null, dark = 0, inside = 0, said = false; // lair: the club where they stand in 2602. now: { c, era, stage: 'stare', 'film' or 'fight', t, ... }
   const lines = new Beams(24), dash = Array.from({ length: 24 }, () => ({ a: Math.random() * TAU, r: 1.2 + Math.random() * 2.6, z: Math.random() * 30 - 15 })); lines.mesh.visible = false; lines.mesh.frustumCulled = false; scene.add(lines.mesh);
   const eyes = new THREE.InstancedMesh(new THREE.BoxGeometry(.042, .024, .024), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, .7, .6) }), 180); eyes.visible = false; eyes.frustumCulled = false; eyes.count = 0;
 
-  // Clothes of the club, a grey face, and eyes that glow.
-  function body(id, n) { const k = id + n; if (!looks.has(k)) { const d = dressed(id, rng(n * 131 + id.length * 17 + 5)); looks.set(k, figure({ ...d, extra: d.extra.filter(e => !['shades', 'mask', 'glasses'].includes(e)), visor: true, pack: false, ink: { ...d.ink, skin: '#8b8f9c', glass: '#ff2a44', glow: '#ff2a44' } })); } return looks.get(k); }
-  const person = (c, i) => ({ name: 'Possessed', style: ['street', 'cyclone', 'street', 'flurry'][i % 4], hp: 88, hit: .5, speed: 7.4 + (i % 3) * .5, pace: .9, wait: 1.1, wind: .5, len: 3, guard: 0, size: 1, wild: true, dress: () => body(c.id, i % LOOKS) });
+  const person = (c, i) => possessed(c.id, i);
 
   /* ---- the ones on the floor ---- */
   function freeze(c) { // remembers how everybody stood

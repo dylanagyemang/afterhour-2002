@@ -22,13 +22,13 @@ export function createCounter({ me, pl, live, foes, world, films, real, snd, sof
   const chest = a => tmp.copy(a.p).setY(a.p.y + Math.min(1.35, a.h * .62));
   // They have missed. Off balance, or on with it?
   function missed(a) {
-    a.missT = 0; if (!live(a) || a.beam || a.nova || !['wind', 'strike', 'chase'].includes(a.st)) return; if (Math.random() < odds(a)) return reel(a); a.slips = (a.slips || 0) + 1; a.slipT = 4; if (a.rip) return;
+    a.missT = 0; if (!live(a) || a.beam || a.nova || a.rise || !['wind', 'strike', 'chase'].includes(a.st)) return; if (Math.random() < odds(a)) return reel(a); a.slips = (a.slips || 0) + 1; a.slipT = 4; if (a.rip) return;
     if (a.man) { a.miss = 0; a.tough = Math.max(a.tough || 0, .3); if (a.st === 'strike' && a.i + 1 >= a.seq.length) a.seq = [...a.seq, a.seq[0]]; } else { a.st = 'wind'; a.t = 0; a.stay = .34; a.done = false; a.mark = null; a.fired = 0; a.asked = true; if (a.swat) a.move = 'charge'; }
   }
   function reel(a) {
     a.st = 'hurt'; a.t = 0; a.stay = a.open = a.stagger = STAGGER; a.move = ''; a.rip = a.mark = null; a.miss = a.slips = a.tough = a.poise = a.reeled = 0; a.dodged = false; a.firm = FIRM; a.prey = null; a.wary = 0; a.v.multiplyScalar(.15); if (a.ring) { a.ring.life = 0; a.ring = null; } burst(chest(a), 10, '#ffe27a', 4, 4, .9); ring(a.p, .3, a.r + 1.3, .4, '#ffe27a', false); snd.tick?.(true);
   }
-  const can = a => live(a) && !a.beam && !a.nova && !(a.stagger > 0) && (!a.air || a.swat) && ['chase', 'wind', 'strike', 'hurt'].includes(a.st);
+  const can = a => live(a) && !a.beam && !a.nova && !a.rise && !(a.stagger > 0) && (!a.air || a.swat) && ['chase', 'wind', 'strike', 'hurt'].includes(a.st);
   // One of your blows has landed close up. Enough of them and they may lose their footing: four or so for the weak, eight for the strongest.
   function struck(a) {
     if (a.stagger > 0) { if ((a.reeled = (a.reeled || 0) + LONGER) <= MOST) a.stagger += LONGER; a.st = 'hurt'; a.t = 0; a.stay = a.stagger; a.open = Math.max(a.open || 0, a.stagger); return; }
