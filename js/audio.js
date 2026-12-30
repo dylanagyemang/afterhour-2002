@@ -116,7 +116,6 @@ export const TRACKS = {
   activez: jungle('Activez les plaisir', 160, 'activez-les-plaisir.ogg'),
   jargon: jungle('Jungle Jargon', 168, 'jungle-jargon.ogg'),
   midnight: jungle('Midnight Trial', 160, 'midnight-trial.ogg'),
-  circuit: jungle('Short Circuit', 160, 'short-circuit.ogg'),
   lift: { title: 'The Lift', artist: 'Kevin MacLeod', genre: 'Trance', bpm: 133,
     file: 'the-lift.mp3', stream: true, form: ['dbml'] },
   pool: { title: 'Pool', artist: 'KV', genre: 'French house', bpm: 129,
@@ -162,17 +161,6 @@ export const TRACKS = {
     m: [2, 8, 1.1, (K, at, S) => { const v = K.verb(1.3, .32, 6500), d = K.G(1); d.connect(v); [[56, 60, 63, 67], [56, 60, 61, 65], [56, 60, 63, 68], [55, 58, 64, 68]].forEach((ch, i) => { for (const o of [0, 4]) seq(i % 2 ? 'X..x..X...x..x..' : 'X..x..x..X....x.', (s, c) => ch.forEach((m, k) => { const q = K.pan((k - 1.5) * .35, d); K.organ(at(i + o, s), c === 'X' ? .3 : .15, m, { v: .16 * lvl(c), d: q, h: [1, .5, .5, .1, .15] }); K.keys(at(i + o, s), .3, m + 12, { v: .06 * lvl(c), d: q }); })); }); }],
     l: [2, 16, 1.15, (K, at, S) => { const e = K.echo(S * 3, .4, .35, 2600), v = K.verb(1.5, .3), d = K.G(1); d.connect(e); d.connect(v);
         for (const o of [0, 4, 8, 12]) [[0, 2, 72, 2, 'o', 'a', -2], [0, 5, 75, 1, 'a', 'a', 0], [0, 7, 75, 3, 'a', 'e', 0], [1, 2, 72, 1, 'e', 'e', 0], [1, 4, 70, 1, 'e', 'e', 0], [1, 6, 68, 4, 'u', 'a', 2], [2, 2, 72, 2, 'o', 'a', -2], [2, 5, 75, 1, 'a', 'a', 0], [2, 7, 79, 4, 'a', 'i', -2], [3, 0, 77, 2, 'i', 'e', 0], [3, 3, 75, 2, 'a', 'a', 0], [3, 6, 72, 6, 'a', 'u', 1]].forEach(([b, s, m, l, f, g, bd]) => (o % 8 && b > 1 && s < 3) || K.vox(at(b + o, s), S * l * 1.1, m - (o === 12 && b === 3 ? 0 : 0), { v: .4, from: f, to: g, bend: bd, d })); }] } },
-
-  dnb: { title: 'Pressure Plate', genre: 'Drum & bass', bpm: 174, swing: 0, form: ['dm', 'dbm', 'db', 'dbl', 'm', 'dbl', 'dbml', 'db'], stems: {
-    d: [1, 8, 1.1, (K, at) => { const d = K.shape(2); for (let b = 0; b < 8; b++) { const f = b % 4 === 3;
-        seq(f ? 'X.....X...X.....' : 'X.........X.....', (i, c) => K.kick(at(b, i), { v: 1, f0: 210, f1: 58, dec: .16, click: .7, d }));
-        seq('....X.......X...', () => 0); [4, 12].forEach(i => { K.snare(at(b, i), { v: 1, tone: 205, dec: .15, hp: 600, d }); K.clap(at(b, i), { v: .3, d }); });
-        seq(f ? '.......o.x...oxo' : '.......o.o.....o', (i, c) => K.snare(at(b, i), { v: lvl(c) * .38, tone: 260, dec: .06, d }));
-        seq('X.xoX.xoX.xoX.xo', (i, c) => K.hat(at(b, i), { v: lvl(c) * .34, dec: .03, d })); seq('x...x...x...x...', i => K.hat(at(b, i), { v: .17, dec: .16, hp: 5200, d })); } }],
-    b: [1, 8, 1, (K, at, S) => { const mix = K.shape(2.4), notch = K.F('peaking', 700, 2, mix); notch.gain.value = 9;
-        [[0, 0, 29, 10], [0, 12, 29, 3], [1, 2, 32, 5], [1, 8, 27, 7], [2, 0, 29, 10], [2, 12, 41, 3], [3, 2, 36, 5], [3, 8, 34, 4], [3, 12, 32, 4], [4, 0, 29, 10], [4, 12, 29, 3], [5, 2, 32, 5], [5, 8, 27, 7], [6, 0, 25, 14], [7, 0, 27, 7], [7, 8, 28, 7]].forEach(([b, s, m, l], n) => { const t = at(b, s), u = S * l; K.sub(t, u, m + 12 * (m < 28), { v: .7 }); const g = K.G(0, notch), p = g.gain; p.setValueAtTime(0, t); p.linearRampToValueAtTime(.3, t + .01); p.setValueAtTime(.3, t + u * .85); p.linearRampToValueAtTime(0, t + u); const f = K.F('lowpass', 300, 5, g); f.frequency.setValueAtTime(260, t); f.frequency.linearRampToValueAtTime(n % 2 ? 1500 : 900, t + u * .5); f.frequency.linearRampToValueAtTime(280, t + u); for (const dt of [-19, 17, 3]) { const o = K.O('sawtooth', hz(m + 12), t, u + .02, f); o.detune.value = dt; } }); }],
-    m: [2, 16, 0.95, (K, at, S) => { const v = K.verb(3, .8, 3800), e = K.echo(S * 6, .5, .4); for (const o of [0, 8]) [[0, 4, [53, 56, 60, 67]], [4, 2, [56, 60, 63, 67]], [6, 1, [49, 56, 60, 65]], [7, 1, [51, 58, 61, 67]]].forEach(([i, n, c]) => { K.saws(at(i + o, 0), S * 15.5 * n, c, { v: .035, a: .9, r: 1.2, lp: 500, lp1: 2400, d: v }); for (let b = 0; b < n; b += 2) { const q = K.G(1, v); q.connect(e); c.forEach(m => K.keys(at(i + o + b, 6), .8, m + 12, { v: .12, d: q })); } }); }],
-    l: [2, 8, 0.9, (K, at, S) => { const e = K.echo(S * 3, .45, .5), d = K.G(1); d.connect(e); for (let b = 0; b < 8; b += 2) { K.saws(at(b, 0), S * 2, [65, 72, 75], { v: .1, lp: 3500, lp1: 500, d }); K.saws(at(b, 6), S * 1.5, [65, 72, 75], { v: .08, lp: 2800, lp1: 400, d }); K.vox(at(b + 1, 4), S * 5, 60 + (b % 4 ? 3 : 0), { v: .35, from: 'e', to: 'o', bend: 3, d }); } }] } },
 
   trance: { title: 'Perigee', genre: 'Uplifting trance', bpm: 138, swing: 0, form: ['db', 'dbm', 'dbml', 'dbml', 'm', 'ml', 'dbml', 'dbml'], stems: {
     d: [1, 8, 1, (K, at) => { const d = K.shape(1.5); for (let b = 0; b < 8; b++) for (let i = 0; i < 16; i++) { if (i % 4 === 0) K.kick(at(b, i), { v: 1, f0: 200, f1: 50, dec: .24, click: .6, d }); if (i % 4 === 2) K.hat(at(b, i), { v: .42, dec: .09, hp: 7000, d }); K.hat(at(b, i), { v: i % 2 ? .1 : .16, dec: .02, hp: 9500, d }); if (i % 8 === 4) K.clap(at(b, i), { v: .5, d }); if (b === 7 && i > 11) K.snare(at(b, i), { v: .2 + (i - 11) * .13, d }); } }],
@@ -257,7 +245,7 @@ export class Sound {
       }
       download(T.file).then(b=>c.decodeAudioData(b)).then(buf=>{this.add(id,{m:buf});onTrack?.(id);}).catch(e=>console.warn('Night audio unavailable; using city score',id,e));
     }
-    for (const id of ['city', 'ukg', 'trance', 'dnb', 'house', 'techno', 'chill']) { try { this.add(id, await renderAll(id)); onTrack?.(id); } catch (e) { console.warn('track', id, e); } }
+    for (const id of ['city', 'ukg', 'trance', 'house', 'techno', 'chill']) { try { this.add(id, await renderAll(id)); onTrack?.(id); } catch (e) { console.warn('track', id, e); } }
   }
   addStream(id, track) {
     const media = new Audio();
@@ -383,7 +371,7 @@ export class Sound {
         }).finally(() => { this.channelLoading = null; });
       }
     }
-    return this.channelFailed ? 'dnb' : 'channel';
+    return this.channelFailed ? 'nightdnb' : 'channel';
   }
   update(mix) {
     if (!this.c) return; const now = this.c.currentTime;

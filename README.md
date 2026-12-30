@@ -18,7 +18,7 @@ Pick a station from the player's menu or press **R** to cycle through them: Liqu
 
 External playlists keep game music muted. Midnight Rain selects the night lineup, opening city radio with *Tides of Existence* by Gwamm Music. City radio and club lineups crossfade over the final four seconds of each 96-second slot. Open **Menu → Radio lineups and music credits** to see the schedules.
 
-City radio, SUB:LEVEL and Skyline feature five [jungle and drum & bass loops by elevchyt](MUSIC.md) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Browsers without Ogg Vorbis support fall back to the original soundtrack.
+City radio, SUB:LEVEL, races and fights feature four [jungle and drum & bass loops by elevchyt](MUSIC.md) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Browsers without Ogg Vorbis support fall back to the original soundtrack.
 
 ## Spotify and YouTube playlists
 
@@ -185,7 +185,7 @@ Press **J** or open **Menu → Jetpack race** to start a 20-gate time trial. Aft
 
 Fly through each cyan ring in order. Orange shows the following gate. The arrow points toward your target and the height cue tells you when to climb or dive. Your best time stays in this browser. Opening the menu or map, or switching tabs, pauses the race. Press **J** during a run to quit or after finishing to race again.
 
-Day races open with *Short Circuit* and Midnight Rain races open with *Jungle Jargon*, both by elevchyt. Your previous station returns when the race ends.
+Every race, police chase, fight, siege and rescue opens with a random song out of nine, day or night, and the last five openers wait their turn. The list is `fights` in `js/radio.js`. Your previous station returns afterwards.
 
 ## Casual races
 
@@ -270,7 +270,8 @@ Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaz
 - **Vanish:** press punch or kick again while they are flying. You disappear, come out in front of them and hit them once more, up to three times. Behind something too big to throw it works once.
 - **Point Blank:** press **B** after two or more blows for a blast at arm's length.
 - **Q** dashes, and nothing hits you for a moment. Tap it twice and you shoot straight up to your target, face to face, on the ground or in the air. Press punch on the way and it lands as you arrive. It works on a controller (**B** twice) and with the **Dash** button too. **R** is a shockwave for when they crowd you.
-- **Weave:** press **Q** just as a punch, a kick, a claw or a light shot is about to land and you slip it on the spot instead, as long as Dash is ready. Whoever threw it stands open for a moment, so hit back. Steer away from them and you dash clear as usual. Weaving does not work against the big ones, beams, acid, rams or explosions: get out of their way.
+- **Weave:** press **Q** just as a punch, a kick, a claw or a light shot is about to land and you slip it on the spot instead. You can weave three times in a row before Dash has to charge. Steer away from them and you dash clear as usual. Weaving does not work against monsters as big as a warden, beams, acid, rams or explosions: get out of their way.
+- **Stagger and counter:** whoever misses you may lose their balance. Weak ones do at once. Strong ones often keep coming, but each miss in a row makes it likelier. Punch or kick while they stagger for a great blow in slow motion, seen from the side: light ones fly right across the street, the heaviest are only pushed back. The odds and distances are at the top of `js/counter.js`.
 - **T** throws rubble at the nearest one.
 - Skitters lunge, two or three at a time. The others are in the table below. Wardens raise both arms first: get off the red circle, or jump. If you stay far away or in the air, they throw shards.
 - **X** slows time for everyone but you, for about four seconds. It runs on focus, which fills with time, hits and dodges.

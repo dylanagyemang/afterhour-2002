@@ -2,15 +2,14 @@
 
 ## Installed jungle and drum & bass pack
 
-[PS1-Era Inspired Jungle/Drum & Bass Music Pack](https://elevchyt.itch.io/ps1-era-inspired-jungledrum-bass-music-pack-free) by **elevchyt**, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). These five recordings are the supplied seamless loop versions. Only the filenames changed. The game adjusts levels, filters and crossfades during playback. The BPM values are estimates for the light shows.
+[PS1-Era Inspired Jungle/Drum & Bass Music Pack](https://elevchyt.itch.io/ps1-era-inspired-jungledrum-bass-music-pack-free) by **elevchyt**, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). These four recordings are the supplied seamless loop versions. Only the filenames changed. The game adjusts levels, filters and crossfades during playback. The BPM values are estimates for the light shows.
 
 | Track | File | Stations |
 | --- | --- | --- |
-| Activez les plaisir | [OGG](audio/activez-les-plaisir.ogg) | SUB:LEVEL, Skyline, SUMP, NINE DRAGONS |
-| Jungle Jargon | [OGG](audio/jungle-jargon.ogg) | City, SUB:LEVEL, Skyline, SUMP |
-| Midnight Trial | [OGG](audio/midnight-trial.ogg) | City, SUB:LEVEL, SUMP, NINE DRAGONS |
-| Short Circuit | [OGG](audio/short-circuit.ogg) | Skyline, SUMP, NINE DRAGONS |
-| Sunset Relay | [OGG](audio/sunset-relay.ogg) | City |
+| Activez les plaisir | [OGG](audio/activez-les-plaisir.ogg) | SUB:LEVEL, races and fights, SUMP, NINE DRAGONS |
+| Jungle Jargon | [OGG](audio/jungle-jargon.ogg) | City, SUB:LEVEL, races and fights, SUMP, NINE DRAGONS |
+| Midnight Trial | [OGG](audio/midnight-trial.ogg) | City, SUB:LEVEL, races and fights, SUMP, NINE DRAGONS |
+| Sunset Relay | [OGG](audio/sunset-relay.ogg) | City, SUB:LEVEL, races and fights, SUMP |
 
 ## Installed French house
 

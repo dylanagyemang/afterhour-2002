@@ -13,7 +13,7 @@ const PADS = { 14: 0, 2: 0, 13: 1, 0: 1, 12: 2, 3: 2, 15: 3, 1: 3 }, COLOURS = [
 const STEPS = ['x.x.x...x.x.x...', 'x.x.x.x.x.x.x...', 'x.x.xxx.x.x.xxx.', 'x..x..x.x..x..x.', 'x.xxx.x.x.xxx.x.', 'xxx.x.x.xxx.xxx.', 'xx.xx.x.xx.xxxx.'];
 const PLAN = [[0, 1, 1, 3, 2], [1, 2, 3, 2, 4], [1, 3, 2, 4, 5], [2, 3, 4, 5, 6]], SKILL = [.62, .74, .84, .92];
 // Where the beat falls in the recordings: real tempo, and how far into a beat it lands. Measured from the files.
-const GRID = { pool: [129.04, .31], gravity: [123, -.27], orbit: [123.01, -.17], quiet: [125, -.05], tides: [125, -.1], lift: [132.99, .13], nighttrance: [137.95, .16], nightukg: [132.37, -.15], emptyroom: [120.11, -.08], deepmidnight: [124.03, -.06], ai: [127, -.12], feelings: [110, .04], stride: [110, .1], jargon: [168, -.1], circuit: [160, -.06], midnight: [160, .12], nightdnb: [174, .03] };
+const GRID = { pool: [129.04, .31], gravity: [123, -.27], orbit: [123.01, -.17], quiet: [125, -.05], tides: [125, -.1], lift: [132.99, .13], nighttrance: [137.95, .16], nightukg: [132.37, -.15], emptyroom: [120.11, -.08], deepmidnight: [124.03, -.06], ai: [127, -.12], feelings: [110, .04], stride: [110, .1], jargon: [168, -.1], midnight: [160, .12], nightdnb: [174, .03] };
 export function pulse(snd, id, bpm) { // beats as they reach the ear, halved for the fast genres
   const g = GRID[id] || [bpm, 0], late = clamp(snd.c?.outputLatency || 0, 0, .35), half = bpm >= 150 ? .5 : 1;
   return { at: (snd.beat(id) * g[0] / bpm - g[1] - late * g[0] / 60) * half, bps: g[0] / 60 * half };
