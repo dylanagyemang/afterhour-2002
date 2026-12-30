@@ -19,7 +19,7 @@ const at = { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z
 const ARM = [[3, -3.1, 1.2], [4, -1.7, 1], [5, -2.5, 0], [23, -1.3, 1.3]], ARM_L = [[0, -3.1, 1.2], [1, -1, 1.7], [2, -2.5, 0], [22, -1.3, 1.3]], LEG = [[8, -2.9, 1], [15, -1.9, .4], [9, 0, 2.5]], LEG_L = [[6, -2.9, 1], [14, -.4, 1.9], [7, 0, 2.5]];
 // Bends the arm or the leg (id as in limb) so that it ends at p. w: how much of the way. It changes no more than it must.
 export function reachFor(q, id, p, w) {
-  if (w <= .001) return; const set = 'he'.includes(id[0]) ? id[1] === 'L' ? ARM_L : ARM : id[1] === 'L' ? LEG_L : LEG; for (let i = 0; i < 28; i++) q2[i] = q[i];
+  if (!(w > .001) || !Number.isFinite(p.x + p.y + p.z)) return; const set = 'he'.includes(id[0]) ? id[1] === 'L' ? ARM_L : ARM : id[1] === 'L' ? LEG_L : LEG; for (let i = 0; i < 28; i++) q2[i] = q[i];
   for (let n = 0; n < 6; n++) {
     limb(q2, id, at); let rx = p.x - at.x, ry = p.y - at.y, rz = p.z - at.z; const l = Math.hypot(rx, ry, rz); if (l < .008) break; if (l > .16) { rx *= .16 / l; ry *= .16 / l; rz *= .16 / l; }
     set.forEach(([i], k) => { const was = q2[i]; q2[i] = was + .01; limb(q2, id, near); q2[i] = was; J[0][k] = (near.x - at.x) * 100; J[1][k] = (near.y - at.y) * 100; J[2][k] = (near.z - at.z) * 100; });
@@ -56,7 +56,8 @@ export class Shock {
 /* ---------- what hangs loose ---------- */
 // Hems and hair: they stay behind when you start, turn or stop, and swing on. Joints 28 and 29, in metres to the left and forwards.
 export class Loose {
-  constructor() { this.x = this.z = this.vx = this.vz = 0; this.w = null; this.px = this.pz = this.sx = this.sz = 0; }
+  constructor() { this.clear(); }
+  clear() { this.x = this.z = this.vx = this.vz = 0; this.w = null; this.px = this.pz = this.sx = this.sz = 0; }
   // yaw: which way the chest points, p: where the body is
   move(q, dt, p, yaw) {
     if (dt <= 0) { q[28] = this.x; q[29] = this.z; return; } if (this.w === null || Math.abs(p.x - this.px) + Math.abs(p.z - this.pz) > 3) { this.w = yaw; this.px = p.x; this.pz = p.z; this.sx = this.sz = 0; }
