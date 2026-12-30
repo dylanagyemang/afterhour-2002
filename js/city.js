@@ -52,7 +52,14 @@ export class World { // colliders in a coarse grid
   // buried: sides (e, w, s, n) that continue into another collider, so they never push
   box(x, z, w, d, y0, y1, buried) { this.put({ x, z, hx: w / 2, hz: d / 2, y0, y1, buried }, x - w / 2 - 1, x + w / 2 + 1, z - d / 2 - 1, z + d / 2 + 1); }
   cyl(x, z, r, y0, y1) { this.put({ x, z, r, y0, y1 }, x - r - 1, x + r + 1, z - r - 1, z + r + 1); }
-  near(x, z) { return this.g.get(Math.floor(x / 16) * 4096 + Math.floor(z / 16)) || []; }
+  // ghost: on while somebody runs so fast that small things on the street do not stop them. Then those are left out.
+  near(x, z) { const l = this.g.get(Math.floor(x / 16) * 4096 + Math.floor(z / 16)) || []; return this.ghost ? l.filter(c => !this.tiny(c)) : l; }
+  // Parked cars, lamp posts, phone boxes, trees and stalls are small. Whatever is part of a wall is not.
+  tiny(c) {
+    if (c.tiny !== undefined) return c.tiny; const w = c.r ? c.r * 2 : Math.max(c.hx, c.hz) * 2, d = c.r ? w : Math.min(c.hx, c.hz) * 2, h = c.y1 - c.y0, inside = [WARREN, MALL].some(b => Math.max(Math.abs(c.x - b.x), Math.abs(c.z - b.z)) < 74) || this.indoors;
+    return c.tiny = !c.buried && c.y0 < 1 && (c.r && c.r <= .4 && !inside || w <= 5.2 && d <= 3 && h <= (inside ? 2.2 : 4.2));
+  }
+  through(p) { for (const c of this.g.get(Math.floor(p.x / 16) * 4096 + Math.floor(p.z / 16)) || []) if (this.tiny(c) && p.y + .3 < c.y1 && p.y + 1.7 > c.y0 && this.over(c, p.x, p.z, .3)) return c; return null; }
   // The Warren carries on below the street: y tells the levels apart, and holes are the ways down.
   // Off the island it is the waves above -0.9 m and the seabed below that.
   // dry: set while the sea is gone. The height of its bed, or of what water is left.

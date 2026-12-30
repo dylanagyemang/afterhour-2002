@@ -25,10 +25,12 @@ export function createAlleys(scene) {
         let best = -1, s = 1e9, any = -1, sa = 1e9; for (let c = -1; c <= 1; c++) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const q = at(i + a, k + b, j + c), n = q < 0 ? -1 : id[q]; if (n < 0) continue; const d = pts[n].distanceToSquared(p); if (d < sa) { sa = d; any = n; } if (d < s && open(W, p, pts[n]) && !(foot && thin(p, pts[n]))) { s = d; best = n; } }
         if (best >= 0 || any >= 0) return best >= 0 ? best : any; for (let n = 0; n < pts.length; n++) { const d = pts[n].distanceToSquared(p); if (d < s) { s = d; best = n; } } return best;
       },
-      // Steps from everywhere to one point. o: an old one to write into.
-      sweep(n, o = new Uint16Array(pts.length)) { o.fill(NONE); o[n] = 0; line[0] = n; for (let h = 0, e = 1; h < e; h++) { const a = line[h], d = o[a] + 1; for (const m of near[a]) if (o[m] === NONE) { o[m] = d; line[e++] = m; } } return o; },
+      // Steps from everywhere to one point, or to the nearest of a list of them. o: an old one to write into.
+      sweep(n, o = new Uint16Array(pts.length)) { o.fill(NONE); let e = 0; for (const s of Array.isArray(n) ? n : [n]) if (o[s]) { o[s] = 0; line[e++] = s; } for (let h = 0; h < e; h++) { const a = line[h], d = o[a] + 1; for (const m of near[a]) if (o[m] === NONE) { o[m] = d; line[e++] = m; } } return o; },
       // Where to head next from here: as far down the way as there is a clear line.
       next(p, field, out, look = 5) { let n = api.find(p), last = -1; for (let s = 0; s < look && field[n]; s++) { let b = -1; for (const m of near[n]) if (field[m] < field[n] && (b < 0 || pts[m].distanceToSquared(p) < pts[b].distanceToSquared(p))) b = m; if (b < 0) break; n = b; if (last < 0 || can(p, pts[n])) last = n; else break; } return out.copy(pts[last < 0 ? n : last]); },
+      // The whole of the shortest way from a place to a point, without the points in shun. Null if there is none.
+      way(p, n, shun) { const s = api.find(p), then = new Int32Array(pts.length).fill(-1); then[n] = n; line[0] = n; for (let h = 0, e = 1; h < e && then[s] < 0; h++) for (const m of near[line[h]]) if (then[m] < 0 && (m === s || !shun?.has(m))) { then[m] = line[h]; line[e++] = m; } if (then[s] < 0) return null; const o = [pts[s]]; for (let a = s; a !== n;) o.push(pts[a = then[a]]); return o; },
       // On foot a wall is a way to somewhere, not a place to stay.
       // The best point to run to from here, if danger is as far from everywhere as the field says: somewhere you reach first, and not a dead end.
       escape(p, field, out, reach = 7) {
@@ -74,7 +76,7 @@ export function createAlleys(scene) {
   edge.position.set(WARREN.x, (TOP + 1.9) / 2, WARREN.z); edge.frustumCulled = false; edge.renderOrder = 6; edge.layers.set(1); edge.visible = false; scene.add(edge);
   const api = {
     ready(world) { if (!main) build(world); return main.points.length; }, get points() { return main.points; }, get foot() { return foot; },
-    ways: n => main.ways(n), find: p => main.find(p), sweep: (n, o) => main.sweep(n, o), next: (...q) => main.next(...q), escape: (...q) => main.escape(...q), any: () => main.any(), can: (a, b) => main.can(a, b),
+    ways: n => main.ways(n), find: p => main.find(p), sweep: (n, o) => main.sweep(n, o), next: (...q) => main.next(...q), escape: (...q) => main.escape(...q), way: (...q) => main.way(...q), any: () => main.any(), can: (a, b) => main.can(a, b),
     // Keeps somebody inside. True if they ran into the edge.
     keep(p, v) { const m = HALF - .75; let hit = false; for (const [a, c] of [['x', WARREN.x], ['z', WARREN.z]]) if (Math.abs(p[a] - c) > m) { const s = Math.sign(p[a] - c); p[a] = c + s * m; if (v[a] * s > 0) v[a] = 0; hit = true; } if (p.y > TOP) { p.y = TOP; if (v.y > 0) v.y = 0; hit = true; } return hit; },
     inside: p => Math.max(Math.abs(p.x - WARREN.x), Math.abs(p.z - WARREN.z)) < HALF - .5 && p.y > -.5 && p.y < TOP + .1,

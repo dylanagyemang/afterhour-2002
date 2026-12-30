@@ -93,7 +93,7 @@ uniform float uGrow;
 attribute vec3 iCol;
 #endif
 #ifdef PERSON
-attribute float aPart; varying vec4 vP; varying vec4 vT; // vP: place on the resting body and what it is made of. vT: second colour and the print
+attribute float aPart,aWear; varying vec3 vRaw; varying vec2 vSew; varying vec4 vP; varying vec4 vT; // vP: place on the resting body and what it is made of. vT: second colour and the print
 #ifdef AVATAR
 uniform float uP[${JOINTS}]; attribute float aBind; // how much a point goes along with its limb, for bodies from js/sculptor.js. 2: all the way, the old way
 #else
@@ -120,11 +120,14 @@ void main(){
  #ifdef AVATAR
  bool sculpt=aBind<1.5; bw=min(aBind,1.);
  #endif
+ vRaw=p;vSew=vec2(aWear,aPart>9.5?2.:0.); // where it is with the arms held out, which is one piece, and what is sewn there. See js/stitch.js
  if(aPart>1.5&&aPart<5.5){
+  vRaw=rz(p,aPart<3.5?.85:-.85,aPart<3.5?.2:-.2,1.42);vSew.y=bw;
   #ifdef AVATAR
   if(sculpt)vP.xyz=rz(p,(aPart<3.5?.85:-.85)*(1.-bw),aPart<3.5?.2:-.2,1.42);
   #endif
   vP.x-=(aPart<3.5?.236:-.236)*bw;vT.w=-1.;}else if(aPart>5.5&&aPart<9.5){
+  vRaw=rz(p,aPart<7.5?.16:-.16,aPart<7.5?.1:-.1,.92);vSew.y=bw;
   #ifdef AVATAR
   if(sculpt)vP.xyz=rz(p,(aPart<7.5?.16:-.16)*(1.-bw),aPart<7.5?.1:-.1,.92);
   #endif
@@ -191,7 +194,7 @@ void main(){
    if(q<1.2){float k=smoothstep(1.74,1.42,Y);p.z-=wind*k*.2;p.y+=wind*k*.07;p.xz+=loose*k*.8;p.xz+=vec2(sin(uTime*11.+Y*17.),cos(uTime*9.+Y*13.))*.012*k*(.25+wind);}
    else if(q<1.3)p.y+=mood*(abs(p.x)*.26-.0185);
    else if(q<1.4)p.y=mix(p.y,1.6435,min(.96,shut+.22*mood));
-   else p.y=1.5715+(p.y-1.5715)*(q>1.48?.12+shout*3.2:1.)+(q<1.44?-.013*shout:q<1.48?.006*shout:-.003*shout);
+   else{p.y=1.5715+(p.y-1.5715)*(q>1.48?.12+shout*3.2:1.)+(q<1.44?-.013*shout:q<1.48?.006*shout:-.003*shout);if(sculpt)p.z+=min(1.,shout*4.)*.0085;} // a closed mouth is part of the face, an open one comes out over it
   }
   #endif
   #ifdef AVATAR
@@ -233,7 +236,13 @@ const FRAG = /* glsl */`
 varying vec3 vW,vN,vC; varying vec2 vUv; varying float vG; varying vec4 vR;
 uniform sampler2D uLM; uniform sampler2D uRefl;
 #ifdef PERSON
-varying vec4 vP; varying vec4 vT;
+varying vec4 vP; varying vec4 vT; varying vec3 vRaw; varying vec2 vSew; uniform sampler2DArray uWear;
+// Reads the tailoring of js/stitch.js. P: a point of the trunk or a limb, A and B: how it changes from pixel to pixel, k: how much flatter than
+// round it is, at: which heights are where in the picture. dh: how the cloth rises, ta: light and dye
+void sewn(vec3 P,vec3 A,vec3 B,float k,float R,vec4 at,float layer,float w,inout vec2 dh,inout vec2 ta){
+  vec2 c=vec2(P.x,P.z*k);float l=max(dot(c,c),1e-5),ax=(c.y*A.x-c.x*A.z*k)/l,bx=(c.y*B.x-c.x*B.z*k)/l,sv=(at.w-at.z)/(at.y-at.x);
+  vec4 t=textureGrad(uWear,vec3(atan(c.x,c.y)/6.28318+.5,clamp(at.z+(P.y-at.x)*sv,at.z+.004,at.w-.004),layer),vec2(ax/6.28318,A.y*sv),vec2(bx/6.28318,B.y*sv));
+  vec2 s=(t.rg-.50196)*2.51;dh+=w*vec2(s.x*R*ax+s.y*A.y,s.x*R*bx+s.y*B.y);ta+=w*t.ba;}
 #endif
 #ifndef INTERIOR
 uniform sampler2D uUnder; uniform vec4 uHoles[6];
@@ -282,6 +291,9 @@ uniform float uOld;
 #endif
 #ifdef AVATAR
 uniform float uGhost;
+uniform highp sampler2DShadow uShMap; uniform mat4 uShM; uniform vec4 uShK; uniform vec3 uShD; // js/shade.js. uShK: how strong in the sun, how strong otherwise, one pixel
+float lightAt(vec3 p,vec3 n){if(uShK.y<=0.)return 1.;vec3 q=(uShM*vec4(p+n*.016+uShD*.01,1.)).xyz;q.z=min(q.z,.9995);float s=texture(uShMap,q)*2.;
+ for(int i=0;i<8;i++){float a=float(i)*.7854+.3;s+=texture(uShMap,vec3(q.xy+vec2(cos(a),sin(a))*uShK.zw*((i&1)==1?2.6:1.5),q.z));}return s*.1;}
 #endif
 #ifdef HIDE // the skin of a xenoform. vUv.x: how much of the fire inside shows through, vUv.y: how wet it is
 varying vec3 vB; uniform vec3 uHot; uniform float uFire;
@@ -301,20 +313,71 @@ void main(){
  #endif
  #ifdef PERSON
  // Folds gather at the elbows, knees, waist and hems. Denim, knits and quilting each catch the light in their own way.
- int mt=int(vP.w+.5); float close=1.-smoothstep(4.,13.,dist); vec3 cloth=vec3(1.); float shade=1.;
+ int mt=int(vP.w+.5); float close=1.-smoothstep(4.,13.,dist); vec3 cloth=vec3(1.); float shade=1.,wet=0.,occ=1.; if(mt==11)mt=5; vec3 N0=N; // wet: how much the skin shines, occ: hollows that get less light
  {
   vec3 q=vP.xyz; float j=vT.w<-1.5?exp(-pow(abs(q.y-.5)/.09,2.))+exp(-pow(abs(q.y-.14)/.08,2.))*1.2:exp(-pow(abs(q.y-1.14)/.09,2.))*(vT.w<-.5?1.:.55);if(vT.w<-.5)j*=.55+1.9*vT.z;
-  float a=atan(q.x,q.z),u=q.x*17.+q.z*11.,wob=dist<13.||mt==5?vnoise(vec2(u,q.y*9.)):.5,h=0.;
-  if(close<=0.)h=0.; else if(mt==1||mt==2)h=(vnoise(vec2(u*1.2,q.y*13.+wob*2.))-.5)*.0052+j*sin(q.y*74.+wob*9.+u*1.7)*.0012*(.4+wob);
+  float a=atan(q.x,q.z),u=q.x*17.+q.z*11.,fine=1.-smoothstep(2.2,6.5,dist),wob=dist<13.||mt==5?vnoise(vec2(u,q.y*9.)):.5,h=0.;
+  #ifdef AVATAR
+  float sewK=close;
+  #else
+  float sewK=1.-smoothstep(3.5,6.5,dist); // in a crowd only the nearest
+  #endif
+  bool shoe=vSew.x>50.&&sewK>0.,made=vSew.x>.5&&vSew.x<50.&&sewK>0.;vec2 dh=vec2(0.),ta=vec2(0.);
+  if(made){
+   vec3 A=dFdx(vRaw),B=dFdy(vRaw),R=vRaw;float w=vSew.y,l=floor(vSew.x-.5),o=R.x<0.?-1.:1.;
+   if(w>1.5)sewn(R,A,B,1.25,.2,vec4(0.,.95,.3,1.),l,1.,dh,ta);
+   else if(vT.w>-1.5){if(w<.5)sewn(R,A,B,1.4,.16,vec4(.88,1.52,0.,.5),l,1.,dh,ta);else{R.x*=o;A.x*=o;B.x*=o;R.xy-=vec2(.2,1.42);const mat2 q=mat2(.65998,-.75128,.75128,.65998);R.xy=q*R.xy+vec2(-.036,1.42);A.xy=q*A.xy;B.xy=q*B.xy;sewn(R,A,B,1.,.055,vec4(.88,1.5,.5,1.),l,1.,dh,ta);}
+    #ifdef AVATAR
+    if(l<13.&&w<1.){float d=(w-.5)*.075;h-=.0016*exp(-d*d/4e-6)-.0009*exp(-pow((d-.006)/.006,2.))*(.6+.8*vnoise(vec2(q.y*90.+q.z*70.,3.)));ta.x*=1.-.3*exp(-d*d/5e-6);} // the sleeve is set in here
+    #endif
+   }else{float up=1.-w;if(up>.02)sewn(R,A,B,1.4,.16,vec4(.8,1.06,0.,.3),l,min(1.,up/.98),dh,ta);if(up<.98){R.x*=o;A.x*=o;B.x*=o;R.xy-=vec2(.1,.92);const mat2 q=mat2(.98723,-.15932,.15932,.98723);R.xy=q*R.xy+vec2(.002,.92);A.xy=q*A.xy;B.xy=q*B.xy;sewn(R,A,B,1.,.085,vec4(0.,.95,.3,1.),l,up>.02?1.-up/.98:1.,dh,ta);}}
+   dh*=(.9+.6*min(j,1.))*sewK/close;
+  }
+  float cut=9.,trim=0.;
+  if(shoe&&close>0.){ // a trainer: toe cap, eyelets, side panel and heel, each with a row of stitching
+   vec3 s=q;s.x=abs(s.x);float eye=max(s.x-.0215-.1*max(0.,.1-s.y),max(s.z-.125,.028-s.z)),toe=.128-.35*(s.y-.05)-1.1*s.x*s.x/.05-s.z,heel=s.z+.03+.45*(s.y-.06),side=abs(s.z-.028-.75*(s.y-.062))-.0085+.12*(s.y-.05),low=s.y-.047;
+   cut=min(min(abs(eye),abs(toe)),min(abs(heel),s.y<.1&&eye>.004?abs(side):9.));float on=max(max(step(toe,0.),step(heel,0.)),step(max(eye,-s.z+.03),0.));trim=max(on*.55,s.y<.1&&eye>.004?step(side,0.):0.);
+   h+=(on*.0012+trim*.0004)-.0011*exp(-cut*cut/2.2e-6);float run=fract((s.z*1.3+s.y+s.x)/.0052);h-=.0006*exp(-pow((cut-.0036)/.0011,2.))*step(.3,run)*fine;
+   if(s.y>.108&&s.z<.03)h+=.0007*sin(s.y*900.)*fine; // the padded collar
+  }
+  if(close<=0.)h=0.; else if(shoe)h+=vnoise(vec2(q.z*420.,q.y*420.+q.x*300.))*.00012*fine; else if(made&&mt<4){h+=mt==3?(vnoise(vec2(u*2.,q.y*30.+wob*3.))-.5)*.0011:(vnoise(vec2(u*1.2,q.y*13.+wob*2.))-.5)*.0018;if(fine>0.&&mt<3)h+=(vnoise(vec2(a*70.,q.y*430.))+vnoise(vec2(a*210.,q.y*90.))-1.)*.00013*fine;}
+  else if(mt==1||mt==2){h=(vnoise(vec2(u*1.2,q.y*13.+wob*2.))-.5)*.0068+(1.-abs(2.*vnoise(vec2(u*.9+q.y*7.,q.y*21.-u*.7))-1.))*.0026+j*sin(q.y*74.+wob*9.+u*1.7)*.0015*(.4+wob);if(fine>0.)h+=(vnoise(vec2(a*70.,q.y*430.))+vnoise(vec2(a*210.,q.y*90.))-1.)*.00013*fine;}
   else if(mt==3)h=(vnoise(vec2(u*2.,q.y*30.+wob*3.))-.5)*.0045+j*sin(q.y*120.+wob*9.)*.0013;
-  else if(mt==5)h=sin(a*46.+wob*9.)*.0008*(1.-smoothstep(.4,1.4,fwidth(a*46.)));
-  else if(mt==6)h=(hash(floor(vec2(a*26.,q.y*150.)))-.5)*.0032*(1.-smoothstep(2.,6.,dist));
+  else if(mt==4)h=fine*((vnoise(vec2(a*34.,q.y*310.))-.5)*.00016+(vnoise(vec2(a*9.,q.y*70.))-.5)*.0004);
+  else if(mt==5)h=(vnoise(vec2(a*70.,q.y*6.+wob))-.5)*.0008*fine+sin(a*46.+wob*9.)*.0008*(1.-smoothstep(.4,1.4,fwidth(a*46.)));
+  else if(mt==6){float rb=a*(vT.w<-.5?15.:34.),kn=q.y*150.+abs(fract(rb/3.14159)-.5)*1.6;h=(abs(sin(rb))*.0021+abs(sin(kn*3.14159))*.0006*fine)*(1.-smoothstep(.5,1.5,fwidth(rb)))*(1.-smoothstep(3.,8.,dist));shade=.8+h*95.;} // ribs, knitted
+  #ifndef AVATAR
+  if(vSew.x>.5&&!made&&mt<4)h*=smoothstep(6.,10.,dist);
+  #endif
   vec3 dx=dFdx(vW),dy=dFdy(vW),r1=cross(dy,N),r2=cross(N,dx); float dt=dot(dx,r1);
-  vec3 g=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2); N=normalize(N-g/max(abs(dt),1e-9)*close+V*1e-4);
-  if(mt==1||mt==2||mt==3)shade=1.+clamp(h*70.,-.3,.16)*close;
-  if(mt==2){float worn=smoothstep(.0,.09,q.z)*(exp(-pow(abs(q.y-.56)/.16,2.))*.5+.1);cloth=mix(vec3(1.),vec3(1.5,1.45,1.35),worn)*(.94+.12*mix(.5,hash(floor(vec2(a*60.,q.y*420.))),close));}
-  if(mt==5)cloth=vec3(.82+.36*vnoise(vec2(a*14.,q.y*3.)));
+  vec3 g=sign(dt)*((dFdx(h)+dh.x)*r1+(dFdy(h)+dh.y)*r2); N=normalize(N-g/max(abs(dt),1e-9)*close+V*1e-4);
+  if(mt==1||mt==2||mt==3)shade=1.+clamp(h*62.,-.28,.17)*close;
+  if(shoe&&close>0.){float g=dot(vC,vec3(.33));cloth*=mix(1.,g>.45?.8:1.5,trim*.7*close)*(1.-.45*exp(-cut*cut/2.6e-6)*close);cloth*=1.-.25*smoothstep(.06,.035,q.y);shade=1.;}
+  if(made){float o=ta.x/.784,sewed=smoothstep(.82,.9,ta.y);shade*=mix(1.,o,sewK);occ*=mix(1.,min(1.,o),.5*sewK);cloth=mix(vec3(1.),vec3(min(ta.y,.784)/.392),sewK);cloth=mix(cloth,mt==2?vec3(.52,.3,.11)/max(vC,vec3(.03)):cloth*1.35+.1/max(vC,vec3(.06))*.35,sewed*sewK*.9);}
+  if(mt==2&&!made){float worn=smoothstep(.0,.09,q.z)*(exp(-pow(abs(q.y-.56)/.16,2.))*.5+.1);cloth=mix(vec3(1.),vec3(1.5,1.45,1.35),worn)*(.94+.12*mix(.5,hash(floor(vec2(a*60.,q.y*420.))),close));}
+  if(mt==1||mt==2||mt==6)cloth*=1.+(vnoise(vec2(a*9.,q.y*11.))-.5)*.09*close+(hash(floor(vec2(a*150.,q.y*560.)))-.5)*.09*fine; // wear, and the yarn
+  if(mt==5)cloth=vec3(.72+.36*vnoise(vec2(a*14.,q.y*3.))+.3*vnoise(vec2(a*95.,q.y*5.+wob))*close);
   if(mt==4)cloth=mix(vec3(1.),vec3(1.12,.86,.82),smoothstep(.03,.0,length((q-vec3(sign(q.x)*.058,1.606,.075))*vec3(.6,1.,.6)))*step(1.5,q.y)*.45); // colour in the cheeks
+  if(mt==4){
+   cloth*=mix(vec3(1.),mix(vec3(1.05,.96,.93),vec3(.95,.99,1.),vnoise(vec2(a*5.,q.y*29.))),close*.6); wet=.55;
+   if(vT.w>-.5&&q.y>1.44){ // a face is never one colour: shadow under the chin and in the sockets, a red nose and ears, creases, nostrils and lips
+    float s=abs(q.x),f=smoothstep(.02,.07,q.z),e=length(vec2((s-.041)/.03,(q.y-1.652)/.02));
+    occ*=1.-.42*smoothstep(1.535,1.505,q.y)*smoothstep(1.43,1.49,q.y)*smoothstep(-.03,.03,q.z);occ*=1.-.34*exp(-e*e)*f;occ*=1.-.3*exp(-pow(length(vec2(s/.02,(q.y-1.598)/.0075)),2.))*f;occ*=1.-.2*exp(-pow(length(vec2(s/.02,(q.y-1.551)/.006)),2.))*f;
+    occ*=1.-.6*exp(-pow(length(vec2((s-.0085)/.0038,(q.y-1.6015)/.0026)),2.))*step(.09,q.z);
+    vec2 k=vec2(s,q.y)-vec2(.0195,1.606),d=vec2(.0115,-.029);float t=clamp(dot(k,d)/dot(d,d),0.,1.);occ*=1.-.17*(1.-t*.5)*smoothstep(.0055,.0,length(k-d*t))*f;
+    cloth=mix(cloth,cloth*vec3(1.12,.84,.8),.55*max(smoothstep(.094,.1,s)*step(1.6,q.y),exp(-pow(length(vec3(s,q.y-1.612,q.z-.12)*vec3(1.,1.,.7))/.019,2.))));
+    float m=sqrt(max(0.,1.-pow(s/.0245,2.))),lip=smoothstep(.0018,-.0012,q.y-(1.5722+m*(.0085-.0022*exp(-pow(s/.004,2.)))))*smoothstep(-.0018,.0012,q.y-(1.5712-m*.0105))*step(.07,q.z)*step(.001,m);occ*=1.-.5*exp(-pow((q.y-1.5716)/.0013,2.))*smoothstep(.0245,.02,s)*step(.07,q.z);cloth=mix(cloth,cloth*vec3(.9,.7,.67),lip);wet+=lip*.7+.35*exp(-pow(s/.03,2.))*f;
+   }
+  }
+  if(mt==8){ // the eye: a wet ball with a painted iris
+   vec2 e=vec2(abs(q.x)-.0405,q.y-1.6478);float r=length(e),t=atan(e.y,e.x);cloth=mix(vec3(.80,.74,.71),vec3(.74,.52,.48),smoothstep(.009,.021,abs(e.x))*.7);cloth*=1.-.12*step(.62,vnoise(vec2(e.x*900.,e.y*2600.)));
+   float ir=smoothstep(.0083,.0076,r);vec3 col=vC*(.55+.9*vnoise(vec2(t*9.,r*260.)))*(.75+smoothstep(.0068,.0035,r)*.9)*smoothstep(.0084,.0066,r);cloth=mix(cloth,col,ir);cloth*=1.-smoothstep(.0036,.003,r)*.97;cloth/=max(vC,vec3(.004));occ*=(1.-.62*smoothstep(1.6505,1.6575,q.y))*(1.-.8*smoothstep(.0135,.0185,abs(e.x)));}
+  #ifdef AVATAR
+  if(mt==9){ // brows: short hairs that thin out at the edges
+   vec2 e=vec2(abs(q.x),q.y-1.6765);float k=(e.x-.02)/.044,mid=.0035+.0045*sin(clamp(k,0.,1.)*2.3),w=.0072*smoothstep(-.02,.2,k)*smoothstep(1.02,.45,k)+.0004,n=vnoise(vec2(e.x*640.-e.y*520.,e.y*130.));if(abs(e.y-mid)>w*(.45+.95*n))discard;cloth=(vC*(.45+.4*n)+vec3(.036,.025,.019))/max(vC,vec3(.004));}
+  if(int(vP.w+.5)==11&&q.y>1.6){ // the hairline
+   float ln=q.z>.05?1.717+(q.z>.085?.009:0.)+abs(q.x)*.04:-9.;if(q.y-ln<.012*vnoise(vec2(q.x*520.,3.)))discard;}
+  #endif
   if(vT.w>.5&&q.z>.03&&mt==1){ // prints on the chest
    vec2 m=vec2(q.x,q.y-1.27);float k=vT.w,w=fwidth(q.y)*1.2+.0008,d=1.;
    if(k<1.5)d=abs(m.y)-.03; else if(k<2.5)d=abs(length(m)-.05)-.011; else if(k<3.5)d=max(abs(fract(q.y*13.)-.5)/13.-.018,-m.y-.16);
@@ -346,6 +409,10 @@ void main(){
  #if defined(GROUND)||defined(SEA)
  for(int i=0;i<6;i++){vec4 h=uHoles[i];if(vW.x>h.x&&vW.z>h.y&&vW.x<h.z&&vW.z<h.w)discard;} // stairs and lifts go down here
  #endif
+ #endif
+ float sunSh=1.,lampSh=1.;
+ #ifdef AVATAR
+ {float s=lightAt(vW,N0);if(mt==5)s=1.;sunSh=1.-uShK.x*(1.-s)*smoothstep(.0,.3,dot(N0,uShD));lampSh=1.-uShK.y*(1.-s)*smoothstep(.12,.6,dot(N0,uShD));} // the shadow you cast on yourself
  #endif
  vec3 L,alive=vec3(0.); // alive: what the overgrowth gives off
  #ifdef INTERIOR
@@ -381,12 +448,21 @@ void main(){
   float er=eraAt(vW)*(1.-under),fut=max(er,0.)*(1.-kin),past=max(-er,0.);
   #endif
   float deep=kin*(1.-smoothstep(16.,150.,vW.y))*(.6+.4*smoothstep(9.,17.,kd));
-  L=(mix(uAmbGnd,uAmbSky,N.y*.5+.5)+uKey*max(dot(N,uSunDir),0.)+uFlash*vec3(.5,.62,.88)*(.2+.8*max(dot(N,uBolt),0.)))*(1.-.78*deep);
+  L=(mix(uAmbGnd,uAmbSky,N.y*.5+.5)+uKey*max(dot(N,uSunDir),0.)*sunSh+uFlash*vec3(.5,.62,.88)*(.2+.8*max(dot(N,uBolt),0.)))*(1.-.78*deep);
   vec3 lm=texture2D(uLM,vW.xz/${LM_SIZE.toFixed(1)}+.5).rgb;
   lm=mix(lm,vec3(lm.r*.24+lm.g*.08,lm.g*.7+lm.r*.32,max(lm.b,lm.r*.85)),uNight*(1.-kin)); // the city turns blue at night, the walled city keeps its own lamps
   lm*=1.-fut; lm=mix(lm,vec3(dot(lm,vec3(.33)))*vec3(.92,1.,1.08),past);
   L+=(1.-exp(-lm*1.5))*mix(uLamp,max(uLamp,.95),kin)*exp(-max(vW.y-.2,0.)*mix(.13,.055,kin))*1.05;
   if(under>0.)L=mix(L,underLight(vW,N),under);
+ #endif
+ #if defined(PERSON)&&!defined(INTERIOR)
+  if(uEnvOn>.5&&dist<16.&&under<.5){vec3 e=envAt(vW+N*24.,5.);L=mix(L,L*(.66+.3*dot(min(e,vec3(1.4)),vec3(.33)))+min(e,vec3(1.4))*.1,1.-smoothstep(9.,16.,dist));} // the street around you lights you from every side
+ #endif
+ #ifdef PERSON
+  L*=occ*lampSh;
+  #if defined(AVATAR)&&!defined(INTERIOR)
+  L+=vec3(.15,.17,.2)*uNight*(.35+.65*max(dot(N,V),0.))*(1.-smoothstep(5.,14.,dist))*occ; // a little fill, or faces drown in the dark
+  #endif
  #endif
  #ifdef FACADE
   vec2 cell=floor(vUv),f=fract(vUv);vec4 t=texture2D(map,vUv*.25);float m=t.a;
@@ -676,12 +752,21 @@ void main(){
    if(mt==4)c+=dot(base,vec3(.33))*L*.3; // coloured club light still shows on dark skin
    c+=rim*(uPC[0]+uPC[1])*(mt==4?.34:.26)+uCF*.14*min(vec3(1.),base*2.5+.25);
    #else
-   c+=rim*uSkyHor*.3;
+   c+=rim*uSkyHor*(mt==9||mt==8?0.:mt==4?.16:.2);
    #endif
    if(mt==4)c+=base*vec3(.16,.05,.02)*min(dot(L,vec3(.4)),1.); // light under the skin
+   if(mt==1||mt==2||mt==6)c+=pow(1.-clamp(dot(N,V),0.,1.),2.5)*base*L*.3; // the nap of the cloth
+   #ifndef INTERIOR
+   {float nl=dot(N,uSunDir),nh=max(dot(N,normalize(V+uSunDir)),0.),lit=smoothstep(-.02,.2,nl)*sunSh;
+    if(mt==4){c+=base*uKey*vec3(.5,.12,.05)*smoothstep(-.4,.06,nl)*smoothstep(.5,.06,nl)*.55;c+=uKey*lit*(pow(nh,18.)*.075+pow(nh,70.)*.13)*wet*occ;}
+    if(mt==3)c+=uKey*lit*pow(nh,34.)*.16; if(mt==5)c+=uKey*lit*pow(max(1.-abs(dot(N,normalize(V+uSunDir))-.93)*7.,0.),2.)*.12*(.3+base*3.);
+    if(uEnvOn>.5&&dist<12.&&(mt==4||mt==8||mt==3)){vec3 r=envAt(vW+reflect(-V,N)*24.,mt==8?1.:4.);c+=min(r,vec3(1.6))*(mt==8?.1+.1*rim:(mt==4?.03*wet:.05)+rim*.13)*occ*(1.-smoothstep(8.,12.,dist));}}
+   #endif
+   if(mt==8){float g=max(dot(normalize(V+vec3(.25,.9,.2)),N),0.);c+=pow(g,240.)*1.1;}
    float bright=min(dot(L,vec3(.33)),1.6),up=max(dot(normalize(V+vec3(0.,1.,0.)),N),0.);
    if(mt==3)c+=(pow(up,22.)*.22+rim*.12)*bright*(.35+base);
-   if(mt==5)c+=pow(up,14.)*.2*bright*(.25+base*1.5);
+   if(mt==5)c+=pow(up,14.)*.2*bright*(.25+base*1.5)*(.5+vnoise(vec2(atan(vP.x,vP.z)*80.,vP.y*4.)));
+   if(mt==4)c+=(pow(up,16.)*.05+pow(up,60.)*.1)*bright*wet*occ;
    if(mt==7)c+=chromeCol(reflect(-V,N))*(.07+.5*rim)*(1.-clamp(glow,0.,1.))+pow(up,60.)*.5*bright;
   #endif
   #ifdef GLOSS
@@ -725,6 +810,7 @@ void main(){
  gl_FragColor=vec4(c,alpha);
 }`;
 
+export const PEOPLE = COMMON + VERT; // where the points of a posed body go
 export function mat({ defs = [], map, env, side = THREE.FrontSide, transparent = false, alpha, uniforms = {}, depthWrite } = {}) {
   const u = { ...G, ...(env || {}), ...uniforms }; const defines = {};
   for (const d of defs) defines[d] = 1;

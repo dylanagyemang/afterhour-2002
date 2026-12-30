@@ -8,6 +8,7 @@ import { Jet, flyPose } from './jets.js';
 import { open } from './flyer.js';
 import { dressed, figure } from './people.js';
 import { aim, pose as onFoot, step } from './afoot.js';
+import { along, drop, replan, stood } from './route.js';
 
 const V = THREE.Vector3, HEAD = 12, TIME = 150, GRAB = 3.1, NAMES = ['Vex', 'Cinder', 'Halo', 'Rook', 'Slate', 'Onyx', 'Wren', 'Jinx', 'Moth', 'Flint'], RED = new THREE.Color('#ff4a2a'), AMBER = new THREE.Color('#ffc46a'), DIM = new THREE.Color('#8fa8b8');
 const pay = (n, t) => n * 15 + (t >= TIME ? 25 : 0);
@@ -42,8 +43,9 @@ export function createManhunt(scene, pl, alleys, { hint, snd, focus, reward, sto
     else if (!see && !hid && d < 20 && pl.v.length() > 15 && a.mode === 'search' && Math.random() < .5) send(a, net.find(pl.p), 'look'); // a jet pack at full power is loud
   }
   function think(a) {
-    if (a.out > 0) return a.want.set(0, 0, 0); let speed = 0, to = null; const burst = (clock + a.n * 1.9) % 7 < 2;
-    if (a.p.distanceToSquared(a.was) > 1.5) { a.was.copy(a.p); a.held = clock; } else if (clock - a.held > 1.4 && !(a.pause > 0)) { a.held = clock; const n = net.find(a.p); if (!foot && open(W, a.p, net.points[n])) a.p.lerp(net.points[n], .5); else a.p.copy(foot && a.mode !== 'chase' && a.goal.distanceTo(a.p) < 9 ? a.goal : net.points[n]); a.wayT = 0; if (a.mode === 'search') search(a); }
+    if (a.out > 0) return a.want.set(0, 0, 0); let sure = false, speed = 0, to = null; const burst = (clock + a.n * 1.9) % 7 < 2;
+    const stuck = stood(a, clock, a.pause > 0);
+    const snap = () => { const n = net.find(a.p); if (!foot && open(W, a.p, net.points[n])) a.p.lerp(net.points[n], .5); else a.p.copy(foot && a.mode !== 'chase' && a.goal.distanceTo(a.p) < 9 ? a.goal : net.points[n]); a.wayT = 0; if (a.mode === 'search') search(a); };
     if (a.mode === 'chase') {
       speed = burst ? 18.5 : 14.2; const fresh = clock - known < 1.3 && !focus.cloaked; if (!a.sees) { a.lost += .14; if (a.lost > 1.3 || focus.cloaked) { send(a, net.find(last), 'look'); a.spots = 3; } }
       const t = fresh ? goal.copy(pl.p).addScaledVector(pl.v, .12) : goal.copy(last); if (net.can(a.p, t)) to = t; else if (fresh && net.can(a.p, pl.p)) to = goal.copy(pl.p); else if (yours) to = net.next(a.p, yours, goal);
@@ -53,8 +55,11 @@ export function createManhunt(scene, pl, alleys, { hint, snd, focus, reward, sto
       if (a.pause > 0) speed = 0; else if (a.p.distanceTo(P) < 2.4) { if (a.mode === 'look' && (a.spots = (a.spots ?? 3) - 1) > 0) { let n = a.dest; for (let s = 0; s < 5; s++) { const w = net.ways(n); n = w[Math.random() * w.length | 0]; } send(a, n, 'look'); a.pause = .5; } else { a.spots = 3; search(a); a.pause = .9 + Math.random() * .9; } speed = 0; }
       to = net.next(a.p, a.way, goal, 4);
     }
+    // Stood still too long: a new way around whatever stopped them, and they keep to it.
+    const end = a.mode === 'chase' ? net.find(clock - known < 1.3 && !focus.cloaked ? pl.p : last) : a.dest; if (stuck) { if (!replan(a, net, end, clock)) snap(); } else if (a.route && (a.mode === 'chase' ? to && net.can(a.p, to) && a.sees || yours && yours[a.routeEnd] > 5 : a.routeEnd !== end)) drop(a);
+    { const q = a.route && speed && along(a, net, clock, foot); if (q) { to = goal.copy(q); sure = true; } }
     if (to && speed) { a.want.subVectors(to, a.p); const l = a.want.length(); if (l > .01) a.want.multiplyScalar(Math.min(speed, l * 6) / l); } else a.want.set(0, 0, 0);
-    if (foot) { if (to) aim(a, to, clock, a.mode === 'chase' && net.can(a.p, to)); a.speed = to ? speed * (speed > 12 ? .66 : .72) : 0; a.wall = net.points[net.find(a.p)].n; return; }
+    if (foot) { if (to) aim(a, to, clock, sure || a.mode === 'chase' && net.can(a.p, to)); a.speed = to ? speed * (speed > 12 ? .66 : .72) : 0; a.wall = net.points[net.find(a.p)].n; return; }
     for (const b of list) if (b !== a) { dir.subVectors(a.p, b.p); const l = dir.length(); if (l < 1.8 && l > .01) a.want.addScaledVector(dir, 2.5 / l); }
   }
   function fly(a, dt) {
@@ -76,7 +81,10 @@ export function createManhunt(scene, pl, alleys, { hint, snd, focus, reward, sto
   function caught(a) { const s = Math.floor(clock), c = Math.floor(s / 10) * 2; finish(); if (s > best) store.set('manhunt', best = s); if (c) reward(c); snd.hit?.(.6); hint(`${a.name} got you after ${s} seconds.${c ? ` +${c} credits.` : ''} Your best: ${best >= TIME ? 'all the way' : best + ' s'}.`, 6); }
   function finish() { on = false; hud.hidden = true; bye = 3; for (const l of lights) l.visible = false; alleys.show(false); focus.drop(); }
   const secs = v => `${Math.floor(v / 60)}:${String(Math.floor(v % 60)).padStart(2, '0')}`;
+  let aid = null; const threat = () => aid = net.sweep(list.map(a => net.find(a.p)), aid || undefined);
   const api = {
+    // Your best way if you stand still too long: where none of them can be before you.
+    help() { return !on || focus.cloaked ? null : { net, key: 'hide', name: 'GO HERE', say: 'The arrows show the best way to get away from them.', pick: () => { const n = net.escape(pl.p, threat(), dir, 14); return n === net.find(pl.p) ? -1 : n; }, ok: n => threat()[n] > 4 }; },
     get active() { return on; }, get list() { return list; }, get clock() { return clock; }, get state() { return on ? state() : ''; }, get seen() { return on && seen; }, get slips() { return slips; }, get fuel() { return fuel; }, get foot() { return on && foot; }, get length() { return TIME; }, set clock(v) { clock = v; },
     // What the focus button does: race away while they are on you, camouflage while they are not.
     get kind() { return !on || clock < -HEAD + .5 ? null : state() === 'hidden' ? 'sloth' : 'slow'; },
@@ -85,8 +93,8 @@ export function createManhunt(scene, pl, alleys, { hint, snd, focus, reward, sto
     speed(run, dt) { if (foot) return 11 * (focus.mode === 'slow' ? 1.25 : 1); const go = run && !dry; fuel = clamp(fuel + (go ? -dt / 3.4 : dt / 5.5), 0, 1); if (fuel <= 0) dry = true; else if (fuel > .35) dry = false; return (go ? 20.5 : 11.5) * (focus.mode === 'slow' ? 1.25 : 1); },
     stop() { if (on) { finish(); bye = 0; for (const a of all) { a.jet.hide(); a.jet.scan(false); } } },
     launch(world, count = 4 + (Math.random() * 3 | 0), walk = false) {
-      W = world; dress(); alleys.ready(W); foot = walk; net = foot ? alleys.foot : alleys; on = true; clock = -HEAD; fuel = 1; dry = false; safe = slips = bye = 0; known = coop = gap = -99; won = seen = false; hud.hidden = false; last.copy(pl.p); list = all.slice(0, count); const names = [...NAMES].sort(() => Math.random() - .5), P = net.points, field = net.sweep(net.find(pl.p));
-      yours = field; yoursAt = net.find(pl.p); for (const a of all) { a.way = null; a.way2 = 'run'; a.jet.hide(); a.jet.scan(false); }
+      W = world; dress(); alleys.ready(W); foot = walk; net = foot ? alleys.foot : alleys; aid = null; on = true; clock = -HEAD; fuel = 1; dry = false; safe = slips = bye = 0; known = coop = gap = -99; won = seen = false; hud.hidden = false; last.copy(pl.p); list = all.slice(0, count); const names = [...NAMES].sort(() => Math.random() - .5), P = net.points, field = net.sweep(net.find(pl.p));
+      yours = field; yoursAt = net.find(pl.p); for (const a of all) { a.way = null; a.way2 = 'run'; drop(a); a.jet.hide(); a.jet.scan(false); }
       list.forEach((a, i) => { a.name = names[i]; a.v.set(0, 0, 0); a.want.set(0, 0, 0); a.out = a.pause = a.turn = a.wary = a.lost = a.touch = a.held = 0; a.sees = false; a.think = i * .03; a.spots = 3; let n = net.any(); for (let k = 0; k < 300; k++) { const m = net.any(); if (field[m] > 15 && field[m] < 26 && P[m].y < 34 && (!foot || P[m].stand)) { n = m; break; } } a.p.copy(P[n]); a.was.copy(a.p); a.goal.copy(a.p); a.speed = 0; a.jet.face = Math.random() * 6; a.look.set(Math.sin(a.jet.face), 0, Math.cos(a.jet.face)); search(a); });
       return count;
     },

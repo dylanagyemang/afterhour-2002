@@ -29,7 +29,7 @@ export function shape(g, s) {
       const neck = bump(y, 1.4, 1.49, 1.56); x += x * neck * (m * .2 + b * .14) * (q < 1.1 ? 1 : 0); z += clamp(z, -.07, .07) * neck * (m * .16 + b * .12) * (q < 1.1 ? 1 : 0);
       const jaw = v.jaw + fat * .5, full = v.cheeks + fat * .4;
       if (q > 1.3 && q < 1.4) { x += (a - .041) * o * v.eyes * .22; P[n + 1] = y + (y - 1.648) * v.eyes * (v.eyes > 0 ? .34 : .28); }
-      else if (q > 1.2 && q < 1.3) P[n + 1] = y + (y - 1.679) * v.brows * (v.brows > 0 ? .8 : .45);
+      else if (q > 1.2 && q < 1.3) P[n + 1] = y + (y - 1.6785) * v.brows * (v.brows > 0 ? .8 : .45);
       else if (q > 1.4) { x += x * v.lips * .13; P[n + 1] = y + (y - 1.5715) * v.lips * (v.lips > 0 ? .55 : .4); z += v.lips * .0025; }
       else if (y > 1.47 && y < 1.7) {
         const front = step(-.07, .01, z), low = bump(y, 1.5, 1.545, 1.635); x += o * Math.min(a, .08) * jaw * .27 * low * front; const c = bell(a - .058, y - 1.6, z - .06, .035, .032, .05); x += o * full * .014 * c; z += full * .01 * c;

@@ -57,13 +57,15 @@ Land on the roof of either train and it carries you along. Press **Z** to sit do
 
 Everyone has a face, hands and early-2000s clothes: baggy jeans, puffer jackets, tracksuits, hoodies, crop tops, skirts, fluffy boots and long coats. What people wear depends on where they are. WERK 9 is black with harnesses, ORBITAL has dyed hair and glowing bangles, PARALLELOGRAM is all colour, and the Warren wears workwear and aprons. In 1982 they are in pressed white, and in 2602 in long mended coats.
 
-Choose what you wear under **Menu → Sound and picture → Your outfit**: Float suit, Hoodie and jeans, Puffer and tracksuit, Rave kit, Warehouse black, Disco or Racer. The outfitter sells ten more. The browser remembers it.
+Choose what you wear under **Menu → Sound and picture → Your outfit**: Float suit, Hoodie and jeans, Puffer and tracksuit, Rave kit, Warehouse black, Disco or Racer. The outfitter sells fourteen more. The browser remembers it.
 
-**Your look** (**Menu → Your look**, or from the outfitter) changes the rest. Pick your skin, one of ten hairstyles and a hair colour. Choose a body and a height from 160 to 195 centimetres, and shape it with sliders for build, muscle, shoulders and hips. The face has its own: jaw, chin, cheeks, nose, eyes, lips, brows and eye colour. Mix hats, tops, bottoms and extras, and dye the top, bottom, shoes, details and visor. Pieces come with the outfits you own, and the ones that belong to no bought outfit are free. Your body turns beside it, and you can drag it round. Three looks can be saved. Your body, face, skin and hair stay when you change outfits. It lives in `js/look.js`, and the shapes in `js/shape.js`.
+**Your look** (**Menu → Your look**, or from the outfitter) changes the rest. Pick your skin, one of the hairstyles and a hair colour. Choose a body and a height from 160 to 195 centimetres, and shape it with sliders for build, muscle, shoulders and hips. The face has its own: jaw, chin, cheeks, nose, eyes, lips, brows and eye colour. Mix hats, tops, bottoms and extras, and dye the top, bottom, shoes, details and visor. Pieces come with the outfits you own, and the ones that belong to no bought outfit are free. Your body turns beside it, and you can drag it round. Three looks can be saved. Your body, face, skin and hair stay when you change outfits. It lives in `js/look.js`, and the shapes in `js/shape.js`.
 
 The bodies and clothes are drawn by code in `js/people.js`, so they add no downloads. Your own body, and everyone else with a float pack, has shaped muscles, hands that close into fists, a face that blinks and frowns, and hair and cloth that trail behind at speed. The joints are listed at `JOINTS` in `js/core.js`.
 
-Everyone drawn as a full character (you, SWAT, the Pit fighters, racers and other flyers) is sculpted by `js/sculptor.js` on a separate thread: one surface over shoulders and hips, folds in the cloth, and fingers. This takes a few seconds after the page loads. Until then, or if the browser does not allow it, they wear simpler bodies. Touch devices get a lighter version. The crowd keeps its own light bodies.
+Everyone drawn as a full character (you, SWAT, the Pit fighters, racers and other flyers) is sculpted by `js/sculptor.js` on a separate thread: one surface over shoulders and hips, folds in the cloth, and fingers. This takes a few seconds after the page loads. Until then, or if the browser does not allow it, they wear simpler bodies. Touch devices get a lighter version. The crowd keeps its own light bodies. Skin, eyes, brows, hairlines and cloth get their fine detail from the shader in `js/core.js`, only close to the camera, and people outdoors pick up the light of the street around them.
+
+`js/stitch.js` does the tailoring: folds that follow the body, seams, stitches, pockets, zips, ribbed cuffs and worn edges for every garment. Four outfits, four hairstyles and the hair colours Silver and Rose are original designs in the style of early-2010s Japanese role-playing games: Vanguard, Wayfarer, Lancer and Gleaner at the outfitter. `js/shade.js` draws the sun and moon shadows.
 
 `js/motion.js` moves your body through the air. A jump starts with the arms, a long fall tips you flat on the wind, and your legs reach for the ground just before you touch it. Your knees give with the height of the drop, and from very high up you come down on one knee and a fist. In flight you lean in as you speed up, bank into turns and swing your legs forward to stop.
 
@@ -219,6 +221,10 @@ Start it from the games menu or **Menu → Warren manhunt**. Four to six flyers 
 
 **Manhunt on foot** has the same rules, but nobody flies. A run at a wall takes you up it, and they climb after you.
 
+**The best way.** Stand still for two and a half seconds in a Warren game and your visor draws arrows along the best route: to the nearest player when you are it, otherwise to a place you reach before whoever is after you. In first person you see them through walls. They stay while you follow them. The computer's players do the same for themselves: when they get stuck they plan a new route around the spot. **Direction and danger on the visor** in the menu turns yours off. See `js/route.js`.
+
+**Near misses.** Slip out of somebody's hands in tag, a manhunt or a police chase and time drags for a second while you bend, spin or roll away, seen from the side. In tag, a hand that reaches you while you run sometimes closes on nothing. See `js/nearmiss.js`.
+
 Staying free pays 25 credits and 15 more for each hunter. **Y** ends the game. It lives in `js/manhunt.js`.
 
 ## Dance battles
@@ -230,12 +236,12 @@ Press **Enter** in any club, SUMP or NINE DRAGONS. The crowd walks over and make
 On foot, hold **Shift** and run at things. This works everywhere, in every era.
 
 - **Vault and slide:** you go over boxes and pull yourself up ledges by yourself. **C** slides under bars.
-- **Run along walls:** jump beside a wall. **Space** jumps off it.
+- **Run along walls:** jump beside a wall. **Space** jumps off it. Hold sprint while you fall and your feet catch the wall however fast you drop: along it if you look past it, up it if you look straight at it. Each catch costs grip, which comes back on the ground.
 - **Climb:** run straight at a wall and keep pushing. The run-up carries you the first few metres, then you go on hand over hand, up to about 30 metres before your arms give out. Push to the side to shift along, **Space** to jump off. You get your strength back on the ground.
 - **Grab a wall:** falling past one, press **E** and you hold on. You hang there without pushing. Push towards the wall to climb, away from it to climb down. **E** lets go, or gives you a new grip when your arms are done. In a fight **E** still punches.
 - **Super jump:** hold **Space**. The faster you run, the longer it lifts you: 3 metres standing still, 15 at a run, and nearly 30 with the best soles. A tap is still a small hop, and a second press in the air still takes off.
 
-The outfitter sells **Sprung soles**: walk, run and climb up to 60% faster. With the third level a sprint builds up in about a second to 90% of the boost speed of the jetpack you wear, 56 to 76 metres a second. At full speed a faint aura in your exhaust colour trails behind you. Between the walls of the Warren and underground it stays slower, and in a chase it tires like your boost does.
+The outfitter sells **Sprung soles**: walk, run and climb up to 60% faster. With the third level a sprint builds up in about a second to 90% of the boost speed of the jetpack you wear, 56 to 76 metres a second. At full speed a faint aura in your exhaust colour trails behind you. You also vibrate, and run straight through small things: parked cars, lamp posts, trees and stalls. Walls and people still stop you. In first person you see the world through your own aura. Between the walls of the Warren and underground it stays slower, and in a chase it tires like your boost does.
 
 ### Mach running
 
@@ -279,7 +285,7 @@ Spend credits under **Menu → Outfitter**, or from the loft page. Heists, couri
 - **Guns:** they change what a quick tap on Blast does. The Spark pistol hits harder, Twin pistols fire two bolts, the Burst rifle four, the Scatter gun eight in a cone, and one shot from the Rail cannon goes through everyone in its way. Charged blasts still come from your bare hands. In the Pit guns do 40% less damage, the Rail cannon 64% less. The list is `GUNS` in `js/guns.js`.
 - **On foot:** sprung soles, three levels: walk, run and climb faster and jump higher from a run.
 - **Abilities:** the explosion, see [Powering up](#powering-up-and-exploding), and [mach running](#mach-running).
-- **Clothes:** ten more outfits, from a skater's shorts to a dojo gi, arena armour and a halo.
+- **Clothes:** fourteen more outfits, from a skater's shorts to a dojo gi, arena armour and a halo.
 
 Prices, levels and what each thing does are in the lists at the top of `js/shop.js`; the other modules read the result from `gear`.
 
@@ -322,6 +328,7 @@ Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaz
 - **X** slows time for everyone but you, for about four seconds. It runs on focus, which fills with time, hits and dodges.
 - **Quick dodges:** as a blow is about to land, time may drag and a key lights up in the middle. Press it before the ring closes and you slip past, leaving the attacker open to harder hits. Wait until the ring turns green for a perfect dodge.
 - **Quick-key combos:** land the last blow of a combo on somebody strong and four to six keys light up one after the other. Each one you press in time is another blow, and the last counts most.
+- **Bigger than you:** against wardens, elders, rams, colossi, super soldiers and the big fighters in the Pit you leave the ground. Every blow leaps to the knee, chest or jaw, and the last one of a combo comes down on the head from above. There are eight combos, the same in every style, listed at the end of **Fight combos** in the menu. The big finishers are seen from the ground by their feet, looking up, at most once every eight seconds. Untick **Short films in fights and at mach boost** to turn that camera off. The combos are `GIANT` in `js/kata.js`, the leaps and the camera are in `js/giant.js`.
 - **Taunt:** after three rounds won, press **U** (hold the style button on a controller) and something stronger comes, for more credits. Monsters call a warden, ram, elder or colossus, or a great ray if you are in the air. SWAT sends a **super soldier** instead, never a monster. It also works for 15 seconds after a fight.
 - In first person your visor cracks as your health drops below 60, 44, 30 and 16, and mends as you recover.
 - **Enter** or **Esc** leaves the fight. Every monster you beat pays credits.
@@ -342,6 +349,8 @@ Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaz
 **Where the big ones turn up:** the colossus comes in the fifth invasion you beat your way to in 1982 or 2002 and every third one after it, in the thirteenth attack you survive in one stay above ground in 2602, and in the thirteenth round of Training. Elders come one step earlier in 2602 and in round eleven of Training. The SWAT captain leads the second lot at three stars.
 
 Every monster has one skin over a real skeleton: joints bend without gaps, feet stay planted, and poses ease into each other. They are sculpted in code while the title is up, so there are no model files to load. `js/clay.js` is the sculpting tool. The warden, elder, skitter and stalker are in `js/beasts.js` and the other seven in `js/swarm.js`.
+
+Defeats are in `js/fall.js`. People drop to their knees, spin round, fold up, sit down, go over backwards, or skid along the ground and try once more to get up, depending on where the last blow came from. The tall monsters reel, go down on a knee and fall like a tree. Rams roll on their side, broods swell and burst, and flying ones spiral out of the sky.
 
 The weather, attacks and missions live in `js/wastes.js`, the creatures and moves in `js/xeno.js`, slow time and dodges in `js/focus.js`. **Quick dodge prompts** in the menu turns the prompts off. **Buttons in a fight** sets the bar at the bottom of the screen: small (only the keys), with names, or hidden. Your first three fights show the names. During a fight the music player and the top menu fade, and they come back when you point at them with the mouse free. **Softer light shows** turns off the camera shake.
 
@@ -381,7 +390,7 @@ At two stars or more, SWAT flyers sometimes take over from the ordinary police w
 - **Shield bearers** charge. Three punches, the last punch of a chain, the shockwave or rubble breaks the shield.
 - **The captain** comes with the second lot at three stars and does both.
 - **The super soldier** comes when you taunt SWAT. It fires bursts of six, charges in and hits hard, and it can fire a blast. Its armour takes most of the damage until you break it: heavy blows do that fastest. The next ones are Mk II and Mk III, with more health, for 60, 95 and 150 credits.
-- Beaten, they float off under a parachute. Beat both lots for 70 credits, and the search that follows is short.
+- Beaten, their packs give out and they tumble until a parachute opens. Low down there is no time for that, and they hit the street. Beat both lots for 70 credits, and the search that follows is short.
 - To get away, hold boost until all of them are more than 42 metres behind you, or stay out of their sight for six seconds. The ordinary police then carry on. **Enter** does the same.
 - If they beat you, it ends in the usual bribe or fine, and whatever broke in the fight counts too.
 

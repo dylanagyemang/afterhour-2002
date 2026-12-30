@@ -12,7 +12,7 @@ function side(c, p) {
 }
 const GRIP = 5.5, SWING = .7; // seconds your arms last, and how much of that is still running
 export function createParkour(pl, foot = () => 1) {
-  let state = null, T = 0, long = 1, n = null, along = v3(), from = v3(), to = v3(), hump = 0, keep = v3(), cool = 0, lastN = null, used = false, air = 0, soon = 0, roll = 0, hand = 1, hang = 0, dropped = 0, grip = 1, press = 0, reach = 0, free = true, sag = 0, latch = false, able = false; // latch: you took hold yourself and hang on without pushing. free: not in a roof run, where everything stays as it was
+  let state = null, T = 0, long = 1, n = null, along = v3(), from = v3(), to = v3(), hump = 0, keep = v3(), cool = 0, lastN = null, used = false, air = 0, soon = 0, roll = 0, hand = 1, hang = 0, dropped = 0, grip = 1, press = 0, reach = 0, free = true, sag = 0, latch = false, able = false, caught = false; // caught: you fell into this wall and run on it for as long as you sprint, pushing or not. latch: you took hold yourself and hang on without pushing. free: not in a roof run, where everything stays as it was
   const p = pl.p, v = pl.v;
   // Walls beside you, tall enough to run along.
   function wall(W, reach, facing) {
@@ -28,7 +28,7 @@ export function createParkour(pl, foot = () => 1) {
     }
     return best;
   }
-  function start(name, t) { state = name; T = 0; long = t; latch = false; }
+  function start(name, t) { state = name; caught = false; T = 0; long = t; latch = false; }
   const inReach = W => able && free && !pl.ground && !pl.fly && !state ? wall(W, .75) : null;
   function over(W, l, w, speed) { // up on top, or across if it is thin
     from.copy(p); to.set(l.x, l.y, l.z); keep.set(w.x, 0, w.z).multiplyScalar(Math.max(speed, 4)); hump = l.y; hang = 0; const quick = l.up < 1.4;
@@ -54,12 +54,20 @@ export function createParkour(pl, foot = () => 1) {
     },
     stop() { state = null; latch = able = false; roll = 0; },
     // w: where you push, as a flat direction. Returns 'hold' when it moves you itself, 'free' when gravity is its business.
-    step(dt, W, w, push, run, crouch, on, hopping) {
+    step(dt, W, w, push, run, crouch, on, hopping, look = w) { // look: which way you face
       cool -= dt; soon -= dt; dropped -= dt; air = pl.ground ? 0 : air + dt; if (pl.ground && state !== 'wall') { lastN = null; used = false; } if (pl.ground) grip = Math.min(1, grip + dt * 2.5); free = !hopping; able = on; const quick = free ? foot() : 1;
       const speed = Math.hypot(v.x, v.z); let lean = 0;
       if (!on) { state = null; roll += (0 - roll) * Math.min(1, dt * 9); return ''; }
       if (hopping && soon > 0 && pl.ground && !state) { v.y = 6.4; pl.ground = false; soon = 0; } // pressed a moment before landing
       if (state === 'up' && push > .3) { const l = ledge(W, w, .3, 2.3, .4); if (l) over(W, l, w, speed); }
+      // Falling past or into a wall with sprint held: your feet catch it, however fast you fall. Straight at it you run up, otherwise along it.
+      if (!state && free && run && !crouch && !pl.ground && cool <= 0 && v.y < -4.5 && grip > .12 && p.y - W.floor(p.x, p.z, p.y) > .9) {
+        const d = push > .3 ? w : look, s = wall(W, .6), into = s ? s.nx * d.x + s.nz * d.z : 0, again = s && lastN && lastN.x * s.nx + lastN.z * s.nz > .9;
+        if (s && !(again && v.y > -8)) {
+          grip -= .22; n = s; used = true; if (into < -.78) { start('up', .5); if (again) T = SWING; v.y *= .35; if (push <= .3) latch = true; }
+          else { along.set(-s.nz, 0, s.nx); let k = along.x * d.x + along.z * d.z; if (Math.abs(k) < .3) k = along.x * v.x + along.z * v.z || 1; if (k < 0) along.negate(); hand = Math.sign(s.nx * along.z - s.nz * along.x) || 1; start('wall', 2.1 + quick * .5); caught = true; v.y = Math.max(v.y * .35, -9); }
+        }
+      }
       if (!state && cool <= 0 && push > .3) {
         if (pl.ground) {
           if (run) { const l = ledge(W, w, .5, 2.35, speed > 6 ? .3 + speed * .03 : .12); if (l) over(W, l, w, speed); }
@@ -84,8 +92,8 @@ export function createParkour(pl, foot = () => 1) {
         v.set(0, 0, 0); if (k >= 1) { v.copy(keep).multiplyScalar(hang ? .55 : 1); state = null; pl.ground = true; cool = .05; lastN = null; used = false; } roll *= .8; return 'hold';
       }
       if (state === 'wall') {
-        const s = wall(W, .55, { x: n.nx, z: n.nz }); if (!s || T > long || !run || push < .2 || w.x * along.x + w.z * along.z < -.2 || pl.ground && T > .1) { lastN = { x: n.nx, z: n.nz }; state = null; dropped = .16; T = 0; }
-        else { n = s; const go = lerp(speed, free ? Math.max(12.1 * quick, Math.min(speed, 34)) : 10.8, Math.min(1, dt * 5)); v.x = along.x * go - n.nx * (n.d > R + .04 ? 2.5 : .3); v.z = along.z * go - n.nz * (n.d > R + .04 ? 2.5 : .3); v.y -= (free ? T < 1 ? 3 : 3.8 : 4.6) * dt; lean = -hand * .42; }
+        const s = wall(W, .55, { x: n.nx, z: n.nz }); if (!s || T > long || !run || !(caught && push < .2) && (push < .2 || w.x * along.x + w.z * along.z < -.2) || pl.ground && T > .1) { lastN = { x: n.nx, z: n.nz }; state = null; dropped = .16; T = 0; }
+        else { n = s; const go = lerp(speed, free ? Math.max(12.1 * quick, Math.min(speed, 34)) : 10.8, Math.min(1, dt * 5)); v.x = along.x * go - n.nx * (n.d > R + .04 ? 2.5 : .3); v.z = along.z * go - n.nz * (n.d > R + .04 ? 2.5 : .3); if (caught && T < .55) v.y += (2 - v.y) * Math.min(1, dt * 8); else v.y -= (free ? T < 1 ? 3 : 3.8 : 4.6) * dt; lean = -hand * .42; }
       } else if (state === 'up' && free) { // up it, first on what is left of the run-up, then by hand. Sideways you shift along
         const s = wall(W, latch ? .8 : .5, { x: n.nx, z: n.nz }); if (!s || (latch ? crouch : !run || push < .2 || s.nx * w.x + s.nz * w.z > .3)) { state = null; cool = .12; lastN = { x: n.nx, z: n.nz }; }
         else { n = s; const by = w.x * -s.nz + w.z * s.nx, tired = grip <= 0, into = -(w.x * s.nx + w.z * s.nz), still = latch && (push < .2 || Math.abs(into) < .3), to = tired ? -3.4 : still ? 0 : latch && into < 0 ? -5 : (T < SWING ? 9.5 : 5.6) * quick; grip -= dt / GRIP * (still ? .25 : 1); sag = tired ? 1 : 0; v.y += (to - v.y) * Math.min(1, dt * (T < SWING ? 5 : v.y < -6 ? 14 : 9)); v.x = -s.nz * by * push * 4.8 * quick - s.nx * (s.d > R + .04 ? 2.5 : .3); v.z = s.nx * by * push * 4.8 * quick - s.nz * (s.d > R + .04 ? 2.5 : .3); if (W.ceil(p.x, p.z, p.y + 1) < p.y + 2.05 && v.y > 0) v.y = 0; if (pl.ground && T > .3) state = null; }

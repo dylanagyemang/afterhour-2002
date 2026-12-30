@@ -163,7 +163,7 @@ function graffiti(root) {
 }
 
 export function buildBasement(lower) {
-  const scene=new THREE.Scene(), world=new World(), root=new THREE.Group();
+  const scene=new THREE.Scene(), world=new World(), root=new THREE.Group(); world.indoors=true;
   scene.add(root); root.position.y=Y;
   scene.background=new THREE.Color('#0a1110');
   scene.fog=new THREE.FogExp2('#101a19',.026);

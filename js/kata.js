@@ -6,8 +6,8 @@ import { JOINTS, clamp, lerp } from './core.js';
 const TAU = Math.PI * 2, SLOT = { aL: 0, sL: 1, eL: 2, aR: 3, sR: 4, eR: 5, tL: 6, kL: 7, tR: 8, kR: 9, bob: 10, lean: 11, turn: 12, side: 13, oL: 14, oR: 15, nod: 16, look: 17, fL: 18, fR: 19, gL: 20, gR: 21, yL: 22, yR: 23, mood: 24, shout: 25 };
 const PAIRS = [[0, 3], [1, 4], [2, 5], [6, 8], [7, 9], [14, 15], [18, 19], [20, 21], [22, 23]], SIGNED = [1, 4, 12, 13, 14, 15, 17, 22, 23];
 const REST = { aL: -1.05, sL: .2, eL: -1.75, aR: -.8, sR: -.2, eR: -1.9, tL: -.42, kL: .42, tR: .28, kR: .4, bob: -.08, lean: .1, turn: -.3, oL: .1, oR: -.1, gL: 1, gR: 1, mood: .8 };
-const pose = (o, from = REST) => { const q = new Float32Array(JOINTS), s = { ...from, ...o }; for (const k in s) if (k in SLOT) q[SLOT[k]] = s[k]; return Object.assign(q, { spin: o.spin || 0, flip: o.flip || 0, up: o.up || 0 }); };
-const mirror = p => { const q = Float32Array.from(p); for (const [a, b] of PAIRS) { q[a] = p[b]; q[b] = p[a]; } for (const i of SIGNED) q[i] = -q[i]; return Object.assign(q, { spin: -p.spin, flip: p.flip, up: p.up }); };
+export const pose = (o, from = REST) => { const q = new Float32Array(JOINTS), s = { ...from, ...o }; for (const k in s) if (k in SLOT) q[SLOT[k]] = s[k]; return Object.assign(q, { spin: o.spin || 0, flip: o.flip || 0, up: o.up || 0 }); };
+export const mirror = p => { const q = Float32Array.from(p); for (const [a, b] of PAIRS) { q[a] = p[b]; q[b] = p[a]; } for (const i of SIGNED) q[i] = -q[i]; return Object.assign(q, { spin: -p.spin, flip: p.flip, up: p.up }); };
 export const GUARD = pose({}), GUARD_L = mirror(GUARD);
 
 /* ---------- the blows ---------- */
@@ -35,6 +35,14 @@ export const BLOWS = {
   axe: { spot: 'head', long: .54, at: .23, hurt: 19, limb: 'fR', w: { tR: -2.85, kR: .06, lean: -.3, bob: .05, up: .2, aL: -.4, sL: .9, aR: -.4, sR: -.9, eL: -.6, eR: -.6, tL: .15, kL: .1, fL: .6 }, h: { tR: -.75, kR: .05, lean: .42, bob: -.16, tL: .2, kL: .6, aL: .4, aR: .4, eL: -.5, eR: -.5, shout: 1, fR: -.2 } },
   flip: { spot: 'chin', long: .56, at: .17, hurt: 15, limb: 'fR', turns: true, w: { bob: -.36, tL: -1.3, kL: 1.9, tR: -1, kR: 1.8, lean: .3, aL: .5, aR: .5, eL: -.4, eR: -.4, nod: -.3 }, h: { tR: -1.75, kR: .03, tL: -.6, kL: .7, bob: 0, up: .6, flip: -1.5, lean: -.35, aL: -2.6, aR: -2.6, eL: -.2, eR: -.2, fR: .8, fL: .8, shout: 1 }, f: { flip: 1.2 - TAU, up: .7, tR: -.9, tL: -.8, kL: 1.4, kR: 1.2 }, end: { flip: -TAU } },
   storm: { spot: 'body', long: .84, at: .12, hurt: 23, hits: 6, beat: 'legs', limb: 'fR', w: { tR: -1.4, kR: 2, lean: -.2, up: .2 }, h: { tR: -1.62, kR: .04, tL: -.75, kL: 1.7, lean: -.42, up: .42, aL: -.3, sL: 1, aR: -.3, sR: -1, eL: -.5, eR: -.5, fR: .5, fL: .5, shout: 1 } },
+  // Off the ground, against something big. The somersaults go once round before they land.
+  skyknee: { spot: 'chin', long: .44, at: .2, hurt: 13, limb: 'kR', w: { tR: .5, kR: 1.5, tL: -.5, kL: 1.3, lean: .3, aL: -.4, sL: .9, aR: -.4, sR: -.9, eL: -.7, eR: -.7, turn: -.3 }, h: { tR: -1.95, kR: 2.3, lean: -.12, aL: .7, aR: .7, sL: .4, sR: -.4, eL: -.9, eR: -.9, turn: .25, tL: .35, kL: .5, fR: .8, fL: .9, shout: .6 } },
+  plunge: { spot: 'head', long: .86, at: .42, hurt: 27, limb: 'hR', w: { aR: -3.5, sR: -.25, eR: -1.5, aL: -2.2, sL: .4, eL: -.4, lean: -.5, turn: -.7, tL: -.2, kL: 1.7, tR: .55, kR: 1.7, nod: .3, shout: .5, fL: .6, fR: .6 }, h: { aR: -1.05, sR: .04, eR: -.02, aL: .7, sL: .5, eL: -1, lean: .85, turn: .6, tL: -.6, kL: 1.5, tR: .5, kR: .7, nod: -.4, shout: 1, fL: .6, fR: .7 } },
+  drop: { spot: 'head', long: .8, at: .4, hurt: 25, limb: 'eR', w: { aR: -2.9, eR: -2.2, aL: -1.2, sL: .8, eL: -.6, lean: -.35, turn: -.6, tL: -1.1, kL: 1.8, tR: .3, kR: 1.7, shout: .4 }, h: { aR: -1.15, eR: -2.5, sR: .1, aL: .5, sL: .8, eL: -.7, lean: .8, turn: .7, tL: -.9, kL: 1.7, tR: .5, kR: 1.1, nod: -.3, shout: 1 } },
+  cannon: { spot: 'body', long: .74, at: .34, hurt: 23, limb: 'fR', w: { tL: -2.2, tR: -2.2, kL: 2.4, kR: 2.4, lean: .35, aL: -.8, aR: -.8, sL: .6, sR: -.6, eL: -1, eR: -1, turn: 0, flip: -.3 }, h: { tL: -.72, tR: -.72, kL: .03, kR: .03, lean: -.1, flip: -.85, aL: -.3, aR: -.3, sL: 1.2, sR: -1.2, eL: -.3, eR: -.3, turn: 0, fL: -.4, fR: -.4, shout: 1, nod: .3 }, f: { tL: -1.1, tR: -1.1, kL: 1, kR: 1, flip: -.5 } },
+  stomp: { spot: 'head', long: .86, at: .44, hurt: 27, limb: 'fR', w: { tR: -1.9, kR: 2.3, tL: -1.3, kL: 2.1, lean: .2, aL: -2.6, aR: -2.6, sL: .5, sR: -.5, eL: -.3, eR: -.3, turn: 0, shout: .5 }, h: { tR: -.32, kR: .03, tL: -1.6, kL: 2.3, lean: .1, aL: -2.2, aR: -2.2, sL: 1, sR: -1, eL: -.3, eR: -.3, turn: 0, nod: .4, fR: -.5, shout: 1 } },
+  wheel: { spot: 'head', long: .9, at: .46, hurt: 28, limb: 'fR', w: { flip: 1.7, tL: -2, tR: -2, kL: 2.3, kR: 2.3, lean: .55, aL: -.9, aR: -.9, eL: -1.8, eR: -1.8, turn: 0, nod: .4 }, h: { flip: TAU, tR: -1.02, kR: .03, tL: .1, kL: .9, lean: .3, aL: .4, sL: .8, aR: .4, sR: -.8, eL: -.5, eR: -.5, turn: 0, fR: -.3, shout: 1 }, end: { flip: TAU } },
+  meteor: { pair: true, spot: 'head', long: .92, at: .46, hurt: 30, limb: 'hR', w: { flip: 1.9, aL: -2.9, aR: -2.9, sL: -.1, sR: .1, eL: -.8, eR: -.8, tL: -1.9, tR: -1.9, kL: 2.2, kR: 2.2, lean: .3, turn: 0 }, h: { flip: TAU, aL: -1, aR: -1, eL: -.08, eR: -.08, sL: -.1, sR: .1, lean: .8, tL: -.5, kL: 1.5, tR: .3, kR: 1.3, turn: 0, nod: -.4, shout: 1 }, end: { flip: TAU } },
   mind: { spot: 'body', long: .36, at: .14, hurt: 7.5, limb: 'hR', w: { aR: -.9, sR: -.7, eR: -1.7, turn: -.6, gR: 0, gL: 0 }, h: { aR: -1.56, eR: -.03, turn: .5, lean: .12, aL: -.3, sL: .5, eL: -.9, gR: 0, gL: 0, bob: -.04 } },
   fling: { pair: true, spot: 'body', long: .56, at: .22, hurt: 15, limb: 'hR', w: { aL: -.6, aR: -.6, sL: 1.2, sR: -1.2, eL: -1.4, eR: -1.4, turn: 0, lean: -.25, gL: 0, gR: 0 }, h: { aL: -1.65, aR: -1.65, sL: .25, sR: -.25, eL: -.08, eR: -.08, turn: 0, lean: .26, bob: -.12, gL: 0, gR: 0, shout: 1 } },
   raise: { pair: true, spot: 'chin', long: .56, at: .22, hurt: 14, limb: 'hR', w: { aL: -.3, aR: -.3, eL: -.9, eR: -.9, turn: 0, bob: -.26, tL: -.9, kL: 1.3, tR: .2, kR: 1.2, lean: .3, gL: 0, gR: 0 }, h: { aL: -2.8, aR: -2.8, sL: .4, sR: -.4, eL: -.2, eR: -.2, turn: 0, lean: -.18, bob: .02, gL: 0, gR: 0, shout: 1, nod: -.3 } }
@@ -67,11 +75,19 @@ export const KATA = {
   mind: build({ far: 15, moves: { P: 'mind', PP: 'mind <', PPP: 'mind', PPPP: 'fling away', PPPK: 'raise up', PPK: 'heel away', PK: 'round', PKP: 'raise up', PKK: 'axe down', K: 'round', KK: 'heel <', KKK: 'flip up', KKP: 'fling away', KP: 'mind', KPK: 'axe down', KPP: 'fling away' }, force: .82,
     named: { PPPP: 'Push', PPPK: 'Levitate', PPK: 'Unseen Heel', PKP: 'Gravity Well', PKK: 'Crush', KKK: 'Undertow', KKP: 'Repulse', KPK: 'Dead Weight', KPP: 'Mind Blast' } })
 };
+// Against something big every blow leaps to where it hurts (js/giant.js). high: how far up its body, from 0 to 1. over: metres above that before it
+// comes down on it. side: how far round it you go on the way. The same strings whatever your style, which only makes them quicker or harder.
+export const GIANT = (() => {
+  const o = build({ force: 1.15, moves: { P: 'cross', PP: 'hook <', PPP: 'plunge down ~', PPK: 'cannon away', PK: 'skyknee', PKP: 'meteor down ~', PKK: 'wheel down ~', K: 'front', KK: 'skyknee <', KKK: 'heel away', KKP: 'gatling away', KP: 'upper', KPP: 'drop down ~', KPK: 'stomp down ~' },
+    named: { PPP: 'Skyfall', PPK: 'Twin Cannon', PKP: 'Dawn Hammer', PKK: 'Guillotine Wheel', KKK: 'Halo Kick', KKP: 'Thousand Stones', KPP: 'Falling Anvil', KPK: 'Comet Heel' } });
+  const to = { P: [.64], PP: [.76, .6], PPP: [.96, .2, 2.2], PPK: [.6], PK: [.74], PKP: [.96, 0, 2.7], PKK: [.96, -.3, 2.5], K: [.48], KK: [.7, -.5], KKK: [.9, 1.1], KKP: [.82], KP: [.78, .3], KPP: [.95, -.4, 2], KPK: [.98, .3, 3.2] };
+  for (const k in o) { const [high, side = 0, over = 0] = to[k], c = o[k]; Object.assign(c, { high, side, over, giant: true }); if (!c.end) { c.at = Math.max(c.at, .17); c.long = Math.max(c.long, .4); } else if (!over) { c.at = Math.max(c.at, .3); c.long = Math.max(c.long, c.hits > 1 ? 1.15 : .7); } } return o;
+})();
 // Out of thin air: what follows when you vanish and come out in front of them. And the burst at arm's length that ends a string with a blast.
 export const VANISH = { P: { ...S('hammer down'), long: .34, at: .13, hurt: 13, hits: 1, end: true, name: 'Vanish' }, K: { ...S('round away'), long: .34, at: .13, hurt: 13, hits: 1, end: true, name: 'Vanish', force: 1.2 } };
 export const BURST = { ...S('palms away'), long: .56, at: .2, hurt: 26, hits: 1, end: true, name: 'Point Blank', force: 1.6, burst: true };
-export const next = (style, was, key) => { const m = KATA[style]; return m[was + key] ? was + key : key; };
-export const strings = style => Object.entries(KATA[style]).filter(([, m]) => m.end).map(([k, m]) => [k, m.name]);
+export const next = (style, was, key) => { const m = style === 'giant' ? GIANT : KATA[style]; return m[was + key] ? was + key : key; };
+export const strings = style => Object.entries(style === 'giant' ? GIANT : KATA[style]).filter(([, m]) => m.end).map(([k, m]) => [k, m.name]);
 
 // How far in front of you the hand or foot is when it lands: that is how close you have to stand.
 { const o = { set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; } }; for (const b of Object.values(BLOWS)) { const h = b.R[1]; limb(h, b.limb, o); b.reach = Math.max(.42, Math.cos(h.spin) * o.z - Math.sin(h.spin) * o.x); } }
@@ -80,7 +96,7 @@ const out3 = x => 1 - (1 - x) ** 3, in2 = x => x * x, flat = x => x * x * (3 - 2
 // A blow comes out of the ground: the legs and hips go first, then the chest, then the shoulder, and the elbow or the knee snaps out last.
 // When each joint sets off and gets there, between drawn back and landing (0 to 1). On the way back the arm comes home first and the feet last.
 const HIP = [0, .72], CHEST = [.1, .84], HEAD = [.3, 1], IDLE = [.06, .86], SHOULDER = [.26, .97], ELBOW = [.44, 1], THIGH = [.12, .92], KNEE = [.46, 1], order = foot => { const l = Array(26).fill(HEAD); for (const i of [6, 7, 14, 18, 10, 8, 9, 15, 19]) l[i] = HIP; l[11] = l[12] = l[13] = CHEST; for (const i of [0, 1, 2, 22]) l[i] = IDLE; for (const i of foot ? [8, 15] : [3, 4, 23]) l[i] = foot ? THIGH : SHOULDER; l[foot ? 9 : 5] = foot ? KNEE : ELBOW; if (foot) for (const i of [3, 4, 5, 23]) l[i] = IDLE; return l; }, swap = l => { const o = [...l]; for (const [a, b] of PAIRS) { o[a] = l[b]; o[b] = l[a]; } return o; };
-const ARMS = order(false), LEGS = order(true), WAYS = { h: [ARMS, swap(ARMS)], e: [ARMS, swap(ARMS)], f: [LEGS, swap(LEGS)], k: [LEGS, swap(LEGS)] }, TWO = /^(palms|hammer|fling|raise|gatling)$/;
+const ARMS = order(false), LEGS = order(true), WAYS = { h: [ARMS, swap(ARMS)], e: [ARMS, swap(ARMS)], f: [LEGS, swap(LEGS)], k: [LEGS, swap(LEGS)] }, TWO = /^(palms|hammer|fling|raise|gatling|meteor)$/;
 const part = (u, [a, b]) => clamp((u - a) / (b - a), 0, 1);
 // Writes the pose at this moment of a blow into q. Returns how the whole body turns, tumbles and rises.
 // from: the pose you come out of, with its spin, if you were not simply standing ready.

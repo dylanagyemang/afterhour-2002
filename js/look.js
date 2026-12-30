@@ -4,20 +4,20 @@ import { OUTFITS } from './people.js';
 import { BODIES, BODY, FACE, FACES, TALL, TUNES, mended } from './shape.js';
 
 const HATS = { cap: 'Cap', back: 'Cap, backwards', bucket: 'Bucket hat', beanie: 'Beanie', straw: 'Straw hat', hood: 'Hood', helmet: 'Helmet', halo: 'Halo' };
-const STYLES = { bald: 'Bald', crop: 'Short', bob: 'Bob', long: 'Long', pony: 'Ponytail', buns: 'Buns', locs: 'Locs', afro: 'Afro', spikes: 'Spikes', blaze: 'Swept up' };
-const TOPS = { suit: 'Float jacket', tee: 'T-shirt', hoodie: 'Hoodie', puffer: 'Puffer', crop: 'Crop top', track: 'Track top', open: 'Open shirt', coat: 'Long coat', harness: 'Harness', gi: 'Gi', plate: 'Armour' };
-const BOTS = { tech: 'Knee pads', baggy: 'Jeans', cargo: 'Cargo', track: 'Track bottoms', skirt: 'Skirt', shorts: 'Shorts', fluffy: 'Shorts and fluffies', gi: 'Gi trousers' };
-const EXTRAS = { phones: 'Headphones', shades: 'Shades', chain: 'Chain', beads: 'Beads', bangles: 'Bangles', band: 'Headband', beard: 'Beard', mask: 'Mask', apron: 'Apron' };
+const STYLES = { bald: 'Bald', crop: 'Short', bob: 'Bob', long: 'Long', pony: 'Ponytail', buns: 'Buns', locs: 'Locs', afro: 'Afro', spikes: 'Spikes', blaze: 'Swept up', swept: 'Feathered, one side', shag: 'Choppy layers', mane: 'Long and wild', twins: 'Curled twin tails' };
+const TOPS = { suit: 'Float jacket', tee: 'T-shirt', hoodie: 'Hoodie', puffer: 'Puffer', crop: 'Crop top', track: 'Track top', open: 'Open shirt', coat: 'Long coat', harness: 'Harness', gi: 'Gi', plate: 'Armour', guard: 'Cropped jacket', wrap: 'Split tunic' };
+const BOTS = { tech: 'Knee pads', baggy: 'Jeans', cargo: 'Cargo', track: 'Track bottoms', skirt: 'Skirt', shorts: 'Shorts', fluffy: 'Shorts and fluffies', gi: 'Gi trousers', boot: 'Slim, knee boots' };
+const EXTRAS = { phones: 'Headphones', shades: 'Shades', chain: 'Chain', beads: 'Beads', bangles: 'Bangles', band: 'Headband', beard: 'Beard', mask: 'Mask', apron: 'Apron', guard: 'Shoulder guard', cape: 'Waist cape', rig: 'Pouch and straps' };
 const SKINS = ['#3a2318', '#4c2f20', '#6b432c', '#8a5a3c', '#a9714b', '#c58f6b', '#d9a581', '#e6b795', '#f2cdb0', '#7f8fa8'];
 const DYES = { Black: '#15171a', Charcoal: '#3a4046', Silver: '#b9c3c9', White: '#f4f7f8', Cream: '#fff0d2', Sand: '#a8936b', Brown: '#5a3a24', Red: '#d8231c', Orange: '#ff6410', Gold: '#ffc21a', Lime: '#c0ea2a', Green: '#1f8a4c', Teal: '#1fae9e', Cyan: '#22c8ff', Blue: '#0b63c8', Navy: '#1b2f52', Violet: '#6845ff', Pink: '#ff4fb0' };
-const HAIRS = { Black: '#15110f', 'Dark brown': '#3a2416', Brown: '#6b4a2c', Copper: '#a8481e', Blonde: '#c9a463', Platinum: '#f0e6cc', Grey: '#8a8f94', Pink: '#ff4fa0', Blue: '#2f9fff', Green: '#8dff2a', Violet: '#7a4dff', Red: '#e0261c' };
+const HAIRS = { Black: '#15110f', 'Dark brown': '#3a2416', Brown: '#6b4a2c', Copper: '#a8481e', Blonde: '#c9a463', Platinum: '#f0e6cc', Silver: '#d4dae2', Grey: '#8a8f94', Rose: '#e59ab0', Pink: '#ff4fa0', Blue: '#2f9fff', Green: '#8dff2a', Violet: '#7a4dff', Red: '#e0261c' };
 const EYES = { 'Dark brown': '#4a2c18', Brown: '#7a4a22', Hazel: '#8a7a34', Amber: '#c98a1e', Green: '#3f8f4a', Blue: '#2f7fd0', Grey: '#8496a2', Violet: '#8a55e0' };
 const PIECES = [['hat', 'Hat', HATS], ['top', 'Top', TOPS], ['bot', 'Bottom', BOTS], ['extra', 'Extras', EXTRAS]], INKS = [['top', 'Top'], ['bot', 'Bottom'], ['shoe', 'Shoes'], ['trim', 'Details'], ['glass', 'Visor']];
 const EITHER = [['beard', 'mask'], ['phones', 'band']]; // only one of these fits
 const known = (o, v, or) => typeof v === 'string' && v in o ? v : or, colour = v => /^#[0-9a-f]{6}$/i.test(v) ? v : null;
 
 // What an outfit is made of.
-function parts(id) { const o = OUTFITS[id] || OUTFITS.float, hat = o.head in HATS ? o.head : ''; return { hat, style: hat ? null : o.head, top: o.top || 'suit', bot: o.bot || 'tech', extra: o.extra ? [o.extra] : [], visor: !!o.visor, ink: { ...o.ink } }; }
+function parts(id) { const o = OUTFITS[id] || OUTFITS.float, hat = o.head in HATS ? o.head : ''; return { hat, style: hat ? null : o.head, top: o.top || 'suit', bot: o.bot || 'tech', extra: [].concat(o.extra || []), visor: !!o.visor, ink: { ...o.ink } }; }
 // Which outfit each piece comes with. The ones that come with none, or with a free one, are everybody's.
 const FROM = { hat: {}, top: {}, bot: {}, extra: {} };
 for (const [id, o] of Object.entries(OUTFITS)) { const p = parts(id); for (const k of ['hat', 'top', 'bot']) if (p[k]) (FROM[k][p[k]] ||= []).push(id); for (const e of p.extra) (FROM.extra[e] ||= []).push(id); }
