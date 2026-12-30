@@ -14,7 +14,7 @@ export const isGiant = a => a.big || a.kind === 'soldier';
 // real: seconds since the last picture, however slow the world is. off: how high you are.
 export function createGiant({ me, pl, live, foes, world, films, real, snd, soft, burst, pop, ring, dent, freeze, damage, off, spotted }) {
   let film = null, rest = 0, low = 0; const tmp = new V(), look = new V(), at = new V(), side = new V();
-  const fits = a => !!a && live(a) && isGiant(a) && (a.swat ? true : !a.air) && a.st !== 'fly';
+  const fits = a => !!a && live(a) && a.hp > 0 && isGiant(a) && (a.swat ? true : !a.air) && a.st !== 'fly';
   const solid = p => { const W = world(); return W.solid(p.x, p.y + .25, p.z) || W.solid(p.x, p.y + 1, p.z) || W.solid(p.x, p.y + 1.65, p.z); };
   const clear = (a, b) => { const W = world(); for (let i = 0; i <= 12; i++) { tmp.lerpVectors(a, b, i / 12); if (W.solid(tmp.x, tmp.y, tmp.z)) return false; } return true; };
   // The blow for this string, quicker or slower with your style.

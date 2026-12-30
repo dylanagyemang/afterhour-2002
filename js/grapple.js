@@ -79,7 +79,12 @@ export function createGrapple({ me, pl, live, foes, world, grade, hard, focus, s
     h.long = { shoulder: .56, swing: .42 + h.sweep * .085, toss: .42, slam: .42, heave: .92 }[h.st]; h.at.copy(a.p).setY(a.p.y + pivot(a)); snd.whoosh?.(true);
   }
   const NAMES = { shoulder: 'Shoulder throw', swing: 'Giant swing', toss: 'Sky toss', slam: 'Meteor drop', heave: 'Overhead throw' };
+  // Somebody you have just finished, straight from the last blow: up and over, towards w. then: they have left your hands.
+  function fling(a, w, then) {
+    if (now || busy() || me.stun > 0 || me.knockT > 0 || !live(a)) return false; const f = turn(pl.p, a.p), d = near(w - f), st = Math.abs(d) < 1.3 ? 'heave' : 'shoulder'; still(); me.go++; now = { st: 'hold', a, t: 0, real: 0, f, y: pl.p.y }; take(a, q => { for (let i = 0; i < 26; i++) q[i] = LIMP[i]; }); arm(a); Object.assign(now, { st, end: f + d, long: st === 'heave' ? .5 : .42, at: a.p.clone().setY(a.p.y + pivot(a)), then }); snd.whoosh?.(true); return true;
+  }
   function let_go() {
+    if (now.then) { const { a, then, end } = now, tip = a.grip.tilt; now = null; free(a, 'fly'); a.p.y = Math.max(a.p.y, world().floor(a.p.x, a.p.z, a.p.y + 1.5)); a.spin = -tip; a.tip = tip; pl.face = end; me.landed = .9; me.safe = Math.max(me.safe, .3); return then(); }
     const h = now, a = h.a, D = tmp2.set(Math.sin(h.end), 0, Math.cos(h.end)).clone(), kind = h.st, n = { shoulder: 24, swing: 28, toss: 18, slam: 30, heave: 46 }[kind] * (h.won ? 1.7 : 1) * (h.sure ? 1.25 : 1), was = me.safe, tip = a.grip.tilt; now = null; free(a); a.p.y = Math.max(a.p.y, world().floor(a.p.x, a.p.z, a.p.y + 1.5)); world().push(a.p, a.r, a.h); a.open = Math.max(a.open || 0, .05);
     const way = kind === 'toss' ? 'up' : kind === 'slam' ? 'down' : 'away', from = pl.p.clone(), at = a.p.clone(); damage(a, n, pl.p, way, 1.25); me.safe = Math.max(was, .35); me.landed = .9;
     if (live(a)) { a.st = 'fly'; a.t = 0; a.air = a.thrown = true; a.push?.copy(D); if (way === 'away') a.v.copy(D).multiplyScalar(a.big ? 13 : h.won ? 26 : 20).setY(a.big ? 6 : 5); else if (way === 'up') { a.v.copy(D).multiplyScalar(.8).setY(a.big ? 8 : 13); a.float = .9; } else a.v.copy(D).multiplyScalar(5).setY(-28); if (a.big) a.float = Math.max(a.float, .5); a.spin = -tip; a.tip = tip; if (!a.big) me.chase = { a, n: 0, t: .8 }; }
@@ -217,7 +222,7 @@ export function createGrapple({ me, pl, live, foes, world, grade, hard, focus, s
     if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); }
   }
   return {
-    go, begin, run, reach, clasp, stance, frame, wide: () => shot, get on() { return !!now; }, get st() { return now?.st || ''; }, get now() { return now; }, get seen() { return (now?.st === 'hands' || now?.st === 'drain') && !!now.eye; }, get hands() { return now?.st === 'hands' || now?.st === 'drain'; }, weak, drain, get spare() { return now ? null : foes.find(a => weak(a) && a.p.distanceTo(pl.p) < a.r + 6) || null; }, set gap(v) { gap = v; },
+    go, fling, begin, run, reach, clasp, stance, frame, wide: () => shot, get on() { return !!now; }, get st() { return now?.st || ''; }, get now() { return now; }, get seen() { return (now?.st === 'hands' || now?.st === 'drain') && !!now.eye; }, get hands() { return now?.st === 'hands' || now?.st === 'drain'; }, weak, drain, get spare() { return now ? null : foes.find(a => weak(a) && a.p.distanceTo(pl.p) < a.r + 6) || null; }, set gap(v) { gap = v; },
     // The other one's body is in the way of a close picture.
     get view() { return now?.st === 'hands' && now.eye ? now.view : -1; }, reaches: a => !!a.grab, wait: GO,
     // A blow got through to you first.

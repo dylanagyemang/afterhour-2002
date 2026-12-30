@@ -37,7 +37,7 @@ export function createCounter({ me, pl, live, foes, world, films, real, snd, sof
   // The shockwave: does this one stagger where it stands instead of being thrown?
   const shaken = a => can(a) && Math.random() < lerp(.2, .6, clamp(steady(a), 0, 1));
   // Whoever is near enough for the great blow.
-  function near() { let a = null, s = 99; for (const b of foes) { const l = b.p.distanceTo(pl.p) - b.r; if (b.stagger > 0 && live(b) && b.st !== 'fly' && l < reach(b) && l < s) { s = l; a = b; } } return a; }
+  function near() { let a = null, s = 99; for (const b of foes) { const l = b.p.distanceTo(pl.p) - b.r; if (b.stagger > 0 && live(b) && b.hp > 0 && b.st !== 'fly' && l < reach(b) && l < s) { s = l; a = b; } } return a; }
   // Somewhere at the side with a clear view of both.
   function seat(mid, d) {
     const W = world(), free = (e, q) => { for (let i = 0; i <= 10; i++) { tmp.lerpVectors(e, q, i / 10); if (W.solid(tmp.x, tmp.y, tmp.z)) return false; } return true; }; side.crossVectors(d, UP).normalize(); const first = Math.random() < .5 ? 1 : -1;
