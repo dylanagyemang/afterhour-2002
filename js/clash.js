@@ -12,7 +12,7 @@ const V = THREE.Vector3, UP = new V(0, 1, 0);
 const WHO = { man: { odds: .24, hit: 17, wide: .36, col: '#ff7a1c' }, stalker: { odds: .26, hit: 16, wide: .34, col: '#5a5cff' }, rifle: { odds: .17, hit: 13, wide: .3, col: '#ffa01c' }, captain: { odds: .3, hit: 20, wide: .42, col: '#ffb81c' }, soldier: { odds: .5, hit: 23, wide: .5, col: '#ff2434' }, warden: { odds: .36, hit: 19, wide: .55, col: '#ff3a14' }, elder: { odds: .44, hit: 23, wide: .7, col: '#ff3a14' }, colossus: { odds: .46, hit: 26, wide: 1, col: '#ff3a14' } };
 const MORE = [.85, 1, 1.25], LONG = [1.7, 1.45, 1.25], GAP = [9, 7, 5.5], NOTICE = [.25, .35, .45], BURN = .85, NEAR = 6, CLOSE = 4.2, FAR = 36, LOCK = .78; // the first four: Normal, Hard, Brutal
 
-export function createClash({ me, pl, live, hard, ray, world, base, wits, inside, grade, focus, snd, soft, near3, hint, say, freeze, burst, pop, ring, damage, hurt, films, bang, dent, slip, clearShot, busy, lamp, ballG, tubeG, glow, tower, toss, rock, aim }) {
+export function createClash({ me, pl, live, hard, ray, world, base, wits, inside, grade, focus, snd, soft, near3, hint, say, freeze, burst, pop, ring, damage, hurt, films, bang, dent, slip, clearShot, busy, lamp, ballG, tubeG, glow, tower, toss, rock, aim, light = '#8fe0ff', settled = () => { } }) {
   const m = glow(), g = lamp(tubeG, m, .5), seed = lamp(ballG, m, .6), knot = lamp(ballG, m, .7), tmp = new V(), to = new V(), e = new V(), o = new V(); let now = null, held = null, gap = 4, told = 0, taught = 0;
   const from = (a, q) => q.set(a.p.x + Math.sin(a.face) * (a.r + .35), a.p.y + a.h * (a.big ? .58 : .62), a.p.z + Math.cos(a.face) * (a.r + .35));
   // The beam is over for them. How: they go back to what they were doing.
@@ -71,7 +71,7 @@ export function createClash({ me, pl, live, hard, ray, world, base, wits, inside
     gap -= dt; if (!held) return; const h = held, a = h.a; if (!live(a) || a.hp <= 0 || a.st !== 'strike' || a.move !== 'beam') return won(true);
     h.t += real; me.safe = Math.max(me.safe, .35); me.cast = .35; me.kind = 'beam'; me.atk = me.chase = null; me.buf = me.holdP = me.charge = me.stun = me.knockT = me.dash = 0; me.str = ''; ray.t = .5; ray.long = 1;
     from(a, e); to.copy(e).sub(ray.o); const l = to.length() || 1; ray.d.copy(to).divideScalar(l); pl.face = Math.atan2(to.x, to.z); a.face = pl.face + Math.PI; a.beam.d.copy(ray.d).negate(); h.u += (h.want + Math.sin(h.t * 7) * .012 - h.u) * (1 - Math.exp(-real * 5)); ray.len = l * h.u; a.beam.len = l * (1 - h.u);
-    if (Math.random() < real * (soft() ? 6 : 22)) burst(mid(tmp), 2, Math.random() < .5 ? '#8fe0ff' : a.beam.w.col, 6, 5, .8);
+    if (Math.random() < real * (soft() ? 6 : 22)) burst(mid(tmp), 2, Math.random() < .5 ? light : a.beam.w.col, 6, 5, .8);
     if (h.st === 'ask') { if (!focus.prompt) { h.st = 'auto'; h.next = .4; } return; } h.next -= h.st === 'fall' || h.st === 'rock' ? dt : real;
     if (h.st === 'lift') { const G = tower.grip; if (!G || h.next < -4) { h.st = 'fall'; h.next = .1; return; } tower.carry(pl.p, tmp.set(-Math.sin(pl.yaw), 0, -Math.cos(pl.yaw)), dt); if (G.ready && h.next <= 0) { h.st = 'fall'; h.next = 2.3; toss(); say('Look up!'); } return; }
     if (h.next > 0) return; if (h.st === 'wait') ask(); else if (h.st === 'auto') { if (h.big) draw(); else if (ray.k > .9) won(); else draw(); } else won(true);
@@ -84,10 +84,10 @@ export function createClash({ me, pl, live, hard, ray, world, base, wits, inside
     if (!inside() && tower.grab(pl.p, tmp.set(-Math.sin(pl.yaw), 0, -Math.cos(pl.yaw)))) { h.st = 'lift'; h.next = 1; me.power = 0; ring(pl.p, .4, 5, .6, '#a57bff', false); snd.notes?.([[60, 190, 0, 1.4]], 'sawtooth', .08); say('Tower!'); }
     else { h.st = 'rock'; h.next = 1.2; me.power = 0; rock(true); say('Boulder!'); } return true; // as always, when there is no tower to be had
   }
-  function let_() { const h = held; held = null; focus.drop(); aim.tight(); return h; }
+  function let_() { const h = held; held = null; settled(); focus.drop(); aim.tight(); return h; }
   // They give way, and the whole of it goes over them. look: because something else had their attention.
   function won(look) {
-    const h = let_(), a = h.a; me.cast = ray.t = ray.long = .5; ray.lost = 0; me.safe = Math.max(me.safe, .9); end(a); focus.fill(.25); from(a, e); burst(e, 34, '#bfeaff', 11, 7, 1.5); pop(e, 3, '#dff6ff', .45); snd.boom?.(1); freeze(.09, .3); say(look ? 'Broken through' : 'Overpowered');
+    const h = let_(), a = h.a; me.cast = ray.t = ray.long = .5; ray.lost = 0; me.safe = Math.max(me.safe, .9); end(a); focus.fill(.25); from(a, e); burst(e, 34, light, 11, 7, 1.5); pop(e, 3, '#dff6ff', .45); snd.boom?.(1); freeze(.09, .3); say(look ? 'Broken through' : 'Overpowered');
     if (!live(a)) return; if (a.move === 'beam') { a.st = 'hurt'; a.t = 0; a.stay = 1.1; a.move = ''; } a.wary = 2.4; a.open = Math.max(a.open || 0, 1.2); damage(a, h.big ? 90 : 70, pl.p, 'away', 1.7);
   }
   // Neither gives way, and it blows up between you.

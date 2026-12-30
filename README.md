@@ -233,7 +233,10 @@ Spend credits under **Menu → Outfitter**, or from the loft page. Heists, couri
 - **Fighting:** power gloves, a plated vest, a shock coil, a throwing arm, an energy cell for blasts, a psi amplifier for tower power and a focus chip, three levels each.
 - **Boost:** a bigger tank and a faster charger, three levels each, for chases, heists and courier shifts.
 - **Supplies:** Medi-gel gives back 50 health, Adrenaline fills focus and boost and makes you hit harder for 10 seconds, and a Smoke flare blinds everyone after you for 5 seconds. Carry up to five of each and use them in a fight or a chase with **1**, **2** and **3**, a tap, or left, up and right on the D-pad.
-- **Jetpacks:** Kestrel wings turn faster, Twin turbines and Comet are faster. Each has its own shape, and the exhaust comes in five colours. Races and tag ignore the pack, so your times stay comparable.
+- **Jetpacks:** Kestrel wings turn faster, Twin turbines and Comet are faster. Each has its own shape, and the exhaust comes in thirteen colours. **No pack, just aura** has you fly on your own power, with a flame round you and a trail behind you when you charge, warp or vanish. Races and tag ignore the pack, so your times stay comparable.
+- **Exhaust:** its colour is also that of your aura, your blasts and your beam. **Rainbow** runs through all of them, along the trail, the flame and the beam, slowly and without flashing.
+- **Guns:** they change what a quick tap on Blast does. The Spark pistol hits harder, Twin pistols fire two bolts, the Burst rifle four, the Scatter gun eight in a cone, and one shot from the Rail cannon goes through everyone in its way. Charged blasts still come from your bare hands. In the Pit guns do 40% less damage, the Rail cannon 64% less. The list is `GUNS` in `js/guns.js`.
+- **Abilities:** the explosion, see [Powering up](#powering-up-and-exploding).
 - **Clothes:** ten more outfits, from a skater's shorts to a dojo gi, arena armour and a halo.
 
 Prices, levels and what each thing does are in the lists at the top of `js/shop.js`; the other modules read the result from `gear`.
@@ -266,7 +269,9 @@ Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaz
 - **Warp:** hold punch and you vanish and come out behind your target with a blow. Hold **Back** as well to come out in front. With a fully charged blast in your hands, press punch to warp and let go of the blast at their back. It works again after a second and a half, and only if you can see them.
 - **Vanish:** press punch or kick again while they are flying. You disappear, come out in front of them and hit them once more, up to three times. Behind something too big to throw it works once.
 - **Point Blank:** press **B** after two or more blows for a blast at arm's length.
-- **Q** dashes, and nothing hits you for a moment. Tap it twice and you shoot straight up to your target, face to face, on the ground or in the air. Press punch on the way and it lands as you arrive. It works on a controller (**B** twice) and with the **Dash** button too. **R** is a shockwave for when they crowd you. **T** throws rubble at the nearest one.
+- **Q** dashes, and nothing hits you for a moment. Tap it twice and you shoot straight up to your target, face to face, on the ground or in the air. Press punch on the way and it lands as you arrive. It works on a controller (**B** twice) and with the **Dash** button too. **R** is a shockwave for when they crowd you.
+- **Weave:** press **Q** just as a punch, a kick, a claw or a light shot is about to land and you slip it on the spot instead, as long as Dash is ready. Whoever threw it stands open for a moment, so hit back. Steer away from them and you dash clear as usual. Weaving does not work against the big ones, beams, acid, rams or explosions: get out of their way.
+- **T** throws rubble at the nearest one.
 - Skitters lunge, two or three at a time. The others are in the table below. Wardens raise both arms first: get off the red circle, or jump. If you stay far away or in the air, they throw shards.
 - **X** slows time for everyone but you, for about four seconds. It runs on focus, which fills with time, hits and dodges.
 - **Quick dodges:** as a blow is about to land, time may drag and a key lights up in the middle. Press it before the ring closes and you slip past, leaving the attacker open to harder hits. Wait until the ring turns green for a perfect dodge.
@@ -379,9 +384,17 @@ These work in every fight: ambushes, missions and the special unit. **Fights →
 
 The same list is in the menu under **Fight combos**. The combos are the list `KATA` in `js/kata.js`, and the blows themselves, with their poses, timing and damage, are `BLOWS` above it.
 
-- **Blast (B or the right mouse button):** tap for a bolt. Hold for up to a second and let go for a beam, which goes through everyone in its way and breaks holes in walls. You can steer it while it burns.
+- **Blast (B or the right mouse button):** tap for a bolt, or for whatever [your gun](#the-outfitter) does. Hold for up to a second and let go for a beam, which goes through everyone in its way and breaks holes in walls. You can steer it while it burns.
 - **Tower (Y):** landing blows fills your power. When it is full, you tear the top off a nearby tower. Keep holding to aim, let go to throw. It comes down on whoever is in front of you, or goes straight through flyers, and the shock never hurts you. The robots put it back afterwards. Indoors, or while another tower is down, you throw a boulder for about half the power.
 - **On a controller:** left bumper for the blast, right stick for the tower, D-pad down for the style. On a phone the three are buttons in the fight panel.
+
+#### Powering up, and exploding
+
+When you are spent, press **B** twice and hold it. You are spent when two or more moves are still coming back, for a few seconds after a fully charged blast, and after a beam struggle however it ended. It takes two seconds. Moves, mach boost and focus fill up as you hold, and tower power by half of what is missing. Let go early and you keep what you got. Light blows only slow you down, a hard one breaks it off. Once you are full a shock wave throws everyone nearby back and bursts the windows around you.
+
+The outfitter sells the **explosion**. Below 35 health, or for 14 seconds after powering up all the way, press **6**, or **Kick** while you hold **Blast**, or tap **Explode**. It hits everyone within 17 metres, tears open the fronts around you and can bring down a tower. It uses up your tower power, and it takes 25 seconds until the next one.
+
+Wardens, elders, colossi, SWAT captains, super soldiers and the hardest fighters in the Pit can do it as well, mostly once they are badly hurt. A red circle shows how far it reaches. Get out of it, get behind a wall, dash just as it goes off, or hit them hard enough to stop it. Afterwards they are worn out for a moment. It lives in `js/surge.js`, and the flames in `js/aura.js`. **Short films in fights and at mach boost** turns the shots off.
 
 #### Their blasts, and beam against beam
 

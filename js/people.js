@@ -238,6 +238,7 @@ export function dressed(id, r) { // one full outfit from a wardrobe
   return { head, top: pick(s.top, r), bot: pick(s.bot, r), extra: pick(s.extra.filter(e => e !== 'pack' && e !== 'bag'), r), ink: { top: pick(s.tops, r), bot: pick(s.bots, r), shoe: pick(s.shoes, r), trim: pick(s.trims, r), skin: pick(SKIN, r), hair: pick(dye ? DYED : HAIR, r) } };
 }
 export function figure({ head = 'crop', top = 'suit', bot = 'tech', extra = 'none', ink, visor = false, pack = true }) {
+  if (pack === 'aura') pack = false; // nothing to wear: js/aura.js draws that one
   const wear = { head: [head], top: [top], bot: [bot], extra: [extra] }, need = ['head', 'hands', 'shoes', top, { track: 'track2', gi: 'gi2' }[bot] || bot, ...BARE[top] ? ['body'] : [], ...['skirt', 'shorts', 'fluffy'].includes(bot) ? ['legs'] : [], ...HATS[head] === 0 ? [] : ['scalp']], ready = need.every(n => clay.has(n));
   const make = sculpt => { const g = build({ wear, ink, pack, visor, sculpt }); g.setAttribute('aBind', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(2), 1)); if (sculpt) join(g, need, ink, top, HATS[head] || 9); return g; }, g = make(ready);
   g.userData = { ...g.userData, ...ink }; if (!ready && !clay.lost) { request(need); waiting.push({ need, g: new WeakRef(g), make }); } return g;
