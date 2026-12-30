@@ -17,8 +17,11 @@ export class Jet {
     this.group = new THREE.Group(); this.mesh = new THREE.Mesh(look(n % SUITS.length), this.material(null)); this.mesh.position.y = -.95; this.mesh.frustumCulled = false; this.group.add(this.mesh); this.group.rotation.order = 'YXZ'; this.group.visible = false;
   }
   material(env) { if (!this.mats.has(env)) this.mats.set(env, heroMat(env, this.pose)); return this.mats.get(env); }
+  // One number that is none would stay in the pose for good, and nobody with such a pose can be seen. So start again from standing there.
+  mend() { let s = this.tilt + this.face; for (let i = 0; i < JOINTS; i++) s += this.pose[i]; if (Number.isFinite(s)) return; this.pose.fill(0); this.goal.fill(0); this.loose.clear(); this.shock.clear(); if (!Number.isFinite(this.tilt)) this.tilt = 0; if (!Number.isFinite(this.face)) this.face = 0; }
   // Eases into the wanted pose and puts the body where it belongs.
   show(dt, parent, env, spin = 0, roll = 0) {
+    if (!Number.isFinite(spin)) spin = 0; if (!Number.isFinite(roll)) roll = 0; this.mend();
     if (this.group.parent !== parent) parent.add(this.group);
     this.mesh.material = this.material(env); const k = 1 - Math.exp(-dt * 14); for (let i = 0; i < JOINTS; i++) this.pose[i] += (this.goal[i] - this.pose[i]) * k;
     if (dt > 0) this.loose.move(this.pose, dt, this.p, this.face + spin + this.pose[12]); this.group.visible = true; this.group.position.copy(this.p); this.group.position.y += .95; this.group.rotation.set(this.tilt, this.face + spin, roll);

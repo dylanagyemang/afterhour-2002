@@ -485,11 +485,23 @@ These work in every fight: ambushes, missions and the special unit. **Fights →
 | --- | --- | --- |
 | Street | Boxing and kickboxing | PPPP Straight Shot, PPPK Wall Breaker, PPKK Rising Moon, PPKP Meteor Fist, PKP Skylift, PKKK Cyclone Heel, KKKK Falling Star, KKPP Thunder Palm, KPPP Gatling Rush, KPK Storm Kicks |
 | Cyclone | Spinning blows that hit everyone around you | PPP Whirlwind, PPK Rotor, PKK Updraft, PKP Eye of the Storm, KKK Tornado, KKP Shockfront, KPKK Downburst, KPP Hailstorm |
-| Flurry | Up to nine fast blows, and power fills faster | 9 × P Final Word, 7 × K Rapid Fire, 1 to 4 × P then K Swallow Kick, 5 or more × P then K Hundred Kicks, 1 to 3 × K then P Quick Lift, 4 or more × K then P Hundred Fists |
+| Flurry | Up to nine fast blows, no two in a row alike, every third or fourth one harder. Power fills faster | 9 × P Final Word, 7 × K Rapid Fire. P then K: 1 × P Swallow Kick, 2 Cut Grass, 3 Swift Turn, 4 Jackknife, 5 or more Hundred Kicks. K then P: 1 × K Quick Lift, 2 Both Barrels, 3 Backlash, 4 or more Hundred Fists |
 | Titan | Slow and crushing. Breaks shields and cracks the ground | PPP Earthshaker, PPK Battering Ram, PKP Volcano, PKK Rockfall, KKK Guillotine, KKP Landslide, KPP Cannon, KPK Wrecking Ball |
-| Mind | Strikes from up to 15 metres without touching | PPPP Push, PPPK Levitate, PPK Unseen Heel, PKP Gravity Well, PKK Crush, KKK Undertow, KKP Repulse, KPK Dead Weight, KPP Mind Blast |
+| Mind | Moves people from up to 15 metres without touching them | PPPP Push, PPPK Levitate, PPK Slingshot, PKP Vice, PKK Dead Weight, KKK Stone Circle, KKP Repulse, KPK Gravity Well, KPP Mind Blast |
 
-The same list is in the menu under **Fight combos**. The combos are the list `KATA` in `js/kata.js`, and the blows themselves, with their poses, timing and damage, are `BLOWS` above it.
+In the Mind style you float while you fight and stones circle you. Every blow is a gesture, and whoever it takes hold of hangs in the air and is pushed, pulled, turned, squeezed or thrown by it. Nobody can be held up for more than about two and a half seconds at a time. Shields, armour and the big ones take the damage but stay on the ground. This is `js/psi.js`; what each gesture does is `psi` next to its poses in `js/kata.js`.
+
+**Counters** in slow motion are different in every style, one for a punch and one for a kick. The list is `STYLE` in `js/counter.js`: the blows, how long each takes, how far round them you go, and the camera.
+
+| Style | Punch | Kick |
+| --- | --- | --- |
+| Street | Cross Counter: to the body, then straight through | Turning Point: a knee, then a spinning heel |
+| Cyclone | Eye Wall: three blows on the way round behind them | Whiplash: sweeps them into the air and circles them while they hang there |
+| Flurry | Between Seconds: eight blows | Seven Answers: seven kicks |
+| Titan | Avalanche: both fists drive them into the ground | Falling Tower: a heel from above does |
+| Mind | Still Point: lifted, crushed, thrown | Second Gravity: lifted high, turned, slammed down |
+
+The same list of combos is in the menu under **Fight combos**. The combos are the list `KATA` in `js/kata.js`, and the blows themselves, with their poses, timing and damage, are `BLOWS` above it.
 
 A blow starts in the hips and runs through the chest into the arm or leg. The fist or foot goes to the spot that is hit, your standing foot stays on the ground, and whoever is hit gives way at that spot: the head snaps round, the body folds, the knees buckle. Big ones barely move. Where people are hit, the reach, the giving way and the swing of hems and hair are in `js/impact.js`.
 
