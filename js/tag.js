@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import { Beams, clamp } from './core.js';
 import { Jet, flyPose } from './jets.js';
 import { open, outfit, STYLES } from './flyer.js';
-// With `maze` it is played inside the Warren: nobody can leave, and they find their way by the net of js/alleys.js.
+import { aim, pose as onFoot, step } from './afoot.js';
+// With `maze` it is played inside the Warren: nobody can leave, and they find their way by the net of js/alleys.js. With `foot` nobody
+// flies there either: they run, climb and jump like you do (js/afoot.js).
 
 const V = THREE.Vector3, TIME = 120, WIDE = 115, REACH = 2.6, NAMES = ['Juno', 'Pixel', 'Dex', 'Mika', 'Zed', 'Nova', 'Rio', 'Kit', 'Sora', 'Bex', 'Ty', 'Lux'];
 const COLOURS = ['#22d8ff', '#ff4fd0', '#c9f02e'], IT = '#ff8a1a';
@@ -16,9 +18,9 @@ function label(name, colour) { // name over the head, seen through walls
 }
 export function createTag(scene, pl, { hint, chime, tight, alleys }) {
   const hud = document.getElementById('race'), glow = new Beams(24), tmp = new V(), dir = new V(), hot = new THREE.Color(IT); scene.add(glow.mesh); glow.mesh.visible = false;
-  const others = [0, 1, 2].map(n => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true, sizeAttenuation: false })); s.scale.set(.18, .0675, 1); s.renderOrder = 9; s.layers.set(1); s.visible = false; scene.add(s); return { n, jet: new Jet(n), p: null, v: new V(), want: new V(), sign: s, it: 0, trail: [] }; });
+  const others = [0, 1, 2].map(n => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true, sizeAttenuation: false })); s.scale.set(.18, .0675, 1); s.renderOrder = 9; s.layers.set(1); s.visible = false; scene.add(s); return { n, jet: new Jet(n), p: null, v: new V(), want: new V(), goal: new V(), speed: 0, sign: s, it: 0, trail: [] }; });
   for (const a of others) a.p = a.jet.p;
-  const you = { you: true, p: pl.p, v: pl.v, it: 0, trail: [], name: 'You' }, all = [you, ...others]; let maze = false, field = null, fieldAt = -1, prize = null; let on = false, clock = 0, it = you, last = null, since = 0, out = 0, fuel = 1, dry = false, bye = 0, mid = new V(), tail = [];
+  const you = { you: true, p: pl.p, v: pl.v, it: 0, trail: [], name: 'You' }, all = [you, ...others]; let maze = false, foot = false, net = null, field = null, fieldAt = -1, prize = null; let on = false, clock = 0, it = you, last = null, since = 0, out = 0, fuel = 1, dry = false, bye = 0, mid = new V(), tail = [];
   const free = (W, p) => !W.solid(p.x, p.y + .3, p.z) && !W.solid(p.x, p.y + 1, p.z) && !W.solid(p.x, p.y + 1.7, p.z);
   const hide = () => { for (const a of others) { a.jet.hide(); a.sign.visible = false; } glow.mesh.visible = false; };
   function sign(a) { const c = a === it ? IT : COLOURS[a.n], key = a.name + c; if (a.key === key) return; a.key = key; a.sign.material.map?.dispose(); a.sign.material.map = label(a.name, c); a.sign.material.needsUpdate = true; }
@@ -43,10 +45,11 @@ export function createTag(scene, pl, { hint, chime, tight, alleys }) {
   }
   // In the alleys: the way to the nearest of them, or to wherever whoever is it takes longest to get to.
   function lost(W, a, t) {
-    if (a.p.distanceToSquared(a.was) > 2) { a.was.copy(a.p); a.held = t; } else if (t - a.held > 1.3 && since > 2.5) { a.held = t; const n = alleys.points[alleys.find(a.p)]; a.p.copy(open(W, a.p, n) ? a.p.clone().lerp(n, .5) : n); }
-    const burst = (t + a.n * 2.3) % 7 < 2.2; let speed;
-    if (a === it) { const [prey] = all.filter(b => b !== a && b !== (since < 5 ? last : null)).sort((b, c) => b.p.distanceTo(a.p) - c.p.distanceTo(a.p)); speed = since < 2 ? 0 : burst ? 18 : 13.4; a.way = alleys.sweep(alleys.find(prey.p), a.way || undefined); if (open(W, a.p, prey.p)) tmp.copy(prey.p).addScaledVector(prey.v, .15); else alleys.next(a.p, a.way, tmp); }
-    else { const n = alleys.find(it.p); if (n !== fieldAt || !field) { field = alleys.sweep(n, field || undefined); fieldAt = n; } const d = field[alleys.find(a.p)]; speed = d > 14 ? 6 : burst && d < 7 ? 16.5 : 12.4; alleys.escape(a.p, field, tmp); }
+    if (a.p.distanceToSquared(a.was) > 2) { a.was.copy(a.p); a.held = t; } else if (t - a.held > 1.3 && since > 2.5) { a.held = t; const n = net.points[net.find(a.p)]; a.p.copy(foot && a !== it && a.goal.distanceTo(a.p) < 9 ? a.goal : !foot && open(W, a.p, n) ? a.p.clone().lerp(n, .5) : n); }
+    const burst = (t + a.n * 2.3) % 7 < 2.2; let speed, sure = false;
+    if (a === it) { const [prey] = all.filter(b => b !== a && b !== (since < 5 ? last : null)).sort((b, c) => b.p.distanceTo(a.p) - c.p.distanceTo(a.p)); speed = since < 2 ? 0 : foot ? burst ? 11.8 : 9.6 : burst ? 18 : 13.4; a.way = net.sweep(net.find(prey.p), a.way || undefined); sure = net.can(a.p, prey.p); if (sure) tmp.copy(prey.p).addScaledVector(prey.v, foot ? 0 : .15); else net.next(a.p, a.way, tmp); }
+    else { const n = net.find(it.p); if (n !== fieldAt || !field) { field = net.sweep(n, field || undefined); fieldAt = n; } const d = field[net.find(a.p)]; speed = foot ? d > 14 ? 4 : burst && d < 7 ? 11 : 9 : d > 14 ? 6 : burst && d < 7 ? 16.5 : 12.4; net.escape(a.p, field, tmp); if (foot) sure = d > 2 && field[net.find(a.goal)] < 3; }
+    if (foot) { aim(a, tmp, t, sure || !a.speed); a.speed = speed; a.wall = net.points[net.find(a.p)].n; return; }
     a.want.subVectors(tmp, a.p); const l = a.want.length() || 1; a.want.multiplyScalar(Math.min(speed, l * 6) / l);
   }
   function think(W, a, t) {
@@ -73,6 +76,7 @@ export function createTag(scene, pl, { hint, chime, tight, alleys }) {
     a.want.multiplyScalar(speed * slow);
   }
   function fly(W, a, dt) {
+    if (foot) return step(a, W, dt, q => free(W, q));
     a.v.lerp(a.want, 1 - Math.exp(-dt * 3.2)); tmp.copy(a.p).addScaledVector(a.v, dt);
     if (free(W, tmp)) a.p.copy(tmp);
     else { let moved = false; for (const k of ['x', 'y', 'z']) { tmp.copy(a.p); tmp[k] += a.v[k] * dt; if (free(W, tmp)) { a.p[k] = tmp[k]; moved = true; } else a.v[k] = 0; } a.think = moved ? Math.min(a.think, .05) : 0; }
@@ -80,14 +84,14 @@ export function createTag(scene, pl, { hint, chime, tight, alleys }) {
   }
   const secs = v => `${Math.floor(v / 60)}:${String(Math.floor(v % 60)).padStart(2, '0')}`, ordinal = n => ['1st', '2nd', '3rd', '4th'][n - 1];
   return {
-    get active() { return on; }, get maze() { return on && maze; }, get waiting() { return on && clock < 0; }, get it() { return it; }, get fuel() { return fuel; }, get clock() { return clock; }, others, you, mid,
+    get active() { return on; }, get maze() { return on && maze; }, get foot() { return on && foot; }, get waiting() { return on && clock < 0; }, get it() { return it; }, get fuel() { return fuel; }, get clock() { return clock; }, others, you, mid,
     dots: () => on ? others.map(a => ({ p: a.p, col: a === it ? IT : COLOURS[a.n] })) : [],
     stop() { if (!on) return; on = false; hud.hidden = true; bye = 0; hide(); if (maze) alleys.show(false); },
     // Shift gives a burst that runs dry, so nobody can simply outrun the rest.
-    speed(run, dt, slow) { const go = run && !dry; fuel = clamp(fuel + (go ? -dt / 3.2 : dt / 5), 0, 1); if (fuel <= 0) dry = true; else if (fuel > .35) dry = false; return (go ? 36 : 23) * (slow ? .55 : 1); },
+    speed(run, dt, slow) { if (foot) return 11; const go = run && !dry; fuel = clamp(fuel + (go ? -dt / 3.2 : dt / 5), 0, 1); if (fuel <= 0) dry = true; else if (fuel > .35) dry = false; return (go ? 36 : 23) * (slow ? .55 : 1); },
     // friend: whoever asked you, already here.
-    launch(W, friend, inside) { // inside: { pay } for the game in the Warren
-      maze = !!inside; prize = inside?.pay; field = null; fieldAt = -1; if (maze) alleys.ready(W); on = true; clock = -3; bye = 0; out = 0; fuel = 1; dry = false; last = null; tail.length = 0; mid.copy(pl.p); hud.hidden = false; const names = [...NAMES].sort(() => Math.random() - .5), kinds = Object.keys(STYLES).sort(() => Math.random() - .5);
+    launch(W, friend, inside) { // inside: { pay, foot } for the game in the Warren
+      maze = !!inside; foot = !!inside?.foot; prize = inside?.pay; field = null; fieldAt = -1; if (maze) { alleys.ready(W); net = foot ? alleys.foot : alleys; } on = true; clock = -3; bye = 0; out = 0; fuel = 1; dry = false; last = null; tail.length = 0; mid.copy(pl.p); hud.hidden = false; const names = [...NAMES].sort(() => Math.random() - .5), kinds = Object.keys(STYLES).sort(() => Math.random() - .5);
       you.it = 0; you.trail.length = 0;
       others.forEach((a, i) => {
         a.name = names[i]; a.it = 0; a.jet.scan(false); a.trail.length = 0; a.v.set(0, 0, 0); a.want.set(0, 0, 0); a.think = i * .05; a.over = 0; a.held = 0; a.was = new V(0, -99, 0);
@@ -95,7 +99,7 @@ export function createTag(scene, pl, { hint, chime, tight, alleys }) {
           a.jet.wear(outfit(kinds[i])); a.p.copy(pl.p); let found = false;
           for (const d of [17, 11, 6, 3]) for (let k = 0; k < 12 && !found; k++) { const w = pl.yaw + Math.PI + (i - 1) * .7 + k * 2.4, q = tmp.set(pl.p.x + Math.sin(w) * d, pl.p.y + (Math.random() - .3) * d * .3, pl.p.z + Math.cos(w) * d); if (q.y > 1 && open(W, pl.p, q)) { a.p.copy(q); found = true; } }
         }
-        if (maze) { const d = alleys.sweep(alleys.find(pl.p)); let n = alleys.any(); for (let k = 0; k < 80; k++) { const m = alleys.any(); if (d[m] > 3 && d[m] < 9 && all.every(b => b === a || b.p.distanceTo(alleys.points[m]) > 3)) { n = m; break; } } a.p.copy(alleys.points[n]); a.was.copy(a.p); }
+        if (maze) { const d = net.sweep(net.find(pl.p)), P = net.points; let n = net.any(); for (let k = 0; k < 400; k++) { const m = net.any(); if (d[m] > 3 && d[m] < 9 && (!foot || P[m].stand) && all.every(b => b === a || b.p.distanceTo(P[m]) > 3)) { n = m; break; } } a.p.copy(P[n]); a.was.copy(a.p); a.goal.copy(a.p); a.speed = 0; a.way2 = 'run'; }
         a.jet.face = Math.atan2(pl.p.x - a.p.x, pl.p.z - a.p.z);
       });
       it = all[Math.random() * 4 | 0]; for (const a of others) sign(a);
@@ -113,15 +117,15 @@ export function createTag(scene, pl, { hint, chime, tight, alleys }) {
         const rank = [...all].sort((a, b) => a.it - b.it), n = rank.indexOf(you) + 1, won = maze ? [50, 25, 10, 0][n - 1] : 0; if (won) prize?.(won); if (maze) alleys.show(false); hint(n === 1 ? `Time! You win. It for only ${Math.round(you.it)} s.${won ? ` +${won} credits.` : ''}` : `Time! You came ${ordinal(n)}. ${rank[0].name} wins with ${Math.round(rank[0].it)} s, you had ${Math.round(you.it)} s.${won ? ` +${won} credits.` : ''}`, 7);
         on = false; hud.hidden = true; bye = 4; return 'end';
       }
-      const bar = Math.round(fuel * 5); hud.textContent = `${it === you ? 'YOU ARE IT' : it.name + ' is it'}  \u00b7  ${secs(TIME - clock)}  \u00b7  you: ${Math.floor(you.it)} s  \u00b7  boost ${'\u25ae'.repeat(bar)}${'\u25af'.repeat(5 - bar)}`;
+      const bar = Math.round(fuel * 5); hud.textContent = `${it === you ? 'YOU ARE IT' : it.name + ' is it'}  \u00b7  ${secs(TIME - clock)}  \u00b7  you: ${Math.floor(you.it)} s${foot ? '  \u00b7  on foot' : `  \u00b7  boost ${'\u25ae'.repeat(bar)}${'\u25af'.repeat(5 - bar)}`}`;
     },
     // Bodies, names and the glow round whoever is it. Also waves them off afterwards.
     draw(dt, t, clubs, eyes) { // eyes: you look through the visor, which sees them through walls
       if (!on && bye <= 0) return; if (!on && (bye -= dt) <= 0) return hide(); if (maze && on) alleys.show(true, pl.p);
       for (const a of others) {
         const { jet } = a; if (!on) { a.v.set(0, bye < 2.4 ? 16 : 0, 0); a.p.addScaledVector(a.v, dt); }
-        const sp = a.v.length(), flat = Math.hypot(a.v.x, a.v.z), look = flat > 2 ? Math.atan2(a.v.x, a.v.z) : Math.atan2(pl.p.x - a.p.x, pl.p.z - a.p.z), turn = Math.atan2(Math.sin(look - jet.face), Math.cos(look - jet.face)); jet.face += turn * Math.min(1, dt * 7);
-        jet.tilt += (clamp(flat / 24, 0, 1) * 1.2 - jet.tilt) * Math.min(1, dt * 4); flyPose(jet.goal, sp, t + a.n); if (a === it && sp > 6 && on) { jet.goal[0] = -2.9; jet.goal[3] = -2.9; } else if (!on || clock < 0) { jet.goal[3] = -2.75; jet.goal[4] = -.35 + Math.sin(t * 8 + a.n) * .3; }
+        const sp = a.v.length(), flat = Math.hypot(a.v.x, a.v.z), runs = foot && on, way = runs ? onFoot(a, jet.goal, t + a.n) : null, look = way !== null ? way : flat > 2 ? Math.atan2(a.v.x, a.v.z) : Math.atan2(pl.p.x - a.p.x, pl.p.z - a.p.z), turn = Math.atan2(Math.sin(look - jet.face), Math.cos(look - jet.face)); jet.face += turn * Math.min(1, dt * 7);
+        jet.tilt += ((runs ? 0 : clamp(flat / 24, 0, 1) * 1.2) - jet.tilt) * Math.min(1, dt * 4); if (!runs) flyPose(jet.goal, sp, t + a.n); if (runs && (a.way2 !== 'run' || clock >= 0 && a !== it)) { /* hands full */ } else if (a === it && sp > 6 && on) { jet.goal[0] = -2.9; jet.goal[3] = -2.9; } else if (!on || clock < 0) { jet.goal[3] = -2.75; jet.goal[4] = -.35 + Math.sin(t * 8 + a.n) * .3; }
         jet.show(dt, scene, clubs.find(c => c.inside(a.p))?.env || null, 0, clamp(-turn, -.6, .6)); jet.scan(eyes && on, a === it ? hot : (a.tint ||= new THREE.Color(COLOURS[a.n]))); a.sign.visible = on; a.sign.position.set(a.p.x, a.p.y + 2.5, a.p.z);
       }
       glow.mesh.visible = on && clock >= 0; if (!glow.mesh.visible) return;

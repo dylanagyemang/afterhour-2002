@@ -59,6 +59,8 @@ Everyone has a face, hands and early-2000s clothes: baggy jeans, puffer jackets,
 
 Choose what you wear under **Menu → Sound and picture → Your outfit**: Float suit, Hoodie and jeans, Puffer and tracksuit, Rave kit, Warehouse black, Disco or Racer. The outfitter sells ten more. The browser remembers it.
 
+**Your look** (**Menu → Your look**, or from the outfitter) changes the rest. Pick your skin, one of ten hairstyles and a hair colour. Mix hats, tops, bottoms and extras, and dye the top, bottom, shoes, details and visor. Pieces come with the outfits you own, and the ones that belong to no bought outfit are free. Your body turns beside it, and you can drag it round. Three looks can be saved. Your skin, hairstyle and hair colour stay when you change outfits. It lives in `js/look.js`.
+
 The bodies and clothes are drawn by code in `js/people.js`, so they add no downloads. Your own body, and everyone else with a float pack, has shaped muscles, hands that close into fists, a face that blinks and frowns, and hair and cloth that trail behind at speed. The joints are listed at `JOINTS` in `js/core.js`.
 
 Everyone drawn as a full character (you, SWAT, the Pit fighters, racers and other flyers) is sculpted by `js/sculptor.js` on a separate thread: one surface over shoulders and hips, folds in the cloth, and fingers. This takes a few seconds after the page loads. Until then, or if the browser does not allow it, they wear simpler bodies. Touch devices get a lighter version. The crowd keeps its own light bodies.
@@ -204,6 +206,8 @@ Names float over the others, even behind buildings, and dots on the small map sh
 
 **Warren tag** (games menu, or **Menu → Warren tag**) is the same game strictly inside the Warren, above ground. A net of light marks the edge when you come near it, and nobody gets out. Third place or better pays 50, 25 or 10 credits. In first person (**V**) your visor shows the others through the walls. The ways through the alleys are in `js/alleys.js`.
 
+**Warren tag on foot** is the same without float packs, for you and for them. Everybody runs, jumps gaps, climbs walls and drops down floors. Soles do not count, so it stays fair. How they move is in `js/afoot.js`.
+
 ## Warren manhunt
 
 Start it from the games menu or **Menu → Warren manhunt**. Four to six flyers hunt you through the Warren. You get 12 seconds to hide, then you have to stay free for two and a half minutes.
@@ -212,6 +216,8 @@ Start it from the games menu or **Menu → Warren manhunt**. Four to six flyers 
 - **Run:** once they are after you, **X** is fast motion instead, for getting away when they are close. **Shift** boosts.
 - **Slip away:** just before one of them grabs you a key lights up. Press it in time and you are out of reach for a moment. Each time you get less time for it.
 - **See them coming:** each of them searches with a cone of light, amber while they look and red when they are after you. In first person (**V**) you also see them through walls.
+
+**Manhunt on foot** has the same rules, but nobody flies. A run at a wall takes you up it, and they climb after you.
 
 Staying free pays 25 credits and 15 more for each hunter. **Y** ends the game. It lives in `js/manhunt.js`.
 
@@ -228,7 +234,7 @@ On foot, hold **Shift** and run at things. This works everywhere, in every era.
 - **Climb:** run straight at a wall and keep pushing. The run-up carries you the first few metres, then you go on hand over hand, up to about 20 metres before your arms give out. Push to the side to shift along, **Space** to jump off. You get your strength back on the ground.
 - **Super jump:** hold **Space**. The faster you run, the longer it lifts you: 3 metres standing still, 15 at a run, and nearly 30 with the best soles. A tap is still a small hop, and a second press in the air still takes off.
 
-The outfitter sells **Sprung soles**: walk, run and climb up to 60% faster.
+The outfitter sells **Sprung soles**: walk, run and climb up to 60% faster. With the third level a sprint builds up in about a second to the boost speed of the jetpack you wear, 62 to 84 metres a second. Between the walls of the Warren and underground it stays slower, and in a chase it tires like your boost does.
 
 ### Mach running
 
@@ -238,7 +244,7 @@ Buy **Mach running** from the outfitter (500 credits). On the ground, press **Sh
 - **Taller ones:** straight through, and you leave a tunnel behind. The police hear about it.
 - **The Warren:** nothing breaks there. You run along the walls and upside down under the floors, across the gaps between them, and in the lower Warren too. It is slower so that you can steer.
 - **Water** carries you as long as you keep running.
-- **Space** leaps, higher if you hold it. **Space** again in the air, or **F**, turns the run into mach flight. Touch the ground in mach flight and you run on.
+- **Space** leaps, higher if you hold it. **Space** again in the air, or **F**, turns the run into mach flight. Touch the ground in mach flight and you run on, even without having bought the mach run.
 
 It is `js/stride.js`, and `js/mach.js` starts and ends it. In a fight, **Shift** twice is still the mach strike.
 

@@ -78,7 +78,7 @@ export function createParkour(pl, foot = () => 1) {
       }
       if (state === 'wall') {
         const s = wall(W, .55, { x: n.nx, z: n.nz }); if (!s || T > long || !run || push < .2 || w.x * along.x + w.z * along.z < -.2 || pl.ground && T > .1) { lastN = { x: n.nx, z: n.nz }; state = null; dropped = .16; T = 0; }
-        else { n = s; const go = lerp(speed, 10.8 * (free ? 1.12 * quick : 1), Math.min(1, dt * 5)); v.x = along.x * go - n.nx * (n.d > R + .04 ? 2.5 : .3); v.z = along.z * go - n.nz * (n.d > R + .04 ? 2.5 : .3); v.y -= (free ? T < 1 ? 3 : 3.8 : 4.6) * dt; lean = -hand * .42; }
+        else { n = s; const go = lerp(speed, free ? Math.max(12.1 * quick, Math.min(speed, 34)) : 10.8, Math.min(1, dt * 5)); v.x = along.x * go - n.nx * (n.d > R + .04 ? 2.5 : .3); v.z = along.z * go - n.nz * (n.d > R + .04 ? 2.5 : .3); v.y -= (free ? T < 1 ? 3 : 3.8 : 4.6) * dt; lean = -hand * .42; }
       } else if (state === 'up' && free) { // up it, first on what is left of the run-up, then by hand. Sideways you shift along
         const s = wall(W, .5, { x: n.nx, z: n.nz }); if (!s || !run || push < .2 || s.nx * w.x + s.nz * w.z > .3) { state = null; cool = .12; lastN = { x: n.nx, z: n.nz }; }
         else { n = s; const by = w.x * -s.nz + w.z * s.nx, tired = grip <= 0, to = tired ? -3.4 : T < SWING ? 7.6 * quick : 3.1 * quick; grip -= dt / GRIP; sag = tired ? 1 : 0; v.y += (to - v.y) * Math.min(1, dt * (T < SWING ? 5 : 9)); v.x = -s.nz * by * 3.4 * quick - s.nx * (s.d > R + .04 ? 2.5 : .3); v.z = s.nx * by * 3.4 * quick - s.nz * (s.d > R + .04 ? 2.5 : .3); if (W.ceil(p.x, p.z, p.y + 1) < p.y + 2.05 && v.y > 0) v.y = 0; if (pl.ground && T > .3) state = null; }

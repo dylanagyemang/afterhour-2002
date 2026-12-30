@@ -214,7 +214,7 @@ function build({ fine = true, wear, ink, pack = false, visor = false, sculpt = f
   Ex('beads', () => { const n = fine ? 18 : 8; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, c = Math.cos(a); egg(Math.sin(a) * .115, 1.465 - Math.max(0, c) * .13, c > 0 ? .07 + c * .088 : c * .11, .017, .017, .017, i % 3 === 1 ? '#fff4e0' : 'trim', M.hard, { seg: 6, n: 4 }); } });
 
   /* the float pack */
-  if (visor && !wear.head.includes('helmet')) { K.part = 1; loft([[1.622, .1, .104, .02, .004], [1.628, .107, .118, .02, .004], [1.65, .11, .124, .02, .004], [1.672, .109, .121, .02, .004], [1.679, .102, .108, .02, .004]], ink.trim === ink.top ? '#ff8a2a' : ink.glass || '#ff8a2a', M.hard, { seg: 18, a: [-1.3, 1.3], glow: .55 }); both(s => slab(s * .108, 1.632, -.002, .008, .036, .07, '#dfe7ea', M.hard)); K.part = 0; }
+  if (visor && !wear.head.includes('helmet')) { K.part = 1; loft([[1.622, .1, .104, .02, .004], [1.628, .107, .118, .02, .004], [1.65, .11, .124, .02, .004], [1.672, .109, .121, .02, .004], [1.679, .102, .108, .02, .004]], ink.trim === ink.top && !ink.own ? '#ff8a2a' : ink.glass || '#ff8a2a', M.hard, { seg: 18, a: [-1.3, 1.3], glow: .55 }); both(s => slab(s * .108, 1.632, -.002, .008, .036, .07, '#dfe7ea', M.hard)); K.part = 0; }
   if (pack) {
     const shell = '#c9d3d8', dark = '#3a4650', L = ink.glow || '#35e0ff', T = 'trim', m = M.hard;
     loft([[1.04, 0, 0, 0, -.2], [1.04, .06, .03, .035, -.2], [1.06, .084, .045, .056, -.2], [1.16, .095, .05, .07, -.2], [1.32, .1, .05, .066, -.2], [1.39, .086, .045, .05, -.196], [1.41, .05, .03, .03, -.194], [1.41, 0, 0, 0, -.194]], shell, m, { seg: 18, sq: 3.4 });
@@ -239,7 +239,7 @@ export function dressed(id, r) { // one full outfit from a wardrobe
 }
 export function figure({ head = 'crop', top = 'suit', bot = 'tech', extra = 'none', ink, visor = false, pack = true }) {
   if (pack === 'aura') pack = false; // nothing to wear: js/aura.js draws that one
-  const wear = { head: [head], top: [top], bot: [bot], extra: [extra] }, need = ['head', 'hands', 'shoes', top, { track: 'track2', gi: 'gi2' }[bot] || bot, ...BARE[top] ? ['body'] : [], ...['skirt', 'shorts', 'fluffy'].includes(bot) ? ['legs'] : [], ...HATS[head] === 0 ? [] : ['scalp']], ready = need.every(n => clay.has(n));
+  const wear = { head: [head], top: [top], bot: [bot], extra: [].concat(extra) }, need = ['head', 'hands', 'shoes', top, { track: 'track2', gi: 'gi2' }[bot] || bot, ...BARE[top] ? ['body'] : [], ...['skirt', 'shorts', 'fluffy'].includes(bot) ? ['legs'] : [], ...HATS[head] === 0 ? [] : ['scalp']], ready = need.every(n => clay.has(n));
   const make = sculpt => { const g = build({ wear, ink, pack, visor, sculpt }); g.setAttribute('aBind', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(2), 1)); if (sculpt) join(g, need, ink, top, HATS[head] || 9); return g; }, g = make(ready);
   g.userData = { ...g.userData, ...ink }; if (!ready && !clay.lost) { request(need); waiting.push({ need, g: new WeakRef(g), make }); } return g;
 }

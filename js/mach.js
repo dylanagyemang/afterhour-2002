@@ -90,6 +90,7 @@ export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, nea
   }
   // From your feet into the air at the same speed, and back down again. What is left of the charge stays what it is.
   function rise() { const o = on, d = ahead(new V()); d.y = Math.max(d.y, .3); if (Math.hypot(o.d.x, o.d.z) > .3 || o.air) { const f = o.air ? o.v : o.d; d.x = f.x; d.z = f.z; d.setY(0).setLength(.95); d.y = Math.max(.3, Math.sin(pl.pitch)); } d.normalize(); if (o.n.y < -.5) d.y = -.1; pl.p.addScaledVector(o.n, .3); pl.pitch = Math.max(pl.pitch, .28); fly(true); Object.assign(o, { kind: 'free', d, inside: at(pl.p), thin: false, run: 0, t: LONG * (1 - Math.max(.38, o.left)) }); shot = null; const c = pl.p.clone().setY(pl.p.y + 1); ring(c, d, 9, .6); ring(c, d, 5, .4); thunder(.7); wreck().jolt(.35, pl.p); }
+  // high: you were properly up in the air. Then the ground takes you whether or not you have learned to set off from it.
   function touch() { const o = on, left = Math.max(.3, 1 - o.t / LONG), d = o.d.clone(), hit = -d.y * SPEED; fly(false); pl.p.y = world.floor(pl.p.x, pl.p.z, pl.p.y + .5); Object.assign(o, { kind: 'run', left, d, dust: 0, loud: 0, loose: 0, inside: false }); feet.begin(o, SPEED * .7); heard('land', o, Math.min(60, hit)); }
 
   /* ---- free flight ---- */
@@ -101,7 +102,7 @@ export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, nea
   function cruise(dt, held) {
     const o = on, p = pl.p; o.t += dt; o.d.lerp(ahead(look), 1 - Math.exp(-dt * 3.4)).normalize(); const go = SPEED * Math.min(1, .35 + o.t * 3.5) * dt, n = Math.ceil(go / STEP), h = go / n;
     for (let i = 0; i < n; i++) {
-      const a = p.clone(); p.addScaledVector(o.d, h); const f = Math.max(world.base(p.x, p.z, p.y), 0) + .5; if (p.y < f) { p.y = f; if (gear.stride && o.d.y < -.04 && !o.inside && !xeno().active) return touch(); } if (p.y > 318) p.y = 318; if (through(o, a, p, 2.4) && o.inside) rooms(p, o.d);
+      const a = p.clone(); p.addScaledVector(o.d, h); const f = Math.max(world.base(p.x, p.z, p.y), 0) + .5; if (p.y < f) { p.y = f; if (o.d.y < (o.high ? 0 : -.04) && (gear.stride || o.high) && !o.inside && !xeno().active) return touch(); } else if (p.y > f + 3) o.high = true; if (p.y > 318) p.y = 318; if (through(o, a, p, 2.4) && o.inside) rooms(p, o.d);
       if ((o.run += h) > 7) { o.run = 0; if (!o.inside) o.panes += wreck().sonic(p, o.d, 25, era()); }
     }
     pl.v.copy(o.d).multiplyScalar(SPEED); if ((o.t > LONG || !held && o.t > LEAST) && !o.inside) stop();
