@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { clamp, lerp } from './core.js';
 import { VANISH } from './kata.js';
+import { NEAR } from './signs.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0);
 export const STAGGER = 1.35, MORE = .3, REST = 5; // how long they reel, how much likelier each miss in a row makes it, seconds between two short films
@@ -14,8 +15,8 @@ const thrown = a => a.man ? a.big ? 1.1 : lerp(2, 1, clamp((a.who.hp - 100) / 70
 const MEET = .52, HANG = .42, BACK = .85, LONG = MEET + HANG + BACK; // seconds: until it lands, how long it hangs there, and back to full speed
 
 // real: seconds since the last picture, however slow the world is.
-export function createCounter({ me, pl, live, foes, world, films, real, snd, soft, burst, pop, ring, damage, hint, say, freeze, near3, keys, colour }) {
-  let now = null, rest = 0, told = 0; const look = new V(), tmp = new V(), side = new V();
+export function createCounter({ me, pl, live, foes, world, films, real, snd, soft, burst, pop, ring, damage, say, freeze, colour }) {
+  let now = null, rest = 0; const look = new V(), tmp = new V(), side = new V();
   const chest = a => tmp.copy(a.p).setY(a.p.y + Math.min(1.35, a.h * .62));
   // They have missed. Off balance, or on with it?
   function missed(a) {
@@ -23,7 +24,7 @@ export function createCounter({ me, pl, live, foes, world, films, real, snd, sof
     if (a.man) { a.miss = 0; a.tough = Math.max(a.tough || 0, .3); if (a.st === 'strike' && a.i + 1 >= a.seq.length) a.seq = [...a.seq, a.seq[0]]; } else { a.st = 'wind'; a.t = 0; a.stay = .34; a.done = false; a.mark = null; a.fired = 0; a.asked = true; if (a.swat) a.move = 'charge'; }
   }
   function reel(a) {
-    a.st = 'hurt'; a.t = 0; a.stay = a.open = a.stagger = STAGGER; a.move = ''; a.rip = a.mark = null; a.miss = a.slips = a.tough = 0; a.prey = null; a.wary = 0; a.v.multiplyScalar(.15); if (a.ring) { a.ring.life = 0; a.ring = null; } burst(chest(a), 10, '#ffe27a', 4, 4, .9); ring(a.p, .3, a.r + 1.3, .4, '#ffe27a', false); snd.tick?.(true); say('Staggered'); if (told++ < 3) hint(near3('Off balance! Punch or Kick now.', `Off balance! ${keys('key', 'punch')} or ${keys('key', 'kick')} now.`, `Off balance! ${keys('btn', 'punch')} or ${keys('btn', 'kick')} now.`), 2.4);
+    a.st = 'hurt'; a.t = 0; a.stay = a.open = a.stagger = STAGGER; a.move = ''; a.rip = a.mark = null; a.miss = a.slips = a.tough = 0; a.prey = null; a.wary = 0; a.v.multiplyScalar(.15); if (a.ring) { a.ring.life = 0; a.ring = null; } burst(chest(a), 10, '#ffe27a', 4, 4, .9); ring(a.p, .3, a.r + 1.3, .4, '#ffe27a', false); snd.tick?.(true);
   }
   // Somewhere at the side with a clear view of both.
   function seat(mid, d) {
@@ -32,7 +33,7 @@ export function createCounter({ me, pl, live, foes, world, films, real, snd, sof
   }
   // Punch or kick. True if somebody close by was reeling.
   function go(key) {
-    let a = null, s = 4.6; for (const b of foes) { const l = b.p.distanceTo(pl.p) - b.r; if (b.stagger > 0 && live(b) && b.st !== 'fly' && l < s) { s = l; a = b; } } if (!a) return false;
+    let a = null, s = NEAR; for (const b of foes) { const l = b.p.distanceTo(pl.p) - b.r; if (b.stagger > 0 && live(b) && b.st !== 'fly' && l < s) { s = l; a = b; } } if (!a) return false;
     const d = a.p.clone().sub(pl.p).setY(0); if (d.lengthSq() < .01) d.set(Math.sin(pl.face), 0, Math.cos(pl.face)); d.normalize(); const c = { ...VANISH.P, blow: key === 'K' ? 'round' : 'straight', long: .62, at: .17, hurt: 0, hits: 1, end: true, name: 'Counter' }, to = a.p.clone().addScaledVector(d, -(a.r + .8)), W = world(); to.y = pl.fly ? a.p.y : Math.max(a.p.y, W.floor(to.x, to.z, a.p.y + .6)); if (W.solid(to.x, to.y + .9, to.z)) to.copy(pl.p);
     const mid = a.p.clone().addScaledVector(d, -a.r * .8); mid.y += 1.2; const eye = films() && rest <= 0 ? seat(mid, d) : null; now = { a, d, key, t: 0, from: pl.p.clone(), to, eye, mid, hit: false, meet: eye ? MEET : .16 }; if (eye) rest = REST;
     me.atk = { c, a, t: 0, hit: true, n: 9, way: '' }; me.duck = me.buf = me.dash = me.charge = 0; me.chase = null; me.str = ''; me.safe = Math.max(me.safe, .5); pl.v.set(0, 0, 0); pl.face = Math.atan2(d.x, d.z); say('Counter'); snd.whoosh?.(true); if (eye) snd.noise?.('lowpass', 260, 40, 1, .4); return true;
