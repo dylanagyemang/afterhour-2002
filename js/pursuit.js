@@ -7,7 +7,7 @@ import { clamp, mat } from './core.js';
 import { Flame, Wake } from './aura.js';
 import { Jet, flyPose, stride } from './jets.js';
 import { figure } from './people.js';
-import { policeBike, policeCar } from './vehicles.js';
+import { cyberKit, policeBike, policeCar } from './vehicles.js';
 
 const V = THREE.Vector3, tmp = new V(), way = new V(), best = new V(), side = new V();
 // wide: room it needs, turn: radians a second at speed, pull: metres a second gained every second, top: against the best your pack can do. Your fastest sprint is .9 of that.
@@ -17,7 +17,7 @@ const WIND = .7, TRY = .45;
 
 const skin = mat({ side: THREE.DoubleSide }); let cloth = null, armour = null;
 const rider = () => cloth ||= figure({ head: 'helmet', top: 'suit', bot: 'cargo', visor: true, pack: false, ink: { top: '#16264e', bot: '#0d1424', shoe: '#0a0c12', trim: '#f0f6fa', glass: '#ffc65a', skin: '#8a5a3c', hair: '#15110f' } });
-const cyborg = () => armour ||= figure({ head: 'helmet', top: 'plate', bot: 'boot', extra: ['guard', 'rig'], visor: true, pack: false, tall: 1.09, ink: { top: '#c9d4de', bot: '#1b2130', shoe: '#0a0c12', trim: '#2a7bff', glass: '#ff3a4a', skin: '#8a5a3c', hair: '#15110f' } });
+const cyborg = () => armour ||= figure({ head: 'helmet', top: 'plate', bot: 'boot', extra: ['guard', 'rig'], visor: true, pack: false, tall: 1.09, ink: { top: '#5b6b80', bot: '#10151f', shoe: '#0a0c12', trim: '#1b56d8', glass: '#ff3a4a', skin: '#8a5a3c', hair: '#15110f' } });
 const turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 // The line you have been fleeing along.
@@ -36,7 +36,7 @@ export class Rig {
   make(scene) {
     const u = this.u; if (this.on) return; this.on = true;
     if (u.kind !== 'cyber') { u.m = u.kind === 'car' ? policeCar(skin) : policeBike(skin); scene.add(u.m); }
-    if (u.kind !== 'car') { u.jet = new Jet(40 + u.n); u.jet.wear(u.kind === 'bike' ? rider() : cyborg()); u.jet.lend(); }
+    if (u.kind !== 'car') { u.jet = new Jet(40 + u.n); u.jet.wear(u.kind === 'bike' ? rider() : cyborg()); u.jet.lend(); if (u.kind === 'cyber') u.jet.mesh.add(cyberKit(skin)); }
     if (u.kind === 'cyber') { this.flame = new Flame(); this.flame.tint('#1f5cff', '#d6ecff'); this.wake = new Wake(); this.wake.tint('#1f5cff', '#d6ecff'); }
   }
   hide() { this.dash = null; this.flame?.hide(); this.wake?.cut(); }

@@ -16,10 +16,11 @@ export const nameOf = a => a.name || a.who?.name || NAMES[a.kind] || a.kind[0].t
 const HIGH = ['cross', 'hook', 'round', 'elbow', 'backfist', 'straight'], blow = (name, long = .36, at = .14, hurt = 0) => ({ ...VANISH.P, blow: name, long, at, hurt, hits: 1, end: false, name: '' });
 
 // Under it, or away from it.
+const WAY = () => ['under', 'back', 'slip'][Math.random() * 3 | 0];
 export function weave(q, back) { if (back) { q[0] = q[3] = -.9; q[1] = .5; q[4] = -.5; q[2] = q[5] = -1.7; q[6] = -.45; q[7] = .7; q[8] = .3; q[9] = .5; q[10] = -.12; q[11] = -.6; } else { q[0] = q[3] = -1.3; q[1] = -.1; q[4] = .1; q[2] = q[5] = -2.1; q[6] = -1.15; q[7] = 1.75; q[8] = -.45; q[9] = 1.5; q[10] = -.4; q[11] = .5; } }
 
 // world, base, plan and grade (0, 1 or 2: how hard it is) are functions, as they change from fight to fight. wits: this is the Pit.
-export function createRiposte({ me, pl, live, world, base, plan, grade, focus, snd, films, burst, pop, ring, damage, hurt, moved, say, freeze, reel }) {
+export function createRiposte({ me, pl, live, world, base, plan, grade, focus, snd, films, burst, pop, ring, damage, hurt, moved, say, freeze, reel, told = () => { } }) {
   let now = null, rest = 0, gap = 0, shoved = 0; const wits = () => !!plan().wits; const p2 = new V(), look = new V();
   const gone = p => { burst(p2.copy(p).setY(p.y + 1), 8, '#dffaff', 4, 3, .8); pop(p2.copy(p).setY(p.y + 1), .8, '#bff4ff', .2); };
   const free = p => { const W = world(), b = base(); return (!wits() || Math.max(Math.abs(p.x - b.x), Math.abs(p.z - b.z)) < 13) && !W.solid(p.x, p.y + .9, p.z) && !W.solid(p.x, p.y + .2, p.z) && Math.abs(W.floor(p.x, p.z, p.y + .6) - p.y) < .6; };
@@ -30,14 +31,19 @@ export function createRiposte({ me, pl, live, world, base, plan, grade, focus, s
   function wind(a, stay, c) { halt(a, 'wind', stay); a.seq = [c]; a.i = a.ct = a.miss = 0; a.hitT = false; a.move = 'hit'; }
   const sense = a => wits() ? READ : (SENSE[a.kind] || 0) ? Math.min(.45, (SENSE[a.kind] + (a.d.hard ? .12 : 0)) * [.85, 1.05, 1.3][grade()]) : 0;
 
+  // Out of the way so that you can see it: to q in one move, if nothing stands between. Those with two legs whirl or roll there, the rest hop.
+  function step(a, q) { const W = world(); for (const u of [.35, .7]) { p2.copy(a.p).lerp(q, u); if (W.solid(p2.x, p2.y + .9, p2.z) || W.solid(p2.x, p2.y + .3, p2.z)) return null; } const s = (q.x - a.p.x) * Math.cos(a.face) - (q.z - a.p.z) * Math.sin(a.face) > 0 ? 1 : -1, back = (q.x - a.p.x) * Math.sin(a.face) + (q.z - a.p.z) * Math.cos(a.face) < -1.6; return { from: a.p.clone(), to: q.clone(), t: 0, long: .36, s, k: a.jet ? back ? 'flip' : Math.random() < .5 ? 'whirl' : 'roll' : 'hop' }; }
+  // The same without leaving the spot.
+  function sway(a, t) { a.duck = a.duck0 = t; a.sway = Math.random() < .5; a.way = ['under', 'back', 'slip', 'whirl'][Math.random() * 4 | 0]; }
+
   // One of your blows is about to land on them. True if it does not.
   // sure: they are busy and you stand behind them, so this is the only chance they have of noticing.
   function read(a, far, sure = 0) {
     if (a.slipped === me.go) return true; if (now || a.rolled === me.go || a.wary > 0 || focus.prompt || a.open > 0 && !sure || a.air || me.tower || !['chase', 'wind', 'strike', 'hurt'].includes(a.st)) return false;
     a.rolled = me.go; const pit = wits(), level = grade(), man = a.man, slips = SLIP.includes(a.kind); if (!pit && gap > 0 && !sure || Math.random() >= (sure || sense(a))) return false; const q = new V(), back = pl.face + Math.PI, near = !far || FAR.includes(a.kind), hit = !slips && near && (sure || Math.random() < (far ? .5 : .7));
     if (a.big) { if (far || !hit) return false; q.copy(a.p); } else if (!near || slips) { if (!beside(a.p, 2.6, turn(a.p, pl.p), [1.5, -1.5, 2.1, -2.1, 2.8], q, a.swat)) return false; } else if (!beside(pl.p, hit ? a.r + .85 : a.r + 2.4, back, hit ? [0, .5, -.5, 1, -1, 1.5, -1.5] : [1.5, -1.5, 1, -1, 2.2, -2.2, 0], q, a.swat)) return false; if (!pit) gap = GAP[level] * (hit ? 1 : .6);
-    a.slipped = me.go; a.wary = 2.4; a.prey = null; if (!a.big) { gone(a.p); a.p.copy(q); gone(a.p); } a.face = turn(a.p, pl.p); snd.noise?.('bandpass', 3000, 700, .13, .2, 2); if (!far) { me.atk = me.chase = null; me.str = ''; me.chainT = me.buf = 0; }
-    if (!hit) { halt(a, 'chase'); a.cd = .45; a.duck = .3; say(`${nameOf(a)} slips away`); return true; }
+    a.slipped = me.go; a.wary = 2.4; a.prey = null; const seen = !hit && !a.big && !a.fade && step(a, q); if (!a.big && !seen) { gone(a.p); a.p.copy(q); gone(a.p); } a.face = turn(a.p, pl.p); snd.noise?.('bandpass', 3000, 700, .13, .2, 2); if (!far) { me.atk = me.chase = null; me.str = ''; me.chainT = me.buf = 0; }
+    if (!hit) { halt(a, 'chase'); a.cd = .45; if (seen) a.dodge = seen; else sway(a, .34); say(`${nameOf(a)} ${seen ? 'dodges' : 'slips away'}`); told(); return true; }
     const stay = [.5, .43, .37][level]; if (man) wind(a, stay, { ...blow('straight', .44, .13, pit ? 17 : 22), end: true, way: 'away' }); else { halt(a, 'wind', stay + (a.big ? .16 : .06)); a.rip = { n: BACK[a.kind] || 12 }; ring(a.p, .3, a.r + 1.9, a.stay, '#ff3a1c', true); snd.warn?.(); } a.asked = true; say(`${nameOf(a)} counters!`);
     if (Math.random() < ANSWER && focus.offer(1, () => answer(a), { save: 'Counter back!', done: 'Countered!', badge: 'Counter', real: [1.05, .9, .75][level] })) { now = { a }; me.charge = 0; }
     return true;
@@ -65,7 +71,7 @@ export function createRiposte({ me, pl, live, world, base, plan, grade, focus, s
   function beat(i) {
     const f = now, a = f.a, last = i === BEATS - 1, yours = last || i % 2 === 0, theirs = last || !yours, pick = () => blow(last ? 'straight' : HIGH[Math.random() * HIGH.length | 0], .4, last ? .16 : .13);
     if (i) { gone(pl.p); gone(a.p); const w = f.w, m = f.mid.clone(); f.w += (i % 3 ? 1 : -1) * (1.5 + Math.random() * 1.3); f.mid.x += Math.random() * 1.6 - .8; f.mid.z += Math.random() * 1.6 - .8; stand(.78); if (!free(pl.p) || !free(a.p)) { f.w = w; f.mid.copy(m); stand(.78); } gone(pl.p); gone(a.p); snd.noise?.('bandpass', 3200 - i * 120, 700, .1, .16, 2); } else stand(.78);
-    me.atk = yours ? { c: pick(), a: null, t: 0, hit: true, n: 9, way: '' } : null; me.duck = yours ? 0 : BEAT; me.sway = Math.random() < .5; halt(a, theirs ? 'strike' : 'chase'); a.duck = theirs ? 0 : BEAT; a.sway = Math.random() < .5; if (theirs) { a.seq = [pick()]; a.i = a.ct = 0; } snd.whoosh?.(last);
+    me.atk = yours ? { c: pick(), a: null, t: 0, hit: true, n: 9, way: '' } : null; me.duck = me.duck0 = yours ? 0 : BEAT; me.sway = Math.random() < .5; me.way = WAY(); halt(a, theirs ? 'strike' : 'chase'); a.duck = a.duck0 = theirs ? 0 : BEAT; a.sway = Math.random() < .5; a.way = WAY(); if (theirs) { a.seq = [pick()]; a.i = a.ct = 0; } snd.whoosh?.(last);
   }
   function play(dt) {
     const f = now, a = f.a, end = BEATS * BEAT; if (!live(a)) return finish(); f.t += dt; const i = Math.min(BEATS - 1, f.t / BEAT | 0); if (i !== f.i) beat(f.i = i); if (me.atk) me.atk.t += dt; if (a.st === 'strike') a.ct = Math.min(a.ct + dt, .4); me.safe = 1; f.at.lerp(f.mid, 1 - Math.exp(-dt * 7));
@@ -75,8 +81,8 @@ export function createRiposte({ me, pl, live, world, base, plan, grade, focus, s
   // Back to where it all began: apart, on your feet, nobody the better for it.
   function finish() { const f = now; now = null; if (!f?.film) return; const a = f.a; me.atk = null; me.duck = a.duck = 0; me.buf = 0; me.safe = Math.max(me.safe, .5); if (live(a)) { halt(a, 'chase'); a.cd = 1; a.wary = 1.5; } pl.yaw = pl.face + Math.PI; pl.pitch = -.05; }
 
-  return {
-    read, lash, get now() { return now; }, get film() { return !!now?.film; }, get holds() { return !!now; }, set rest(v) { rest = v; gap = 0; }, begin,
+  return { told,
+    read, lash, sway, get now() { return now; }, get film() { return !!now?.film; }, get holds() { return !!now; }, set rest(v) { rest = v; gap = 0; }, begin,
     // A second time over the same string and they know it. And after a block, a quick one back.
     guard: a => (a.who.guard || 0) + Math.min(wits() ? .42 : .3, (me.rep || 0) * (wits() ? .14 : .1)),
     blocked(a) { if (now || a.wary > 0 || Math.random() < .5) return; wind(a, .3, { ...blow('jab', .28, .09, 8) }); a.blockT = 0; me.str = ''; me.chainT = me.buf = 0; me.atk = null; me.stun = Math.max(me.stun, .14); },

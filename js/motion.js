@@ -17,6 +17,21 @@ export function slip(q, f, x) {
   q[6] = -.75 * b - .3 * s; q[7] = .45 * b + .7 * s; q[8] = -.25 * b - .3 * s; q[9] = .75 * b + .7 * s; q[14] = .1 - x * .42; q[15] = -.1 - x * .42; q[18] = q[19] = .4;
 }
 
+// Out of the way of a blow, from the guard and back into it. k: which way, u: how far through it is (0 to 1), s: 1 or -1, the side. q holds the guard.
+// Returns how the body turns and tips. DODGES: under it and up on the other side, leaning right back, off the line with a shoulder, round on one
+// foot, over backwards on to your hands and up, and a low turn to the side. The first four stay where they are, the last two cover ground.
+export const DODGES = ['under', 'back', 'slip', 'whirl', 'flip', 'roll'], turned = { spin: 0, flip: 0, up: 0 };
+export function evade(q, k, u, s) {
+  const on = rise(0, .26, u) * (1 - rise(.68, 1, u)), t = turned, go = rise(0, .9, u); t.spin = t.flip = t.up = 0;
+  if (k === 'under') { const w = Math.cos(u * Math.PI) * s; mix(q, on, { 0: -1.35, 3: -1.35, 1: -.12, 4: .12, 2: -2.15, 5: -2.15, 6: -1.3, 7: 1.95, 8: -.55, 9: 1.7, 10: -.44, 11: .5, 14: .2, 15: -.2, 16: -.35, 18: -.3, 19: .5 }); q[13] = w * .42 * on; q[12] += w * .4 * on; }
+  else if (k === 'back') mix(q, on, { 0: .35, 3: -.75, 1: 1.05, 4: -.6, 2: -.5, 5: -1.5, 6: -.95, 7: 1.35, 8: -.1, 9: 1.25, 10: -.26, 11: -.92, 12: .3 * s, 13: .1 * s, 14: .16, 15: -.2, 16: .42, 18: .2, 19: .6, 20: .2, 21: .2 });
+  else if (k === 'slip') { mix(q, on, { 0: -1.25, 3: -1.05, 1: .05, 4: -.05, 2: -2.05, 5: -2.1, 6: -.72, 7: 1.05, 8: -.05, 9: .85, 10: -.17, 11: .16, 12: -.75 * s, 13: -.52 * s, 14: .1 - .3 * s, 15: -.1 - .3 * s, 16: -.05, 17: .5 * s }); }
+  else if (k === 'whirl') { t.spin = go * Math.PI * 2 * s; mix(q, on, { 0: -.55, 3: -.55, 1: .75, 4: -.75, 2: -1.5, 5: -1.5, 6: -.5, 7: .95, 8: .1, 9: 1.2, 10: -.2, 11: .24, 12: .35 * s, 13: -.16 * s, 16: .05, 17: .55 * s, 19: .6 }); }
+  else if (k === 'flip') { t.flip = -go * Math.PI * 2; t.up = Math.sin(clamp(u / .86, 0, 1) * Math.PI) * .42; const mid = Math.sin(go * Math.PI); mix(q, on, { 0: -2.95, 3: -2.95, 1: .16, 4: -.16, 2: -.1, 5: -.1, 6: lerp(-.9, .25, mid), 7: lerp(1.5, .45, mid), 8: lerp(-.6, .05, mid), 9: lerp(1.5, .5, mid), 10: 0, 11: -.45 * mid, 12: 0, 16: -.5, 18: .8, 19: .8, 20: 0, 21: 0 }); }
+  else { t.spin = -go * Math.PI * 2 * s; mix(q, on, { 0: -.4, 3: -.9, 1: .95, 4: -.5, 2: -.7, 5: -1.7, 6: -1.05, 7: 1.5, 8: .35, 9: .95, 10: -.36, 11: .42, 12: -.3 * s, 13: -.34 * s, 14: .2, 15: -.35, 16: -.3, 17: -.4 * s, 19: .7 }); }
+  return t;
+}
+
 export function createMotion() {
   const V = new Float32Array(64), S = { tilt: 0, roll: 0, gain: 0, turn: 0 }; let dip = 0, dipV = 0, firm = 13, kneel = 0, soft = 0, lead = 1, was = 0, up = 0, sky = 0, fresh = true;
   const spring = (x, to, v, w, dt) => { const d = x - to, e = Math.exp(-w * dt), j = (v + w * d) * dt; return [to + (d + j) * e, (v - w * j) * e]; };

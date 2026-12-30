@@ -463,10 +463,15 @@ void main(){
   float alpha=1.;
  #ifdef ROBOT
  if(glow<.5){ // paint worn down to the metal, rust and oil in the hollows, plates with a gap between them
-  float nr=1.-smoothstep(12.,34.,dist),big=vnoise(vB.xy*3.1+vB.z*2.3),chip=vnoise(vB.xy*17.+vB.z*21.)*.62+vnoise(vB.zy*43.+vB.x*37.)*.38,bare=smoothstep(.83-.12*uWorn,.88-.12*uWorn,chip+.1*big)*nr*.8;
-  vec3 b=abs(fract(vB*vec3(3.3,3.1,3.7)+.31)-.5);float gap=1.-smoothstep(.004,.014,min(b.y,b.x+.012)),rust=uWorn*smoothstep(.42,.72,big*.6+chip*.5);
+  float nr=1.-smoothstep(12.,34.,dist),big=vnoise(vB.xy*3.1+vB.z*2.3),chip=vnoise(vB.xy*17.+vB.z*21.)*.62+vnoise(vB.zy*43.+vB.x*37.)*.38,bare=smoothstep(.83-.12*uWorn,.88-.12*uWorn,chip+.1*big)*nr*(.3+.5*uWorn);
+  vec3 qp=vB*vec3(3.3,3.1,3.7)+.31,cl=floor(qp-.5);float tone=fract(sin(dot(cl,vec3(12.99,78.23,37.72)))*4375.8);
+  if(vUv.x>2.5){base*=.8+.36*tone;if(mod(cl.y,4.)==1.)base=mix(base,mix(vec3(.03,.2,.62),vec3(.42,.3,.07),step(.5,uWorn)),.85);}
+  else if(vUv.x>.5&&vUv.x<1.5)base=mix(base,vec3(.03),smoothstep(.46,.54,abs(fract((vB.x+vB.y+vB.z)*4.5)*2.-1.))*.92); // warning stripes
+  vec3 b=abs(fract(qp)-.5);float gap=1.-smoothstep(.004,.014,min(b.y,b.x+.012)),rust=uWorn*smoothstep(.42,.72,big*.6+chip*.5);
   base=mix(base,vec3(.42,.43,.45),bare*(1.-rust));base=mix(base,mix(vec3(.24,.09,.035),vec3(.4,.19,.07),chip),rust*.8);base*=(1.-.5*gap*nr)*(.8+.35*big)*(1.-.35*uWorn*smoothstep(.5,.0,vB.y));
- }
+  float edge=smoothstep(.012,.02,b.y)*(1.-smoothstep(.022,.034,b.y));base*=1.+.35*edge*nr; // light along the lip of a plate
+  if(vUv.x>2.5&&mod(cl.y,3.)==0.&&b.y<.011){base=mix(vec3(.3,.75,1.),vec3(1.,.3,.08),step(.5,uWorn));glow=mix(1.2,.8,step(.5,uWorn))*nr;} // a line of light in some of the gaps
+ }else if(vUv.x>1.5&&vUv.x<2.5){float f=clamp(dot(N,V),0.,1.),r=acos(f)*5.2;base=mix(base,vec3(.9,.97,1.)*max(base.r,max(base.g,base.b)),smoothstep(.95,.99,f)*.7);base*=.35+.65*smoothstep(.12,.3,abs(fract(r)-.5))*(.4+.6*f);} // rings of a lens
  #endif
  #ifdef HIDE
  {

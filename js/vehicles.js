@@ -2,6 +2,7 @@
 // A body is a skin over a row of cross-sections, so it curves, tapers and has real wheel arches. js/city.js drives them.
 import * as THREE from 'three';
 import { GB, clamp, lerp, rgb, v3 } from './core.js';
+import { word } from './lettering.js';
 
 const PAINT = [1, 1, 1], black = rgb('#0b1013'), rubber = rgb('#14181a'), glass = [.022, .034, .044], chrome = rgb('#b9c4c9'), alloy = rgb('#8f9ba2'), dark = rgb('#20292e'), warm = [1, .95, .82], red = [1, .07, .04], amber = [1, .45, .06], cyan = [.3, .9, 1], T = [1, 0]; // T: takes the colour of the car
 const RY = a => new THREE.Matrix4().makeRotationY(a), RX = a => new THREE.Matrix4().makeRotationX(a), RZ = a => new THREE.Matrix4().makeRotationZ(a), MV = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
@@ -13,7 +14,7 @@ function line(pts) {
 }
 /* ---------- skins ---------- */
 // rows: rings of points [x, y] with a z each, as many in every ring. paint(ring, side) says [colour, glow, uv]. Soft bends are shaded round, hard ones stay hard.
-function skin(g, rows, paint, { closed = true, caps = true, crease = .72 } = {}) {
+export function skin(g, rows, paint, { closed = true, caps = true, crease = .72 } = {}) {
   const R = rows.length, n = rows[0][1].length, S = closed ? n : n - 1, P = rows.map(([z, p]) => p.map(q => v3(q[0], q[1], z))), N = [], C = v3();
   for (let i = 0; i < R - 1; i++) { N.push([]); C.set(0, 0, 0); for (const q of [...P[i], ...P[i + 1]]) C.addScaledVector(q, .5 / n);
     for (let k = 0; k < S; k++) { const m = (k + 1) % n, a = P[i][k], b = P[i][m], c = P[i + 1][m], d = P[i + 1][k], v = c.clone().sub(a).cross(d.clone().sub(b)); if (v.lengthSq() < 1e-9) { N[i].push(null); continue; } const w = v.length(); v.normalize(); const mid = a.clone().add(b).add(c).add(d).multiplyScalar(.25); if (v.dot(mid.sub(C)) < 0) v.negate(); v.size = w; N[i].push(v); } }
@@ -21,7 +22,7 @@ function skin(g, rows, paint, { closed = true, caps = true, crease = .72 } = {})
   for (let i = 0; i < R - 1; i++) for (let k = 0; k < S; k++) { const o = N[i][k]; if (!o) continue; const m = (k + 1) % n, [co, glow = 0, uv = T] = paint(i, k, (rows[i][0] + rows[i + 1][0]) / 2); if (!co) continue; g.quad(P[i][k], P[i][m], P[i + 1][m], P[i + 1][k], [at(i, k, o), at(i, k + 1, o), at(i + 1, k + 1, o), at(i + 1, k, o)], [uv, uv, uv, uv], co, glow); }
   if (caps) for (const [i, s] of [[0, -1], [R - 1, 1]]) { const [co, glow = 0, uv = T] = paint(i ? R - 2 : 0, -1, rows[i][0]), p = P[i], c = v3(); p.forEach(q => c.addScaledVector(q, 1 / n)); const nn = v3(0, 0, s); for (let k = 0; k < S; k++) { const a = g.vert(c, nn, uv, co, glow), b = g.vert(p[k], nn, uv, co, glow), d = g.vert(p[(k + 1) % n], nn, uv, co, glow); g.tri(a, b, d); } }
 }
-const mirror = h => [...h, ...h.slice(1, -1).reverse().map(([x, y]) => [-x, y])]; // from the middle of the floor, up the right side, to the middle of the roof
+export const mirror = h => [...h, ...h.slice(1, -1).reverse().map(([x, y]) => [-x, y])]; // from the middle of the floor, up the right side, to the middle of the roof
 // A band that lies on the front (s 1) or the back (-1) and wraps round the corners. z(x): how far the body reaches there.
 function wrap(g, body, s, x0, x1, y0, y1, co, glow = 0, uv = [0, 0], out = .012) {
   const n = Math.max(1, Math.ceil(Math.abs(x1 - x0) / (Math.max(Math.abs(x0), Math.abs(x1)) > .5 ? .05 : .2))), q = [uv, uv, uv, uv], p = (x, y) => v3(x, y, s * (body.reach(x, s) + out)); let was = null;
@@ -113,16 +114,27 @@ export const MODELS = [Object.keys(STREET).filter(k => !['van', 'lorry'].include
 export const paintOf = (k, m, c) => k === 3 && MODELS[3][m] === 'taxi' ? '#f0b400' : k === 0 && MODELS[0][m] === 'taxi' ? '#ffffff' : c;
 export function vehicle(kind, model = 0, g = new GB(), co) { const n = MODELS[kind][model]; kind === 2 ? bus(g) : kind === 3 ? FLY[n](g) : STREET[n](g, co); return g; }
 
+export function tube(g, a, b, r, co, glow = 0, r2 = r, n = 7) { const p = v3(...a), d = v3(...b).sub(p), l = d.length(); place(g, new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromUnitVectors(v3(0, 1, 0), d.divideScalar(l)), v3(1, 1, 1)), () => g.cyl(0, 0, l, 0, r, r2, n, co, glow)); }
+
 /* ---------- drones ---------- */
 const navy = rgb('#131c3a'), pale = rgb('#dfe7ea'), coal = rgb('#1b2024');
-function hull(g, long, wide, up, dn, paint, sq = 2.6) { const Z = Array.from({ length: 13 }, (_, i) => -Math.cos(Math.PI * i / 12)); skin(g, Z.map(t => { const f = Math.max(.12, (1 - Math.abs(t) ** sq) ** (1 / sq)); return [t * long / 2, Array.from({ length: 14 }, (_, k) => { const a = -Math.PI / 2 + k / 14 * 6.2832, c = Math.cos(a), s = Math.sin(a); return [Math.sign(c) * Math.abs(c) ** .8 * wide / 2 * f, Math.sign(s) * Math.abs(s) ** .85 * (s > 0 ? up : dn) * f]; })]; }), paint); }
+export function hull(g, long, wide, up, dn, paint, sq = 2.6) { const Z = Array.from({ length: 13 }, (_, i) => -Math.cos(Math.PI * i / 12)); skin(g, Z.map(t => { const f = Math.max(.12, (1 - Math.abs(t) ** sq) ** (1 / sq)); return [t * long / 2, Array.from({ length: 14 }, (_, k) => { const a = -Math.PI / 2 + k / 14 * 6.2832, c = Math.cos(a), s = Math.sin(a); return [Math.sign(c) * Math.abs(c) ** .8 * wide / 2 * f, Math.sign(s) * Math.abs(s) ** .85 * (s > 0 ? up : dn) * f]; })]; }), paint); }
 function arm(g, x, y, z, r, co, light, guard) { // from the body out to a motor
   const d = v3(x, 0, z), l = d.length(), a = Math.atan2(x, z); place(g, RY(a), () => { skin(g, [[.14, .05, .034], [l * .55, .034, .024], [l, .045, .03]].map(([q, w, h]) => [q, [[w, y - h], [w, y + h * .3], [w * .4, y + h], [-w * .4, y + h], [-w, y + h * .3], [-w, y - h]]]), () => [co]); });
   g.cyl(x, y - .045, y + .055, z, .058, .05, 10, dark).cyl(x, y - .075, y - .045, z, .03, .045, 8, light, 1.4); if (guard) place(g, MV(x, y, z), () => { g.lathe([[r + .02, .1], [r + .02, -.02], [r + .045, -.005], [r + .045, .085], [r + .02, .1]], 22, co); for (let i = 0; i < 3; i++) place(g, RY(a + i * 2.094 + 1.047), () => g.box(0, -.012, (r + .03) / 2, .016, .02, r + .03, dark)); });
 }
 const lens = (g, x, y, z, r, co) => { g.ball(x, y, z, r, 14, black); place(g, MV(x, y, z + r * .62).multiply(RX(Math.PI / 2)), () => g.cyl(0, 0, r * .45, 0, r * .74, r * .7, 14, dark).cyl(0, r * .44, r * .47, 0, r * .5, r * .5, 14, co, 1.7)); };
 const DRONES = {
-  police: { rotors: [[.5, .1, .46, .25], [.5, .1, -.46, .25]], make(g) { hull(g, .92, .5, .2, .13, (i, k) => k === 6 || k === 7 ? [navy] : k > 2 && k < 11 ? [pale] : [navy]); for (const s of [-1, 1]) { for (const z of [.46, -.46]) arm(g, s * .5, .04, z, .25, pale, s > 0 ? red : [.1, .3, 1], true); g.box(s * .09, .205, -.02, .16, .055, .1, s > 0 ? red : [.12, .35, 1], 1.5); g.box(s * .2, -.27, 0, .022, .022, .62, dark); for (const z of [-.18, .18]) place(g, MV(s * .17, -.18, z).multiply(RZ(s * .32)), () => g.box(0, -.09, 0, .02, .18, .02, dark)); g.box(s * .255, .0, .02, .01, .07, .4, navy).box(s * .12, .03, .43, .09, .025, .04, [.9, .97, 1], 1.8); } lens(g, 0, -.13, .3, .1, [.5, .85, 1]); g.box(0, .19, -.02, .4, .02, .13, dark).cyl(.1, .15, .42, -.3, .007, .005, 5, dark); } },
+  police: { rotors: [[.5, .1, .46, .25], [.5, .1, -.46, .25]], make(g) {
+    hull(g, 1.02, .46, .15, .12, (i, k) => k > 5 && k < 9 || i > 9 && k > 2 && k < 11 ? [navy] : k > 2 && k < 11 ? [pale] : [coal], 2.1); hull(g, .5, .3, .2, .1, (i, k) => i > 7 ? [glass] : [navy], 2.2);
+    for (const s of [-1, 1]) {
+      for (const z of [.46, -.46]) { arm(g, s * .5, .04, z, .25, coal, s > 0 ? red : [.1, .3, 1], true); place(g, MV(s * .5, .04, z), () => { for (let i = 0; i < 8; i++) place(g, RY(i * .7854 + .39), () => g.box(0, .0, .29, .13, .072, .018, i % 2 ? pale : blueLight)); }); }
+      for (let i = 0; i < 7; i++) for (const r of [0, 1]) g.box(s * (.225 - Math.abs(i - 3) ** 2 * .0035), -.012 + r * .035, -.27 + i * .075, .012, .034, .074, (i + r) % 2 ? [.95, .97, 1] : blueLight, .12);
+      g.box(s * .1, .215, -.05, .15, .04, .09, s > 0 ? red : blueLight, 1.5).box(s * .19, .212, -.05, .02, .05, .1, black); // lamps on the back
+      place(g, MV(s * .15, -.02, .46).multiply(RX(.12)), () => g.cyl(0, 0, .01, 0, .01, .01, 6, dark).box(0, -.03, .02, .12, .05, .05, black).box(0, -.02, .046, .1, .03, .004, [.92, .97, 1], 2)); g.box(s * .12, .03, -.505, .08, .02, .01, red, 1.3);
+      tube(g, [s * .21, -.27, -.33], [s * .21, -.27, .33], .013, dark); tube(g, [s * .21, -.27, .33], [s * .2, -.235, .39], .013, dark); for (const z of [-.18, .18]) tube(g, [s * .13, -.08, z], [s * .21, -.27, z * 1.15], .011, dark);
+    }
+    g.box(0, .195, -.05, .42, .022, .13, dark).box(0, -.15, .24, .2, .05, .1, coal); for (const s of [-1, 1]) g.box(s * .115, -.24, .27, .018, .12, .05, dark); lens(g, 0, -.2, .28, .088, [.5, .85, 1]); lens(g, .0, -.13, -.1, .05, [1, .3, .2]); tube(g, [.09, .15, -.36], [.12, .42, -.44], .005, dark); tube(g, [-.09, .15, -.36], [-.12, .34, -.43], .005, dark); } },
   hunter: { rotors: [[.5, .12, .34, .24], [.52, .1, -.42, .27]], make(g) { hull(g, 1.05, .42, .15, .15, (i, k) => k > 5 && k < 8 ? [rgb('#3a4148')] : [coal], 1.7); for (const s of [-1, 1]) { arm(g, s * .5, .05, .34, .24, coal, red); arm(g, s * .52, .03, -.42, .27, coal, red); g.quad(v3(s * .06, .13, -.2), v3(s * .06, .1, -.5), v3(s * .2, .36, -.62), v3(s * .17, .34, -.46), v3(s, .4, 0).normalize(), undefined, coal).quad(v3(s * .04, .13, -.2), v3(s * .04, .1, -.5), v3(s * .18, .36, -.62), v3(s * .15, .34, -.46), v3(-s, -.4, 0).normalize(), undefined, rgb('#3a4148')); g.box(s * .13, .035, .36, .13, .022, .07, [1, .14, .06], 1.8); g.box(s * .16, -.02, -.1, .01, .02, .5, [1, .2, .08], .9);
     for (const z of [.1, -.12]) { place(g, MV(s * .1, -.13, z).multiply(RZ(s * .55)), () => g.box(0, -.16, 0, .035, .16, .04, alloy)); place(g, MV(s * .185, -.26, z).multiply(RZ(-s * .5)), () => g.box(0, -.14, 0, .025, .15, .035, alloy)); } } lens(g, 0, -.02, .42, .105, [1, .13, .05]); g.box(0, .15, -.05, .12, .03, .3, rgb('#3a4148')); } },
   courier: { rotors: [[.42, .13, .42, .24], [.42, .13, -.42, .24]], fixed: true, make(g) { const w = [.92, .93, .95], o = [1, .39, .06]; hull(g, .74, .46, .15, .08, (i, k) => k > 2 && k < 11 ? [w] : [o]); for (const s of [-1, 1]) { for (const z of [.42, -.42]) arm(g, s * .42, .07, z, .24, w, s > 0 ? [.6, 1, .2] : [1, .3, .6], true); g.box(s * .19, -.2, 0, .025, .16, .3, dark).box(s * .07, .02, .345, .05, .05, .03, cyan, 1.7); } g.box(0, -.42, 0, .4, .3, .38, [.74, .52, .3]).box(0, -.421, 0, .07, .304, .384, o, .3).box(0, -.32, .192, .14, .1, .004, [1, 1, 1], .3); } }
@@ -135,21 +147,77 @@ export const turnRotors = (m, dt) => { for (const b of m.rotors) b.rotation.y +=
 
 /* ---------- what the police drive ---------- */
 const navyBlue = rgb('#16264e'), blueLight = [.12, .35, 1];
-// A patrol car with two fans on each side, a chequered band and a bar of lamps on the roof.
+// A patrol car: the body of a fast saloon with a lifting fan in a pod at each corner where the wheels would be, two jets at the back,
+// white doors, a chequered band and a bar of lamps on the roof. Its middle is .62 above its belly line.
 export function policeCar(material) {
-  policeCar.made ||= (() => { const g = new GB(), roof = rgb('#e9eff3'), b = flyer(g, { long: 5, wide: [[-2.5, .74], [-1.5, .9], [.9, .86], [1.9, .66], [2.5, .4]], up: [[-2.5, .28], [-1.2, .38], [.7, .36], [2.5, .12]], down: [[-2.5, .16], [-1, .34], [1, .34], [2.5, .1]], cab: [-1.45, 1.3, .64, .86, (i, k) => k > 1 && k < 5 && i > 3 && i < 9 || i === 6 ? [roof, 0, [0, 0]] : null], fans: [[1.26, -.05, -1.45, .48], [1.16, -.05, 1.35, .4]] });
-    for (const s of [-1, 1]) { for (let i = 0; i < 9; i++) for (const r of [0, 1]) strip(g, b, s, -1.35 + i * .26, -1.09 + i * .26, .06 + r * .1, .16 + r * .1, (i + r) % 2 ? [.95, .97, 1] : navyBlue, .12, [0, 0], .02); g.box(s * .27, .9, -.15, .46, .11, .24, s > 0 ? red : blueLight, 1.5).box(s * .5, .2, 2.3, .07, .3, .09, dark); wrap(g, b, -1, s * .2, s * .62, .16, .24, s > 0 ? red : blueLight, 1.4); }
-    g.box(0, .85, -.15, 1.1, .06, .32, dark).box(0, -.02, 2.52, 1.1, .1, .08, dark).box(0, .24, 2.5, .96, .05, .06, dark); lens(g, 0, -.3, 1.2, .16, [.85, .95, 1]); return g.geo(); })();
+  policeCar.made ||= (() => { const g = new GB(), white = [.9, .93, .96], none = [0, 0]; place(g, MV(0, -.68, 0), () => {
+    const b = car(g, { long: 5, wide: [[-2.5, .8], [-1.5, .93], [0, .9], [1.3, .92], [2.5, .74]], low: .3, belt: [[-2.5, .9], [-1, .88], [1, .8], [2.5, .58]], top: [[-2.5, 1], [-1.7, 1.04], [.8, .95], [1.6, .84], [2.5, .61]], axles: [], r: .32, tyre: .2, nose: .5, sill: black, cab: { z: [-2, -.95, .12, 1.22], roof: 1.44, wide: .6, posts: [-.4, -1.2], lid: white, back: .85 }, doors: [.84, -.4, -1.24], handles: [-.2, -1.04] }, navyBlue);
+    for (const s of [-1, 1]) {
+      // the doors: white, with the band and the word on them
+      strip(g, b, s, -1.23, .83, .4, .8, white, 0, none, .008); for (let i = 0; i < 26; i++) for (const r of [0, 1]) if (i < 25 || r) strip(g, b, s, -2.02 + i * .15, -1.87 + i * .15, .66 + r * .06, .72 + r * .06, (i + r) % 2 ? [.95, .97, 1] : blueLight, .12, none, .014);
+      for (const z of [-.4, .83, -1.23]) strip(g, b, s, z - .007, z + .007, .38, .84, black, 0, none, .018); for (const z of [-.2, -1.04]) strip(g, b, s, z - .09, z + .09, .8, .825, chrome, 0, none, .035);
+      word('POLICE', .92, .17, (x, y, u, v) => strip(g, b, s, .22 - s * x, .22 - s * y, .445 + u, .445 + v, navyBlue, 0, none, .014)); place(g, MV(s * (b.wide(-.8) + .012), .53, -.82).multiply(RZ(-s * Math.PI / 2)), () => g.cyl(0, 0, .012, 0, .095, .095, 6, [.85, .62, .16]).cyl(0, .012, .018, 0, .055, .055, 12, navyBlue)); // the badge
+      strip(g, b, s, -.95, .95, .335, .36, cyan, 1.1, none, .012);
+      // lamps: a slim pair in front with a white line under it, a red bar behind
+      wrap(g, b, 1, s * .3, s * .73, .5, .59, black); wrap(g, b, 1, s * .33, s * .5, .52, .57, [1, .98, .92], 2.1, none, .02); wrap(g, b, 1, s * .53, s * .7, .52, .57, [1, .98, .92], 2.1, none, .02); wrap(g, b, 1, s * .3, s * .74, .475, .487, [.7, .9, 1], 1.4, none, .02); wrap(g, b, -1, s * .1, s * .79, .72, .84, black); wrap(g, b, -1, s * .12, s * .77, .75, .785, red, 1.5, none, .02); wrap(g, b, -1, s * .5, s * .77, .8, .825, s > 0 ? red : blueLight, 1.3, none, .02);
+      // the pods
+      for (const [z, x, l] of [[-1.5, .98, 1.42], [1.42, .95, 1.3]]) {
+        place(g, MV(s * x, .46, z), () => { hull(g, l, .66, .3, .17, (i, k) => k > 2 && k < 11 ? i > 9 && k > 3 && k < 10 ? [white] : [navyBlue] : [black], 2.5); g.box(0, .285, -.02, .34, .025, .5, black); for (let i = 0; i < 6; i++) place(g, MV(0, .3, -.2 + i * .075).multiply(RX(.5)), () => g.box(0, 0, 0, .3, .012, .05, alloy)); g.box(s * .325, -.02, -.02, .014, .045, l * .5, s > 0 ? red : blueLight, .9);
+          g.lathe([[.29, -.12], [.31, -.24], [.27, -.25], [.25, -.16], [0, -.16]], 18, dark).lathe([[.13, -.17], [.14, -.2], [.23, -.21]], 18, cyan, 1.9); }); }
+      // a jet at the back and the fin above it
+      place(g, MV(s * .46, .5, -2.42).multiply(RX(-Math.PI / 2)), () => g.lathe([[.17, -.1], [.18, .06], [.14, .2], [.115, .2], [.12, .08], [0, .06]], 16, alloy).cyl(0, .07, .085, 0, .1, .1, 14, [.55, .85, 1], 2));
+      { const o = s * .72, q = [[0, .96, -1.72], [0, .97, -2.42], [.13, 1.32, -2.62], [.115, 1.32, -2.3]].map(([x, y, z]) => v3(o + s * x, y, z)), N = v3(s, -.35, 0).normalize(), t = v3(s * .035, 0, 0), i = q.map(p => p.clone().sub(t)); g.quad(...q, N, undefined, navyBlue).quad(...i, N.clone().negate(), undefined, navyBlue).quad(q[0], q[3], i[3], i[0], v3(0, .6, .8), undefined, white).quad(q[2], q[3], i[3], i[2], v3(0, 1, 0), undefined, white).quad(q[1], q[2], i[2], i[1], v3(0, 0, -1), undefined, red, 1.3); }
+      // the push bar, the runners it lands on, a lamp on the roof post
+      tube(g, [s * .34, .3, 2.5], [s * .34, .66, 2.62], .035, dark); tube(g, [s * .34, .3, 2.5], [s * .3, .34, 2.2], .03, dark); tube(g, [s * .34, .62, 2.61], [s * .62, .56, 2.5], .024, dark); tube(g, [s * .5, .12, -1.2], [s * .5, .12, 1.2], .035, dark); tube(g, [s * .5, .12, 1.2], [s * .5, .2, 1.45], .035, dark); for (const z of [-.8, .8]) tube(g, [s * .42, .34, z], [s * .5, .12, z], .026, alloy);
+      place(g, MV(s * .73, 1.08, .72), () => { g.cyl(0, -.12, -.02, 0, .014, .014, 6, dark); lens(g, 0, .04, 0, .07, [.95, .98, 1]); });
+      for (let i = 0; i < 3; i++) place(g, MV(s * .3, .855 - i * .032, 1.42 + i * .13).multiply(RX(.17)), () => g.box(0, 0, 0, .3, .014, .05, black));
+      // half of the bar of lamps
+      for (let i = 0; i < 4; i++) g.box(s * (.115 + i * .135), 1.535, -.42, .122, .075, .2, i === 0 ? [.85, .93, 1] : s > 0 ? red : blueLight, i === 0 ? .7 : i === 2 ? 1.05 : 1.5); g.box(s * .6, 1.52, -.42, .05, .1, .23, dark).box(s * .42, 1.46, -.42, .05, .06, .12, dark);
+    }
+    g.box(0, 1.5, -.42, 1.22, .035, .25, dark).box(0, 1.61, -.42, 1.18, .014, .16, chrome); for (const y of [.36, .6]) tube(g, [-.34, y, y * .333 + 2.4], [.34, y, y * .333 + 2.4], .028, dark); wrap(g, b, 1, -.28, .28, .36, .46, black); for (let i = 0; i < 3; i++) wrap(g, b, 1, -.27, .27, .375 + i * .03, .385 + i * .03, alloy, 0, none, .02);
+    word('POLICE', .7, .1, (x, y, u, v) => { const N = v3(0, 1, .2).normalize(), p = (a, c) => v3(a, .845 + c * .2, 1.72 - c); g.quad(p(x, u), p(y, u), p(y, v), p(x, v), N, undefined, [.95, .97, 1], .15); });
+    word('POLICE', .66, .1, (x, y, u, v) => wrap(g, b, -1, -x, -y, .6 + u, .6 + v, [.95, .97, 1], .2, none, .016)); tube(g, [.3, 1.03, -2.1], [.34, 1.62, -2.3], .007, dark); tube(g, [-.3, 1.03, -2.1], [-.33, 1.45, -2.24], .007, dark); place(g, MV(0, .36, .3), () => lens(g, 0, -.1, 0, .13, [.85, .95, 1]));
+  }); return g.geo(); })();
   return new THREE.Mesh(policeCar.made, material);
+}
+// What a cyber cop wears on its back and shoulders, in the measures of the body: two jets, a line of light down the back, a lamp on each side of the collar.
+export function cyberKit(material) {
+  cyberKit.made ||= (() => { const g = new GB(), plate = [.62, .69, .78]; place(g, MV(0, 1.2, -.2).multiply(RX(Math.PI / 2)), () => hull(g, .2, .24, .05, .22, () => [coal], 4)); place(g, MV(0, 1.22, -.25), () => hull(g, .1, .2, .17, .2, (i, k) => k > 4 && k < 10 ? [navyBlue] : [plate], 4)); for (let i = 0; i < 5; i++) g.box(0, 1.06 + i * .06, -.302, .03, .04, .008, cyan, 1.3);
+    for (const s of [-1, 1]) { place(g, MV(s * .125, 1.14, -.27).multiply(RZ(s * .16)), () => g.lathe([[0, .24], [.03, .235], [.052, .19], [.058, .02], [.045, -.1], [.062, -.17], [.05, -.17], [.036, -.1], [0, -.1]], 14, plate).lathe([[.059, .1], [.0605, .13], [.057, .16]], 14, blueLight, .7).cyl(0, -.112, -.106, 0, .036, .036, 12, [.6, .88, 1], 2)); place(g, MV(s * .135, 1.52, -.09).multiply(RZ(-s * .3)), () => { hull(g, .15, .085, .03, .03, () => [coal], 4); g.box(0, .004, .076, .06, .024, .008, s > 0 ? red : blueLight, 1.7).box(0, .029, -.01, .05, .006, .08, s > 0 ? red : blueLight, 1.2); }); tube(g, [s * .1, 1.36, -.2], [s * .135, 1.5, -.12], .012, dark); }
+    tube(g, [-.1, 1.36, -.25], [-.13, 1.78, -.3], .006, dark, 0, .003); return g.geo(); })();
+  return new THREE.Mesh(cyberKit.made, material);
 }
 // A motorcycle. In the air its wheels lie flat and hold it up: roll(0 on the road to 1 flying, how far they have turned).
 export function policeBike(material) {
   const R = .34, Z = [.82, -.78], made = policeBike.made ||= (() => {
-    const g = new GB(), white = [.93, .95, .97]; place(g, MV(0, .74, .18), () => hull(g, 1.25, .4, .2, .2, (i, k) => k > 5 && k < 9 ? [navyBlue] : k > 2 && k < 12 ? [white] : [dark])); place(g, MV(0, .86, -.62).multiply(RX(.12)), () => hull(g, 1, .32, .07, .12, (i, k) => k > 3 && k < 11 ? [black] : [white]));
-    place(g, MV(0, .98, .66).multiply(RX(-.62)), () => hull(g, .5, .46, .1, .16, () => [white])); g.quad(v3(-.19, 1.04, .72), v3(.19, 1.04, .72), v3(.13, 1.36, .5), v3(-.13, 1.36, .5), v3(0, .6, .8).normalize(), undefined, [.05, .09, .13], .1); g.box(0, .84, .9, .22, .1, .05, [.95, .98, 1], 2.2).box(0, .42, .02, .3, .3, .52, dark).box(0, .5, .02, .34, .05, .4, alloy);
-    for (const s of [-1, 1]) { place(g, MV(s * .13, .34, .82).multiply(RX(-.4)), () => g.cyl(0, 0, .72, 0, .026, .032, 8, chrome)); place(g, MV(s * .12, .34, -.78).multiply(RX(1.12)), () => g.cyl(0, 0, .62, 0, .03, .036, 8, dark)); place(g, MV(s * .1, 1.1, .52).multiply(RZ(-s * 1.4)), () => g.cyl(0, 0, .28, 0, .018, .02, 8, black)); g.box(s * .3, .52, -.72, .2, .36, .5, white).box(s * .405, .64, -.72, .012, .1, .5, navyBlue).box(s * .3, .54, -.98, .14, .07, .02, red, 1.4).box(s * .15, 1.02, .74, .1, .06, .05, s > 0 ? red : blueLight, 1.6); place(g, MV(s * .2, .36, -.4).multiply(RX(-Math.PI / 2)), () => g.cyl(0, 0, .5, 0, .055, .045, 10, chrome)); }
-    place(g, MV(0, .9, -1.02), () => g.cyl(0, 0, .5, 0, .012, .01, 6, chrome).box(0, .48, 0, .16, .08, .08, blueLight, 1.7));
-    const w = new GB(); w.lathe([[R - .09, -.06], [R - .02, -.07], [R, -.03], [R, .03], [R - .02, .07], [R - .09, .06], [R - .09, -.06]], 24, rubber).cyl(0, -.05, .05, 0, .07, .07, 10, chrome).lathe([[R - .12, -.03], [R - .09, -.045], [R - .09, .045], [R - .12, .03], [R - .12, -.03]], 24, cyan, 1.2); for (let i = 0; i < 5; i++) place(w, RY(i * 1.2566), () => w.box(0, -.02, (R - .05) / 2, .045, .04, R - .1, alloy)); return { body: g.geo(), wheel: w.geo() }; })();
+    const g = new GB(), white = [.9, .93, .96], band = [.95, .97, 1], flat = [0, 0];
+    const shell = (rows, paint) => skin(g, rows.map(([z, y0, y1, w, t = .5]) => [z, mirror([[0, y0], [w * .6, y0 + (y1 - y0) * .04], [w * .95, lerp(y0, y1, .3)], [w, lerp(y0, y1, .55)], [w * .8, lerp(y0, y1, .82)], [w * t, y1 - .005], [0, y1]])]), (i, k) => paint(i, k > 5 ? 11 - k : k));
+    // the nose, the tank with room for the knees, the tail
+    shell([[1.13, .9, .95, .05], [1.06, .82, 1.02, .13], [.93, .75, 1.1, .2], [.74, .68, 1.13, .24], [.55, .56, 1.1, .25], [.4, .5, 1.03, .22]], (i, k) => k === 0 ? [black] : i < 1 ? [black] : k === 3 && i > 1 ? [navyBlue] : [white]);
+    shell([[.42, .56, 1.02, .19], [.28, .58, 1.03, .215], [.1, .6, 1.0, .205], [-.08, .64, .95, .165], [-.24, .7, .88, .125]], (i, k) => k < 1 ? [black] : k > 3 ? [navyBlue] : [white]);
+    shell([[-.2, .7, .87, .12], [-.5, .72, .88, .15], [-.85, .78, .91, .14], [-1.08, .84, .93, .1], [-1.22, .89, .93, .04]], (i, k) => k < 1 ? [black] : [white]);
+    place(g, MV(0, .885, -.42).multiply(RX(.02)), () => hull(g, .56, .3, .055, .05, () => [black], 3)); place(g, MV(0, .92, -.86).multiply(RX(.09)), () => hull(g, .42, .25, .05, .05, () => [black], 3)); g.box(0, 1.02, .24, .09, .02, .1, dark).cyl(0, 1.02, 1.035, .24, .045, .045, 12, chrome);
+    // the engine
+    shell([[.44, .3, .52, .12], [.3, .2, .54, .16], [-.1, .19, .56, .17], [-.36, .26, .6, .12]], (i, k) => [k < 2 ? black : dark]); for (let i = 0; i < 6; i++) g.box(0, .3 + i * .042, .06, .39, .018, .3, alloy); for (const s of [-1, 1]) place(g, MV(s * .17, .34, -.17).multiply(RZ(-s * Math.PI / 2)), () => g.lathe([[.115, 0], [.11, .035], [.05, .05], [0, .05]], 16, alloy).cyl(0, .05, .058, 0, .035, .035, 10, dark)); g.box(0, .44, .47, .3, .22, .03, black); for (let i = 0; i < 5; i++) g.box(0, .46 + i * .042, .488, .29, .008, .01, alloy);
+    // the screen
+    const pane = (y, x) => { const a = x * 1.05, w = lerp(.2, .13, y); return v3(Math.sin(a) * w / .867, lerp(1.08, 1.43, y), lerp(.88, .52, y) - (1 - Math.cos(a)) * .22); }; for (let i = 0; i < 3; i++) for (let j = 0; j < 6; j++) { const a = j / 3 - 1, c = (j + 1) / 3 - 1, n = x => v3(Math.sin(x) * 1.1, .55, .8).normalize(); g.quad(pane(i / 3, a), pane(i / 3, c), pane((i + 1) / 3, c), pane((i + 1) / 3, a), [n(a), n(c), n(c), n(a)], undefined, [.045, .085, .12], .06); }
+    for (const s of [-1, 1]) {
+      // two slanted headlamps, lamps in the nose, the word on the side
+      const P = (x, y, z) => v3(s * x, y, z), N = v3(s * .45, -.1, .9).normalize(); g.quad(P(.022, .86, 1.125), P(.17, .93, 1.0), P(.175, .98, .995), P(.022, .905, 1.135), N, undefined, [.95, .98, 1], 2.1); g.quad(P(.19, .985, .965), P(.243, .98, .8), P(.24, 1.02, .79), P(.185, 1.02, .955), v3(s * .95, .1, .25).normalize(), undefined, s > 0 ? red : blueLight, 1.5);
+      word('POLICE', .3, .062, (x, y, u, v) => { const a = .57 - s * x, c = .57 - s * y; g.quad(P(.258, .85 + u, a), P(.258, .85 + u, c), P(.258, .85 + v, c), P(.258, .85 + v, a), v3(s, 0, 0), undefined, navyBlue); });
+      // forks, brakes, the arm of the back wheel
+      tube(g, [s * .115, .34, .82], [s * .115, .72, .7], .036, dark); tube(g, [s * .115, .72, .7], [s * .115, 1.04, .6], .024, chrome); tube(g, [s * .1, .42, -.26], [s * .11, .34, -.78], .034, alloy, 0, .026); tube(g, [s * .09, .7, -.42], [s * .1, .4, -.62], .022, [.8, .55, .1]); g.box(s * .08, .42, .72, .03, .1, .07, alloy);
+      // the bars and mirrors
+      tube(g, [s * .05, 1.06, .56], [s * .24, 1.1, .53], .017, dark); tube(g, [s * .22, 1.1, .535], [s * .37, 1.08, .47], .021, black); tube(g, [s * .24, 1.1, .56], [s * .37, 1.09, .54], .007, chrome); tube(g, [s * .2, 1.08, .68], [s * .33, 1.23, .62], .009, dark); place(g, MV(s * .36, 1.24, .61), () => { hull(g, .07, .15, .045, .045, (i) => [i < 1 ? glass : white], 4); });
+      // pegs, bars to fall on, exhausts
+      tube(g, [s * .15, .42, -.16], [s * .29, .41, -.16], .018, dark); tube(g, [s * .16, .28, .3], [s * .31, .4, .34], .017, chrome); tube(g, [s * .31, .4, .34], [s * .22, .62, .36], .017, chrome); tube(g, [s * .15, .26, .1], [s * .17, .25, -.42], .026, alloy); tube(g, [s * .17, .25, -.4], [s * .22, .37, -1.02], .05, chrome, 0, .058, 12); tube(g, [s * .22, .369, -1.015], [s * .2205, .373, -1.035], .042, black, 0, .042, 12);
+      // cases with the band
+      place(g, MV(s * .29, .67, -.8), () => { hull(g, .54, .2, .17, .19, (i, k) => k > 5 && k < 9 ? [navyBlue] : [white], 5); for (let i = 0; i < 6; i++) for (const r of [0, 1]) g.box(s * .1, -.05 + r * .05, -.19 + i * .075, .01, .05, .075, (i + r) % 2 ? band : blueLight, .12); g.box(0, -.06, -.272, .12, .06, .012, red, 1.4).box(s * .098, .085, 0, .016, .02, .1, chrome); });
+    }
+    g.box(0, .905, -1.215, .13, .03, .02, red, 1.5); shell([[1.12, .62, .64, .04], [1.02, .7, .715, .08], [.82, .725, .745, .09], [.62, .7, .715, .08], [.52, .62, .64, .05]].map(([z, a, c, w]) => [z, a, c, w, .7]), () => [navyBlue]); // the guard over the front wheel
+    place(g, MV(0, .92, -1.1), () => g.box(0, 0, 0, .2, .07, .12, dark).cyl(0, .05, .46, 0, .011, .009, 6, chrome).cyl(0, .45, .47, 0, .05, .05, 12, dark).cyl(0, .47, .54, 0, .043, .036, 12, blueLight, 1.7).cyl(0, .54, .55, 0, .036, .01, 12, dark));
+    const w = new GB(); w.lathe([[R - .08, -.055], [R - .035, -.07], [R - .008, -.045], [R, 0], [R - .008, .045], [R - .035, .07], [R - .08, .055], [R - .08, -.055]], 32, rubber).cyl(0, -.07, .07, 0, .05, .05, 12, chrome).lathe([[R - .105, -.05], [R - .078, -.056], [R - .078, .056], [R - .105, .05], [R - .105, -.05]], 32, alloy).lathe([[R - .112, -.012], [R - .112, .012]], 32, cyan, 1.3);
+    for (const s of [-1, 1]) { w.lathe([[.1, s * .062], [.165, s * .062]], 24, chrome); w.lathe([[R - .1, s * .053], [R - .092, s * .0585]], 32, cyan, 1.2); for (let i = 0; i < 5; i++) place(w, RY(i * 1.2566 + s * .16), () => w.box(0, -.018, (R - .07) / 2, .03, .036, R - .12, dark)); } return { body: g.geo(), wheel: w.geo() }; })();
   const m = new THREE.Mesh(made.body, material), forks = Z.map(z => { const f = new THREE.Group(), w = new THREE.Mesh(made.wheel, material); f.position.set(0, R, z); f.add(w); m.add(f); return [f, w]; }); m.roll = (k, a) => { for (const [f, w] of forks) { f.rotation.z = (1 - k) * Math.PI / 2; w.rotation.y = -a % 6.2832; } }; m.roll(0, 0); return m;
 }
 

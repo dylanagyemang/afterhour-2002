@@ -496,7 +496,7 @@ export function buildBasement(lower) {
   map.fillStyle='#ff9a3a';map.fillRect(-299,OLD.lane-1.5,598,3);map.fillRect(-7,117,14,14);
   map.fillStyle='#c9f02e';map.fillRect(-299,METRO.z-1.5,598,3);map.fillRect(METRO.px-7,METRO.pz-7,14,14);
   for(const s of [-1,1]) map.fillRect(s*296-4,METRO.z-9,8,18);
-  const cars=new THREE.InstancedMesh(shell().geo(),new THREE.ShaderMaterial({
+  const cars=new THREE.InstancedMesh(shell(false,true).geo(),new THREE.ShaderMaterial({
     uniforms:{...G,...lit},
     vertexShader:`attribute vec3 aCol;attribute float aGlow;varying vec3 p,n,k;varying float g;
       void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);p=w.xyz-vec3(0.,${Y.toFixed(1)},0.);n=normalize(mat3(instanceMatrix)*normal);k=aCol;g=aGlow;gl_Position=projectionMatrix*viewMatrix*w;}`,

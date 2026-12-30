@@ -117,7 +117,9 @@ Every stop has a furnished platform: station signs, a live departure board, a ti
 
 A second, much older line follows the edge of the island on a rusty viaduct. It comes out of the ground on the east shore, ducks under both bridges and climbs to the Warren. There it goes in through a hole in the sixth floor, stops inside between the flats, and comes out at the far end. Then it dives into a portal on the west shore and crosses under the whole city through B1 before climbing out in the east again. A lap takes about three and a half minutes, and you can ride all of it without changing.
 
-The monorail stands on concrete piers, the old line on riveted iron trestles, and the bridges carry the same cars as the streets, two lanes each way with their lights on at night. The piers and the bridge deck are in `js/piers.js`.
+The monorail stands on concrete piers, the old line on riveted iron trestles, and the bridges carry the same cars as the streets, two lanes each way with their lights on at night. The piers and the bridge deck are in `js/piers.js`. The monorail has a streamlined front and back, skirts over the beam, lit windows with passengers and machines on the roof (`js/train.js`).
+
+The pavements have lamp posts with banners and a second small lantern, traffic lights, benches, bins, phone boxes, hydrants, meters, newspaper boxes and about fifty news stands. The small ones are in `js/clutter.js`, the rest in `js/city.js`. The letters on the stands and the police vehicles are built from bars in `js/lettering.js`.
 
 Board at an orange **RUST LINE** ring with **E**: **East Shore** and **North Quay** on the street, **The Warren** on the sixth floor (take a lift), and **B1** in the tunnel south of SUMP. On the street, **E** takes you up to the platform and a train follows; in the Warren and B1, where the ring is on the platform, it puts you straight on board. You can also walk on: the back door of the middle carriage, framed in orange, opens at every stop. **Menu → Ride the Rust Line** boards at the nearest stop. The map shows the line as an orange dashed trail above ground and an orange line below.
 
@@ -324,6 +326,10 @@ Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaz
 - **Your target** has yellow brackets round it, and the camera turns to it. **4**, the mouse wheel or a flick of the right stick picks the next one, and on a touch screen you tap them or the **Target** button. If the target is out of view, an arrow points to it. Look well away by hand and the camera lets go until you strike again, so you can still run. Hold **4** to have the camera to yourself, or switch off **Camera follows your target** in the menu.
 - **Warp:** hold punch and you vanish and come out behind your target with a blow. Hold **Back** as well to come out in front. With a fully charged blast in your hands, press punch to warp and let go of the blast at their back. It works again after a second and a half, and only if you can see them.
 - **Vanish:** press punch or kick again while they are flying. You disappear, come out in front of them and hit them once more, up to three times. Behind something too big to throw it works once.
+- **Grab and throw:** press punch and kick together (**E** and **G**, **X** and **Y** on a controller, both buttons on a touch screen). A grab goes through dodges and guards, so use it on whoever keeps slipping away. What follows is up to you: nothing for a **Giant swing**, steer away for a **Shoulder throw**, hold **Space** for a **Sky toss**, or grab in the air for a **Meteor drop**. Whoever is thrown into others knocks them down. Big ones go over your head, but a colossus is too heavy unless you are at full power. A blow that lands while you reach stops it.
+- **Getting out of a grab:** they may tear loose, or turn it round on you: press the key that lights up to hold on. Fighters, soldiers and monsters grab you too, and dodging does not help. Hit them first, press punch and kick yourself, or press the key that lights up to break free. The odds for each kind are at the top of `js/grapple.js`.
+- **The struggle:** strong ones may take your hands instead, and so does anybody you grab while they grab you. You stand hand in hand while both auras flare, seen close up from each side in turn. Press the keys as they light up to push. One miss is forgiven, the second throws you back. Win and they go over your head, for far more than a normal throw. Without quick keys the fresher of you wins, and with fight films off it plays in the normal view.
+- **They dodge too:** people lean, slip, whirl, flip and roll out of the way, and small monsters hop aside. Your own dodges look different by where you steer: a backflip away from them, a low roll to the side, and a lean, slip or duck for a weave.
 - **Point Blank:** press **B** after two or more blows for a blast at arm's length.
 - **R** is the shockwave: a small burst of your own aura that throws or staggers everyone around you. It does not break windows.
 - **Q** dashes, and nothing hits you for a moment. Tap it twice and you shoot straight up to your target, face to face, on the ground or in the air. Press punch on the way and it lands as you arrive. It works on a controller (**B** twice) and with the **Dash** button too. **R** is a shockwave for when they crowd you.
@@ -626,6 +632,10 @@ Dive into the water anywhere around the island: fly down through the waves, or w
 Glowing jellyfish drift everywhere and brighten when you come close. Three dolphins made of light keep you company, two rays glide lower down, and shoals of fish part around you. Kelp, wrecks and a lost Rust Line carriage lie on the seabed. The light follows the time of day.
 
 **The outfall:** an old sewage pipe in the north wall leads back underground. Look for the lime buoy off the north quay, or the lime mark on the map, or follow the row of lime lamps along the foot of the wall. Swim through the sheet of water inside and you are in B1, with no loading. It works the other way too: in B1, the **SEA LOCK** is at the north end of the second tunnel east of SUMP.
+
+## Prompts
+
+Things you can do where you stand (**Enter**, **Dance battle**, **Conga line**, slow time and so on) are in one row at the bottom of the screen, in the same style as the fight controls.
 
 ## Conga line
 

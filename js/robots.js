@@ -8,19 +8,20 @@ import { clamp, mat } from './core.js';
 const V = THREE.Vector3, Q = THREE.Quaternion, TAU = Math.PI * 2;
 // Two coats of paint, by the names of the materials: the unit's, and what is left of it in 2602. The second number is how much it shines by itself.
 const COATS = {
-  law: { main: [[.035, .06, .15]], main2: [[.5, .54, .6]], edge: [[.74, .78, .82]], dark: [[.035, .04, .05]], eye: [[.35, .7, 1], 2], grey: [[.13, .15, .18]], light: [[.27, .3, .34]], accent: [[.95, .62, .06]], blade: [[.3, .75, 1], 1.1], rim: [[.75, .95, 1], 1.8] },
+  law: { main: [[.035, .06, .15]], main2: [[.62, .67, .74]], edge: [[.8, .85, .9]], dark: [[.035, .04, .05]], eye: [[.25, .6, 1], 1.7], grey: [[.13, .15, .18]], light: [[.27, .3, .34]], accent: [[.95, .62, .06]], blade: [[.3, .75, 1], 1.1], rim: [[.75, .95, 1], 1.8] },
   wild: { main: [[.33, .13, .05]], main2: [[.27, .25, .21]], edge: [[.42, .36, .28]], dark: [[.05, .045, .04]], eye: [[1, .12, .04], 2.2], grey: [[.12, .11, .1]], light: [[.22, .2, .17]], accent: [[.5, .3, .05]], blade: [[1, .3, .06], 1.1], rim: [[1, .62, .2], 1.8] }
 };
+const PART = { accent: 1, eye: 2, main: 3, main2: 3 }; // what the shader draws on it: warning stripes, the rings of a lens, plates of another colour
 const LOOPS = new Set(['idle', 'walk', 'run', 'shoot']), KINDS = ['blade', 'gunner', 'hulk', 'hornet', 'turret', 'cannon'], shapes = {}, pool = {}, skins = {};
 export const isRobot = k => KINDS.includes(k), ROBOTS = KINDS, built = () => !!shapes.blade;
-const paint = coat => skins[coat] ||= mat({ defs: ['ROBOT', 'GLOSS'], side: THREE.DoubleSide, uniforms: { uEra: { value: 0 }, uWorn: { value: coat === 'wild' ? 1 : .22 } } });
+const paint = coat => skins[coat] ||= mat({ defs: ['ROBOT', 'GLOSS'], side: THREE.DoubleSide, uniforms: { uEra: { value: 0 }, uWorn: { value: coat === 'wild' ? 1 : .06 } } });
 let asked = null;
 export const assemble = () => asked ||= fetch(new URL('../models/robots.bin', import.meta.url)).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => {
   const n = new DataView(b).getUint32(0, true), { fps, mats, robots } = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)));
   for (const d of robots) {
     let at = 4 + n + d.at; const take = (T, k) => { const a = new T(b, at, k); at += Math.ceil(k * T.BYTES_PER_ELEMENT / 4) * 4; return a; }, P = take(Int16Array, d.n * 3), N = take(Int8Array, d.n * 3), M = take(Uint8Array, d.n), J = take(Uint8Array, d.n * 4), W = take(Uint8Array, d.n * 4), I = take(Uint16Array, d.t * 3), k = d.bones.length;
     const s = shapes[d.name] = { bones: d.bones.map(([name, up, x, y, z]) => ({ name, up, p: new V(x, y, z) })), clips: {}, pace: d.pace || {}, geo: {} }; for (const [name, l] of d.clips) s.clips[name] = { n: l, long: (l - 1) / fps, q: Float32Array.from(take(Int16Array, l * k * 4), v => v / 32767), t: Float32Array.from(take(Int16Array, l * k * 3), v => v / 8000) };
-    const same = { position: new THREE.BufferAttribute(Float32Array.from(P, v => v / 8000), 3), normal: new THREE.BufferAttribute(Float32Array.from(N, v => v / 127), 3), uv: new THREE.BufferAttribute(new Float32Array(d.n * 2), 2), skinIndex: new THREE.BufferAttribute(new Uint8Array(J), 4), skinWeight: new THREE.BufferAttribute(new Uint8Array(W), 4, true) }, index = new THREE.BufferAttribute(new Uint16Array(I), 1);
+    const same = { position: new THREE.BufferAttribute(Float32Array.from(P, v => v / 8000), 3), normal: new THREE.BufferAttribute(Float32Array.from(N, v => v / 127), 3), uv: new THREE.BufferAttribute(Float32Array.from({ length: d.n * 2 }, (_, i) => i & 1 ? 0 : PART[mats[M[i >> 1]]] || 0), 2), skinIndex: new THREE.BufferAttribute(new Uint8Array(J), 4), skinWeight: new THREE.BufferAttribute(new Uint8Array(W), 4, true) }, index = new THREE.BufferAttribute(new Uint16Array(I), 1);
     for (const [coat, c] of Object.entries(COATS)) { const g = s.geo[coat] = new THREE.BufferGeometry(), col = new Float32Array(d.n * 3), glow = new Float32Array(d.n); for (let i = 0; i < d.n; i++) { const [rgb, g = 0] = c[mats[M[i]]]; col.set(rgb, i * 3); glow[i] = g; } for (const a in same) g.setAttribute(a, same[a]); g.setAttribute('aCol', new THREE.BufferAttribute(col, 3)); g.setAttribute('aGlow', new THREE.BufferAttribute(glow, 1)); g.setIndex(index); }
   }
 }).catch(() => { asked = null; });

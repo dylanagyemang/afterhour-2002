@@ -1,0 +1,201 @@
+// Punch and Kick together: you grab whoever is in front of you and throw them. A grab does not care whether they duck, slip away or hide behind
+// a shield. What they can do is tear loose, or turn it round on you, and then a key lights up. The strong ones take your hands instead: both of
+// you push, both of you power up, and whoever gives way goes flying. They may grab you as well.
+import * as THREE from 'three';
+import { clamp, lerp } from './core.js';
+import { key, btn } from './binds.js';
+import { pose } from './kata.js';
+import { into, reachFor } from './impact.js';
+import { Flame, Storm } from './aura.js';
+import { nameOf } from './riposte.js';
+
+const V = THREE.Vector3, UP = new V(0, 1, 0), PI = Math.PI, flat = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, part = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+export const TOGETHER = .1; // seconds between the two keys at most
+// What each kind does about it. loose: how often they tear free, turn: how often they turn it round, grab: how often they go for you, hit: what their throw does.
+const WHO = { man: { loose: .14, turn: .16, grab: .16, hit: 15, hands: .16 }, captain: { loose: .14, turn: .26, grab: .22, hit: 17, hands: .5 }, soldier: { loose: .12, turn: .28, grab: .26, hit: 21, hands: 1 }, shield: { loose: .22, turn: .1, grab: .12, hit: 13, hands: .15 }, rifle: { loose: .14, turn: .1, grab: 0, hit: 11, hands: .1 }, outlaw: { loose: .16, turn: .12, grab: .08, hit: 12, hands: .1 },
+  stalker: { loose: .2, turn: .22, grab: .14, hit: 14, hands: .3 }, blade: { loose: .14, turn: .2, grab: .12, hit: 14, hands: .25 }, warden: { loose: 0, turn: 0, grab: .2, hit: 18, hands: 1 }, elder: { loose: 0, turn: 0, grab: .24, hit: 22, hands: 1 }, colossus: { loose: 0, turn: 0, grab: .2, hit: 25, hands: 1 } };
+const REST = { loose: .12, turn: .08, grab: 0, hit: 10, hands: 0 }, HARDER = [.8, 1, 1.25], GAP = [11, 8.5, 6.5], REACH = .32, BIG = 3.4;
+const ARMS = [['shL', 'elL', 'wrL', 'shR', 'elR', 'wrR'], ['upperarml', 'lowerarml', 'handl', 'upperarmr', 'lowerarmr', 'handr']];
+
+/* ---- how it looks ---- */
+const GO = pose({ aL: -1.42, sL: .42, eL: -.42, aR: -1.42, sR: -.42, eR: -.42, tL: -.95, kL: .95, tR: .72, kR: .3, bob: -.16, lean: .42, turn: 0, nod: -.3, fR: .6, gL: .15, gR: .15, shout: .4 });
+const HOLD = pose({ aL: -1.2, sL: .1, eL: -.7, aR: -1.2, sR: -.1, eR: -.7, tL: -.6, kL: .75, tR: .45, kR: .4, bob: -.12, lean: .16, turn: 0, gL: 1, gR: 1, nod: 0 });
+const LOAD = pose({ aL: -1.9, sL: .15, eL: -1.2, aR: -1.9, sR: -.15, eR: -1.2, tL: -.85, kL: 1.35, tR: -.5, kR: 1.35, bob: -.24, lean: .62, turn: 0, nod: -.2, gL: 1, gR: 1, shout: .4 });
+const OVER = pose({ aL: -.95, sL: .1, eL: -.2, aR: -.95, sR: -.1, eR: -.2, tL: -.95, kL: .9, tR: .35, kR: .55, bob: -.2, lean: 1.0, turn: .1, nod: -.35, gL: .3, gR: .3, shout: 1 });
+const WHIRL = pose({ aL: -1.45, sL: -.14, eL: -.08, aR: -1.45, sR: .14, eR: -.08, tL: -.75, kL: 1.0, tR: -.15, kR: .85, oL: .3, oR: -.3, bob: -.16, lean: -.3, turn: 0, nod: .1, gL: 1, gR: 1, shout: .6 });
+const LIFT = pose({ aL: -2.85, sL: .22, eL: -.25, aR: -2.85, sR: -.22, eR: -.25, tL: -.4, kL: .55, tR: .2, kR: .3, oL: .16, oR: -.16, bob: -.05, lean: -.12, turn: 0, nod: -.45, gL: .4, gR: .4, shout: .7 });
+const HEAVE = pose({ aL: -1.1, sL: .1, eL: -.05, aR: -1.1, sR: -.1, eR: -.05, tL: -1.05, kL: 1.0, tR: .7, kR: .2, bob: -.2, lean: .75, turn: 0, nod: -.5, fR: .6, gL: .1, gR: .1, shout: 1 });
+const LIMP = pose({ aL: -.5, sL: .75, eL: -.5, aR: -.4, sR: -.8, eR: -.6, tL: -.35, kL: .6, tR: .1, kR: .7, bob: 0, lean: .12, turn: 0, side: 0, nod: .2, fL: .7, fR: .6, gL: .2, gR: .2, shout: .7 });
+const TAKEN = pose({ aL: -1.25, sL: -.1, eL: -1.35, aR: -1.25, sR: .1, eR: -1.35, tL: -.55, kL: .9, tR: -.2, kR: .95, bob: 0, lean: -.12, turn: 0, nod: .15, fL: .7, fR: .7, gL: 1, gR: 1, shout: .5 });
+const PUSH = pose({ aL: -1.5, sL: .3, eL: -.7, aR: -1.5, sR: -.3, eR: -.7, tL: -.82, kL: .92, tR: .62, kR: .14, oL: .14, oR: -.14, bob: -.18, lean: .34, turn: 0, side: 0, nod: -.2, look: 0, fR: .55, gL: .62, gR: .62, shout: .55 });
+const FLOAT = { tL: -.5, kL: 1.0, tR: .22, kR: .95, bob: 0, fL: .6, fR: .6 };
+const mix = (q, A, B, u) => { for (let i = 0; i < 26; i++) q[i] = lerp(A[i], B[i], u); };
+const keys = (q, l, t) => { let i = 1; while (i < l.length - 1 && t > l[i][0]) i++; mix(q, l[i - 1][1], l[i][1], flat(part(t, l[i - 1][0], l[i][0]))); };
+
+export function createGrapple({ me, pl, live, foes, world, grade, hard, focus, snd, soft, films, near3, hint, say, freeze, burst, pop, ring, dent, damage, hurt, nearest, off, wish, add, busy, body, tint, cheer }) {
+  const flames = [new Flame(), new Flame()], storms = [new Storm(), new Storm()]; for (const f of flames) add(f.g); for (const s of storms) add(s.g);
+  const M = new V(), F = new V(), S = new V(), tmp = new V(), tmp2 = new V(), c0 = new V(), mine = { p: null, yaw: 0, tilt: 0, rise: 0, size: 1 }, his = { ...mine }; let now = null, gap = 5, told = 0, taught = 0, shot = 0;
+  const who = a => WHO[a.kind] || REST, turn = (a, b) => Math.atan2(b.x - a.x, b.z - a.z), near = w => Math.atan2(Math.sin(w), Math.cos(w)), size = a => a.jet ? a.d.size : 1, tall = a => a.h * size(a), pivot = a => a.jet ? .95 * a.d.size : a.d.walks ? 1.2 : .55;
+  const FREE = ['chase', 'wind', 'strike', 'hurt', 'down', 'fly'], can = a => live(a) && FREE.includes(a.st) && !a.d.fixed && a.kind !== 'ray' && !a.nova && a.hp > 0;
+  const armed = a => { if (a.jet) return true; const n = a.beast?.names; return !!n && ARMS.some(l => l.every(x => n.includes(x))); };
+  // Their middle at c, turned and tipped.
+  function place(a, c, face, tilt) { a.p.set(c.x, c.y - pivot(a), c.z); a.face = face; a.v.set(0, 0, 0); a.grip.tilt = tilt; }
+  function take(a, look) { a.lead = () => now?.a === a; a.st = 'led'; a.t = 0; a.move = ''; a.mark = a.rip = a.grab = null; a.beam = null; a.duck = a.fade = a.blockT = 0; a.dodge = null; a.air = true; a.thrown = false; a.v.set(0, 0, 0); if (a.ring) { a.ring.life = 0; a.ring = null; } a.grip = { tilt: 0, fast: 18, pose: look }; }
+  function free(a, st = 'chase', stay = .3) { arm(a, true); a.lead = a.grip = null; a.st = st; a.t = 0; a.stay = stay; a.move = st === 'strike' && a.swat ? 'charge' : ''; if (st === 'strike' && a.man) { a.seq = []; a.i = a.ct = 0; } a.wary = 1.5; a.cd = Math.max(a.cd, .9); a.tip = 0; if (a.jet) a.jet.tilt = 0; }
+  // Guns and shields hang aside while both hands are busy.
+  function arm(a, back) { const j = a.jet; if (!j?.gun) return; if (back) { if (a.kit0) { [j.gun.visible, j.wall.visible, j.plate.visible] = a.kit0; a.kit0 = null; } } else { a.kit0 ||= [j.gun.visible, j.wall.visible, j.plate.visible]; j.gun.visible = j.wall.visible = j.plate.visible = false; } }
+  const still = () => { me.atk = me.chase = me.lunge = null; me.str = ''; me.buf = me.chainT = me.charge = me.cast = me.dash = me.duck = me.holdP = 0; me.want.blast = me.want.tower = false; me.tall = false; };
+
+  /* ---- you grab them ---- */
+  function go() {
+    if (now?.st === 'held') return loose(); if (now || busy() || me.stun > 0 || me.knockT > 0 || me.cool.grab > 0) return false; still(); me.cool.grab = .55; me.go++; const a = nearest(BIG) || null; now = { st: 'reach', a: a && can(a) ? a : null, no: a && !can(a) ? a : null, t: 0, real: 0, from: Float32Array.from(body().pose) }; if (now.a) pl.face = turn(pl.p, now.a.p); else if (!wish.lengthSq()) pl.face = pl.yaw + PI; snd.whoosh?.(false); return true;
+  }
+  function caught(a) {
+    const h = now, slips = a.duck > 0, w = who(a), k = HARDER[grade()], shaky = a.open > 0 || a.st === 'hurt' || a.st === 'down' || a.st === 'fly', up = a.st === 'wind' && a.move === 'grab';
+    if (a.kind === 'colossus' && !(me.lit > 0)) { now = null; me.stun = .35; me.knock.copy(pl.p).sub(a.p).setY(0).normalize().multiplyScalar(9); me.knockT = .2; a.cd = Math.min(a.cd, .4); say('Too heavy'); hint(`${nameOf(a)} is too heavy to grab, unless you are at full power.`, 3); snd.hit?.(.6); return; }
+    snd.hit?.(.5); freeze(.04, .1); burst(tmp.copy(a.p).setY(a.p.y + Math.min(1.3, tall(a) * .6)), 7, '#ffe2a0', 4, 3, .7); if (slips) say('Caught mid-dodge'); cheer?.(1);
+    if (armed(a) && (a.big || up || !shaky && Math.random() < (hard(a) ? Math.max(.6, w.hands) : w.hands * k))) return clasp(a);
+    if (a.big && !(me.lit > 0) && a.kind !== 'ram' && a.kind !== 'hulk') { now = null; return; }
+    take(a, q => { for (let i = 0; i < 26; i++) q[i] = h.st === 'hold' ? TAKEN[i] : LIMP[i]; if (h.st === 'swing') { q[0] = q[3] = -2.7; q[1] = .5; q[4] = -.5; q[6] = q[8] = -.05; q[7] = q[9] = .05; q[11] = -.1; } const s = Math.sin(h.t * 31) * .05; q[0] += s; q[3] -= s; });
+    Object.assign(h, { st: 'hold', a, t: 0, f: turn(pl.p, a.p), long: a.big ? .34 : .2, y: pl.p.y, at: a.p.clone().setY(a.p.y + pivot(a)) }); const r = Math.random() / k / (shaky ? .25 : 1) / (a.hp < a.d.hp * .3 ? .6 : 1); h.fate = r < w.turn ? 'turn' : r < w.turn + w.loose ? 'loose' : '';
+  }
+  // Which way they go: up with Jump, down from the air, over your shoulder when you steer away from them, and otherwise round and round and off.
+  function pick() {
+    const h = now, a = h.a, want = wish.lengthSq() > .02 ? Math.atan2(wish.x, wish.z) : null, back = want !== null && Math.cos(want - h.f) < -.25; h.st = me.up ? 'toss' : off() > 1.3 && !pl.fly ? 'slam' : a.big ? 'heave' : back ? 'shoulder' : 'swing'; h.t = 0;
+    if (h.st === 'shoulder') h.end = want; else if (h.st === 'heave' || h.st === 'slam' || h.st === 'toss') h.end = want ?? h.f; else { h.end = want ?? h.f; h.sweep = 2 * PI + ((h.end - PI / 2 - h.f) % (2 * PI) + 2 * PI) % (2 * PI); if (h.sweep > 3.4 * PI) h.sweep -= 2 * PI; }
+    h.long = { shoulder: .56, swing: .42 + h.sweep * .085, toss: .42, slam: .42, heave: .92 }[h.st]; h.at.copy(a.p).setY(a.p.y + pivot(a)); snd.whoosh?.(true);
+  }
+  const NAMES = { shoulder: 'Shoulder throw', swing: 'Giant swing', toss: 'Sky toss', slam: 'Meteor drop', heave: 'Overhead throw' };
+  function let_go() {
+    const h = now, a = h.a, D = tmp2.set(Math.sin(h.end), 0, Math.cos(h.end)).clone(), kind = h.st, n = { shoulder: 24, swing: 28, toss: 18, slam: 30, heave: 46 }[kind] * (h.won ? 1.7 : 1) * (h.sure ? 1.25 : 1), was = me.safe, tip = a.grip.tilt; now = null; free(a); a.p.y = Math.max(a.p.y, world().floor(a.p.x, a.p.z, a.p.y + 1.5)); world().push(a.p, a.r, a.h); a.open = Math.max(a.open || 0, .05);
+    const way = kind === 'toss' ? 'up' : kind === 'slam' ? 'down' : 'away', from = pl.p.clone(), at = a.p.clone(); damage(a, n, pl.p, way, 1.25); me.safe = Math.max(was, .35); me.landed = .9;
+    if (live(a)) { a.st = 'fly'; a.t = 0; a.air = a.thrown = true; a.push?.copy(D); if (way === 'away') a.v.copy(D).multiplyScalar(a.big ? 13 : h.won ? 26 : 20).setY(a.big ? 6 : 5); else if (way === 'up') { a.v.copy(D).multiplyScalar(.8).setY(a.big ? 8 : 13); a.float = .9; } else a.v.copy(D).multiplyScalar(5).setY(-28); if (a.big) a.float = Math.max(a.float, .5); a.spin = -tip; a.tip = tip; if (!a.big) me.chase = { a, n: 0, t: .8 }; }
+    if (way === 'up') { pl.v.y = 6; } pl.face = h.end; say(NAMES[kind]); burst(tmp.copy(at).setY(at.y + pivot(a)), a.big ? 26 : 12, '#ffe2a0', 8, 4); ring(from, .4, a.big ? 5 : 3, .4, '#ffd9a0', false); snd.boom?.(a.big ? .9 : .5); freeze(a.big ? .1 : .06, .2); cheer?.(2);
+  }
+  const apart = (a, k = 8) => { tmp.copy(pl.p).sub(a.p).setY(0).normalize(); me.knock.copy(tmp).multiplyScalar(k); me.knockT = .2; a.v.copy(tmp).multiplyScalar(-k * .8); };
+  function torn(a) { now = null; free(a, 'hurt', .35); a.air = false; apart(a); me.stun = .16; say(`${nameOf(a)} tears loose`); burst(tmp.copy(a.p).setY(a.p.y + 1.2), 9, '#ffcf9a', 5, 3); snd.whoosh?.(true); snd.hit?.(.4); }
+  function turned(a) { now = { st: 'thrown', a, t: 0, real: 0, f: turn(a.p, pl.p), y: pl.p.y }; take(a, q => { keys(q, [[0, HOLD], [.18, LOAD], [.34, OVER], [.5, HOLD]], now?.t ?? .5); }); say(`${nameOf(a)} turns it round`); snd.whoosh?.(true); }
+
+  /* ---- they grab you ---- */
+  function begin(a, far) {
+    const w = WHO[a.kind]; if (!w?.grab) return false; if (a.cd > .15) { if (a.cd > .4) a.reached = false; return false; } if (a.reached || gap > 0 || now || a.t < .3 || a.air && !a.swat || a.open > 0 || busy() || focus.prompt || far > a.r + 4.2 || Math.abs(a.p.y - pl.p.y) > 1.6) return false; a.reached = true; if (Math.random() > w.grab * HARDER[grade()] || !armed(a)) return false; return reach(a);
+  }
+  function reach(a) {
+    a.st = 'wind'; a.t = 0; a.move = 'grab'; a.stay = [.72, .6, .5][grade()] + (a.big ? .2 : 0); a.grab = { st: 'wind' }; a.mark = null; gap = GAP[grade()] * (.8 + Math.random() * .5); snd.warn?.(); ring(a.p, .3, a.r + 1.4, a.stay, '#ffb03c', true); say(`${nameOf(a)} reaches for you`);
+    if (told++ < 3) hint(near3('A grab! Dodging does not help. Hit them first, or press Punch and Kick together.', `A grab! Dodging does not help. Hit them first, or press ${key('punch')} and ${key('kick')} together.`, `A grab! Dodging does not help. Hit them first, or press ${btn('punch')} and ${btn('kick')} together.`), 4); return true;
+  }
+  // One of them on the way to you. False: it came to nothing.
+  function run(a, dt) {
+    const g = a.grab; if (!g) return false; if (a.st !== 'wind' && a.st !== 'strike' || a.move !== 'grab' || now && now.a !== a && now.st !== 'reach') { a.grab = null; if (a.move === 'grab') { a.move = ''; a.st = 'chase'; a.cd = 1; } return false; }
+    a.face += near(turn(a.p, pl.p) - a.face) * Math.min(1, dt * (g.st === 'wind' ? 10 : 5)); const l = Math.hypot(pl.p.x - a.p.x, pl.p.z - a.p.z); if (g.st === 'wind') { a.v.multiplyScalar(1 - Math.min(1, dt * 9)); if (a.t >= a.stay) { g.st = 'go'; a.st = 'strike'; a.t = 0; a.stay = .42; snd.whoosh?.(true); } return true; }
+    const s = clamp((l - a.r * .6 - .5) / .06, 0, a.big ? 13 : 16); a.v.set(Math.sin(a.face) * s, a.swat ? clamp((pl.p.y - a.p.y) * 6, -8, 8) : 0, Math.cos(a.face) * s); if (!a.swat) { a.p.addScaledVector(a.v, dt); world().push(a.p, a.r, a.h); a.p.y = Math.max(a.p.y - 9 * dt, world().floor(a.p.x, a.p.z, a.p.y + .6)); }
+    if (l < a.r * .6 + (a.big ? 1.25 : .95) && Math.abs(pl.p.y - a.p.y) < (a.big ? 2.2 : 1.1) && !focus.prompt && !busy()) { a.grab = null; if (now?.st === 'reach' || hard(a) && Math.random() < .4) { still(); clasp(a); } else held(a); return true; }
+    if (a.t > a.stay) { a.grab = null; a.st = 'hurt'; a.t = 0; a.stay = .5; a.open = .5; a.move = ''; a.cd = 1.2; a.v.multiplyScalar(.2); say('Missed you'); } return true;
+  }
+  function held(a) {
+    still(); me.dash = 0; me.stun = 0; now = { st: 'held', a, t: 0, real: 0, f: turn(a.p, pl.p), y: pl.p.y, wait: 1 }; const h = now; take(a, q => { mix(q, HOLD, HOLD, 0); q[0] = q[3] = -1.5; q[2] = q[5] = -.25; const s = Math.sin(h.real * 27) * .03; q[0] += s; q[3] -= s; }); snd.hit?.(.6); freeze(.05, .15); say(`${nameOf(a)} has you`);
+    h.ask = focus.offer(1, () => { if (now === h) loose(); }, { save: 'Break free!', done: 'Broken!', badge: 'Break', real: [1.15, .95, .8][grade()], lose() { if (now === h) turned(a); } });
+  }
+  function loose() { const a = now.a; now = null; focus.drop(); free(a, 'hurt', .7); a.air = false; a.open = .7; me.safe = Math.max(me.safe, .5); apart(a, 7); say('Broken free'); pop(tmp.copy(pl.p).setY(pl.p.y + 1.3), 1.3, '#dff6ff', .25); burst(tmp, 14, '#dff6ff', 6, 4); ring(pl.p, .3, 2.6, .35, '#bff4ff', false); snd.hit?.(.8); cheer?.(1); return true; }
+
+  /* ---- hand against hand ---- */
+  // Both of you hold on, power up and push. It is settled by keys, and seen from close by.
+  function clasp(a) {
+    if (!armed(a)) { now = null; return; }
+    const h = now = { st: 'hands', a, t: 0, real: 0, u: 0, want: 0, step: 'meet', next: 1.15, done: 0, miss: 0, tries: 0, f: turn(pl.p, a.p), y: pl.p.y, all: a.kind === 'colossus' ? 6 : hard(a) ? 5 : 4, view: -1, viewT: 0, side: 1, from: Float32Array.from(body().pose) }; still(); me.stun = me.knockT = me.reelT = 0; pl.v.set(0, 0, 0);
+    const z = size(a); if (a.jet) { h.sh = 1.42 * z; h.len = .62 * z; } else { const n = ARMS.find(l => l.every(x => a.beast.names.includes(x))), b = n.map(x => a.beast.bones[a.beast.names.indexOf(x)]); a.beast.mesh.updateWorldMatrix(true, true); const p = b.map(o => o.getWorldPosition(new V())); h.bones = b; h.sh = (p[0].y + p[3].y) / 2 - a.p.y; h.len = p[0].distanceTo(p[1]) + p[1].distanceTo(p[2]); if (!(h.sh > .5 && h.sh < 9)) h.sh = a.h * .72; }
+    h.gap = .5 + h.len * .78; h.up = Math.max(0, h.sh - .08 * a.h / 1.8 - 1.42); if (h.up < .22) h.up = 0; h.floor = world().floor(a.p.x, a.p.z, a.p.y + .6); if (a.p.y - h.floor < .5) a.p.y = h.floor; h.base = a.p.y; h.at = pl.p.clone();
+    take(a, q => hands(q, a)); a.grip.fast = 1e4; a.grip.arms = h.bones ? bend : null; arm(a); h.c = (() => { const [x, y] = tint(); return [x, y]; })(); flames.forEach((f, i) => f.tint(...(i ? [col(a), '#ffe9c9'] : h.c), i ? false : h.c.rain)); storms.forEach((s, i) => s.tint(...(i ? [col(a), '#ffe9c9'] : h.c), i ? false : h.c.rain)); set(0); h.eye = films() ? wide() : null; shot++;
+    freeze(.06, .24); snd.boom?.(1); snd.hit?.(1); pop(M, 2, '#ffffff', .3); burst(M, 20, '#fff0cc', 8, 5); ring(tmp.copy(M).setY(h.base + .05), .4, 6, .5, '#ffd9a0', false); say('Hand to hand'); cheer?.(3); hint(taught++ < 3 ? `${nameOf(a)} takes your hands. Hit the keys as they light up and push!` : 'Push!', taught < 4 ? 4 : 1.6);
+  }
+  const col = a => a.kind === 'stalker' ? '#5a5cff' : a.kind === 'captain' ? '#ffb81c' : a.kind === 'soldier' ? '#ff2434' : a.big ? '#ff3a14' : '#ff7a1c';
+  // Where everybody is and where the hands meet: closer to whoever is losing. Seen from close by they stand further apart, to leave room for the camera.
+  const near_ = () => now.view >= 0 && !!now.eye;
+  function set(k) {
+    const h = now, a = h.a, u = h.u, s = soft() ? .3 : 1, q = Math.sin(h.real * 43) * .006 * s; F.set(Math.sin(h.f), 0, Math.cos(h.f)); S.set(F.z, 0, -F.x); const go = flat(k), c = near_() ? .14 : 0, D = h.gap + c * 2; a.p.y = h.base; pl.p.x = lerp(h.at.x, a.p.x - F.x * D, go); pl.p.z = lerp(h.at.z, a.p.z - F.z * D, go); pl.p.y = lerp(h.at.y, h.base + h.up, go); pl.v.set(0, 0, 0); if (h.up || h.base - h.floor > .5) pl.ground = false; pl.face = h.f; a.face = h.f + PI; a.v.set(0, 0, 0);
+    M.copy(pl.p).addScaledVector(F, .5 + c + u * (c ? .05 : .13) + q).setY(pl.p.y + 1.4 + Math.abs(u) * .03 + Math.sin(h.real * 37) * .005 * s); h.wide = .23 + .015 * Math.sin(h.real * 2.1) + (near_() ? .22 : .08) * Math.min(1, Math.max(0, tall(a) / 1.8 - 1) * 1.6); mine.p = pl.p; mine.yaw = pl.face; his.p = a.p; his.yaw = a.face; his.size = size(a); his.rise = 0;
+  }
+  const palm = (side, own, o) => o.copy(M).addScaledVector(S, side * now.wide).addScaledVector(F, own * .045); // side: 1 is your left hand
+  function hands(q, a) {
+    const h = now; if (!h || h.st !== 'hands') return; const own = !a, u = own ? h.u : -h.u, s = (soft() ? .3 : 1) * (h.real > 1 ? 1 : .4), b = Math.sin(h.real * 39 + (own ? 0 : 1)) * .014 * s; for (let i = 0; i < 26; i++) q[i] = PUSH[i]; if (own ? h.up > 0 || h.base - h.floor > .5 : h.base - h.floor > .5) { q[6] = FLOAT.tL; q[7] = FLOAT.kL; q[8] = FLOAT.tR; q[9] = FLOAT.kR; q[10] = 0; q[18] = q[19] = .6; }
+    else if (u < 0) { q[6] -= .22 * -u; q[7] += .5 * -u; q[8] += .1 * u; q[9] += .55 * -u; q[10] -= .12 * -u; } if (near_()) q[11] = .15; q[11] += u * (near_() ? .1 : .3) + b; q[13] = Math.sin(h.real * 1.7) * .05 + b * .5; q[16] = lerp(-.34, .08, clamp(.5 + u * .5, 0, 1)) + (own ? -.05 * Math.min(4, h.up) : a.big ? .1 : 0) - b; q[24] = 1; q[25] = clamp(.45 + .3 * Math.sin(h.real * 2.6 + (own ? 0 : 2)) - u * .3, .1, 1);
+    const B = own ? mine : his; for (const [id, side] of own ? [['hL', 1], ['hR', -1]] : [['hR', 1], ['hL', -1]]) { palm(side, own ? -1 : 1, tmp); if (own && h.real < .16) { const v = h.real / .16; for (const i of id[1] === 'L' ? [0, 1, 2] : [3, 4, 5]) q[i] = lerp(h.from[i], q[i], v); } reachFor(q, id, into(B, tmp), 1); }
+  }
+  // The arms of a monster: elbow and shoulder turn a little at a time until the hand is there.
+  const pB = new V(), pE = new V(), wQ = new THREE.Quaternion(), pQ = new THREE.Quaternion(), dQ = new THREE.Quaternion();
+  function bend(a) {
+    const h = now; if (!h?.bones) return; a.beast.mesh.updateWorldMatrix(true, true); h.bones.forEach((_, i) => { if (i % 3) return; const [sh, el, wr] = h.bones.slice(i, i + 3), w = i ? 1 : -1; el.getWorldPosition(pE); dQ.setFromAxisAngle(F, w * -.55); sh.getWorldQuaternion(wQ).premultiply(dQ); sh.parent.getWorldQuaternion(pQ).invert(); sh.quaternion.copy(pQ.multiply(wQ)); sh.updateWorldMatrix(false, true); palm(w, 1.6 * Math.min(2, h.len), tmp2); for (let n = 0; n < 9; n++) for (const b of n < 1 ? [sh] : [el, sh]) { b.getWorldPosition(pB); wr.getWorldPosition(pE); if (pE.distanceTo(tmp2) < .02) return; dQ.setFromUnitVectors(pE.sub(pB).normalize(), tmp.copy(tmp2).sub(pB).normalize()); b.getWorldQuaternion(wQ).premultiply(dQ); b.parent.getWorldQuaternion(pQ).invert(); b.quaternion.copy(pQ.multiply(wQ)); b.updateWorldMatrix(false, true); } });
+  }
+  function ask() {
+    const h = now, left = Math.max(2, h.all - h.done); if (focus.offer(1, () => { if (now === h) { h.step = 'won'; h.next = .75; h.want = 1; h.view = -1; } }, { combo: left, steps: left, real: [1.25, 1.05, .9][grade()], title: 'Push', badge: 'Push', done: 'Overpowered!', fail: 'You give way', step() { if (now !== h) return focus.drop(); h.done++; h.want = .15 + .5 * h.done / h.all - h.miss * .15; h.surge = 1; snd.hit?.(.35); pop(M, 1, '#dff6ff', .2); look(); }, lose() { if (now !== h) return; h.miss++; h.want -= .55; snd.hit?.(.6); if (h.miss > 1) { h.step = 'lost'; h.next = .6; h.want = -1; h.view = -1; } else { h.step = 'wait'; h.next = .9; h.tries = 0; look(1); } } })) { h.step = 'ask'; look(0); return; }
+    if (focus.prompts && h.tries++ < 6) { h.next = .25; return; } h.step = 'auto'; h.next = 1.6; h.want = me.lit > 0 || me.hp > 55 ? .5 : -.3; // no quick keys: the fresher one wins
+  }
+  const look = v => { const h = now; if (h.viewT < .5 && v === undefined) return; h.view = v ?? (h.view === 0 ? 1 : 0); h.viewT = 0; h.side = -h.side; };
+  function struggle(dt, real) {
+    const h = now, a = h.a; if (!foes.includes(a) || a.hp <= 0) { if (foes.includes(a)) free(a); now = null; focus.drop(); return; } h.viewT += real; h.surge = Math.max(0, (h.surge || 0) - real * 1.5); h.u += (h.want + Math.sin(h.real * 5.3) * .05 - h.u) * (1 - Math.exp(-real * (h.step === 'won' || h.step === 'lost' ? 9 : 4))); set(h.real / .16); me.safe = 1; me.buf = 0;
+    const close = near_(); if (Math.random() < real * (soft() ? 4 : 13)) burst(palm(Math.random() < .5 ? 1 : -1, 0, tmp), close ? 1 : 2, Math.random() < .5 ? h.c[1] : col(a), close ? 1.5 : 4, close ? 2 : 4, close ? .14 : .6); if (!close && h.real > .7 && Math.random() < real * (soft() ? 3 : 11)) { const w = Math.random() * 6.3, r = .8 + Math.random() * 2.2; burst(tmp.set(M.x + Math.sin(w) * r, h.floor + .1, M.z + Math.cos(w) * r), 1, '#b8b2a2', .6, 7, 1.2); }
+    if (!h.broke && h.real > .2) { h.broke = true; if (h.base - h.floor < 1) dent(tmp.copy(M).setY(h.floor).clone(), a.big ? 3.4 : 2.4); snd.boom?.(.8); snd.noise?.('bandpass', 240, 900, 2.2, .35, .7); ring(tmp.copy(M).setY(h.floor + .05), .5, 7, .6, '#ffd9a0', false); }
+    if (h.viewT > 2.1 && h.step === 'ask') look(); if (h.step === 'ask') { if (!focus.prompt) { h.step = 'auto'; h.next = .5; } return; } h.next -= real; if (h.next > 0) return;
+    if (h.step === 'meet' || h.step === 'wait') ask(); else if (h.step === 'auto') { h.step = h.want > 0 ? 'won' : 'lost'; h.want = Math.sign(h.want); h.next = .6; h.view = -1; } else if (h.step === 'won') won(); else lost();
+  }
+  function calm() { const h = now; h.eye = null; me.spent = 9; h.st = 'none'; pl.p.y = Math.max(h.up ? h.y : pl.p.y, world().floor(pl.p.x, pl.p.z, pl.p.y + .6)); }
+  function won() {
+    const h = now, a = h.a; calm(); focus.fill(.25); burst(M, 34, h.c[1], 11, 7, 1.4); pop(M, 3, '#dff6ff', .4); snd.boom?.(1); freeze(.08, .26); say('Overpowered'); cheer?.(3); take(a, q => { for (let i = 0; i < 26; i++) q[i] = LIMP[i]; }); Object.assign(h, { won: true, t: 0, real: 0, st: 'heave', long: .92, y: pl.p.y, end: wish.lengthSq() > .02 ? Math.atan2(wish.x, wish.z) : h.f, at: a.p.clone().setY(a.p.y + pivot(a)) }); me.safe = 1.2;
+  }
+  function lost() { const h = now, a = h.a; calm(); now = null; free(a, 'strike', .4); a.done = true; a.air = false; me.safe = 0; me.stun = 0; burst(M, 26, col(a), 10, 6, 1.3); snd.boom?.(1); hurt(who(a).hit * 1.35, a.p, 22); say('Thrown back'); }
+
+  /* ---- what you look like, and them with you ---- */
+  function step(dt) {
+    const h = now, a = h.a, t = h.t; F.set(Math.sin(h.f), 0, Math.cos(h.f)); me.buf = 0;
+    if (h.st === 'reach') { const l = a ? Math.hypot(a.p.x - pl.p.x, a.p.z - pl.p.z) : 0; if (a && can(a) && l < a.r * .7 + .95 && Math.abs(a.p.y - pl.p.y) < Math.max(1.6, tall(a) * .7)) return caught(a); if (t > REACH) { const no = h.no; now = null; me.stun = Math.max(me.stun, .12); if (no?.d.fixed) hint('That is bolted to the ground.', 1.6); } return; }
+    if (!foes.includes(a) || a.hp <= 0 && a.st !== 'led') { now = null; if (a.grip) free(a); return; } me.safe = Math.max(me.safe, .3);
+    const mid = pivot(a), far = Math.max(a.r * .75, .3) + .42; // as near as they fit
+    if (h.st === 'hold') { const u = flat(t / .14), s = h.fate ? Math.sin(h.real * 33) * .05 : 0; pl.face = h.f; c0.copy(pl.p).addScaledVector(F, far + s).setY(pl.p.y + mid + .12 * u); c0.lerp(h.at, 1 - u); place(a, c0, a.face + near(h.f + PI - a.face) * u, 0);
+      if (t < h.long) return; if (h.fate === 'loose') return torn(a); if (h.fate === 'turn') { h.fate = ''; h.long = 9; if (!focus.offer(1, () => { if (now === h) { h.sure = true; say('Held on'); pick(); } }, { save: 'Hold on!', done: 'Held!', badge: 'Hold', real: [1.1, .92, .78][grade()], lose() { if (now === h) turned(a); } })) torn(a); return; } if (h.long === 9) { if (!focus.prompt) torn(a); return; } return pick(); }
+    if (h.st === 'held') { const s = Math.sin(h.real * 29) * .03; F.set(Math.sin(h.f), 0, Math.cos(h.f)); a.face = h.f; a.v.set(0, 0, 0); a.grip.tilt = 0; const l = Math.max(a.r * .75, .3) + .45; pl.p.set(a.p.x + F.x * (l + s), Math.max(pl.p.y, lerp(h.y, a.p.y + (a.big ? a.h * .3 : .24), flat(t / .3))), a.p.z + F.z * (l + s)); pl.v.set(0, 0, 0); pl.ground = false; pl.face = h.f + PI; if (!focus.prompt && t > (h.ask ? .1 : .7)) turned(a); return; }
+    if (h.st === 'thrown') { const f0 = h.f, u = flat(t / .34), w = f0 + PI * u, l = Math.max(a.r * .75, .3) + .45; a.face = f0 + PI * flat(t / .2); a.v.set(0, 0, 0); const up = Math.sin(u * PI), k = Math.cos(u * PI); pl.p.set(a.p.x + Math.sin(f0) * l * k, Math.max(a.p.y, h.y) + up * (tall(a) * .55 + .2) + .1, a.p.z + Math.cos(f0) * l * k); pl.v.set(0, 0, 0); pl.ground = false; pl.face = f0 + PI; h.flip = -u * 3.4; if (t < .36) return; now = null; free(a, 'strike', .35); a.done = true; a.air = false; const x = a.p.clone(); me.safe = 0; me.stun = 0; hurt(who(a).hit, x, 18); say('Thrown'); snd.boom?.(.5); return; }
+    if (h.won) pl.p.y += (Math.max(h.y, world().floor(pl.p.x, pl.p.z, pl.p.y + .5)) - pl.p.y) * Math.min(1, dt * 9); const u = t / h.long;
+    if (h.st === 'shoulder') { const E = h.end, d = near(E - h.f), v = flat(u / .4); pl.face = h.f + d * v; const k = flat(part(u, .18, .95)), w = lerp(-1, 1, k), l = far * .95, y = pl.p.y + mid + Math.sin(k * PI) * (1.05 + a.r * .3); tmp.set(Math.sin(h.f + d * v), 0, Math.cos(h.f + d * v)); c0.copy(pl.p).addScaledVector(k < .02 ? F : tmp, k < .02 ? far : -l * Math.cos(k * PI)).setY(y); if (k < .5) { tmp2.copy(pl.p).addScaledVector(F, far).setY(pl.p.y + mid); c0.lerp(tmp2, 1 - flat(k * 2.6)); } place(a, c0, h.f + PI + near(E - h.f - PI) * v, k * PI * 1.35); void w; }
+    else if (h.st === 'swing') { const v = u * u * (1.6 - .6 * u), w = h.f + h.sweep * v, k = flat(part(u, 0, .28)); pl.face = w; tmp.set(Math.sin(w), 0, Math.cos(w)); c0.copy(pl.p).addScaledVector(tmp, lerp(far, .58 + (a.d.walks || a.jet ? mid : a.r) * .98, k)).setY(pl.p.y + lerp(mid + .12, 1.08 + u * .3, k)); place(a, c0, w + PI, -k * PI / 2); if (u > .35 && !soft() && Math.random() < dt * 30) burst(tmp.set(pl.p.x, pl.p.y + .08, pl.p.z), 1, '#c9c2b4', 5, 2); if (!h.whoosh && u > .5) { h.whoosh = true; snd.whoosh?.(true); } }
+    else if (h.st === 'heave') { const k = flat(part(u, 0, .5)), o = flat(part(u, .72, 1)), top = pl.p.y + 2.05 + a.r * (a.jet ? .1 : .45); pl.face = h.f + near(h.end - h.f) * flat(part(u, .3, .7)); tmp.set(Math.sin(pl.face), 0, Math.cos(pl.face)); c0.copy(h.at).lerp(tmp2.copy(pl.p).setY(top), k).addScaledVector(tmp, o * (a.r + .7) - .25 * flat(part(u, .5, .72)) * (1 - o)); c0.y += Math.sin(k * PI) * .25 - o * .2; place(a, c0, pl.face + PI, -k * PI / 2); }
+    else if (h.st === 'toss') { const k = flat(u); pl.face = h.f; c0.copy(pl.p).addScaledVector(F, far * (1 - k * .75)).setY(pl.p.y + mid + k * (2.1 - mid + a.r * .4) - Math.sin(u * PI) * .1); place(a, c0, h.f + PI, -k * PI / 2 * .9); }
+    else { const k = flat(u); pl.face = h.f; pl.v.y = Math.max(pl.v.y, 0); h.flip = u * 2 * PI; const w = u * 2 * PI; c0.copy(pl.p); c0.y += .95 + Math.cos(w) * .1 - Math.sin(w) * far; c0.addScaledVector(F, Math.cos(w) * far); place(a, c0, h.f + PI, -w); void k; }
+    if (u >= 1) let_go();
+  }
+  // Your pose. Returns nothing when none of this is going on.
+  function stance(q) {
+    const h = now; if (!h) return false; me.flip = h.flip || 0; me.rise = 0; const t = h.t, u = t / (h.long || 1); if (h.st === 'hands') { hands(q); return true; }
+    if (h.st === 'reach') { const v = flat(t / .13); for (let i = 0; i < 26; i++) q[i] = lerp(h.from[i], GO[i], v); if (pl.fly || off() > .8) { q[6] = -.3; q[7] = .5; q[8] = .3; q[9] = .5; } return true; }
+    if (h.st === 'held') { mix(q, TAKEN, TAKEN, 0); const s = Math.sin(h.real * 17) * .3; q[6] += s; q[8] -= s; q[7] += s * .5; grip(q, h, h.a, .1, 1.3, true); return true; } if (h.st === 'thrown') { mix(q, LIMP, LIMP, 0); return true; }
+    if (h.st === 'hold') { mix(q, GO, HOLD, flat(t / .14)); if (h.fate || h.long === 9) { const s = Math.sin(h.real * 33) * .05; q[11] += s; q[13] = s; } grip(q, h, h.a, .16, 1.28); return true; }
+    if (h.st === 'shoulder') { keys(q, [[0, HOLD], [.4, LOAD], [.85, OVER], [1, OVER]], u); return true; } if (h.st === 'swing') { keys(q, [[0, HOLD], [.28, WHIRL], [1, WHIRL]], u); const s = h.sweep * u * 1.8; q[6] += Math.sin(s) * .3; q[8] += Math.cos(s) * .3; q[13] = Math.sin(s * .5) * .08; if (u > .2) ankles(q, h); return true; }
+    if (h.st === 'heave') { keys(q, [[0, HOLD], [.5, LIFT], [.72, LIFT], [.92, HEAVE], [1, HEAVE]], u); const s = Math.sin(h.real * 37) * .02; if (u < .75) q[11] += s; return true; } if (h.st === 'toss') { keys(q, [[0, HOLD], [.35, LOAD], [.8, LIFT], [1, LIFT]], u); return true; } mix(q, HOLD, WHIRL, flat(u * 3)); return true;
+  }
+  // Both hands on them: at the collar, or round the ankles.
+  function grip(q, h, a, wide, y, theirs) { mine.p = pl.p; mine.yaw = pl.face; const s = size(a), top = a.jet ? y * s : Math.min(1.3, a.h * .62), d = a.jet ? .16 : a.r * .55; F.set(Math.sin(pl.face), 0, Math.cos(pl.face)); S.set(F.z, 0, -F.x); for (const [id, k] of [['hL', 1], ['hR', -1]]) { tmp.copy(theirs ? pl.p : a.p).addScaledVector(F, theirs ? .3 : -d).addScaledVector(S, k * wide); tmp.y = theirs ? pl.p.y + y : a.p.y + top; reachFor(q, id, into(mine, tmp), 1); } }
+  function ankles(q, h) { const a = h.a; mine.p = pl.p; mine.yaw = pl.face; F.set(Math.sin(pl.face), 0, Math.cos(pl.face)); S.set(F.z, 0, -F.x); const l = pivot(a), y = a.p.y + l; for (const [id, k] of [['hL', 1], ['hR', -1]]) { tmp.copy(a.p).addScaledVector(F, -l * (a.jet || a.d.walks ? .84 : .5)).addScaledVector(S, k * .11); tmp.y = y; reachFor(q, id, into(mine, tmp), 1); } }
+
+  /* ---- the camera ---- */
+  // Wide: from low at the side, the first angle with nothing in the way. Then close: a face, and in front of it the hands.
+  function wide() { const h = now, W = world(), a = h.a, high = innerWidth < innerHeight, R = clamp(h.gap * .9 + 2.1 + (a.big ? a.h * .75 : 0), 3.2, 14) * (high ? 1.75 : 1); for (const w of [1.35, -1.35, 1.05, -1.05, .7, -.7, 2, -2]) { const p = new V(M.x + Math.sin(h.f + PI + w) * R, 0, M.z + Math.cos(h.f + PI + w) * R); p.y = Math.max(h.base + .55, W.floor(p.x, p.z, h.base + 1) + .4); let ok = true; for (let i = 1; i <= 20 && ok; i++) { tmp.copy(M).lerp(p, i / 19); ok = !W.solid(tmp.x, tmp.y, tmp.z); } if (ok) return { w: h.f + PI + w, R, y: p.y }; } return { w: h.f + PI + .6, R: 2.6, y: M.y + .4 }; }
+  function frame(cam) {
+    const h = now, a = h.a, high = cam.aspect < .8, j = soft() ? 0 : .004 + .006 * (h.surge || 0) + (h.real > .9 ? .003 : 0), sh = Math.sin(h.real * 51) * j, sv = Math.sin(h.real * 63 + 1) * j; let fov; cam.up.set(0, 1, 0);
+    if (h.view < 0) { const e = h.eye, w = e.w + Math.min(h.real, 9) * .03, R = e.R * (1 - .12 * flat(h.real / 1.2)); cam.position.set(M.x + Math.sin(w) * R + sh, e.y + sv, M.z + Math.cos(w) * R); cam.lookAt(tmp.copy(M).setY(lerp(h.base, M.y, .72) + (a.big ? .35 * (a.h - 1.8) * .3 : 0))); fov = high ? 58 : 46; }
+    else { const you = h.view === 0, z = you ? 1 : Math.max(1, tall(a) / 1.8), d = you ? 1 : -1, k = h.side, drift = Math.min(h.viewT, 3) * .02; // between the arms of the other one, so that the hands frame the face
+      if (you) tmp2.copy(pl.p).setY(pl.p.y + 1.56).addScaledVector(F, .1); else tmp2.copy(a.p).setY(h.base + (a.jet ? 1.56 * size(a) : h.sh + .16 * a.h / 1.8)).addScaledVector(F, -.1 * z);
+      cam.position.copy(M).addScaledVector(F, d * ((you && a.big ? .12 : .27) - drift * .5)).addScaledVector(S, k * .05); cam.position.y = M.y + .06 + sv; cam.position.x += sh; cam.lookAt(tmp.copy(tmp2).lerp(M, .12)); fov = high ? 80 : 60; }
+    if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); }
+  }
+  return {
+    go, begin, run, reach, clasp, stance, frame, wide: () => shot, get on() { return !!now; }, get st() { return now?.st || ''; }, get now() { return now; }, get seen() { return now?.st === 'hands' && !!now.eye; }, get hands() { return now?.st === 'hands'; }, set gap(v) { gap = v; },
+    // The other one's body is in the way of a close picture.
+    get view() { return now?.st === 'hands' && now.eye ? now.view : -1; }, reaches: a => !!a.grab, wait: GO,
+    // A blow got through to you first.
+    hit() { if (now?.st === 'reach') now = null; },
+    drive(dt, v) { const h = now; if (!h) return false; if (h.st === 'reach') { const a = h.a; if (a) { tmp.copy(a.p).sub(pl.p); const y = tmp.y, l = Math.hypot(tmp.x, tmp.z) || 1, s = clamp((l - a.r * .7 - .6) / .05, 0, 19); v.x = tmp.x / l * s; v.z = tmp.z / l * s; pl.face = Math.atan2(tmp.x, tmp.z); if (pl.fly || off() > .7 || a.swat) v.y = clamp(y * 9, -18, 18); } else { v.x = Math.sin(pl.face) * 6; v.z = Math.cos(pl.face) * 6; } return true; } v.set(0, 0, 0); if (off() > .3) pl.ground = false; return true; },
+    // True while nothing else in the fight should move. real: seconds on your own clock.
+    update(dt, real) { gap -= dt; me.cool.grab = Math.max(0, (me.cool.grab || 0)); if (!now) return false; const h = now; h.t += dt; h.real += real; if (h.st === 'hands') { struggle(dt, real); return now?.st === 'hands'; } step(dt); return false; },
+    draw(dt, cam) { const h = now, on = h?.st === 'hands', k = on ? flat((h.real - .25) / 1.1) : 0, s = soft(); for (let i = 0; i < 2; i++) { const a = i ? h?.a : null, f = flames[i], o = storms[i]; if (!on) { if (f.k > .01) f.k *= .8; if (f.k <= .01) { f.hide(); o.hide(); } else { f.show(dt, f.p, f.h, f.r, 0, null, cam, s); o.show(dt, f.p, 0, .5, 0, s); } continue; } const close = h.view >= 0 && h.eye, u = i ? -h.u : h.u; (f.p ||= new V()).copy(i ? a.p : pl.p); f.h = i ? tall(a) : 1.85; f.r = i ? Math.max(.5, a.r * .8) : .5; f.show(dt, f.p, f.h, f.r, k * (.62 + .3 * u + .35 * (h.surge || 0)) * (close ? h.view === i ? 1.7 : 0 : 1), null, cam, s); o.show(dt, f.p, close ? 0 : k * (.6 + .3 * u), .4, f.p.y - h.floor, s); } },
+    clear() { if (now?.a?.grip) free(now.a); if (now) focus.drop(); now = null; gap = 5; me.cool.grab = 0; for (const f of flames) f.hide(); for (const s of storms) s.hide(); }
+  };
+}
