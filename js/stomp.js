@@ -9,9 +9,9 @@ const V = THREE.Vector3, flat = x => { x = clamp(x, 0, 1); return x * x * (3 - 2
 const HOLD = .22, LATE = .46, TWICE = .36; // seconds: how long Jump is held in the air, how long if you held on to it from the ground, and between two presses if you already fly
 const RISE = .34, SPEED = 48, LONGEST = 1.5, AGAIN = 3.5, LAND = .42, REACH = 20, SLANT = 1.5; // the turn at the top, metres a second, the longest fall, seconds until the next, the landing, how far off a target may be, and how many metres to the side for each one down
 const HURT = [30, 58], WIDE = [4, 7.6], TOP = 16; // what it does and how far it reaches, from a hop and from TOP metres up
-const TUCK = pose({ aL: -.7, sL: .5, eL: -1.7, aR: -.7, sR: -.5, eR: -1.7, tL: -1.75, kL: 2.1, tR: -1.6, kR: 2.1, bob: 0, lean: .55, turn: 0, nod: .3, fL: .5, fR: .5, gL: 1, gR: 1 });
-const DIVE = pose({ aL: .55, sL: .95, eL: -.45, aR: .7, sR: -1.05, eR: -.35, tL: -1.45, kL: 1.95, tR: -.06, kR: .04, bob: 0, lean: .12, turn: -.12, nod: .3, fL: .5, fR: -.5, gL: 1, gR: 1, shout: .7 });
-const DOWN = pose({ aL: -.75, sL: .15, eL: -.12, aR: .75, sR: -.95, eR: -.4, tL: -1.62, kL: 2.05, tR: -.5, kR: 1.95, bob: -.52, lean: .72, turn: .12, nod: -.5, fR: .7, gL: 1, gR: 1, shout: .3 });
+export const TUCK = pose({ aL: -.7, sL: .5, eL: -1.7, aR: -.7, sR: -.5, eR: -1.7, tL: -1.75, kL: 2.1, tR: -1.6, kR: 2.1, bob: 0, lean: .55, turn: 0, nod: .3, fL: .5, fR: .5, gL: 1, gR: 1 });
+export const DIVE = pose({ aL: .55, sL: .95, eL: -.45, aR: .7, sR: -1.05, eR: -.35, tL: -1.45, kL: 1.95, tR: -.06, kR: .04, bob: 0, lean: .12, turn: -.12, nod: .3, fL: .5, fR: -.5, gL: 1, gR: 1, shout: .7 });
+export const DOWN = pose({ aL: -.75, sL: .15, eL: -.12, aR: .75, sR: -.95, eR: -.4, tL: -1.62, kL: 2.05, tR: -.5, kR: 1.95, bob: -.52, lean: .72, turn: .12, nod: -.5, fR: .7, gL: 1, gR: 1, shout: .3 });
 
 export function createStomp({ me, pl, live, foes, world, off, aim, nearest, bought, focus, snd, soft, burst, pop, ring, dent, freeze, shake, damage, say, tint, front, tear, cheer, busy, add }) {
   const flame = new Flame(), heat = new Flame(); add(flame.g); add(heat.g); heat.tint('#ff5a14', '#ffe2a0'); const D = new V(), tmp = new V(), was = new V(), tail = new V(); let now = null, held = false, up = 0, air = false, tap = 0, wait = 0, fly = null, land = 0, clock = 0; // air: this press began in mid-air

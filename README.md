@@ -430,6 +430,14 @@ They come from the [Cyberpunk Game Kit](https://quaternius.com/packs/cyberpunkga
 
 At two stars or more, SWAT flyers sometimes take over from the ordinary police while you are out in the open. They also come when somebody gives your hiding place away. They fight by the rules of the fights in 2602, on the ground or in the air, with the same keys. **Space** and **C** move you up and down, and punches and dashes go wherever you look or steer.
 
+**How they arrive.** When a chase in the open turns into this fight, the ordinary police pull back and a **super cop** comes at you from behind, faster than sound, with one hand out. A key lights up for about a second.
+
+- **Press it, or dash,** and the super cop shoots past you and is gone. The whole team is right behind.
+- **Too slow** and you are hit, and you fight the super cop alone. It takes a run at you every few seconds: dodge, or stand so that it hits a wall and lies open. You cannot outrun it, only hide. Beating it pays 30 credits and gives you some health back, and then the team comes.
+- **The team** arrives at the same speed. In the air they run into you from all sides. On the ground they come down round you in a meteor stomp each. **Space** skips to the fight.
+
+With **Short films in fights and at mach boost** off, or in first person, the same happens around you while you keep moving. In alleys and halls the team comes in close by, without any of this. It lives in `js/entrance.js`.
+
 - **Riflemen** keep their distance. Their red aiming line stops moving just before they fire, so move then.
 - **Shield bearers** charge. Three punches, the last punch of a chain, the shockwave or rubble breaks the shield.
 - **The captain** comes with the second lot at three stars, unless a hulk does, and does both.
