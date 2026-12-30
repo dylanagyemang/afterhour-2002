@@ -3,7 +3,7 @@
 import { shape } from './shape.js';
 import * as THREE from 'three';
 import { GB, mat, rgb, rng, G } from './core.js';
-import { drawn, shadeOf, uFist } from './shade.js';
+import { drawn, shadeOf, uFist, uFace } from './shade.js';
 import { SEWN, SHOE, layer } from './stitch.js';
 
 /* ---------- the wardrobe ---------- */
@@ -123,7 +123,7 @@ function build({ fine = true, wear, ink, pack = false, visor = false, sculpt = f
     both(s => { if (!sculpt) egg(s * .098, 1.642, -.008, .012, .03, .019, 'skin', M.skin, { rz: -s * .15, ry: s * .3, seg: 8 });
       if (cast) { // these heads have lids of their own, so only the ball and the lashes are missing
         const E = cast.eye, n = E.length - 1, T = [rgb('#140c0a'), rgb(ink.skin).map((c, i) => c * [.42, .3, .28][i])]; mark = 1; egg(s * cast.ex, cast.ey, cast.ez, cast.r, cast.r, cast.r, ink.eye || '#4a2c18', M.eye, { seg: 18, n: 14, part: 1.35 }); mark = 0;
-        const edge = (rows, co, f) => { g.part = 1.35; g.va = 0; const b0 = g.p.length / 3; for (let r = 0; r < rows; r++) for (let i = 0; i <= n * 2; i++) { const j = Math.min(n - 1, i >> 1), t = i / 2 - j, e = E[j].map((v, k) => v + (E[j + 1][k] - v) * t), p = f(e, r, i, i / n / 2); g.vert(new THREE.Vector3(s * p[0], p[1], p[2]), new THREE.Vector3(s * .3 * (i / n - 1), .3, 1).normalize(), [1, 0], co, 0); } for (let r = 0; r < rows - 1; r++) for (let i = 0; i < n * 2; i++) { const q = b0 + r * (n * 2 + 1) + i, t = q + n * 2 + 1; s > 0 ? g.i.push(q, q + 1, t + 1, q, t + 1, t) : g.i.push(q, t + 1, q + 1, q, t, t + 1); } };
+        const edge = (rows, co, f) => { g.part = 1.35; g.va = 0; const b0 = g.p.length / 3; for (let r = 0; r < rows; r++) for (let i = 0; i <= n * 2; i++) { const j = Math.min(n - 1, i >> 1), t = i / 2 - j, e = E[j].map((v, k) => v + (E[j + 1][k] - v) * t), p = f(e, r, i, i / n / 2); g.vert(new THREE.Vector3(s * p[0], p[1], p[2]), new THREE.Vector3(s * .3 * (i / n - 1), .3, 1).normalize(), [cast.own ? 2 : 1, 0], co, 0); } for (let r = 0; r < rows - 1; r++) for (let i = 0; i < n * 2; i++) { const q = b0 + r * (n * 2 + 1) + i, t = q + n * 2 + 1; s > 0 ? g.i.push(q, q + 1, t + 1, q, t + 1, t) : g.i.push(q, t + 1, q + 1, q, t, t + 1); } };
         edge(3, T[0], (e, r, i, u) => { const k = .3 + .7 * Math.min(1, u * 1.3), l = r > 1 ? (i % 2 ? .0056 : .0032) * k : r ? .0013 * k : 0; return [e[0] + l * (u - .3) * .9, e[1] - .0004 + l * (r > 1 ? .55 : 1), Math.max(e[2], e[4]) + .0012 + (r > 1 ? l * .85 : 0)]; });
         edge(2, T[1], (e, r, i, u) => [e[0], e[3] + (r ? -.0006 : .0004) * (.4 + .6 * u), e[4] + .0012]); return; }
       if (sculpt) { // a wet ball behind two lids. The shader paints the iris
@@ -142,8 +142,8 @@ function build({ fine = true, wear, ink, pack = false, visor = false, sculpt = f
       if (rich && !sculpt) { loft([[0, .006, .012], [.004, .0075, .016], [.006, 0, 0]], 'skin', M.skin, { seg: 8, mtx: M4(s * .103, 1.642, -.006, 0, 0, -s * 1.4), dye: [.8, .68, .62] }); }
       slab(s * (ex + .002), ey + .0045, .0925, .043, .003, .012, '#17100e', 0, { rz: -s * .05, ry: s * .3, part: 1.35 }); });
     const lips = cast ? skinAt(0, 1.5716) - .099 : 0;
-    both(s => sculpt ? egg(s * .0092, 1.5756, .0895 + lips, .0128, .004, .0062, 'skin', M.skin, { rz: s * .16, dye: [.86, .68, .65], part: cast ? 1.465 : 1.46 }) : egg(s * .0105, 1.5745, .1, .0145, .0046, .006, 'skin', 0, { rz: s * .24, dye: [.62, .4, .38], part: 1.46 })); if (rich) egg(0, 1.5715, sculpt ? .0885 + lips : .0985, .017, .0052, .006, '#2a0c0c', 0, { seg: 10, part: cast ? 1.485 : 1.495 });
-    if (sculpt) egg(0, 1.5645, .0885 + lips, .0155, .0058, .0072, 'skin', M.skin, { seg: 14, dye: [.93, .73, .7], part: cast ? 1.425 : 1.42 }); else egg(0, 1.562, .097, .018, .006, .007, 'skin', M.skin, { seg: 8, dye: [.86, .58, .55], part: 1.42 });
+    if (!cast?.own) both(s => sculpt ? egg(s * .0092, 1.5756, .0895 + lips, .0128, .004, .0062, 'skin', M.skin, { rz: s * .16, dye: [.86, .68, .65], part: cast ? 1.465 : 1.46 }) : egg(s * .0105, 1.5745, .1, .0145, .0046, .006, 'skin', 0, { rz: s * .24, dye: [.62, .4, .38], part: 1.46 })); if (rich && !cast?.own) egg(0, 1.5715, sculpt ? .0885 + lips : .0985, .017, .0052, .006, '#2a0c0c', 0, { seg: 10, part: cast ? 1.485 : 1.495 });
+    if (cast?.own) ; else if (sculpt) egg(0, 1.5645, .0885 + lips, .0155, .0058, .0072, 'skin', M.skin, { seg: 14, dye: [.93, .73, .7], part: cast ? 1.425 : 1.42 }); else egg(0, 1.562, .097, .018, .006, .007, 'skin', M.skin, { seg: 8, dye: [.86, .58, .55], part: 1.42 });
   } else both(s => slab(s * ex, ey - .011, .093, .026, .02, .012, '#1a1210', 0));
   if (rich && sculpt) both(s => { const P = []; for (let i = 0; i <= 10; i++) { const x = .016 + .05 * i / 10; P.push([x, (cast ? 1.665 : 1.672) + .004 * Math.sin(i / 10 * 2.3), .1085 - x * x * 5.6]); } for (const [i, b] of P.slice(1).entries()) { const a = P[i], k = [], n = new THREE.Vector3(s * (a[2] - b[2]), .1, b[0] - a[0]).normalize(); g.part = 1.25; g.va = 0; for (const [q, y] of [-.006, -.001, .004, .009, .014].flatMap(y => [[a, y], [b, y]])) k.push(g.vert(new THREE.Vector3(s * q[0], q[1] + y, skinAt(q[0], q[1] + y) + .0014), n, [cast ? 1 : 0, M.brow], rgb(wear.head.includes('bald') ? '#2a1d16' : ink.hair).map(c => c * .8), 0)); for (let r = 0; r < 8; r += 2) { g.tri(k[r], k[r + 1], k[r + 3]); g.tri(k[r], k[r + 3], k[r + 2]); } } });
   else both(s => slab(s * (ex + .002), ey + .027, .098, .043, .0085, .012, wear.head.includes('bald') && !crowd ? '#2a1d16' : 'hair', M.hair, { rz: s * (sculpt ? .05 : -.13), ry: s * .32, part: 1.25 }));
@@ -332,7 +332,7 @@ export function dressed(id, r) { // one full outfit from a wardrobe
 export function figure({ head = 'crop', top = 'suit', bot = 'tech', extra = 'none', ink, visor = false, pack = true, form = null, face = 'vale' }) { // form: see js/shape.js
   if (pack === 'aura') pack = false; // nothing to wear: js/aura.js draws that one
   if (HATS[head] === 0 && head !== 'bald') face = 'vale'; let own = ''; if (HAIRS[head]) { own = head; head = HAIRS[head]; } if (!FACES3[face]) face = 'vale'; if (cut.lost) { face = 'head'; own = ''; } else face = FACES3[face]; const bearded = face !== 'head' && [].concat(extra).includes('beard'); // own: hair that is a model
-  const wear = { head: [head], top: [top], bot: [bot], extra: [].concat(extra) }, need = [face, ...bearded ? ['whiskers'] : [], ...own ? [own] : [], 'hands', 'shoes', top, { track: 'track2', gi: 'gi2', boot: 'slim' }[bot] || bot, ...top === 'coat' || top === 'wrap' || bot === 'skirt' || extra.includes('cape') ? ['tails'] : [], ...BARE[top] ? ['body'] : [], ...['skirt', 'shorts', 'fluffy'].includes(bot) ? ['legs'] : [], ...HATS[head] === 0 || own ? [] : ['scalp']], ready = need.every(n => clay.has(n));
+  const wear = { head: [head], top: [top], bot: [bot], extra: [].concat(extra) }, need = [face, ...bearded ? [face === 'cass' ? 'cassbeard' : 'whiskers'] : [], ...own ? [own] : [], 'hands', 'shoes', top, { track: 'track2', gi: 'gi2', boot: 'slim' }[bot] || bot, ...top === 'coat' || top === 'wrap' || bot === 'skirt' || extra.includes('cape') ? ['tails'] : [], ...BARE[top] ? ['body'] : [], ...['skirt', 'shorts', 'fluffy'].includes(bot) ? ['legs'] : [], ...HATS[head] === 0 || own ? [] : ['scalp']], ready = need.every(n => clay.has(n));
   const make = sculpt => { const g = build({ wear: sculpt && (own || bearded) ? { ...wear, head: own ? ['own'] : wear.head, extra: wear.extra.filter(e => !bearded || e !== 'beard') } : wear, ink, pack, visor, sculpt, face }), bind = new Float32Array(g.attributes.position.count).fill(2), on = g.userData.along || []; for (let i = 0; i < on.length; i += 2) bind[on[i]] = on[i + 1]; delete g.userData.along; g.setAttribute('aBind', new THREE.BufferAttribute(bind, 1)); if (sculpt) join(g, need, ink, top, HATS[head] || 9); return shape(g, form); }, g = make(ready);
   g.userData = { ...g.userData, ...ink }; if (!ready && !clay.lost) { request(need, true); waiting.push({ need, g: new WeakRef(g), make }); } return g;
 }
@@ -344,22 +344,39 @@ const PIX = COARSE > 1.5 ? 512 : 768, sewing = new THREE.DataArrayTexture(new Ui
 const BARE = { guard: (p, w, x, y) => p ? w > .95 && y < 1.27 : y > 1.42 && Math.abs(x) < .1, wrap: (p, w, x, y) => p ? w > .9 && y < 1.375 : y > 1.42 && Math.abs(x) < .1, tee: (p, w, x, y) => p ? w > .95 && y < 1.25 : y > 1.42 && Math.abs(x) < .1, open: (p, w, x, y) => p ? w > .95 && y < 1.22 : y > 1.42 && Math.abs(x) < .1, crop: (p, w, x, y) => p || y > 1.02, harness: (p, w, x, y) => p || y > 1.02, gi: (p, w, x, y) => p ? w > .9 && y < 1.37 : Math.abs(x) < .112 && y > 1.05 };
 // Heads and hair that are not made in code: models/heads.bin, from the Universal Base Characters by Quaternius (CC0). Their eyes, noses and
 // mouths were moved to where js/sculptor.js has them, so hats, sliders, blinking and the shader need not know the difference.
-export const FACES3 = { vale: 'vale', orin: 'orin', first: 'head' }, HAIRS = { parted: 'crop', loose: 'long', knots: 'buns', buzz: 'crop' }; // and what is worn until they are here
-const MODELS = new Set(['vale', 'orin', 'whiskers', 'hands', ...Object.keys(HAIRS)]), faces = {}, cut = { lost: false, asked: false };
+export const FACES3 = { vale: 'vale', orin: 'orin', cass: 'cass', first: 'head' }, HAIRS = { parted: 'crop', loose: 'long', knots: 'buns', buzz: 'crop' }; // and what is worn until they are here
+const MODELS = new Set(['vale', 'orin', 'whiskers', 'hands', ...Object.keys(HAIRS)]), faces = {}, cut = { lost: false, asked: false, real: false };
+// The one with a photographed skin is heavier, so it only comes when somebody puts it on. From the Vitruvian Project (CC0).
+const plain = v => { const t = new THREE.DataTexture(new Uint8Array(v), 1, 1); t.needsUpdate = true; return { value: t }; }, uSkin = plain([172, 172, 172, 255]), uBumps = plain([128, 128, 94, 255]);
+function real() {
+  if (cut.real) return; cut.real = true; for (const n of ['cass', 'cassbeard']) { asked.add(n); MODELS.add(n); } const lost = () => { const wait = () => clay.has('vale') && clay.has('whiskers') ? (faces.cass = faces.vale, clay.set('cass', clay.get('vale')), clay.set('cassbeard', clay.get('whiskers')), due ||= setTimeout(change, 0)) : setTimeout(wait, 200); wait(); };
+  for (const [u, f] of [[uSkin, 'skin'], [uBumps, 'bumps']]) new THREE.TextureLoader().load(new URL(`../models/cass-${f}.webp`, import.meta.url).href, t => { Object.assign(t, { flipY: false, anisotropy: 4, colorSpace: THREE.NoColorSpace }); u.value = t; }, undefined, () => {});
+  unpack('cass').catch(lost);
+}
 function heads() {
   if (cut.asked) return; cut.asked = true; for (const n of MODELS) asked.add(n);
-  const put = (n, parts) => { clay.set(n, parts); due ||= setTimeout(change, 0); };
-  fetch(new URL('../models/heads.bin', import.meta.url)).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => {
-    const n = new DataView(b).getUint32(0, true), { pieces, faces: F } = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); Object.assign(faces, F);
+  unpack('heads').catch(() => { cut.lost = true; MODELS.delete('hands'); request(['head', 'scalp', 'hands']); const wait = () => clay.lost ? 0 : clay.has('head') && clay.has('scalp') ? [...MODELS].forEach(n => put(n, clay.get(n === 'whiskers' ? 'head' : HAIRS[n] ? 'scalp' : 'head'))) : setTimeout(wait, 200); wait(); }); // no file: the heads made in code
+}
+const put = (n, parts) => { clay.set(n, parts); due ||= setTimeout(change, 0); };
+function unpack(file) {
+  return fetch(new URL(`../models/${file}.bin`, import.meta.url)).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => {
+    const n = new DataView(b).getUint32(0, true), { pieces, faces: F } = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); Object.assign(faces, F); const made = new Map(), all = pieces.reduce((s, d) => s + (d.face ? d.n : 0), 0), moves = all && new Float32Array(1024 * Math.ceil(all / 512) * 4); let done = 0;
     for (const d of pieces) { let at = 4 + n + d.at; const take = (T, k) => { const a = new T(b, at, k); at += Math.ceil(k * T.BYTES_PER_ELEMENT / 4) * 4; return a; }, P = take(Int16Array, d.n * 3), N = take(Int8Array, d.n * 3), C = take(Uint8Array, d.n * 3), Q = take(Uint8Array, d.n), W = take(Uint8Array, d.n), I = take(Uint16Array, d.t * 3);
       let u = null; if (d.fist) { // place, direction, place, direction
         const n = d.fist, t = new Float32Array(n * 16); u = Float32Array.from({ length: n * 2 }, (_, i) => -1 - i % n); for (let r = 0; r < 4; r++) { const a = take(Int16Array, n * 3); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) t[(r * n + i) * 4 + k] = r % 2 ? a[i * 3 + k] / 32767 : a[i * 3 + k] / 163835 + [.2365, .8, 0][k]; } const old = uFist.value; uFist.value = Object.assign(new THREE.DataTexture(t, n, 4, THREE.RGBAFormat, THREE.FloatType), { needsUpdate: true }); old.dispose();
       }
-      put(d.name, [{ u, slot: d.slot, m: d.m, sewn: false, flag: d.flag, P: Float32Array.from(P, (v, i) => i % 3 === 1 ? v / 1e4 + 1 : v / 2e4), N: Float32Array.from(N, v => v / 127), C: Float32Array.from(C, v => v / 127.5), Q: Float32Array.from(Q, v => v / 100), W: Float32Array.from(W, v => v / 100), I: new Uint32Array(I) }]); }
-  }).catch(() => { cut.lost = true; MODELS.delete('hands'); request(['head', 'scalp', 'hands']); const wait = () => clay.lost ? 0 : clay.has('head') && clay.has('scalp') ? [...MODELS].forEach(n => put(n, clay.get(n === 'whiskers' ? 'head' : HAIRS[n] ? 'scalp' : 'head'))) : setTimeout(wait, 200); wait(); }); // no file: the heads made in code
+      if (d.face) { // its place in the picture, then the way to shut eyes and to an open mouth
+        const T = take(Uint16Array, d.n * 2), S = take(Int16Array, d.n * 3), O = take(Int16Array, d.n * 3); u = Float32Array.from({ length: d.n }, (_, i) => 2 + done + i);
+        for (let i = 0; i < d.n; i++) { const o = (done + i) * 8; for (let k = 0; k < 3; k++) { moves[o + k] = S[i * 3 + k] / 4e5; moves[o + 4 + k] = O[i * 3 + k] / 4e5; } moves[o + 3] = T[i * 2] / 65535; moves[o + 7] = T[i * 2 + 1] / 65535; } done += d.n;
+      }
+      const at3 = Float32Array.from(P, (v, i) => i % 3 === 1 ? v / 1e4 + 1 : v / 2e4); if (faces[d.name]) for (let i = 0; i < at3.length; i += 3) { const k = Math.min(1, Math.max(0, (-.045 - at3[i + 2]) / .04)) * Math.exp(-(((at3[i + 1] - 1.665) / .055) ** 4)); at3[i] *= 1 - .07 * k; at3[i + 2] += .009 * k; } // the back of the head stays under short hair
+      if (!made.has(d.name)) made.set(d.name, []); made.get(d.name).push({ u, slot: d.slot, m: d.m, sewn: false, flag: d.flag, P: at3, N: Float32Array.from(N, v => v / 127), C: Float32Array.from(C, v => v / 127.5), Q: Float32Array.from(Q, v => v / 100), W: Float32Array.from(W, v => v / 100), I: new Uint32Array(I) }); }
+    if (all) { const old = uFace.value; uFace.value = Object.assign(new THREE.DataTexture(moves, 1024, moves.length / 4096, THREE.RGBAFormat, THREE.FloatType), { needsUpdate: true }); old.dispose(); }
+    for (const [n, parts] of made) put(n, parts);
+  });
 }
 function request(names, soon = false) {
-  heads(); names = names.filter(n => !MODELS.has(n));
+  heads(); if (names.includes('cass')) real(); names = names.filter(n => !MODELS.has(n));
   if (clay.lost) return; if (!hand) try { hand = new Worker(new URL('./sculptor.js', import.meta.url), { type: 'module' }); hand.onmessage = e => { busy = false; feed(); clay.set(e.data.name, e.data.parts); if (e.data.picture) { const n = layer(e.data.name) - 1; sewing.image.data.set(e.data.picture, n * PIX * PIX * 4); if (sewing.onUpdate) sewing.needsUpdate = true; else { sewing.addLayerUpdate(n); sewing.needsUpdate = true; } } due ||= setTimeout(change, 0); }; hand.onerror = () => { clay.lost = true; waiting.length = 0; }; } catch { clay.lost = true; return; }
   for (const n of names) asked.add(n); if (soon) urgent.unshift(...names); feed();
 }
@@ -377,7 +394,7 @@ const HATS = { bald: 0, helmet: 0, hood: 0, cap: 1.7, back: 1.7, bucket: 1.69, b
 function join(g, need, ink, top, hat) { // adds the sculpted pieces, in the right colours
   const A = g.attributes, bare = BARE[top], bits = need.flatMap(n => clay.get(n).map(p => ({ p, l: p.sewn ? layer(n) : n === 'shoes' && !need.includes('slim') ? SHOE : 0, I: n === 'body' ? p.I.filter((_, i) => { const t = i - i % 3; return [0, 1, 2].every(k => { const v = p.I[t + k]; return bare(p.Q[v], p.W[v], p.P[v * 3], p.P[v * 3 + 1]); }); }) : n === 'scalp' && hat < 9 ? p.I.filter((_, i) => { const t = i - i % 3; return [0, 1, 2].every(k => p.P[p.I[t + k] * 3 + 1] < hat); }) : p.I })));
   let n = A.position.count, m = g.index.count; const N = n + bits.reduce((s, b) => s + b.p.Q.length, 0), ix = new Uint32Array(m + bits.reduce((s, b) => s + b.I.length, 0)), O = {}; for (const [k, z] of [['position', 3], ['normal', 3], ['uv', 2], ['aCol', 3], ['aGlow', 1], ['aPart', 1], ['aBind', 1]]) { O[k] = new Float32Array(N * z); O[k].set(A[k].array); } O.aWear = new Float32Array(N); for (let i = 0; i < n; i++) if (O.aPart[i] > 9.5 && O.uv[i * 2 + 1] === M.cloth) O.aWear[i] = layer('tails'); ix.set(g.index.array);
-  for (const { p, l, I } of bits) { const c = rgb(ink[all(SLOT)[p.slot - 1]]), z = p.Q.length; O.position.set(p.P, n * 3); O.normal.set(p.N, n * 3); O.aPart.set(p.Q, n); O.aBind.set(p.W, n); O.aWear.fill(l, n, n + z); for (let i = 0; i < z; i++) { O.uv[(n + i) * 2 + 1] = p.m; if (p.flag) O.uv[(n + i) * 2] = 1; if (p.u) O.uv[(n + i) * 2] = p.u[i]; for (let k = 0; k < 3; k++) O.aCol[(n + i) * 3 + k] = c[k] * (p.C ? p.C[i * 3 + k] : p.slot === 3 && p.Q[i] === 1 ? (p.H[i] + 1.02) / 2 : p.H[i]); // a face has soft hollows
+  for (const { p, l, I } of bits) { const c = p.slot ? rgb(ink[all(SLOT)[p.slot - 1]]) : [1, 1, 1], z = p.Q.length; O.position.set(p.P, n * 3); O.normal.set(p.N, n * 3); O.aPart.set(p.Q, n); O.aBind.set(p.W, n); O.aWear.fill(l, n, n + z); for (let i = 0; i < z; i++) { O.uv[(n + i) * 2 + 1] = p.m; if (p.flag) O.uv[(n + i) * 2] = 1; if (p.u) O.uv[(n + i) * 2] = p.u[i]; for (let k = 0; k < 3; k++) O.aCol[(n + i) * 3 + k] = c[k] * (p.C ? p.C[i * 3 + k] : p.slot === 3 && p.Q[i] === 1 ? (p.H[i] + 1.02) / 2 : p.H[i]); // a face has soft hollows
       } for (let i = 0; i < I.length; i++) ix[m + i] = I[i] + n; n += z; m += I.length; }
   for (const k in O) g.setAttribute(k, new THREE.BufferAttribute(O[k], O[k].length / N)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.userData.triangles = ix.length / 3;
 }
@@ -406,7 +423,7 @@ export const OUTFITS = { // what you can wear yourself
   gleaner: { name: 'Gleaner', cost: 130, head: 'twins', top: 'wrap', bot: 'boot', extra: ['beads', 'rig'], ink: { top: '#f4d9c6', bot: '#7a4a5c', shoe: '#8a5638', trim: '#d9486a', glow: '#ffd27a', skin: '#8a5a3c', hair: '#c9502a' } },
   halo: { name: 'Halo', cost: 260, head: 'halo', top: 'suit', bot: 'tech', visor: true, ink: { top: '#ffffff', bot: '#eef4ff', shoe: '#ffffff', trim: '#bfe6ff', glass: '#fff0b0', glow: '#fff0b0', skin: '#8a5a3c', hair: '#f4f0e4' } }
 };
-export const heroMat = (env, P, ghost = { value: 0 }) => { const m = mat({ defs: ['PERSON', 'AVATAR'], side: THREE.DoubleSide, env, uniforms: { uP: { value: P }, uGhost: ghost, uWear, uFist, ...shadeOf(P).uniforms } }); m.onBeforeRender = (rd, scene, cam, geometry, mesh) => drawn(P, mesh); return m; };
+export const heroMat = (env, P, ghost = { value: 0 }) => { const m = mat({ defs: ['PERSON', 'AVATAR'], side: THREE.DoubleSide, env, uniforms: { uP: { value: P }, uGhost: ghost, uWear, uFist, uFace, uSkin, uBumps, ...shadeOf(P).uniforms } }); m.onBeforeRender = (rd, scene, cam, geometry, mesh) => drawn(P, mesh); return m; };
 
 /* ---------- crowds ---------- */
 // A crowd is a list of places and poses that the city fills in. Each frame the people in view are dealt out to complete outfits,

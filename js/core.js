@@ -95,7 +95,7 @@ attribute vec3 iCol;
 #ifdef PERSON
 attribute float aPart,aWear; varying vec3 vRaw; varying vec2 vSew; varying vec4 vP; varying vec4 vT; // vP: place on the resting body and what it is made of. vT: second colour and the print
 #ifdef AVATAR
-uniform float uP[${JOINTS}]; attribute float aBind; uniform sampler2D uFist; // how much a point goes along with its limb, for bodies from js/sculptor.js. 2: all the way, the old way
+uniform float uP[${JOINTS}]; attribute float aBind; uniform sampler2D uFist,uFace; // how much a point goes along with its limb, for bodies from js/sculptor.js. 2: all the way, the old way
 #else
 attribute vec4 iA,iPal,iPal2; uniform float uCB,uCrowd;
 vec3 dye(float f){vec3 c=vec3(mod(f,256.),mod(floor(f/256.),256.),floor(f/65536.))/255.;return c*c;}
@@ -201,12 +201,14 @@ void main(){
  else{
   float hd=q>.5?smoothstep(1.46,1.56,Y):0.,tt=q>.5?tw*(1.-hd)+look*hd:tw*smoothstep(.95,1.28,Y);
   #ifdef AVATAR // a face: brows, lids and mouth, and whatever hangs loose from the head
-  if(q>.5&&q<1.1&&uv.x>.5)p.y-=shout*.011*smoothstep(1.572,1.558,Y)*smoothstep(1.47,1.515,Y)*smoothstep(0.,.06,p.z); // the jaw of a head from a model
+  if(q>.5&&q<1.1&&uv.x>1.5){ // a head with its own blink, its own open mouth and a picture of its skin
+   int id=int(uv.x-1.5);ivec2 at=ivec2(id%512*2,id/512);vec4 lids=texelFetch(uFace,at,0),jaw=texelFetch(uFace,at+ivec2(1,0),0);p+=lids.xyz*min(1.,shut+.15*mood)+jaw.xyz*shout*.7;vRaw=vec3(lids.w,jaw.w,0.);vSew=vec2(-1.,0.);
+  }else if(q>.5&&q<1.1&&uv.x>.5)p.y-=shout*.011*smoothstep(1.572,1.558,Y)*smoothstep(1.47,1.515,Y)*smoothstep(0.,.06,p.z); // the jaw of a head from a model
   if(q>.5&&q<1.1&&aBind<1.){float k=(1.-aBind)*min(1.,shut+.22*mood);p.y=mix(p.y,1.6402,k);p.z+=.0035*sin(k*3.1416)+.001*k;} // lids that are part of the skin
   if(q>1.1){
    if(q<1.2){float k=smoothstep(1.74,1.42,Y);p.z-=wind*k*.2;p.y+=wind*k*.07;p.xz+=loose*k*.8;p.xz+=vec2(sin(uTime*11.+Y*17.),cos(uTime*9.+Y*13.))*.012*k*(.25+wind);}
    else if(q<1.3)p.y+=mood*(abs(p.x)*.26-.0185);
-   else if(q<1.4)p.y=mix(p.y,uv.x>.5?1.6408:1.6435,min(.96,shut+.22*mood));
+   else if(q<1.4){float k=min(.96,shut+.22*mood);p.y=mix(p.y,uv.x>.5?1.6408:1.6435,k);if(uv.x>1.5)p.z+=.0042*k;}
    else{p.y=1.5715+(p.y-1.5715)*(q>1.48?.12+shout*2.5:1.)+(q<1.44?-.013*shout:q<1.48?.006*shout:-.005*shout);p.z+=min(1.,shout*4.)*(abs(fract(q*100.)-.5)<.25?.0165:.0085);} // a closed mouth is part of the face, an open one comes out over it
   }
   #endif
@@ -258,6 +260,9 @@ varying vec3 vW,vN,vC; varying vec2 vUv; varying float vG; varying vec4 vR;
 uniform sampler2D uLM; uniform sampler2D uRefl;
 #ifdef PERSON
 varying vec4 vP; varying vec4 vT; varying vec3 vRaw; varying vec2 vSew; uniform sampler2DArray uWear;
+#ifdef AVATAR
+uniform sampler2D uSkin,uBumps; // a head from models/cass.bin
+#endif
 // Reads the tailoring of js/stitch.js. P: a point of the trunk or a limb, A and B: how it changes from pixel to pixel, k: how much flatter than
 // round it is, at: which heights are where in the picture. dh: how the cloth rises, ta: light and dye
 void sewn(vec3 P,vec3 A,vec3 B,float k,float R,vec4 at,float layer,float w,inout vec2 dh,inout vec2 ta){
@@ -375,6 +380,12 @@ void main(){
   #endif
   vec3 dx=dFdx(vW),dy=dFdy(vW),r1=cross(dy,N),r2=cross(N,dx); float dt=dot(dx,r1);
   vec3 g=sign(dt)*((dFdx(h)+dh.x)*r1+(dFdy(h)+dh.y)*r2); N=normalize(N-g/max(abs(dt),1e-9)*close+V*1e-4);
+  #ifdef AVATAR
+  bool real=mt==4&&vSew.x<-.5;vec3 pores=vec3(.5,.5,.37);
+  if(real){pores=texture2D(uBumps,vRaw.xy).xyz;vec2 da=dFdx(vRaw.xy),db=dFdy(vRaw.xy),s=pores.xy*2.-1.;vec3 T=r1*da.x+r2*db.x,B=r1*da.y+r2*db.y;float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20))*sign(dt);N=normalize(N*sqrt(max(.05,1.-dot(s,s)))+(T*s.x-B*s.y)*k*close);}
+  #else
+  const bool real=false;
+  #endif
   if(mt==1||mt==2||mt==3)shade=1.+clamp(h*62.,-.28,.17)*close;
   if(shoe&&close>0.){float g=dot(vC,vec3(.33));cloth*=mix(1.,g>.45?.8:1.5,trim*.7*close)*(1.-.45*exp(-cut*cut/2.6e-6)*close);cloth*=1.-.25*smoothstep(.06,.035,q.y);shade=1.;}
   if(made){float o=ta.x/.784,sewed=smoothstep(.82,.9,ta.y);shade*=mix(1.,o,sewK);occ*=mix(1.,min(1.,o),.5*sewK);cloth=mix(vec3(1.),vec3(min(ta.y,.784)/.392),sewK);cloth=mix(cloth,mt==2?vec3(.52,.3,.11)/max(vC,vec3(.03)):cloth*1.35+.1/max(vC,vec3(.06))*.35,sewed*sewK*.9);}
@@ -388,7 +399,7 @@ void main(){
    if(fine>.0&&t>.35&&max(smoothstep(.5,1.,t)*.95,smoothstep(.55,1.,abs(vG))*smoothstep(.3,.7,t)*.8)>.25+.95*vnoise(vec2(u*8.,id+t*.4)))discard;
    cloth=vec3(.42+.95*strand)*(.92+.16*fract(id*.37));}
   #endif
-  if(mt==4)cloth=mix(vec3(1.),vec3(1.12,.86,.82),smoothstep(.036,.0,length((q-vec3(sign(q.x)*.054,1.612,.075))*vec3(.6,1.,.6)))*step(1.5,q.y)*.5); // colour in the cheeks
+  if(mt==4&&!real)cloth=mix(vec3(1.),vec3(1.12,.86,.82),smoothstep(.036,.0,length((q-vec3(sign(q.x)*.054,1.612,.075))*vec3(.6,1.,.6)))*step(1.5,q.y)*.5); // colour in the cheeks
   if(mt==4){
    cloth*=mix(vec3(1.),mix(vec3(1.05,.96,.93),vec3(.95,.99,1.),vnoise(vec2(a*5.,q.y*29.))),close*(vT.w>-.5&&q.y>1.5?.25:.6)); wet=.6;
    if(vT.w>-.5&&q.y>1.44){ // a face is never one colour: shadow under the chin and in the sockets, a red nose and ears, creases, nostrils and lips
@@ -397,6 +408,9 @@ void main(){
     occ*=1.-.55*exp(-pow(length(vec2((s-.0058)/.0032,(q.y-1.6042)/.0019)),2.))*step(.09,q.z);
     cloth=mix(cloth,cloth*vec3(1.1,.87,.84),.4*max(smoothstep(.09,.096,s)*step(1.6,q.y),exp(-pow(length(vec3(s,q.y-1.614,q.z-.118)*vec3(1.,1.,.7))/.019,2.))));
     float m=sqrt(max(0.,1.-pow(s/.0232,2.))),lip=smoothstep(.0018,-.0012,q.y-(1.5722+m*(.0076-.0018*exp(-pow(s/.004,2.)))))*smoothstep(-.0018,.0012,q.y-(1.5712-m*.0106))*step(.07,q.z)*step(.001,m);occ*=1.-.5*exp(-pow((q.y-1.5712-2.6*s*s)/.0011,2.))*smoothstep(.0232,.018,s)*step(.07,q.z);cloth=mix(cloth,cloth*vec3(.97,.74,.73),lip);wet+=lip*1.3+.35*exp(-pow(s/.03,2.))*f;}else wet+=.3*exp(-pow(s/.03,2.))*f+.7*exp(-pow(length(vec2(s/.024,(q.y-1.57)/.01)),4.))*f; // a head from a model has all that painted on
+    #ifdef AVATAR
+    if(real){vec3 c=texture2D(uSkin,vRaw.xy).rgb;cloth=mix(c*c*2.2,vec3(1.),smoothstep(1.55,1.475,q.y));wet+=(.4-pores.z)*1.6;}
+    #endif
    }
   }
   if(mt==8){ // the eye: a wet ball with a painted iris
