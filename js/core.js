@@ -21,6 +21,7 @@ export const G = {
   uKey: U(col('#000')), uNight: U(0), uLamp: U(1), uWin: U(.4), uFog: U(.0023), uStars: U(1), uCloud: U(.5), uWet: U(1),
   uLM: U(null), uUnder: U(null), uHoles: U(Array.from({ length: 6 }, () => new THREE.Vector4(1e6, 1e6, 1e6, 1e6))), uRefl: U(null), uReflMat: U(new THREE.Matrix4()), uBeat: U(0), uCrowd: U(0), uPulse: U(0),
   uTall: U(null), uEnvA: U(null), uEnvB: U(null), uEnvPA: U(v3()), uEnvPB: U(v3()), uEnvMix: U(1), uEnvOn: U(0),
+  uRelief: U(null), uReal: U(new THREE.Vector4(0, 0, 1, 0)), uPour: U(0), // surfaces with depth and rain on them, see js/relief.js. uPour: how hard it rains
   uMist: U(0), uFlash: U(0), uBolt: U(v3(0, .3, 1)), // the storm of 1982: fog in the streets, the light of a strike and where it came from
   uEra: U(0), uOld: U(0), uBio: U(0), // the super time lapse: -1 the clean past, 0 now, 1 the far future. uOld is the same for rooms, which only change if they ask to. uBio: how much the visor shows of the light in the overgrowth
 };
@@ -80,7 +81,7 @@ const VERT = /* glsl */`
 attribute vec3 aCol; attribute float aGlow;
 varying vec3 vW,vN,vC; varying vec2 vUv; varying float vG;
 uniform mat4 uReflMat; varying vec4 vR;
-#if defined(HIDE)||defined(ROBOT)
+#if defined(HIDE)||defined(ROBOT)||defined(TINT)
 varying vec3 vB; // the place on the resting body
 #endif
 #ifdef USE_SKINNING
@@ -106,7 +107,7 @@ vec3 rz(vec3 p,float a,float px,float py){float c=cos(a),s=sin(a);p.xy-=vec2(px,
 #endif
 void main(){
  vec3 p=position,n=normal; vC=aCol; vG=aGlow; vUv=uv;
-#if defined(HIDE)||defined(ROBOT)
+#if defined(HIDE)||defined(ROBOT)||defined(TINT)
  vB=position;
 #endif
 #ifdef USE_SKINNING
@@ -271,6 +272,18 @@ void sewn(vec3 P,vec3 A,vec3 B,float k,float R,vec4 at,float layer,float w,inout
   vec2 s=(t.rg-.50196)*2.51;dh+=w*vec2(s.x*R*ax+s.y*A.y,s.x*R*bx+s.y*B.y);ta+=w*t.ba;}
 #endif
 #ifndef INTERIOR
+uniform sampler2DArray uRelief; uniform vec4 uReal; uniform float uPour;
+float realAt(vec3 p,float d){return uReal.w<=0.||uDetail<=0.||uEra!=0.?0.:uReal.w*(1.-smoothstep(uReal.z-14.,uReal.z,length(p.xz-uReal.xy)))*(1.-smoothstep(45.,90.,d));}
+vec3 bent(vec3 N,vec3 p,float h){vec3 dx=dFdx(p),dy=dFdy(p),a=cross(dy,N),b=cross(N,dx);float t=dot(dx,a);return normalize(N-sign(t)*(dFdx(h)*a+dFdy(h)*b)/max(abs(t),1e-9));} // a surface that rises by h
+vec4 rise(vec2 p,float layer){vec4 t=texture(uRelief,vec3(p,layer));t.xy=(t.xy-.50196)*2.;return t;}
+// Rain on something. p: the place on it in metres, up: 1 lying flat, 0 upright. x: how far the water stands out, y: how much of it is there.
+vec2 rainOn(vec2 p,float up){
+ float h=0.,m=0.;
+ for(int k=0;k<2;k++){float s=k==0?26.:58.;vec2 g=p*s,i=floor(g),f=fract(g)-.5;float n=hash(i+float(k)*7.),life=fract(uTime*(.02+.05*n)+n*9.),r=(.10+.34*pow(hash(i+11.),2.))*smoothstep(0.,.08,life)*(1.-smoothstep(.75,1.,life))*step(n,k==0?.34:.42);
+  float d=length((f-(vec2(hash(i+3.),hash(i+5.))-.5)*.4)*vec2(1.,mix(.8,1.,up)))/max(r,.01),a=sqrt(max(0.,1.-d*d));h=max(h,a*r/s*.8);m=max(m,smoothstep(0.,.35,a));}
+ if(up<.9){float gx=p.x*11.,ix=floor(gx),n=hash(vec2(ix,2.)),q=fract(p.y*.42+uTime*(.10+.22*n)+n*7.),sway=(n-.5)*.4+.14*sin(p.y*9.+n*40.)+.05*sin(p.y*31.),x=(fract(gx)-.5-sway)*(1.-up);
+  float w=.13*smoothstep(0.,.03,q)*(1.-smoothstep(.03,.55,q))+.02,a=sqrt(max(0.,1.-x*x/(w*w)))*step(n,.42)*step(q,.6);h=max(h,a*w/11.*.7);m=max(m,smoothstep(0.,.4,a)*(1.-q*1.3));}
+ return vec2(h,m*uPour);}
 uniform sampler2D uUnder; uniform vec4 uHoles[6];
 vec3 deckLight(vec2 uv,float d){d=clamp(d,0.,3.);return texture2D(uUnder,(uv+vec2(mod(d,2.),floor(d*.5)))*.5).rgb;}
 vec3 underLight(vec3 p,vec3 n){ // four decks below the Warren, blended where they meet
@@ -320,6 +333,9 @@ uniform float uGhost;
 uniform highp sampler2DShadow uShMap; uniform mat4 uShM; uniform vec4 uShK; uniform vec3 uShD; // js/shade.js. uShK: how strong in the sun, how strong otherwise, one pixel
 float lightAt(vec3 p,vec3 n){if(uShK.y<=0.)return 1.;vec3 q=(uShM*vec4(p+n*.016+uShD*.01,1.)).xyz;q.z=min(q.z,.9995);float s=texture(uShMap,q)*2.;
  for(int i=0;i<8;i++){float a=float(i)*.7854+.3;s+=texture(uShMap,vec3(q.xy+vec2(cos(a),sin(a))*uShK.zw*((i&1)==1?2.6:1.5),q.z));}return s*.1;}
+#endif
+#if defined(TINT)&&!defined(ROBOT)&&!defined(HIDE)
+varying vec3 vB;
 #endif
 #ifdef ROBOT
 varying vec3 vB; uniform float uWorn; // the place on the resting body, and how many years it has been out in the rain
@@ -511,6 +527,8 @@ void main(){
   lm*=1.-fut; lm=mix(lm,vec3(dot(lm,vec3(.33)))*vec3(.92,1.,1.08),past);
   L+=(1.-exp(-lm*1.5))*mix(uLamp,max(uLamp,.95),kin)*exp(-max(vW.y-.2,0.)*mix(.13,.055,kin))*1.05;
   if(under>0.)L=mix(L,underLight(vW,N),under);
+  float real=realAt(vW,dist)*(1.-under)*(1.-kin);vec2 toLight=vec2(0.); // toLight: which way the lamps and shop windows are
+  if(real>0.){vec3 w=vec3(.34);float l0=dot(lm,w);toLight=vec2(dot(texture2D(uLM,(vW.xz+vec2(1.7,0.))/${LM_SIZE.toFixed(1)}+.5).rgb,w)-l0,dot(texture2D(uLM,(vW.xz+vec2(0.,1.7))/${LM_SIZE.toFixed(1)}+.5).rgb,w)-l0);toLight*=min(1.,3.2/(l0+.12))/max(1.,length(toLight)*3.);}
  #endif
  #if defined(PERSON)&&!defined(INTERIOR)
   if(uEnvOn>.5&&dist<16.&&under<.5){vec3 e=envAt(vW+N*24.,5.);L=mix(L,L*(.66+.3*dot(min(e,vec3(1.4)),vec3(.33)))+min(e,vec3(1.4))*.1,1.-smoothstep(9.,16.,dist));} // the street around you lights you from every side
@@ -526,6 +544,19 @@ void main(){
  #endif
  #ifdef FACADE
   vec2 cell=floor(vUv),f=fract(vUv);vec4 t=texture2D(map,vUv*.25);float m=t.a;
+  vec3 pane=N;float sheen=0.;vec2 wetOn=vec2(0.); // pane: the glass with rain on it, sheen: wet wall that catches the light
+  if(real>0.&&dist<70.&&abs(N.y)<.5){
+    vec2 at=vec2(abs(N.x)>abs(N.z)?vW.z:vW.x,vW.y);float nr=(1.-smoothstep(22.,70.,dist))*real,close=1.-smoothstep(5.,17.,dist);vec4 a=rise(at*.55,1.);vec3 side=vec3(abs(N.z),0.,abs(N.x));vec2 lean=a.xy*.55;float gap=0.;
+    #ifdef BRICKS
+    float row=vUv.y*16.,odd=step(.5,fract(floor(row)*.5));vec2 bf=fract(vec2(vUv.x*8.+.5*odd,row))-.5,e=smoothstep(vec2(.42,.34),vec2(.5,.47),abs(bf));vec2 bid=floor(vec2(vUv.x*8.+.5*odd,row));gap=max(e.x,e.y);lean+=e*sign(bf)*1.1+(vec2(hash(bid),hash(bid+5.))-.5)*.22;
+    t.rgb*=mix(1.,(1.-.55*gap)*(.78+.44*hash(bid+2.)),nr*(1.-m));
+    #endif
+    vec3 b=normalize(N+(side*lean.x+vec3(0.,1.,0.)*lean.y)*nr);float low=exp(-max(vW.y-5.,0.)*.09); // the light comes from the street below
+    L*=1.+nr*(1.-m)*clamp(dot(b.xz-N.xz,toLight)*5.-(b.y-N.y)*(vW.y>5.?1.5:-1.)*low-.3*gap,-.6,1.2);
+    float run=smoothstep(.35,.75,vnoise(vec2(at.x*2.3,at.y*.1+3.))*.7+vnoise(vec2(at.x*9.,at.y*.25-uTime*.12))*.4);t.rgb*=1.-.3*run*nr*uPour*(1.-m);
+    sheen=nr*uPour*(1.-m)*(1.-gap)*(.25+.75*run)*(.35+.65*a.z);pane=mix(N,b,.65);
+    if(close>0.&&m>.01){wetOn=rainOn(at,0.)*close*real;}
+  }
   float h=hash(cell*1.37+7.1),h2=hash(cell+3.3),fw=max(fwidth(vUv.x),fwidth(vUv.y));
   float on=h<uWin*(hash(vec2(cell.y,floor(cell.x/64.)))*.9+.5)?1.:0.; on=mix(on,uWin*.8,smoothstep(.35,1.1,fw));
   // Adjacent offices share lighting, with occasional dark bays.
@@ -554,7 +585,8 @@ void main(){
   if(uEnvOn>.5&&dist<420.&&m>.01){ // real reflections. No pane hangs quite straight, so each one bends the picture a little
     float near=1.-smoothstep(.3,1.2,fw);
     vec3 side=vec3(N.z,0.,-N.x);vec2 bow=(vec2(h,h2)-.5)*.034+(f-.5)*.02*(hash(cell+5.)-.3);
-    vec3 r=reflect(-V,normalize(N+(side*bow.x+vec3(0.,1.,0.)*bow.y)*near));
+    vec3 glassN=normalize(N+(side*bow.x+vec3(0.,1.,0.)*bow.y)*near);if(wetOn.y>.001)glassN=bent(glassN,vW,wetOn.x*2.);
+    vec3 r=reflect(-V,glassN);
     float g=mix(.46,.22,uNight)+mix(.5,.74,uNight)*pow(1.-max(dot(N,V),0.),3.2); // coated office glass
     vec3 env=cityRefl(vW+N*1.4,r,.4+1.6*(1.-near));
     float s=max(dot(r,uSunDir),0.);env+=uSunCol*openSky*(pow(s,700.)*20.+pow(s,40.)*1.5); // the sun flares in the glass
@@ -562,7 +594,8 @@ void main(){
     gl=mix(real,gl,smoothstep(300.,420.,dist));
     room*=1.-.55*g*(1.-uNight*.4);
   }
-  vec3 c=mix(base*t.rgb*L,gl+room*on,m);
+  vec3 c=mix(base*t.rgb*L,gl+room*on*(1.-.35*wetOn.y),m);
+  if(sheen>.002&&uEnvOn>.5)c+=min(envAt(vW+reflect(-V,pane)*30.,2.5),vec3(1.5))*sheen*(.05+.55*pow(1.-max(dot(pane,V),0.),3.));
   if(uDetail>0.){
     // Up close the glass sits back in the wall: a shadow under each head, a bright sill, slab lines and rain streaks.
     float nd=1.-smoothstep(.05,.24,fw),up=texture2D(map,(vUv+vec2(0.,.05))*.25).a;
@@ -662,6 +695,22 @@ void main(){
     }
   }
   #endif
+  #ifndef INTERIOR
+  vec2 tilt=vec2(0.);float dry=0.,stone=.5; // tilt: how the ground leans at this spot, dry: how far it stands out of the water
+  if(real>0.&&kind<2.5){
+    float road=step(kind,.5),near=1.-smoothstep(16.,48.,dist);vec4 a=rise(g*mix(.62,.33,road),1.-road),b=rise(g*.043+.31,2.);stone=a.z;
+    tilt=a.xy*mix(.45,1.,road);float lie=b.z*.75+a.z*.17;
+    if(road<.5&&kind<1.5){ // every slab lies a little differently, with a rounded edge down to the joint
+      vec2 id=floor(g/1.4),q=fract(g/1.4)-.5,e=smoothstep(.462,.492,abs(q));float o=hash(id+2.);tilt+=(vec2(o,fract(o*37.))-.5)*.12+e*sign(q)*.75*near;lie+=(o-.5)*.13-.34*max(e.x,e.y);base*=1.-.35*max(e.x,e.y)*near;}
+    else if(road>.5){vec2 rq=abs(mod(g,84.)-42.);float c=min(rq.x,rq.y);lie-=.09*exp(-pow((abs(c-3.4)-.8)/.5,2.))+.12*smoothstep(5.5,8.,c);} // two worn tracks, and the gutter
+    float full=mix(.29,.405,min(uPour+.35*step(.5,uWet),1.)),wetness=smoothstep(full+.05,full-.03,lie),rim=smoothstep(full+.10,full,lie)*(1.-wetness);
+    dry=(1.-wetness)*real;pud=mix(pud,wetness*min(1.,uWet),real);tilt*=dry;
+    base*=mix(1.,mix(.62,1.3,a.z)*(1.-.3*rim)*(1.-.22*wetness),real*mix(.5,1.,near));
+    L*=1.+real*clamp(dot(tilt,toLight)*5.,-.55,1.1);
+  }
+  #else
+  const float real=0.;const vec2 tilt=vec2(0.);const float dry=0.,stone=.5;
+  #endif
   if(fut>0.){ // what the roads came to: broken slabs, moss in the joints, then meadow
     float m1=vnoise(g*.09+17.)*.55+vnoise(g*.47)*.3+vnoise(g*2.1)*.15,fine=1.-smoothstep(6.,45.,dist),lf=vnoise(g*vec2(9.,13.))*.5+vnoise(g*vec2(31.,23.))*.5;
     vec2 q=abs(fract(g/2.8+.12*vnoise(g*.3))-.5);float joint=smoothstep(.43,.5,max(q.x,q.y)+(lf-.5)*.12),crack=1.-smoothstep(.0,.035,abs(vnoise(g*.31+.6*vnoise(g*1.4))-.5));
@@ -674,8 +723,17 @@ void main(){
   vec3 c=base*L+glow*base;
   float fr=clamp(mix(.1,.8,pow(1.-max(V.y,0.),4.))*mix(.3,1.,pud)*uWet*(kind>2.5?.15:1.),0.,.94);
   vec2 r=vR.xy/vR.w; float j=(n-.5)*.02*(1.-pud*.8); vec3 rf=vec3(0.); float sp=mix(.02,.006,pud);
+  if(real>0.&&kind<2.5){ // puddles are mirrors with sharp edges, the stones between them only glint
+    fr*=mix(1.,mix(1.,.72+.7*stone*stone,dry),real);fr=min(.95,fr+pud*real*(.16+.1*uNight));sp*=1.-.8*pud*real;
+    vec2 view=vec2(dot(tilt,normalize(vec2(-V.z,V.x))),dot(tilt,normalize(V.xz)));r+=view*vec2(.05,.085)*real*(1.-smoothstep(20.,60.,dist));
+    float calm=1.-smoothstep(7.,30.,dist);
+    if(uPour>.02&&calm>0.)for(int k=0;k<3;k++){ // rings where the drops land, in the puddles only
+      vec2 t=g*(k==0?2.3:k==1?3.7:5.9)+float(k)*5.3,id=floor(t);float beat=uTime*(1.1+.5*hash(id+float(k)))+hash(id+9.)*7.,lap=floor(beat),age=beat-lap;vec2 d=fract(t)-.5-(vec2(hash(id+lap),hash(id+lap+3.))-.5)*.5;
+      float l=length(d),wave=sin((l-age*.46)*52.)*smoothstep(.10,.0,abs(l-age*.42))*(1.-age)*step(hash(id+lap+5.),uPour);r+=d/max(l,.02)*wave*.017*pud*calm*real;c+=vec3(.16,.24,.3)*max(wave,0.)*pud*calm*real*(.25+uLamp*.3)*.4;
+      float hit=(1.-smoothstep(.0,.05,l))*(1.-smoothstep(0.,.16,age))*dry*step(hash(id+lap+5.),uPour);c+=(L*.22+.03)*hit*calm;} // and a splash on the stones
+  }
   if(uDetail>0. && kind<2.5){
-    float nearWet=(1.-smoothstep(8.,42.,dist))*pud;
+    float nearWet=(1.-smoothstep(8.,42.,dist))*pud*(1.-real);
     sp*=1.-.78*nearWet;
     fr=min(.95,fr+nearWet*.14*uNight);
     vec2 tile=g*1.65;
@@ -694,7 +752,7 @@ void main(){
   if(uDetail>0.&&kind<2.5){ // rough wet ground pulls every light into a long streak, broken up by the grain
     float grain=vnoise(g*31.)*.6+vnoise(g*74.)*.4,fine=1.-smoothstep(5.,30.,dist),dither=hash(gl_FragCoord.xy+fract(uTime)*7.)-.5;
     float rough=mix(1.,.16,pud),reach=.075*rough*mix(1.,.45,smoothstep(20.,140.,dist));
-    r+=vec2(grain-.5,(grain-.5)*1.6)*.011*rough*fine; vec3 sum=vec3(0.);float w=0.;
+    grain=mix(grain,.2+.6*stone,real);r+=vec2(grain-.5,(grain-.5)*1.6)*.011*rough*fine*(1.-.6*real); vec3 sum=vec3(0.);float w=0.;
     for(int i=0;i<9;i++){float a=(float(i)-4.+dither)/4.,k=exp(-a*a*1.6);vec3 q=texture2D(uRefl,r+vec2(a*(fract(float(i)*.618)-.5)*.02*rough,a*abs(a)*reach)).rgb;sum+=q*(1.+max(max(q.r,q.g),q.b)*.6)*k;w+=k;}
     rf=sum/w; c*=1.-.3*min(uWet,1.)*(kind<.5?1.:.5); c=mix(c,rf*(.9+base*.4),fr*(.82+.36*(grain-.5)*fine));
     vec3 h=normalize(V+uSunDir);c+=uSunCol*pow(max(dot(normalize(vec3((grain-.5)*.16*rough*fine,1.,(vnoise(g*31.+9.)-.5)*.16*rough*fine)),h),0.),mix(90.,700.,pud))*min(uWet,1.)*2.2*step(.02,uSunDir.y);
@@ -729,6 +787,29 @@ void main(){
    #ifdef CUT
    if(t.a<.5)discard;
    #endif
+  #endif
+  #ifndef INTERIOR
+  float gleam=0.;
+  #if !defined(PERSON)&&!defined(HIDE)&&!defined(ROBOT)&&!defined(LEAF)&&!defined(WILD)&&!defined(SWAYTREE)&&!defined(BED)
+  if(real>0.&&dist<40.){
+    float close=(1.-smoothstep(4.,13.,dist))*real,up=smoothstep(.5,.85,N.y);
+    #ifdef TINT
+    vec3 ln=abs(cross(dFdx(vB),dFdy(vB)));vec2 at=ln.y>max(ln.x,ln.z)?vB.xz:ln.x>ln.z?vB.zy:vB.xy; // on a car the drops go along with it
+    #else
+    vec2 at=face2(vW,N);
+    #endif
+    #ifdef PANE
+    if(close>0.&&uPour>.02){vec2 w=rainOn(at,0.);if(w.y>.001){vec3 b=bent(N,vW,w.x*2.);vec3 s=vec3(abs(N.z),0.,abs(N.x));vec2 k=vec2(dot(b,s),b.y);vec3 seen=texture2D(map,vUv+k*vec2(.012,-.02)).rgb*vC;
+      base=mix(base,seen*(.62+.75*smoothstep(-.2,.6,k.y))+.22*smoothstep(.35,.7,k.y-k.x*.5),w.y*close);}}
+    #elif defined(GLOSS)||defined(GRIT)||defined(TINT)
+    #ifdef GRIT
+    vec4 a=rise(at*.9,1.);N=normalize(N+(up>.5?vec3(a.x,0.,a.y):vec3(abs(N.z)*a.x,a.y,abs(N.x)*a.x))*.35*real*(1.-smoothstep(10.,30.,dist)));L*=1.+real*clamp(dot(N.xz,toLight)*1.6,-.45,.8);
+    #endif
+    if(close>0.&&uPour>.02){vec2 w=rainOn(at,up);N=bent(N,vW,w.x*1.7*close);gleam+=w.y*close*.2;}
+    gleam+=uPour*real*.3*(1.-smoothstep(20.,40.,dist));
+    #endif
+  }
+  #endif
   #endif
   #ifdef GRIT
   if(uDetail>0.&&dist<80.){ // stains, rain runs, grain and dirt along the foot of walls
@@ -802,6 +883,9 @@ void main(){
   #endif
   vec3 c=base*L+base*max(glow,0.);
   float rim=pow(1.-clamp(dot(N,V),0.,1.),3.);
+  #ifndef INTERIOR
+  if(gleam>.002&&uEnvOn>.5)c+=min(envAt(vW+reflect(-V,N)*24.,1.5),vec3(1.6))*gleam*(.12+.9*pow(1.-clamp(dot(N,V),0.,1.),3.))*(1.-clamp(glow,0.,1.));
+  #endif
   #ifdef HIDE
   {float bright=min(dot(L,vec3(.33)),1.5),up=max(dot(normalize(V+vec3(0.,1.,0.)),N),0.),sun=max(dot(reflect(-V,N),uSunDir),0.);float edge=pow(1.-min(abs(dot(normalize(vN),V)),1.),3.);vec3 r=chromeCol(reflect(-V,normalize(N+vN)));
    c+=(edge*(uSkyHor*.5+.04)+(pow(up,16.)*.12+pow(up,70.)*.3)*vUv.y*bright+r*(.02+.22*edge)*vUv.y+uSunCol*pow(sun,30.)*.12*vUv.y)*(1.-clamp(glow,0.,1.));
@@ -824,6 +908,12 @@ void main(){
    #endif
    if(mt==8){float g=max(dot(normalize(V+vec3(.25,.9,.2)),N),0.);c+=pow(g,240.)*1.1;}
    float bright=min(dot(L,vec3(.33)),1.6),up=max(dot(normalize(V+vec3(0.,1.,0.)),N),0.);
+   #ifndef INTERIOR
+   if(real>0.&&uPour>.02&&dist<14.&&mt!=8&&mt!=9){ // soaked at the shoulders, with drops that catch the light
+    float k=real*uPour*(1.-smoothstep(6.,14.,dist)),top=smoothstep(-.1,.7,N.y);vec2 w=rainOn(vec2(atan(vP.x,vP.z)*.16,vP.y),.5);vec3 b=bent(N,vW,w.x*1.2);
+    if(mt!=4)c*=1.-k*(.12+.22*top);c+=min(envAt(vW+reflect(-V,b)*20.,1.5),vec3(1.2))*k*(w.y*.13+(mt==3||mt==7?.12:.05)*(.4+top)+rim*.12);
+   }
+   #endif
    if(mt==3)c+=(pow(up,22.)*.22+rim*.12)*bright*(.35+base);
    if(mt==5)c+=(pow(up,14.)*.2+pow(max(1.-abs(up-.86)*8.,0.),2.)*.16)*(.35+1.3*strand)*bright*(.3+base*1.6)*(.5+vnoise(vec2(atan(vP.x,vP.z)*80.,vP.y*4.)));
    if(mt==4)c+=(pow(up,16.)*.05+pow(up,60.)*.1)*bright*wet*occ;

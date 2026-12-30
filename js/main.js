@@ -40,6 +40,7 @@ import { createRifts } from './rifts.js';
 import { STYLES, createXeno, nestPoints } from './xeno.js';
 import { BEASTS, dismissed, sculpt, summon } from './beasts.js';
 import { ROBOTS, assemble, built } from './robots.js';
+import { carve } from './relief.js';
 import { strings } from './kata.js';
 import { createWastes } from './wastes.js';
 import { createInvasion } from './invasion.js';
@@ -134,7 +135,7 @@ function size() {
   cam.aspect = w / h;
   cam.updateProjectionMatrix();
   [rt, b1, b2, w1, w2].forEach(r => r?.dispose());
-  G.uDetail.value = pic === 1 || pic === 2 ? pic : 0;
+  G.uDetail.value = pic === 1 || pic === 2 ? pic : 0; if (G.uDetail.value) carve();
   const type = hdr && G.uDetail.value ? THREE.HalfFloatType : THREE.UnsignedByteType;
   rt = new THREE.WebGLRenderTarget(W, H, { type, samples: Math.min(p.samples, rd.capabilities.maxSamples) });
   if (p.mode) rt.texture.magFilter = rt.texture.minFilter = THREE.NearestFilter;
@@ -1754,7 +1755,7 @@ function step(dt) {
   pace += (PACE[focus.pace ? focus.pace : race.active ? 'normal' : eras.on && eras.part < .86 ? 'fast' : timing] - pace) * (1 - Math.exp(-dt * (focus.pace === 'slow' ? 9 : 2.6)));
   streak.k += (clamp((pace - 1.6) / (PACE.fast * .75), 0, 1) - streak.k) * (1 - Math.exp(-dt * 6)); if (streak.k < .004) streak.k = 0; streak.soft = calm ? 1 : 0;
   now2002 += dt * pace; G.uWorld.value = now2002;
-  t += dt * Math.min(1, pace); G.uTime.value = t; applySky(eras.on ? 1 - Math.exp(-dt * 5) : Math.min(1, dt * 1.4)); rain.material.uniforms.a.value = rainV; storm.update(dt * Math.min(1, pace), eras.on || mode === 'title' ? 0 : stormV, cam.position, calm); if (mode === 'play') {
+  t += dt * Math.min(1, pace); G.uTime.value = t; G.uPour.value = rainV; applySky(eras.on ? 1 - Math.exp(-dt * 5) : Math.min(1, dt * 1.4)); rain.material.uniforms.a.value = rainV; storm.update(dt * Math.min(1, pace), eras.on || mode === 'title' ? 0 : stormV, cam.position, calm); if (mode === 'play') {
     const held = race.active && !!document.querySelector('.sheet:not([hidden])'); // menu or map pauses the race
     findBerth(dt); doorways(); rideDeck(); if (!ride && !below && !pl.fly && pl.ground && !sitting && inMall(pl.p)) mall.carry(pl.p, dt * pace); lift = liftHere(); for (const l of warren.lifts) if (l.update(dt, pl.p) && l === lift) { snd.chime(); hint(l.stop.name, 2); }
     if (ride) intoCarriage();

@@ -370,7 +370,7 @@ function unpack(file) {
         for (let i = 0; i < d.n; i++) { const o = (done + i) * 8; for (let k = 0; k < 3; k++) { moves[o + k] = S[i * 3 + k] / 4e5; moves[o + 4 + k] = O[i * 3 + k] / 4e5; } moves[o + 3] = T[i * 2] / 65535; moves[o + 7] = T[i * 2 + 1] / 65535; } done += d.n;
       }
       const at3 = Float32Array.from(P, (v, i) => i % 3 === 1 ? v / 1e4 + 1 : v / 2e4); if (faces[d.name]) for (let i = 0; i < at3.length; i += 3) { const k = Math.min(1, Math.max(0, (-.045 - at3[i + 2]) / .04)) * Math.exp(-(((at3[i + 1] - 1.665) / .055) ** 4)); at3[i] *= 1 - .07 * k; at3[i + 2] += .009 * k; } // the back of the head stays under short hair
-      if (!made.has(d.name)) made.set(d.name, []); made.get(d.name).push({ u, slot: d.slot, m: d.m, sewn: false, flag: d.flag, P: at3, N: Float32Array.from(N, v => v / 127), C: Float32Array.from(C, v => v / 127.5), Q: Float32Array.from(Q, v => v / 100), W: Float32Array.from(W, v => v / 100), I: new Uint32Array(I) }); }
+      if (!made.has(d.name)) made.set(d.name, []); made.get(d.name).push({ u, slot: d.slot, m: d.m, sewn: false, flag: d.flag, P: at3, N: Float32Array.from(N, v => v / 127), C: Float32Array.from(C, v => v / 127.5), Q: d.fist ? Float32Array.from(Q, (_, i) => i < d.fist ? 2 : 4) : Float32Array.from(Q, v => v / 100) /* the right arm is 4, too much for one byte */, W: Float32Array.from(W, v => v / 100), I: new Uint32Array(I) }); }
     if (all) { const old = uFace.value; uFace.value = Object.assign(new THREE.DataTexture(moves, 1024, moves.length / 4096, THREE.RGBAFormat, THREE.FloatType), { needsUpdate: true }); old.dispose(); }
     for (const [n, parts] of made) put(n, parts);
   });

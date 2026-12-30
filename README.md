@@ -686,7 +686,11 @@ Press **G** or select **Picture** to cycle through five presets. The browser sav
 | Retro | 480p | Pixelated console graphics |
 | Interlaced | 448p | Scanlines and a vintage TV effect |
 
-High and Ultra add moving headlight pools, vehicle contact shadows, rain ripples, and layered haze. They also add road cracks, repairs and manholes, worn paving, recessed windows, weathered walls, leafier trees, street furniture, window air conditioners, fire escapes, and pipes and cables in the alleys. They use HDR rendering when supported. Actual resolution depends on the display and window size. The first three presets lower resolution when frames slow down and raise it again when performance recovers.
+High and Ultra add moving headlight pools, vehicle contact shadows, rain ripples, and layered haze. They also add road cracks, repairs and manholes, worn paving, recessed windows, weathered walls, leafier trees, street furniture, window air conditioners, fire escapes, and pipes and cables in the alleys. They use HDR rendering when supported.
+
+One street is a trial for surfaces with real depth: the avenue south-east of Halo Plaza, around x 42, z 78, in 2002, on High and Ultra. Asphalt, paving and brick catch the light from the side, water collects in the low spots, and rain stands and runs on windows, cars, metal and clothes. It is made in code when the game loads (`js/relief.js`), so it adds no download. `STREET` in that file says where it is and how strong; look for `real` in `js/core.js` for the shader.
+
+Actual resolution depends on the display and window size. The first three presets lower resolution when frames slow down and raise it again when performance recovers.
 
 **Frame limit** in the menu is 60 a second to start with. Without one, a fast screen keeps the graphics card flat out until it gets hot and slows itself down. Every picture stays up for the same number of refreshes, so 60 means 55 on a 165 Hz screen and 72 on a 144 Hz one. The title screen, the map and the menus run at about 30.
 
