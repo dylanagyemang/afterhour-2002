@@ -56,6 +56,14 @@ export function createShop(store, { purse, pay, hint, snd, worn, picture, use, n
   function wear(id) { const c = clothes.find(c => c.id === id); if (!c || !has('clothes', c)) return; outfit = id; store.set('outfit', id); worn(); }
   const api = {
     save, get outfit() { return outfit; }, wear, level, get trail() { return TRAILS.find(q => q.id === save.trail) || TRAILS[0]; }, get wardrobe() { return clothes.filter(c => has('clothes', c)); }, count: id => save.bag[id] | 0,
+    // The police take one thing at random, because you had no credits. all: upgrades and guns too, not just supplies. Says what, or ''.
+    // Jetpacks, clothes, colours and abilities stay yours.
+    // look: only say whether there is anything to take.
+    seize(all, look) {
+      const l = SUPPLIES.filter(s => api.count(s.id)).map(s => [`one ${s.name}`, () => save.bag[s.id]--]);
+      if (all) { for (const u of UPGRADES) { const n = level(u.id); if (n) l.push([`${u.name} ${RISING[n - 1]}`, () => save.up[u.id] = n - 1]); } for (const g of GUNS) if (g.cost && has('guns', g)) l.push([`your ${g.name}`, () => save.guns = save.guns.filter(id => id !== g.id)]); }
+      if (look) return l.length > 0; const it = l[Math.random() * l.length | 0]; if (!it) return ''; it[1](); apply(); keep(); worn(); return it[0];
+    },
     // Use one of a supply. Says no when there is none left or it would be wasted.
     take(id) { const s = SUPPLIES.find(s => s.id === id); if (!api.count(id)) { hint(`You have no ${s.name.toLowerCase()} left. The outfitter sells it.`, 2.2); return false; } if (!use(id)) return false; save.bag[id]--; keep(); api.show(true); return true; },
     // The small row of supplies beside a fight or a chase.

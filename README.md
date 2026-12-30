@@ -57,7 +57,7 @@ Land on the roof of either train and it carries you along. Press **Z** to sit do
 
 Everyone has a face, hands and early-2000s clothes: baggy jeans, puffer jackets, tracksuits, hoodies, crop tops, skirts, fluffy boots and long coats. What people wear depends on where they are. WERK 9 is black with harnesses, ORBITAL has dyed hair and glowing bangles, PARALLELOGRAM is all colour, and the Warren wears workwear and aprons. In 1982 they are in pressed white, and in 2602 in long mended coats.
 
-Choose what you wear under **Menu → Sound and picture → Your outfit**: Float suit, Hoodie and jeans, Puffer and tracksuit, Rave kit, Warehouse black, Disco or Racer. The outfitter sells eight more. The browser remembers it.
+Choose what you wear under **Menu → Sound and picture → Your outfit**: Float suit, Hoodie and jeans, Puffer and tracksuit, Rave kit, Warehouse black, Disco or Racer. The outfitter sells ten more. The browser remembers it.
 
 The bodies and clothes are drawn by code in `js/people.js`, so they add no downloads. Your own body, and everyone else with a float pack, has shaped muscles, hands that close into fists, a face that blinks and frowns, and hair and cloth that trail behind at speed. The joints are listed at `JOINTS` in `js/core.js`.
 
@@ -346,7 +346,7 @@ In 1982 and 2002, flying flat out between the buildings for about ten seconds, o
 - **Slow time and quick dodges** work here too, and against the drones that chase you on a heist. A good dodge throws you clear and leaves them reeling.
 - **Hide in sloth time.** Once they have lost you, stop and press **X**. You turn faint, they look straight past you, and the search runs by faster. Moving gives you away, and so does someone walking right into you. It lasts about eleven seconds on full focus.
 - **They search.** Officers walk the way you went, then look round with torches, underground too. Move on before they arrive.
-- **If they hold on to you**, pay a bribe (40, 70 or 110 credits) or go with them, which costs a fine and puts you back in Halo Plaza. Some officers who find you underground would rather have the money than the arrest.
+- **If they hold on to you**, pay a bribe or go with them. A bribe starts at 8% of your credits and goes up with everything you broke in that chase: 2% for a window, 8% for a front and 24% for a tower, up to 60%. Going with them costs half as much again, up to 90%, and puts you back in Halo Plaza. With fewer than 10 credits they take something you bought instead: one supply if you broke little, or else any supply, gun or level of an upgrade. Jetpacks, clothes, colours and abilities stay yours. Some officers who find you underground would rather have the money than the arrest.
 - **People talk.** Someone may walk up to your hiding place and ask for credits to keep quiet. Refuse and they might shout, and then SWAT is there about five seconds later. Move on at once and they storm an empty corner. Stay and you have a fight on your hands, in the Warren and the mall too. In the tunnels there is no room for one: three of them come to grab you. If you are in a club or on a train they wait outside. Some people just wish you luck.
 - **E** pays and **Q** refuses, or **X** and **B** on a controller. Travelling through time shakes them off.
 
@@ -376,7 +376,7 @@ At two stars or more, SWAT flyers sometimes take over from the ordinary police w
 - **The super soldier** comes when you taunt SWAT. It fires bursts of six, charges in and hits hard, and it can fire a blast. Its armour takes most of the damage until you break it: heavy blows do that fastest. The next ones are Mk II and Mk III, with more health, for 60, 95 and 150 credits.
 - Beaten, they float off under a parachute. Beat both lots for 70 credits, and the search that follows is short.
 - To get away, hold boost until all of them are more than 42 metres behind you, or stay out of their sight for six seconds. The ordinary police then carry on. **Enter** does the same.
-- If they beat you, it ends in the usual bribe or fine.
+- If they beat you, it ends in the usual bribe or fine, and whatever broke in the fight counts too.
 
 ## Mach boost
 

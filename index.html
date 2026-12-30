@@ -194,6 +194,7 @@ kbd[hidden]{display:none!important}#keysStart{margin:0 0 14px}
 .fighting[data-bar=small] #fight .moves [data-move]:not(#f-taunt,#f-crew,#f-nova){font-size:0;min-width:32px}.fighting[data-bar=small] #fight .moves [data-move]:not(#f-taunt,#f-crew,#f-nova) :is(span){font-size:0}.fighting[data-bar=small] #fight [data-move]:not(#f-taunt,#f-crew,#f-nova) kbd{margin:0}.fighting[data-bar=off] #fight .moves:not(:has(#f-taunt)){display:none}.fighting[data-bar=off] #fight{min-width:220px}
 .fighting[data-bar=names] #fight{max-width:min(720px,calc(100vw - 24px))}.fighting[data-bar=names] #fight [data-move]{font-size:13px}}
 .fighting #mach{bottom:112px}
+@media(hover:hover) and (max-width:1500px){.fighting #fight .combo{left:auto;right:calc(50% - 50vw + 20px);bottom:158px;margin:0;justify-items:end}} /* no room beside the bar: above the map */
 @media(hover:hover) and (max-width:1100px){.fighting #deck{display:none}}
 @media(hover:none){.fighting #fight{width:min(430px,calc(100vw - 16px));gap:4px}.fighting #fight .moves{flex:1 1 0;gap:3px}.fighting #fight [data-move]{flex:1 1 0;min-width:0;min-height:38px;padding:0 1px;font-size:11.5px}.fighting #hint{top:max(204px,calc(env(safe-area-inset-top) + 198px))!important}.fighting #deck{opacity:0!important;pointer-events:none}.fighting #fight .combo{top:calc(100% + 72px)}.fighting #qte{width:104px;height:104px;margin:-52px 0 0 -52px}}
 </style>
