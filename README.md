@@ -59,7 +59,7 @@ Everyone has a face, hands and early-2000s clothes: baggy jeans, puffer jackets,
 
 Choose what you wear under **Menu → Sound and picture → Your outfit**: Float suit, Hoodie and jeans, Puffer and tracksuit, Rave kit, Warehouse black, Disco or Racer. The outfitter sells ten more. The browser remembers it.
 
-**Your look** (**Menu → Your look**, or from the outfitter) changes the rest. Pick your skin, one of ten hairstyles and a hair colour. Mix hats, tops, bottoms and extras, and dye the top, bottom, shoes, details and visor. Pieces come with the outfits you own, and the ones that belong to no bought outfit are free. Your body turns beside it, and you can drag it round. Three looks can be saved. Your skin, hairstyle and hair colour stay when you change outfits. It lives in `js/look.js`.
+**Your look** (**Menu → Your look**, or from the outfitter) changes the rest. Pick your skin, one of ten hairstyles and a hair colour. Choose a body and a height from 160 to 195 centimetres, and shape it with sliders for build, muscle, shoulders and hips. The face has its own: jaw, chin, cheeks, nose, eyes, lips, brows and eye colour. Mix hats, tops, bottoms and extras, and dye the top, bottom, shoes, details and visor. Pieces come with the outfits you own, and the ones that belong to no bought outfit are free. Your body turns beside it, and you can drag it round. Three looks can be saved. Your body, face, skin and hair stay when you change outfits. It lives in `js/look.js`, and the shapes in `js/shape.js`.
 
 The bodies and clothes are drawn by code in `js/people.js`, so they add no downloads. Your own body, and everyone else with a float pack, has shaped muscles, hands that close into fists, a face that blinks and frowns, and hair and cloth that trail behind at speed. The joints are listed at `JOINTS` in `js/core.js`.
 
@@ -231,7 +231,8 @@ On foot, hold **Shift** and run at things. This works everywhere, in every era.
 
 - **Vault and slide:** you go over boxes and pull yourself up ledges by yourself. **C** slides under bars.
 - **Run along walls:** jump beside a wall. **Space** jumps off it.
-- **Climb:** run straight at a wall and keep pushing. The run-up carries you the first few metres, then you go on hand over hand, up to about 20 metres before your arms give out. Push to the side to shift along, **Space** to jump off. You get your strength back on the ground.
+- **Climb:** run straight at a wall and keep pushing. The run-up carries you the first few metres, then you go on hand over hand, up to about 30 metres before your arms give out. Push to the side to shift along, **Space** to jump off. You get your strength back on the ground.
+- **Grab a wall:** falling past one, press **E** and you hold on. You hang there without pushing. Push towards the wall to climb, away from it to climb down. **E** lets go, or gives you a new grip when your arms are done. In a fight **E** still punches.
 - **Super jump:** hold **Space**. The faster you run, the longer it lifts you: 3 metres standing still, 15 at a run, and nearly 30 with the best soles. A tap is still a small hop, and a second press in the air still takes off.
 
 The outfitter sells **Sprung soles**: walk, run and climb up to 60% faster. With the third level a sprint builds up in about a second to the boost speed of the jetpack you wear, 62 to 84 metres a second. Between the walls of the Warren and underground it stays slower, and in a chase it tires like your boost does.

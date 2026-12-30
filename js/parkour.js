@@ -12,7 +12,7 @@ function side(c, p) {
 }
 const GRIP = 5.5, SWING = .7; // seconds your arms last, and how much of that is still running
 export function createParkour(pl, foot = () => 1) {
-  let state = null, T = 0, long = 1, n = null, along = v3(), from = v3(), to = v3(), hump = 0, keep = v3(), cool = 0, lastN = null, used = false, air = 0, soon = 0, roll = 0, hand = 1, hang = 0, dropped = 0, grip = 1, press = 0, reach = 0, free = true, sag = 0; // free: not in a roof run, where everything stays as it was
+  let state = null, T = 0, long = 1, n = null, along = v3(), from = v3(), to = v3(), hump = 0, keep = v3(), cool = 0, lastN = null, used = false, air = 0, soon = 0, roll = 0, hand = 1, hang = 0, dropped = 0, grip = 1, press = 0, reach = 0, free = true, sag = 0, latch = false, able = false; // latch: you took hold yourself and hang on without pushing. free: not in a roof run, where everything stays as it was
   const p = pl.p, v = pl.v;
   // Walls beside you, tall enough to run along.
   function wall(W, reach, facing) {
@@ -28,7 +28,8 @@ export function createParkour(pl, foot = () => 1) {
     }
     return best;
   }
-  function start(name, t) { state = name; T = 0; long = t; }
+  function start(name, t) { state = name; T = 0; long = t; latch = false; }
+  const inReach = W => able && free && !pl.ground && !pl.fly && !state ? wall(W, .75) : null;
   function over(W, l, w, speed) { // up on top, or across if it is thin
     from.copy(p); to.set(l.x, l.y, l.z); keep.set(w.x, 0, w.z).multiplyScalar(Math.max(speed, 4)); hump = l.y; hang = 0; const quick = l.up < 1.4;
     if (quick && speed > 6) for (let d = l.d + .9; d < l.d + 2.6; d += .2) { const x = p.x - l.nx * d, z = p.z - l.nz * d, f = W.floor(x, z, p.y + .4); if (Math.abs(f - p.y) < .45 && room(W, x, f, z)) { to.set(x, f, z); hump = l.y + .05; break; } if (f > p.y + .45 && d > l.d + 1.6) break; }
@@ -45,10 +46,16 @@ export function createParkour(pl, foot = () => 1) {
   let low = false;
   return {
     get state() { return state; }, get roll() { return roll; }, get grip() { return grip; }, get facing() { return state === 'up' && free && n ? n : null; }, get height() { return state === 'slide' ? .9 : 1.75; }, get down() { return state === 'slide' ? .62 : 0; }, jump,
-    stop() { state = null; roll = 0; },
+    // The use key in the air: take hold of a wall beside you. On the wall it keeps you there, gives you new strength when your arms are done, or lets go.
+    near: W => state === 'up' && free && grip <= 0 ? n : inReach(W),
+    grab(W) {
+      if (state === 'up' && free) { if (grip <= 0) { grip = .5; latch = true; } else if (latch) { lastN = { x: n.nx, z: n.nz }; state = null; latch = false; cool = .35; } else latch = true; return true; }
+      const s = inReach(W); if (!s) return false; n = s; start('up', .5); T = SWING; grip = Math.max(grip, .5); used = latch = true; return true;
+    },
+    stop() { state = null; latch = able = false; roll = 0; },
     // w: where you push, as a flat direction. Returns 'hold' when it moves you itself, 'free' when gravity is its business.
     step(dt, W, w, push, run, crouch, on, hopping) {
-      cool -= dt; soon -= dt; dropped -= dt; air = pl.ground ? 0 : air + dt; if (pl.ground && state !== 'wall') { lastN = null; used = false; } if (pl.ground) grip = Math.min(1, grip + dt * 2.5); free = !hopping; const quick = free ? foot() : 1;
+      cool -= dt; soon -= dt; dropped -= dt; air = pl.ground ? 0 : air + dt; if (pl.ground && state !== 'wall') { lastN = null; used = false; } if (pl.ground) grip = Math.min(1, grip + dt * 2.5); free = !hopping; able = on; const quick = free ? foot() : 1;
       const speed = Math.hypot(v.x, v.z); let lean = 0;
       if (!on) { state = null; roll += (0 - roll) * Math.min(1, dt * 9); return ''; }
       if (hopping && soon > 0 && pl.ground && !state) { v.y = 6.4; pl.ground = false; soon = 0; } // pressed a moment before landing
@@ -80,8 +87,8 @@ export function createParkour(pl, foot = () => 1) {
         const s = wall(W, .55, { x: n.nx, z: n.nz }); if (!s || T > long || !run || push < .2 || w.x * along.x + w.z * along.z < -.2 || pl.ground && T > .1) { lastN = { x: n.nx, z: n.nz }; state = null; dropped = .16; T = 0; }
         else { n = s; const go = lerp(speed, free ? Math.max(12.1 * quick, Math.min(speed, 34)) : 10.8, Math.min(1, dt * 5)); v.x = along.x * go - n.nx * (n.d > R + .04 ? 2.5 : .3); v.z = along.z * go - n.nz * (n.d > R + .04 ? 2.5 : .3); v.y -= (free ? T < 1 ? 3 : 3.8 : 4.6) * dt; lean = -hand * .42; }
       } else if (state === 'up' && free) { // up it, first on what is left of the run-up, then by hand. Sideways you shift along
-        const s = wall(W, .5, { x: n.nx, z: n.nz }); if (!s || !run || push < .2 || s.nx * w.x + s.nz * w.z > .3) { state = null; cool = .12; lastN = { x: n.nx, z: n.nz }; }
-        else { n = s; const by = w.x * -s.nz + w.z * s.nx, tired = grip <= 0, to = tired ? -3.4 : T < SWING ? 7.6 * quick : 3.1 * quick; grip -= dt / GRIP; sag = tired ? 1 : 0; v.y += (to - v.y) * Math.min(1, dt * (T < SWING ? 5 : 9)); v.x = -s.nz * by * 3.4 * quick - s.nx * (s.d > R + .04 ? 2.5 : .3); v.z = s.nx * by * 3.4 * quick - s.nz * (s.d > R + .04 ? 2.5 : .3); if (W.ceil(p.x, p.z, p.y + 1) < p.y + 2.05 && v.y > 0) v.y = 0; if (pl.ground && T > .3) state = null; }
+        const s = wall(W, latch ? .8 : .5, { x: n.nx, z: n.nz }); if (!s || (latch ? crouch : !run || push < .2 || s.nx * w.x + s.nz * w.z > .3)) { state = null; cool = .12; lastN = { x: n.nx, z: n.nz }; }
+        else { n = s; const by = w.x * -s.nz + w.z * s.nx, tired = grip <= 0, into = -(w.x * s.nx + w.z * s.nz), still = latch && (push < .2 || Math.abs(into) < .3), to = tired ? -3.4 : still ? 0 : latch && into < 0 ? -5 : (T < SWING ? 9.5 : 5.6) * quick; grip -= dt / GRIP * (still ? .25 : 1); sag = tired ? 1 : 0; v.y += (to - v.y) * Math.min(1, dt * (T < SWING ? 5 : v.y < -6 ? 14 : 9)); v.x = -s.nz * by * push * 4.8 * quick - s.nx * (s.d > R + .04 ? 2.5 : .3); v.z = s.nx * by * push * 4.8 * quick - s.nz * (s.d > R + .04 ? 2.5 : .3); if (W.ceil(p.x, p.z, p.y + 1) < p.y + 2.05 && v.y > 0) v.y = 0; if (pl.ground && T > .3) state = null; }
       } else if (state === 'up') { v.x *= .6; v.z *= .6; if (T > long || v.y < .5) state = null; }
       else if (state === 'slide') {
         low = W.ceil(p.x, p.z, p.y + .5) < p.y + 1.85 || W.ceil(p.x + keep.x * .5, p.z + keep.z * .5, p.y + .5) < p.y + 1.85; if (!pl.ground && air > .1 || T > long && !low) { state = null; low = false; }
@@ -93,7 +100,7 @@ export function createParkour(pl, foot = () => 1) {
     pose(q, walk) {
       if (state === 'climb') { const k = clamp(T / long, 0, 1); if (hang) { const a = smooth((k - .15) / .7); q[0] = q[3] = lerp(-3, .35, a); q[1] = .25; q[4] = -.25; q[2] = q[5] = lerp(-.1, -.5, a); q[6] = lerp(.1, -1.5, smooth(k * 2.5 - 1.2)); q[7] = lerp(.3, 1.9, smooth(k * 2 - .5)); q[8] = .15; q[9] = .5; q[11] = .3 * a; } else { q[0] = -.9; q[1] = .25; q[2] = -.2; q[3] = .5; q[4] = -.7; q[6] = -1.5; q[7] = 1.5; q[8] = -1.1; q[9] = 1.7; q[11] = .35; } return true; }
       if (state === 'up' && free && T > SWING) { // hand over hand: the arm on one side and the leg on the other
-        const s = sag ? 0 : Math.sin(p.y * 2.9), l = sag ? .35 : 1; q[0] = -2.45 - s * .5 * l; q[3] = -2.45 + s * .5 * l; q[1] = .24; q[4] = -.24; q[2] = -.75 + s * .55; q[5] = -.75 - s * .55; q[6] = -.95 + s * .55; q[8] = -.95 - s * .55; q[7] = 1.55 - s * .5; q[9] = 1.55 + s * .5; q[14] = .22; q[15] = -.22; q[13] = s * .1; q[11] = .06; q[16] = -.35; q[20] = q[21] = .65; return true; }
+        const s = sag ? 0 : Math.sin(p.y * 2.3), l = sag ? .35 : 1; q[0] = -2.45 - s * .5 * l; q[3] = -2.45 + s * .5 * l; q[1] = .24; q[4] = -.24; q[2] = -.75 + s * .55; q[5] = -.75 - s * .55; q[6] = -.95 + s * .55; q[8] = -.95 - s * .55; q[7] = 1.55 - s * .5; q[9] = 1.55 + s * .5; q[14] = .22; q[15] = -.22; q[13] = s * .1; q[11] = .06; q[16] = -.35; q[20] = q[21] = .65; return true; }
       if (state === 'up') { const s = Math.sin(T * 22); q[0] = -2.6 + s * .4; q[3] = -2.6 - s * .4; q[1] = .2; q[4] = -.2; q[2] = q[5] = -.4; q[6] = -.7 - s * .5; q[8] = -.7 + s * .5; q[7] = q[9] = 1.2; return true; }
       if (state === 'wall') { const s = Math.sin(walk), c = Math.cos(walk), i = hand > 0 ? 0 : 3; q[6] = -s * .95; q[8] = s * .95; q[7] = Math.max(0, c) * 1.4 + .1; q[9] = Math.max(0, -c) * 1.4 + .1; q[0] = s * .6; q[3] = -s * .6; q[2] = q[5] = -1.1; q[i] = -.7; q[i + 1] = i ? -1.25 : 1.25; q[i + 2] = -.15; q[11] = .16; return true; }
       if (state === 'slide') { q[6] = -1.45; q[7] = .12; q[8] = -1.15; q[9] = 1.75; q[10] = -.66; q[11] = -.62; q[0] = .7; q[1] = .6; q[2] = -.25; q[3] = -.9; q[4] = -.5; q[5] = -.5; return true; }
