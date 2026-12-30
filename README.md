@@ -235,7 +235,7 @@ On foot, hold **Shift** and run at things. This works everywhere, in every era.
 - **Grab a wall:** falling past one, press **E** and you hold on. You hang there without pushing. Push towards the wall to climb, away from it to climb down. **E** lets go, or gives you a new grip when your arms are done. In a fight **E** still punches.
 - **Super jump:** hold **Space**. The faster you run, the longer it lifts you: 3 metres standing still, 15 at a run, and nearly 30 with the best soles. A tap is still a small hop, and a second press in the air still takes off.
 
-The outfitter sells **Sprung soles**: walk, run and climb up to 60% faster. With the third level a sprint builds up in about a second to the boost speed of the jetpack you wear, 62 to 84 metres a second. Between the walls of the Warren and underground it stays slower, and in a chase it tires like your boost does.
+The outfitter sells **Sprung soles**: walk, run and climb up to 60% faster. With the third level a sprint builds up in about a second to 90% of the boost speed of the jetpack you wear, 56 to 76 metres a second. At full speed a faint aura in your exhaust colour trails behind you. Between the walls of the Warren and underground it stays slower, and in a chase it tires like your boost does.
 
 ### Mach running
 

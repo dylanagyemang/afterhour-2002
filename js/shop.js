@@ -18,7 +18,7 @@ const UPGRADES = [
   { id: 'focus', kind: 'fight', name: 'Focus chip', what: n => `Slow time and hiding last ${n * 25}% longer`, cost: [50, 110, 200], set: n => gear.focus = 1 + n * .25 },
   { id: 'tank', kind: 'boost', name: 'Bigger boost tank', what: n => `Boost lasts ${n * 35}% longer`, cost: [50, 120, 220], set: n => gear.tank = 1 + n * .35 },
   { id: 'refill', kind: 'boost', name: 'Fast charger', what: n => `Boost comes back ${n * 30}% faster`, cost: [40, 100, 190], set: n => gear.refill = 1 + n * .3 },
-  { id: 'foot', kind: 'foot', name: 'Sprung soles', what: n => `Walk, run and climb ${n * 20}% faster, and jump higher from a run${n > 2 ? '. A sprint is as fast as flying on boost' : ''}`, cost: [50, 120, 220], set: n => { gear.foot = 1 + n * .2; gear.sprint = n > 2; } }
+  { id: 'foot', kind: 'foot', name: 'Sprung soles', what: n => `Walk, run and climb ${n * 20}% faster, and jump higher from a run${n > 2 ? '. A sprint is nearly as fast as flying on boost' : ''}`, cost: [50, 120, 220], set: n => { gear.foot = 1 + n * .2; gear.sprint = n > 2; } }
 ];
 export const SUPPLIES = [
   { id: 'gel', name: 'Medi-gel', short: 'Gel', what: 'Gives back 50 health', cost: 20 },

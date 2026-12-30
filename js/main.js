@@ -1400,12 +1400,12 @@ function dancePose(q, air, id = heard()) {
 const tight = p => !ride && (below ? warren.lower.inside(p) : (p.y < 180 && inWarren(p) || p.y < 47 && inMall(p)) && ((p.y < 14 && !inMall(p)) || [[5, 0], [-5, 0], [0, 5], [0, -5]].some(([a, b]) => W.solid(p.x + a, p.y + 1, p.z + b))));
 const afoot = () => tag.foot || !!hunt?.foot; // the games where nobody flies and nobody's soles count
 const moves = createParkour(pl, () => afoot() ? 1 : gear.foot), motion = createMotion(), loose = new Loose();
-// With the best soles a sprint builds up to what your pack does on boost, and it keeps to the same limits: slower between the walls of the
+// With the best soles a sprint builds up to nine tenths of what your pack does on boost, and it keeps to the same limits: slower between the walls of the
 // Warren and in rooms, and out of breath in a chase when the boost would be. Returns 0 when you simply run.
-let dashing = 0;
+let dashing = 0; const footTop = () => gear.top * .9;
 function pacing(dt, run, moving) {
   const base = 11 * gear.foot, fair = race.active && !xeno.active; if (!gear.sprint || fair || !run || !moving || club || ride || swimming || moves.state === 'slide') { dashing = 0; return 0; }
-  const top = Math.max(base, Math.min(loot.limit(true, dt), xeno.limit(true), heat.limit(true, dt), tight(pl.p) ? 23 : below ? 30 : gear.top)), hs = Math.hypot(pl.v.x, pl.v.z);
+  const top = Math.max(base, Math.min(loot.limit(true, dt), xeno.limit(true), heat.limit(true, dt), tight(pl.p) ? 23 : below ? 30 : footTop())), hs = Math.hypot(pl.v.x, pl.v.z);
   if (dashing > base + 6 && hs < dashing * .4) dashing = base; // ran into something
   dashing = Math.min(top, Math.max(base, dashing) + dt * (pl.ground ? 42 : 12)); return dashing;
 }
@@ -1471,10 +1471,10 @@ if (pl.ground) motion.foot(); if (!battle.active && !sitting && !pl.fly && ram =
   // light trails from the float pack
   hero.updateMatrixWorld(); const pa = trail.m.geometry.attributes.position, tk = trail.m.material.uniforms.k; tk.value = lerp(tk.value, (pl.fly || mach.run) && gear.pack !== 'aura' ? clamp((sp - 5) / 30, 0, 1) * .9 : 0, Math.min(1, dt * 3)); for (let s = 0; s < 2; s++) { tmp.set(s ? .1 : -.1, .05, -.2).applyMatrix4(hero.matrixWorld); const a = trail.pts[s]; if (!a.length || a[0].distanceTo(tmp) > .5) { a.unshift(tmp.clone()); if (a.length > trailN) a.pop(); } for (let i = 0; i < trailN; i++) { const q2 = i ? a[Math.min(i, a.length - 1)] : tmp, w = .055 * (1 - i / trailN), b = (i * 2 + s * trailN * 2); pa.setXYZ(b, q2.x, q2.y + w, q2.z); pa.setXYZ(b + 1, q2.x, q2.y - w, q2.z); } } pa.needsUpdate = true; trail.m.visible = tk.value > .01;
 }
-// Your own flame. Gone without a pack, it burns whenever you fly or fight; otherwise only when you gather power.
+// Your own flame. Gone without a pack, it burns whenever you fly or fight; otherwise only when you gather power, and faintly at a full sprint.
 function burning(real) {
   if (gear.light.rain) RAIN.turn(real * (calm ? .05 : .14));
-  const here = mode === 'play' && !sunk && !swimming && !sitting && !battle.active, own = here && gear.pack === 'aura', sp = pl.v.length(), me = xeno.me, fight = xeno.active, rush = fight && (me.dash > 0 || !!me.lunge || me.warpT > 1.2) || mach.on, k = here ? Math.max(xeno.surge.glow * (fight ? 1 : 0), own ? rush ? 1 : pl.fly ? .5 + clamp(sp / 60, 0, 1) * .45 : fight ? .3 : 0 : 0) : 0;
+  const here = mode === 'play' && !sunk && !swimming && !sitting && !battle.active, own = here && gear.pack === 'aura', sp = pl.v.length(), me = xeno.me, fight = xeno.active, rush = fight && (me.dash > 0 || !!me.lunge || me.warpT > 1.2) || mach.on, sprint = dashing && !pl.fly ? clamp((Math.hypot(pl.v.x, pl.v.z) / footTop() - .8) / .16, 0, 1) * .55 : 0, k = here ? Math.max(sprint, xeno.surge.glow * (fight ? 1 : 0), own ? rush ? 1 : pl.fly ? .5 + clamp(sp / 60, 0, 1) * .45 : fight ? .3 : 0 : 0) : 0;
   for (const m of [flame.g, wake.m]) if (m.parent !== hero.parent) { hero.parent.add(m); wake.cut(); } flame.show(real, pl.p, 1.8, .5, heroVis ? k : 0, mach.on?.d ? wakeV.copy(mach.on.d).multiplyScalar(80) : pl.v, cam, calm, tmp.set(0, 1, 0).applyQuaternion(hero.quaternion)); if (!heroVis) flame.g.visible = false;
   wakeP.copy(pl.p); wakeP.y += .95; const leap = wakeP.distanceTo(wakeWas); wakeWas.copy(wakeP); if (sp > 8) wakeP.addScaledVector(flame.wind, .4); if (!own) wake.cut(); else wake.show(real, wakeP, rush || pl.fly && sp > 14 || fight && leap > 2.2 && leap < 90, pl.fly ? .85 : .65, cam, calm);
 }
