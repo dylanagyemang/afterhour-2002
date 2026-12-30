@@ -1,6 +1,7 @@
 // Other people with float packs. They hang about at the race pads, race you round the city and join your conga line.
 import * as THREE from 'three';
 import { JOINTS, clamp, lerp, rng } from './core.js';
+import { Loose, Shock } from './impact.js';
 import { figure, heroMat, dressed } from './people.js';
 
 const SUITS = [['#ff5a2a', '#2b1a1a'], ['#22b8ff', '#13283a'], ['#c9f02e', '#26301a'], ['#ff5fc0', '#33182c'], ['#ffd21a', '#3a2c10'], ['#9a7bff', '#221a3a'], ['#35e08a', '#12302a'], ['#f4f1dc', '#5a2020']];
@@ -12,7 +13,7 @@ function look(n) {
 }
 export class Jet {
   constructor(n) {
-    this.n = n; this.pose = new Float32Array(JOINTS); this.goal = new Float32Array(JOINTS); this.mats = new Map(); this.p = new THREE.Vector3(); this.face = 0; this.tilt = 0; this.walk = 0;
+    this.n = n; this.pose = new Float32Array(JOINTS); this.goal = new Float32Array(JOINTS); this.mats = new Map(); this.p = new THREE.Vector3(); this.face = 0; this.tilt = 0; this.walk = 0; this.shock = new Shock(); this.loose = new Loose();
     this.group = new THREE.Group(); this.mesh = new THREE.Mesh(look(n % SUITS.length), this.material(null)); this.mesh.position.y = -.95; this.mesh.frustumCulled = false; this.group.add(this.mesh); this.group.rotation.order = 'YXZ'; this.group.visible = false;
   }
   material(env) { if (!this.mats.has(env)) this.mats.set(env, heroMat(env, this.pose)); return this.mats.get(env); }
@@ -20,7 +21,7 @@ export class Jet {
   show(dt, parent, env, spin = 0, roll = 0) {
     if (this.group.parent !== parent) parent.add(this.group);
     this.mesh.material = this.material(env); const k = 1 - Math.exp(-dt * 14); for (let i = 0; i < JOINTS; i++) this.pose[i] += (this.goal[i] - this.pose[i]) * k;
-    this.group.visible = true; this.group.position.copy(this.p); this.group.position.y += .95; this.group.rotation.set(this.tilt, this.face + spin, roll);
+    if (dt > 0) this.loose.move(this.pose, dt, this.p, this.face + spin + this.pose[12]); this.group.visible = true; this.group.position.copy(this.p); this.group.position.y += .95; this.group.rotation.set(this.tilt, this.face + spin, roll);
   }
   hide() { this.group.visible = false; }
   // Seen through walls: the same body as a glowing outline, only where something is in front of it.

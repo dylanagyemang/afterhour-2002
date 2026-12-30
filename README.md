@@ -14,9 +14,9 @@ New visitors start in **Midnight Rain**. The game remembers your last sky choice
 
 Entering a club automatically switches to its genre. Leaving restores your outdoor station. Inside a club, R selects what plays outside.
 
-Pick a station from the player's menu or press **R** to cycle through them: Liquid DnB, Jungle / DnB, Synthwave, Techno, House, Trance, UK garage and Chill-out. The arrow buttons and **[** / **]** skip between songs in the same genre. **Auto / Nearby** plays mixed city radio and whatever you hear from the clubs. Skipping a song on Auto switches to that song's genre station. Stations you pick play whole songs.
+Pick a station from the player's menu or press **R** to cycle through them: Liquid DnB, Jungle / DnB, Synthwave, Techno, House, Trance, UK garage, Chill-out and Hard techno. The arrow buttons and **[** / **]** skip between songs in the same genre. **Auto / Nearby** plays mixed city radio and whatever you hear from the clubs. Skipping a song on Auto switches to that song's genre station. Stations you pick play whole songs.
 
-External playlists keep game music muted. Midnight Rain selects the night lineup, opening city radio with *Tides of Existence* by Gwamm Music. City radio and club lineups crossfade over the final four seconds of each 96-second slot. Open **Menu → Radio lineups and music credits** to see the schedules.
+External playlists keep game music muted. Midnight Rain selects the night lineup, opening city radio with *Tides of Existence* by Gwamm Music. City radio and club lineups crossfade over the final four seconds of each 96-second slot. By day the street leans towards chillstep, most of all at Clear noon and in 1982, day and night. Open **Menu → Radio lineups and music credits** to see the schedules.
 
 City radio, SUB:LEVEL, races and fights feature four [jungle and drum & bass loops by elevchyt](MUSIC.md) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Browsers without Ogg Vorbis support fall back to the original soundtrack.
 
@@ -91,7 +91,7 @@ The carriage takes its look, lights and dancers from the station you pick with *
 | UK garage | MOTION |
 | Jungle / DnB | SUB:LEVEL |
 | Liquid DnB | SUMP |
-| Techno | WERK 9 |
+| Techno, Hard techno | WERK 9 |
 | House | PARALLELOGRAM |
 | Trance | ORBITAL |
 | Chill-out | SOFT RESET |
@@ -163,7 +163,7 @@ Use **E** at any cyan exit to emerge on the corresponding street. **Menu → Ret
 
 ## Channel 02 sewer run
 
-Choose **Menu → Sewer music** to switch between *By Your Side* by Gwamm Music (liquid DnB, cued at 1:02), *Spillway* (original atmospheric jungle), *Tides of Existence*, *Quiet Singularity*, *Fading Orbit*, *Shape of Gravity*, *Fragments of Light* or *AI*. Retrying keeps the beat going. Leaving restores the city mix.
+Choose **Menu → Sewer music** to switch between *By Your Side* by Gwamm Music (liquid DnB, cued at 1:02), *Spillway* (original atmospheric jungle), *Tides of Existence*, *Quiet Singularity*, *Fading Orbit*, *Shape of Gravity*, *Fragments of Light*, the newer NCV and Gwamm Music tracks or *AI*. Retrying keeps the beat going. Leaving restores the city mix.
 
 Press **U**, choose **Menu → Sewer run**, or climb into the sewer runner to fly through a 1.28 km armoured service tunnel in first person. Its colour changes every 256 metres: violet, amber fog, a near-blackout in indigo, red, then teal. The plating is rusted, sooty and missing in places, with old satellite dishes, aerials, wiring, meters, weeds, rubbish, flyers and tags along the walls. **Balanced** picture quality keeps the objects and leaves out the rust and soot. Lights and barriers swell on the beat. Forward movement is automatic. The tunnel twists, climbs and dips, and each bend pushes you towards the outside wall, harder when you boost. **Softer light shows** halves the bends, stops the camera tilting and holds the lights steady. Steer up, down and sideways through the gaps in 20 scanline barriers to beat your saved high score. The gaps sit at different heights. A missed gap costs one point of the possible 20 and the run continues.
 
@@ -185,7 +185,7 @@ Press **J** or open **Menu → Jetpack race** to start a 20-gate time trial. Aft
 
 Fly through each cyan ring in order. Orange shows the following gate. The arrow points toward your target and the height cue tells you when to climb or dive. Your best time stays in this browser. Opening the menu or map, or switching tabs, pauses the race. Press **J** during a run to quit or after finishing to race again.
 
-Every race, police chase, fight, siege and rescue opens with a random song out of nine, day or night, and the last five openers wait their turn. The list is `fights` in `js/radio.js`. Your previous station returns afterwards.
+Every race, police chase, fight, siege and rescue opens with a random fast song, about two times out of three hard techno and otherwise drum & bass or jungle. The last four openers wait their turn. Tag, manhunts and roof runs do the same. The list is `fights`, and the share of hard techno is `HARD`, in `js/radio.js`. Your previous station returns afterwards.
 
 ## Casual races
 
@@ -422,6 +422,8 @@ These work in every fight: ambushes, missions and the special unit. **Fights →
 | Mind | Strikes from up to 15 metres without touching | PPPP Push, PPPK Levitate, PPK Unseen Heel, PKP Gravity Well, PKK Crush, KKK Undertow, KKP Repulse, KPK Dead Weight, KPP Mind Blast |
 
 The same list is in the menu under **Fight combos**. The combos are the list `KATA` in `js/kata.js`, and the blows themselves, with their poses, timing and damage, are `BLOWS` above it.
+
+A blow starts in the hips and runs through the chest into the arm or leg. The fist or foot goes to the spot that is hit, your standing foot stays on the ground, and whoever is hit gives way at that spot: the head snaps round, the body folds, the knees buckle. Big ones barely move. Where people are hit, the reach, the giving way and the swing of hems and hair are in `js/impact.js`.
 
 - **Blast (B or the right mouse button):** tap for a bolt, or for whatever [your gun](#the-outfitter) does. Hold for up to a second and let go for a beam, which goes through everyone in its way and breaks holes in walls. You can steer it while it burns.
 - **Tower (Y):** landing blows fills your power. When it is full, you tear the top off a nearby tower. Keep holding to aim, let go to throw. It comes down on whoever is in front of you, or goes straight through flyers, and the shock never hurts you. The robots put it back afterwards. Indoors, or while another tower is down, you throw a boulder for about half the power.

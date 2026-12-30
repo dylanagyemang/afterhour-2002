@@ -34,19 +34,21 @@ Both tracks are [CC0](https://creativecommons.org/publicdomain/zero/1.0/) and pl
 
 [Ether Trails](audio/ether-trails.mp3), [Celestia](audio/celestia.mp3) and [Neon Solitude](audio/neon-solitude.mp3) by Gwamm Music appear on daytime radio and rotate throughout the Ferris wheel ride, day or night. The original MP3s are unchanged. See [Gwamm Music terms](#gwamm-music-terms).
 
-[Never Let Go](audio/never-let-go.mp3) and [Falling Deeper](audio/falling-deeper.mp3) by Gwamm Music open the daytime city rotation. The supplied MP3s are unchanged. See [Gwamm Music terms](#gwamm-music-terms).
+[Never Let Go](audio/never-let-go.mp3) and [Falling Deeper](audio/falling-deeper.mp3) by Gwamm Music play in the daytime city rotation. The supplied MP3s are unchanged. See [Gwamm Music terms](#gwamm-music-terms).
 
 ## Underground melodic techno
 
-Gwamm Music supplied via local MP3 files. All five Gwamm Music tracks play in the SUMP rotation and are selectable for Channel 02. All but Fragments of Light also play in NINE DRAGONS. Estimated tempos are 123 BPM for Fading Orbit, Shape of Gravity and Fragments of Light and 125 BPM for the other two tracks. The files are unchanged. See [Gwamm Music terms](#gwamm-music-terms).
+Gwamm Music supplied via local MP3 files. All nine Gwamm Music tracks play in the SUMP rotation and are selectable for Channel 02. Most also play in NINE DRAGONS. Estimated tempos are 123 BPM for Fading Orbit, Shape of Gravity and Fragments of Light 125 BPM for Tides of Existence, Quiet Singularity and Collapsing Stars, 124 BPM for Beyond the Loop, 122 BPM for Divergent Light and 126 BPM for Waves of Oblivion. The files are unchanged. See [Gwamm Music terms](#gwamm-music-terms).
 
 - [Tides of Existence](audio/tides-of-existence.mp3) also opens nighttime city radio.
 - [Fading Orbit](audio/fading-orbit.mp3), [Shape of Gravity](audio/shape-of-gravity.mp3) and [Fragments of Light](audio/fragments-of-light.mp3) play in both basement lineups.
 - [Quiet Singularity](audio/quiet-singularity.mp3) opens the nighttime basement set.
+- [Beyond the Loop](audio/beyond-the-loop.mp3) and [Waves of Oblivion](audio/waves-of-oblivion.mp3) also play on nighttime city radio.
+- [Collapsing Stars](audio/collapsing-stars.mp3) and [Divergent Light](audio/divergent-light.mp3) play in both basement lineups.
 
 ## Installed techno
 
-[techno feelings](audio/techno-feelings.mp3) by madmakingmistery, from [itch.io](https://madmakingmistery.itch.io/techno-feelings), licensed [CC0](https://creativecommons.org/publicdomain/zero/1.0/). It plays second in both WERK 9 lineups at 110 BPM. Converted from the original 96 kHz WAV to a 192 kbps MP3.
+[techno feelings](audio/techno-feelings.mp3) by madmakingmistery, from [itch.io](https://madmakingmistery.itch.io/techno-feelings), licensed [CC0](https://creativecommons.org/publicdomain/zero/1.0/). It plays in both WERK 9 lineups at 110 BPM. Converted from the original 96 kHz WAV to a 192 kbps MP3.
 
 ## WERK 9 and underground future house
 
@@ -57,13 +59,40 @@ Gwamm Music supplied via local MP3 files. All five Gwamm Music tracks play in th
 
 Re-uploading is understood here to mean posting the track as music on platforms such as YouTube or streaming services. The terms do not mention games. The source page has not been recorded or verified.
 
+## NCV
+
+Twelve recordings by NCV, supplied as local MP3 files. Only the filenames changed. Tempos are estimates for the light shows.
+
+| Track | Genre | BPM | Where |
+| --- | --- | --- | --- |
+| [Altar Of Sound](audio/altar-of-sound.mp3) | Hard techno | 170 | WERK 9, fights and games, sewer |
+| [Benediction Sequence](audio/benediction-sequence.mp3) | Hard techno | 175 | WERK 9, fights and games, sewer |
+| [Consecrated Signals](audio/consecrated-signals.mp3) | Hard techno | 156 | WERK 9, NINE DRAGONS, fights and games, sewer |
+| [Sacred Loop](audio/sacred-loop.mp3) | Hard techno | 160 | WERK 9, NINE DRAGONS, fights and games, sewer |
+| [The Final Blessing](audio/the-final-blessing.mp3) | Hard techno | 190, counted as 95 so the lights stay gentle | WERK 9, fights and games |
+| [End Credits](audio/end-credits.mp3) | Drum & bass | 174 | SUB:LEVEL, fights and games, sewer |
+| [Muted Colors](audio/muted-colors.mp3) | Chillstep | 100 | Daytime city, 1982, SOFT RESET |
+| [Gentle Escape](audio/gentle-escape.mp3) | Chillstep | 95 | Daytime city, 1982, SOFT RESET |
+| [Basswave](audio/basswave.mp3) | UK garage | 140 | MOTION |
+| [Bassline Control](audio/bassline-control.mp3) | UK garage | 137 | MOTION |
+| [Rinse & Spin](audio/rinse-spin.mp3) | UK garage | 137 | MOTION |
+| [Touch You](audio/touch-you.mp3) | Speed garage | 150 | MOTION |
+
+Terms as supplied to this project in December 2026 with the hard techno tracks:
+
+- Free for commercial and non-commercial projects, monetization allowed. Racing games are named as a use
+- Credit is optional but appreciated
+- Do not claim the music as your own or use it as the main content of music-only uploads
+
+The same terms are assumed for the other NCV genres. The source pages have not been recorded or verified.
+
 ## Channel 02
 
 *By Your Side* by Gwamm Music is a user-supplied liquid DnB track. The original MP3 is unchanged. Playback starts at 1:02 on sewer entry. See [Gwamm Music terms](#gwamm-music-terms).
 
 ## Gwamm Music terms
 
-Gwamm Music offers its tracks royalty-free under the artist's own terms, not a Creative Commons license. These terms cover all 13 Gwamm Music tracks in the game. Summary of the terms as supplied to this project in December 2026:
+Gwamm Music offers its tracks royalty-free under the artist's own terms, not a Creative Commons license. These terms cover all 17 Gwamm Music tracks in the game. Summary of the terms as supplied to this project in December 2026:
 
 **Allowed**
 

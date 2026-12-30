@@ -1,17 +1,22 @@
 // Day and night rotations stay within each venue genre, apart from guests in WERK 9 and the two underground rooms, SUMP and NINE DRAGONS (den).
-const fights = ['jargon','activez','midnight','sunset','liquid','feelings','ai','gravity','orbit'];
+// Fights, chases, races and the other games only get fast songs, and hard techno opens most of them.
+const hard = ['altar','benediction','consecrated','sacred','blessing'], HARD = .65;
+const fights = [...hard,'credits','jargon','activez','midnight','sunset','liquid','never','falling'];
+const past = ['gentle','ether','muted','celestia','gentle','neon','muted','falling'];
 export const sets = {
-  city:   [['never','falling','ether','city','neon','sunset','celestia','jargon'], ['tides','nightcity','midnight','sunset']],
+  // The street has more than day and night: clear noon, then 1982 by day and by night. See lineup().
+  city:   [['muted','never','gentle','ether','falling','muted','celestia','gentle','neon','city'], ['tides','nightcity','waves','midnight','beyond','sunset'],
+           ['muted','gentle','ether','muted','gentle','celestia'], past, past],
   wheel:  [['ether','celestia','neon'], ['ether','celestia','neon']],
-  ukg:    [['ukg','nightukg'], ['nightukg','ukg']],
-  dnb:    [['jargon','activez','sunset'], ['nightdnb','activez','midnight']],
+  ukg:    [['ukg','bassline','nightukg','basswave','touch','rinse'], ['nightukg','rinse','touch','ukg','basswave','bassline']],
+  dnb:    [['jargon','activez','credits','sunset'], ['nightdnb','activez','credits','midnight']],
   trance: [['lift','trance','nighttrance'], ['lift','nighttrance','trance']],
-  techno: [['techno','feelings','ai'], ['techno','feelings','ai']],
+  techno: [['techno','altar','feelings','consecrated','ai','sacred','benediction','blessing'], ['consecrated','techno','benediction','altar','feelings','blessing','sacred','ai']],
   house:  [['pool','emptyroom','house','deepmidnight'], ['pool','deepmidnight','house','emptyroom']],
-  chill:  [['chill','stride','synth421'], ['chill','synth421','stride']],
+  chill:  [['chill','muted','stride','gentle','synth421'], ['chill','synth421','gentle','stride','muted']],
   mall:   [['neon','ether','synth421','celestia','stride'], ['neon','nightcity','synth421','ether','stride']],
-  sump:   [['tides','orbit','quiet','gravity','fragments','ai','activez','sunset'], ['quiet','gravity','tides','orbit','fragments','ai','midnight','jargon','nightdnb']],
-  den:    [['gravity','activez','quiet','midnight','orbit','ai'], ['quiet','nightdnb','gravity','midnight','tides','jargon']],
+  sump:   [['tides','beyond','orbit','collapsing','quiet','gravity','divergent','fragments','waves','ai','activez','sunset'], ['quiet','collapsing','gravity','waves','tides','divergent','orbit','beyond','fragments','ai','midnight','jargon','nightdnb']],
+  den:    [['gravity','activez','consecrated','midnight','collapsing','orbit','ai'], ['quiet','nightdnb','sacred','midnight','divergent','jargon']],
   race:   [fights, fights]
 };
 
@@ -19,33 +24,36 @@ export const sets = {
 const lately = [];
 export function deal(live) {
   for (let i = fights.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [fights[i], fights[j]] = [fights[j], fights[i]]; }
-  const ready = fights.filter(id => live[id]), first = ready.find(id => !lately.includes(id)) || ready[0];
+  const heavy = Math.random() < HARD, ready = fights.filter(id => live[id]), fresh = ready.filter(id => !lately.includes(id)), first = fresh.find(id => hard.includes(id) === heavy) || fresh[0] || ready[0];
   if (!first) return null;
   fights.unshift(...fights.splice(fights.indexOf(first), 1));
-  lately.push(first); if (lately.length > 5) lately.shift();
+  lately.push(first); if (lately.length > 4) lately.shift();
   return first;
 }
 // Songs with a slow start come in where they pick up, in seconds.
-export const openAt = { midnight: 24, liquid: 62, gravity: 40, orbit: 40 };
+export const openAt = { midnight: 24, liquid: 62, altar: 20, benediction: 10, sacred: 25, blessing: 10 };
 
 // Stations the player can pick outdoors. Every song belongs to exactly one, so skipping never changes genre.
 export const stations = {
   liquid:    { name:'Liquid DnB',   list:['never','falling','liquid'] },
-  jungle:    { name:'Jungle / DnB', list:['jargon','sunset','midnight','activez','city','nightdnb'] },
+  jungle:    { name:'Jungle / DnB', list:['jargon','sunset','credits','midnight','activez','city','nightdnb'] },
   synthwave: { name:'Synthwave',    list:['ether','celestia','neon'] },
-  techno:    { name:'Techno',       list:['tides','orbit','quiet','gravity','fragments','feelings','techno'] },
+  techno:    { name:'Techno',       list:['tides','orbit','waves','quiet','collapsing','gravity','beyond','fragments','divergent','feelings','techno'] },
   house:     { name:'House',        list:['pool','emptyroom','deepmidnight','ai','house'] },
   trance:    { name:'Trance',       list:['lift','trance','nighttrance'] },
-  garage:    { name:'UK garage',    list:['ukg','nightukg'] },
-  chill:     { name:'Chill-out',    list:['chill','stride','synth421','nightcity'] }
+  garage:    { name:'UK garage',    list:['ukg','bassline','basswave','nightukg','rinse','touch'] },
+  chill:     { name:'Chill-out',    list:['chill','muted','stride','gentle','synth421','nightcity'] },
+  hard:      { name:'Hard techno',  list:hard.slice() }
 };
 export const stationOf = track => Object.keys(stations).find(id => stations[id].list.includes(track));
 
 export const slot = 96;
 const fade = 4;
-export function rotation(id, night, elapsed, live) {
+// sky: 0 day, 1 night, 2 noon, 3 and 4 day and night in 1982. Only the street tells them all apart.
+export const lineup = (id, sky) => sets[id][sky] || sets[id][sky === 1 || sky === 4 ? 1 : 0];
+export function rotation(id, sky, elapsed, live) {
   if (!sets[id]) return { current:id, next:id, blend:0 };
-  const list = sets[id][Number(night)];
+  const list = lineup(id, sky);
   const index = Math.floor(elapsed / slot) % list.length;
   const current = list[index], next = list[(index+1)%list.length];
   const fallback = live[id] ? id : list.find(key => live[key]) || (id === 'wheel' || id === 'mall' ? 'chill' : id === 'race' || id === 'sump' || id === 'den' || id === 'dnb' ? 'nightdnb' : id);

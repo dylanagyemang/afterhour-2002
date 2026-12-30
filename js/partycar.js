@@ -85,7 +85,7 @@ export function buildPartyCar(scene) {
   let ready = false, loading = 0; const org = v3(), dir = v3(), tone = col('#fff'), white = col('#fff');
   return {
     world, env, root, name: id => 'Party car / ' + LOOKS[id].name,
-    look: id => LOOKS[id] ? id : 'garage',
+    look: id => id === 'hard' ? 'techno' : LOOKS[id] ? id : 'garage',
     // Build every look at once, behind the fade of the first boarding, so that a change of station never has to wait.
     warm(rd, cam, scene) {
       if (ready) return; ready = true; for (const id in LOOKS) (built[id] ||= fit(id)).group.visible = true;

@@ -1,6 +1,6 @@
 import { B1, PIT, shafts, buildBasement, hatch as hatchRing, streetHatches, nearbyHatch } from './basement.js';
 import { createChannel } from './underground.js';
-import { sets, slot, stations, stationOf, rotation, radioMix, deal, openAt } from './radio.js';
+import { sets, lineup, slot, stations, stationOf, rotation, radioMix, deal, openAt } from './radio.js';
 import { buildWarren, inWarren } from './warren.js';
 import { buildPapers } from './platforms.js';
 import { buildMall, inMall, mallName } from './mall.js';
@@ -40,6 +40,7 @@ import { createWastes } from './wastes.js';
 import { createInvasion } from './invasion.js';
 import { createMach } from './mach.js';
 import { SUPPLIES, createShop, gear } from './shop.js';
+import { Loose } from './impact.js';
 import { createMotion } from './motion.js';
 import { Flame, HUES, RAIN, Wake } from './aura.js';
 import { gunGeo } from './guns.js';
@@ -599,7 +600,7 @@ function aboard(local) {
   dress(car, kindHere());
   placeWagon();
   if (pl.fly) setFly(false);
-  ride.night ??= skyI === 1;
+  ride.sky ??= streetSky();
   Object.assign(ride, { x: wagon.x, a: wagon.a, local, club: { env: car.env, djSpot: v3(0, 0, 6.3) } });
   W = car.world; danceOn = false; deck = null;
   $('trainButton').textContent = $('oldButton').textContent = 'Get off the train';
@@ -661,7 +662,8 @@ $('oldButton').onclick = () => { closeSheets(); ride ? getOff() : boardOld(); };
 const atDoor = () => ride && (ride.old ? ride.local.z < -4.6 : ride.local.z < -5 || (Math.abs(ride.local.x) > .9 && DOORS.spots.some(z => Math.abs(ride.local.z - z) < 1.2)));
 // The city lineup mixes genres, so on Auto the carriage follows whichever song is on.
 // Midnight Rain has a lineup of its own. A ride keeps the lineup it set off with, so a change of sky never swaps the song and the carriage.
-const nightList = () => ride && mode === 'play' ? ride.night : skyI === 1;
+const streetSky = () => eras?.to === -1 ? (skyI === 1 ? 4 : 3) : skyI === 1 ? 1 : skyI === 3 ? 2 : 0; // which lineup: see lineup() in js/radio.js
+const skyList = () => ride && mode === 'play' ? ride.sky ?? streetSky() : streetSky();
 const trainLook = () => !ride?.old && partyCar.look(station === 'auto' ? stationOf(activeTrack('city')) : station === 'disc' ? 'garage' : station);
 // A new genre: the lights dip for a moment, the carriage changes, and they come straight back up. Nothing waits for it.
 function redecorate(dt) {
@@ -1066,7 +1068,7 @@ function restart(track) { const m = snd.live[track]?.media; if (m) m.currentTime
 // Clubs, SUMP, races and the wheel keep their own lineup. The two underground rooms mix breaks with techno and house, so skipping there keeps to one side.
 const mixed = id => id === 'sump' || id === 'den';
 function skipLineup(id, d) {
-  const before = activeTrack(id), from = shift[id] || 0, length = sets[id][Number(nightList())].length;
+  const before = activeTrack(id), from = shift[id] || 0, length = lineup(id, skyList()).length;
   for (let n = 1; n < length; n++) {
     const at = lineupTime(id);
     shift[id] = (shift[id] || 0) + (Math.floor(at / slot) + d + (d < 0 ? length : 0)) * slot + .01 - at;
@@ -1198,7 +1200,7 @@ function lineupTime(id) {
 }
 function schedule(id) {
   if (id === 'station' || id === 'tunnel') { const song = id === 'tunnel' ? tunnelTrack() : stationTrack(); return { current: song, next: song, blend: 0 }; }
-  return rotation(id, nightList(), lineupTime(id), snd.live);
+  return rotation(id, skyList(), lineupTime(id), snd.live);
 }
 function activeTrack(id) {
   const {current,next,blend} = schedule(id);
@@ -1207,8 +1209,8 @@ function activeTrack(id) {
 for (const [id, programs] of Object.entries(sets)) {
   const row = document.createElement('p');
   const name = CLUBS.find(c => c.id === id)?.name || (id === 'den' ? 'Somewhere in the Warren' : id === 'race' ? 'Races, chases and fights (shuffled)' : id === 'sump' ? 'SUMP / B1' : id === 'wheel' ? 'Ferris wheel' : id === 'mall' ? 'PRISM' : 'City radio');
-  const titles = list => list.map(k => TRACKS[k].title).join(' / ');
-  row.textContent = name + ' / Day: ' + titles(programs[0]) + ' / Night: ' + titles(programs[1]);
+  const titles = list => [...new Set(list)].map(k => TRACKS[k].title).join(' / ');
+  row.textContent = name + ' / Day: ' + titles(programs[0]) + ' / Night: ' + titles(programs[1]) + (programs[2] ? ' / Clear noon: ' + titles(programs[2]) + ' / 1982: ' + titles(programs[3]) : '');
   $('radioCredits').append(row);
 }
 for (const { name, list } of Object.values(stations)) {
@@ -1390,7 +1392,7 @@ function dancePose(q, air, id = heard()) {
 // Between the walls of the Warren there is no room for full speed.
 // Above the first floors it only counts while a wall is near.
 const tight = p => !ride && (below ? warren.lower.inside(p) : (p.y < 180 && inWarren(p) || p.y < 47 && inMall(p)) && ((p.y < 14 && !inMall(p)) || [[5, 0], [-5, 0], [0, 5], [0, -5]].some(([a, b]) => W.solid(p.x + a, p.y + 1, p.z + b))));
-const moves = createParkour(pl, () => gear.foot), motion = createMotion();
+const moves = createParkour(pl, () => gear.foot), motion = createMotion(), loose = new Loose();
 // Hold jump and you go on rising: the faster you ran, the longer it lifts you. A tap stays a small hop.
 const leap = { t: 0, long: 0, top: 0, big: false }, crouched = v3();
 function sprung() { const s = Math.hypot(pl.v.x, pl.v.z), k = clamp((s - 2) / 9, 0, 2.2); Object.assign(leap, { t: 0, big: false, long: race.active || battle.active || xeno.active && xeno.kind === 'pit' ? 0 : .14 + .4 * Math.min(k, 1.5), top: 7.6 + 9 * k }); crouched.copy(pl.p); }
@@ -1446,7 +1448,7 @@ function move(dt) {
   if (loot.holding && !sitting && !moves.state && !battle.active) loot.pose(q);
   if (xeno.active) { spin += xeno.pose(q); lift += xeno.rise; } hipT += (hips - hipT) * Math.min(1, dt * 11); if (Math.abs(hipT) > .003 && !xeno.swinging) { spin += hipT; q[12] -= hipT * .8; q[17] -= hipT * .9; } const ram = mach.pose(q); if (ram !== null) spin = lift = 0;
 if (pl.ground) motion.foot(); if (!battle.active && !sitting && !pl.fly && ram === null && !(xeno.active && xeno.swinging)) lift += motion.crouch(q, clamp((hs - 1) / 4, 0, 1), dt);
-  if (pl.fly || hs > 7) q[20] = q[21] = Math.max(q[20], .75); q[26] = clamp(sp / 26, 0, 1.2); blink = t > blink + .13 ? t + 1.6 + Math.random() * 3.4 : blink; q[27] = t > blink ? 1 : 0; motion.ease(pose, q, dt, pl.fly && !danceOn ? 'fly' : pl.ground || pl.fly ? 'ground' : 'air', xeno.active ? 1 - Math.exp(-dt * (xeno.stiff ? 1e5 : 34)) : 0);
+  if (pl.fly || hs > 7) q[20] = q[21] = Math.max(q[20], .75); q[26] = clamp(sp / 26, 0, 1.2); blink = t > blink + .13 ? t + 1.6 + Math.random() * 3.4 : blink; q[27] = t > blink ? 1 : 0; motion.ease(pose, q, dt, pl.fly && !danceOn ? 'fly' : pl.ground || pl.fly ? 'ground' : 'air', xeno.active ? 1 - Math.exp(-dt * (xeno.stiff ? 1e5 : 34)) : 0); loose.move(pose, dt, p, pl.face + spin + pose[12]);
   motion.lean(pl, { fly: pl.fly, air: !pl.ground && !pl.fly && !moves.state, sp: sf, hs: ahead, vy: v.y, turn: da, roll: moves.roll, dance: danceOn, still: !!rush, go, off }, dt);
   hero.position.copy(p); hero.position.y += lift; if (pl.fly) hero.position.y += Math.sin(t * 1.7) * .06; heroMesh.position.y = -.95; hero.position.y += .95; hero.rotation.set(0, 0, 0); hero.rotation.order = 'YXZ'; hero.rotation.y = pl.face + spin; if (ram !== null) { pl.tilt = ram; pl.face = Math.atan2(v.x, v.z); hero.rotation.y = pl.face; if (mach.shot) pose.set(q); } hero.rotation.x = pl.tilt + (xeno.active && ram === null ? xeno.flip : 0); hero.rotation.z = pl.roll; if (mach.run) { pl.roll = 0; mach.place(hero, ram); }
   { const fl = pl.ground ? p.y : W.floor(p.x, p.z, p.y), up = p.y - fl, k = 1 + up * .3; heroShade.visible = !first && !sunk && !swimming && !perch && up < 5; if (heroShade.visible) { if (heroShade.parent !== hero.parent) hero.parent.add(heroShade); heroShade.position.set(p.x, fl, p.z); heroShade.scale.set(k, 1, k); } }
@@ -1831,6 +1833,6 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
   say('Getting everybody dressed'); await wait(); sew(); say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose, ghost); heroMesh = new THREE.Mesh(figure(dressed()), matOut); sculptAll(); scene.add(heroShade); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
   baseMap(); const enter = snds => { if (snds) startSound(); $('title').classList.add('gone'); setTimeout(() => $('title').hidden = true, 800); uFin.fade.value = 0; setMode('play'); canvas.focus(); hint(say3('Stick to move, drag to look, Fly to take off.', `${moveKeys()} to move, mouse to look, ${key('fly')} to fly. Switch Day / Night any time. Follow the music to MOTION.`, `Left stick to move, right stick to look, ${btn('fly')} to fly. ${btn('menu')} opens the menu and controls.`), 8); };
   step(.016); say('Switching on the lights'); await wait(); render(); say(''); $('enter').textContent = 'Enter the city'; $('enter').disabled = false; $('silent').hidden = false; $('enter').onclick = () => enter(true); $('silent').onclick = () => enter(false); warmUp();
-  window.__city = { flame, hunt, alleys, startAlleys, G, life, get wreck() { return wreck; }, shop, gear, portrait, get raids() { return raids; }, get poss() { return poss; }, togglePossession, get siege() { return siege; }, toggleSiege, get rifts() { return rifts; }, toggleRifts, get crowd() { return crowd; }, get mach() { return mach; }, get pace() { return pace; }, get wastes() { return wastes; }, get storm() { return storm; }, get eras() { return eras; }, timeLapse, get city() { return city; }, get warren() { return warren; }, get den() { return den; }, get mall() { return mall; }, get visor() { return visor; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, battle, toggleBattle, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get lift() { return lift; }, get deck() { return deck; }, get timing() { return timing; }, moves, keys, get loot() { return loot; }, get xeno() { return xeno; }, get heat() { return heat; }, get pit() { return pit; }, get trouble() { return trouble; }, enterPit, guide, guidance, focus, useFocus, toggleFight, sheet, closeSheets, get roofs() { return roofs; }, startRoof, ROUTES, cross, ocean, get sunk() { return sunk; }, get swimming() { return swimming; }, uFin, flyer, tag, toggleTag, startTag, runs, RUNS, startRun, conga, toggleConga, warp, liftCall, readDecks, decks, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, berth, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
+  window.__city = { pose, flame, hunt, alleys, startAlleys, G, life, get wreck() { return wreck; }, shop, gear, portrait, get raids() { return raids; }, get poss() { return poss; }, togglePossession, get siege() { return siege; }, toggleSiege, get rifts() { return rifts; }, toggleRifts, get crowd() { return crowd; }, get mach() { return mach; }, get pace() { return pace; }, get wastes() { return wastes; }, get storm() { return storm; }, get eras() { return eras; }, timeLapse, get city() { return city; }, get warren() { return warren; }, get den() { return den; }, get mall() { return mall; }, get visor() { return visor; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, battle, toggleBattle, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get lift() { return lift; }, get deck() { return deck; }, get timing() { return timing; }, moves, keys, get loot() { return loot; }, get xeno() { return xeno; }, get heat() { return heat; }, get pit() { return pit; }, get trouble() { return trouble; }, enterPit, guide, guidance, focus, useFocus, toggleFight, sheet, closeSheets, get roofs() { return roofs; }, startRoof, ROUTES, cross, ocean, get sunk() { return sunk; }, get swimming() { return swimming; }, uFin, flyer, tag, toggleTag, startTag, runs, RUNS, startRun, conga, toggleConga, warp, liftCall, readDecks, decks, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, berth, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
   requestAnimationFrame(loop);
 })().catch(e => { console.error(e); $('load').textContent = 'Something failed while building the city: ' + e.message; });
