@@ -107,6 +107,25 @@ export class Storm {
   hide() { this.k = 0; this.g.visible = false; }
 }
 
+/* ---------- a shockwave that is held ---------- */
+// A bubble of force round somebody, cut off flat where it presses against another one. n, at: the plane between them. side: 1 before it, -1 behind it.
+const shellG = new THREE.SphereGeometry(1, 48, 32);
+export class Dome {
+  constructor() {
+    this.k = 0; const u = this.u = { ...RB(), k: { value: 0 }, t: { value: 0 }, R: { value: 1 }, n: { value: new THREE.Vector3() }, at: { value: new THREE.Vector3() }, c0: { value: new THREE.Color() }, c1: { value: new THREE.Color() } };
+    this.g = new THREE.Mesh(shellG, new THREE.ShaderMaterial({ ...MIX, uniforms: u, vertexShader: 'varying vec3 q,w,m,e;void main(){q=position;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;m=normalize(mat3(modelMatrix)*normal);e=cameraPosition-p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
+      fragmentShader: NOISE + HUES + `uniform float k,t,R;uniform vec3 n,at,c0,c1;varying vec3 q,w,m,e;void main(){float s=dot(at-w,n);if(s<0.)discard;
+        vec3 a3=abs(q);vec2 c=vec2(q.x+q.z*.7,q.y);float f=ns(c*4.5+vec2(t*.5,-t*1.3))*.6+ns(c*11.+vec2(-t*.8,-t*2.1))*.4,rim=pow(1.-abs(dot(normalize(m),normalize(e))),2.2),edge=exp(-s*3.4/max(.5,R*.5)),line=smoothstep(.46,.5,f)*smoothstep(.58,.52,f);
+        float a=clamp(.05+rim*(.42+.5*f)+edge*(.35+.75*f)+line*(.16+.4*edge),0.,.92)*k;vec3 lo=c0,hi=c1;if(rain>.5){lo=hue(q.y*.4+f*.25-rt);hi=mix(lo,vec3(1.),.5);}
+        gl_FragColor=vec4(mix(lo,hi,clamp(edge*.75+line*.6+rim*f*.4,0.,1.))*a*1.35,a*.42);}` })); this.g.frustumCulled = false; this.g.renderOrder = 7; this.g.visible = false;
+  }
+  tint(c0, c1, rain = false) { dye(this.u, c0, c1, rain); }
+  show(dt, p, R, side, n, at, k, soft) { const u = this.u; this.k = k; this.g.visible = k > .01; this.g.position.copy(p); this.g.scale.setScalar(R); u.R.value = R; u.n.value.copy(n).multiplyScalar(side); u.at.value.copy(at); u.k.value = k * (soft ? .5 : .95); u.t.value = (u.t.value + dt * (soft ? .5 : 1)) % 400; }
+  // Let go: it widens and thins out.
+  fade(dt) { if (!this.g.visible) return; this.k -= dt * 3.2; if (this.k <= 0) return this.hide(); this.g.scale.multiplyScalar(1 + dt * 5); this.u.k.value = Math.min(this.u.k.value, this.k); }
+  hide() { this.k = 0; this.g.visible = false; }
+}
+
 /* ---------- how a body holds itself ---------- */
 // Fists at the hips, knees bent, everything shaking a little. tight: arms crossed and curled up, just before it goes off.
 export function gather(q, u, t, tight = 0) {

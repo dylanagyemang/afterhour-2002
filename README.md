@@ -511,6 +511,16 @@ If they get there, they are at **full power** for 13 to 17 seconds. Their blows 
 
 This is `js/menace.js`: who can do it and what it takes is the list `WHO` at the top. With **Short films in fights** off, or in first person, there are no films, only the warning and the lock.
 
+#### When they push back
+
+Keep a combo going on somebody and they may let go of a **shockwave** to throw you off. From the third blow on, every one makes it likelier, and so does their strength: ordinary people rarely do it, elders, captains, super soldiers and colossi often. Being at full power, being a boss or being badly hurt adds to it. Skitters and other small ones never do.
+
+A ring on the ground shows how far it reaches, and time drags for a moment. Press **Shockwave** (**R**, or the key that lights up) to answer with your own, dash away, or take the hit.
+
+**Shock against shock:** your two waves stand against each other like two bubbles, seen from several sides. Press the keys as they light up to push yours forward: three to six, more against the strong. You may miss once. Win and yours breaks through and throws them and everybody near them. Lose and you are the one who flies. If you are both at full power, the fronts around you go as well. Without quick keys the fresher of you wins. With fight films off, or in first person, it plays in the normal view.
+
+This is `js/backlash.js`. How likely each kind is, how far it reaches and what it takes from you is the list `WHO` at the top.
+
 #### Their blasts, and beam against beam
 
 Some of those you fight charge a blast too: wardens, elders, colossi, stalkers, riflemen, captains and super soldiers of the special unit, fighters in the Pit and, less often, the possessed. Only one does it at a time. A ball of light grows in front of them, then a thin line shows where it will go. From then on they no longer turn, so step or dash off the line. Any blow stops an ordinary one, and a big one needs a heavy blow.
