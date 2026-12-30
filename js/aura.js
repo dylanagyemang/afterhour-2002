@@ -15,32 +15,40 @@ export const HUES = 'uniform float rain,rt;vec3 hue(float h){vec3 c=.5+.5*cos(6.
 const RB = () => ({ rain: { value: 0 }, rt: RAIN.t }), dye = (u, c0, c1, rain) => { u.c0.value.copy(COL(c0)); u.c1.value.copy(COL(c1)); u.rain.value = rain ? 1 : 0; };
 
 /* ---------- the flame ---------- */
-// A sheet that always turns to the camera and lies along the body, whichever way that points. Bright along its ragged edge and clear in the
-// middle, where the body is. One end is round. The other runs out into tongues: over the head of somebody who stands, past the feet of somebody who flies.
-const REACH = 3.6, flameG = new THREE.PlaneGeometry(2, 2); // half the sheet, in halves of the body
+// A square that faces the camera. On it the body is a line from the feet to the head, and the flame is everything that line sweeps over when it is
+// blown along `wind`: round and close where the air comes from, running out into tongues where it goes. Wind is straight up for somebody who
+// stands, and back along the way you came for somebody who flies, so there is never a wrong end, only a flame that swings round.
+const flameG = new THREE.PlaneGeometry(2, 2);
 export class Flame {
   constructor() {
-    this.k = 0; this.axis = UP.clone(); this.flow = 1; this.bend = this.run = 0; this.t = Math.random() * 50; this.g = new THREE.Mesh(flameG, new THREE.ShaderMaterial({ ...MIX, uniforms: { ...RB(), k: { value: 0 }, t: { value: 0 }, run: { value: 0 }, flow: { value: 1 }, bend: { value: 0 }, tail: { value: 2.3 }, c0: { value: new THREE.Color() }, c1: { value: new THREE.Color() } }, vertexShader: 'varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: NOISE + HUES + `uniform float k,t,run,flow,bend,tail;uniform vec3 c0,c1;varying vec2 q;
-        void main(){float y=q.y*${REACH.toFixed(1)},end=y>0.?1.:-1.,far=abs(y),a=max(0.,flow*end),T=mix(1.12,tail,a),v=far/T,g=y*.8-run; // a: how much of a tail this end is
-          float x=q.x*2.-bend*far*far/(1.+far)*a+(ns(vec2(g*1.6,3.))-.5)*.5*v*v*a,s=x<0.?7.:0.;
-          float lick=ns(vec2(abs(x)*2.6+s,g*1.7))*.62+ns(vec2(abs(x)*5.5+s,g*3.4))*.38,rag=.88+(.34+.4*a*smoothstep(0.,.5,v))*(lick-.42);
-          float cone=pow(max(0.,1.-v),.62)*(1.+.25*v),d=mix(length(vec2(x,v))/rag,abs(x)/max(cone*rag,.03),smoothstep(0.,1.,a));
-          float tip=1.-a*(.42*ns(vec2(x*3.+20.,run*.9))+.16*ns(vec2(x*8.,run*1.6))),top=mix(1.,smoothstep(tip+.03,tip-.25,v),step(.001,a));
-          float in_=smoothstep(1.1,mix(.72,.88,a),d)*top,soft=smoothstep(.2,1.,d),edge=in_*(mix(soft*soft*(.55+.7*lick),smoothstep(.5,1.,d),a)+.6*a*smoothstep(tip-.5,tip-.08,v)),vein=in_*smoothstep(.55,.85,lick)*.34*a*smoothstep(.15,.6,v);
-          float halo=exp(-max(0.,d-.9)*3.6)*(1.-smoothstep(tip-.1,tip+.25,v)*a)*(1.-smoothstep(.75,1.,abs(q.x)))*(1.-smoothstep(.85,1.,abs(q.y)))*.2;
-          float o=clamp((edge*.8*(1.-.35*v*a)+vein+.05*in_+halo*(1.-in_))*k,0.,.92),hot=clamp(edge*1.05*lick*1.5+vein*.6,0.,1.);
-          vec3 lo=c0,hi=c1;if(rain>.5){lo=hue(y*.28+.1*x-rt);hi=mix(lo,vec3(1.),.45);}gl_FragColor=vec4(mix(lo,hi,hot*hot)*o*1.5,o*.55);}` })); this.g.frustumCulled = false; this.g.renderOrder = 6; this.g.matrixAutoUpdate = false; this.g.visible = false;
+    this.k = 0; this.axis = UP.clone(); this.wind = new V(0, 1, 0); this.run = 0; this.t = Math.random() * 50; this.g = new THREE.Mesh(flameG, new THREE.ShaderMaterial({ ...MIX, uniforms: { ...RB(), k: { value: 0 }, run: { value: 0 }, r: { value: .5 }, t: { value: 0 }, a: { value: new THREE.Vector2() }, w: { value: new THREE.Vector2() }, n: { value: new THREE.Vector2(0, 1) }, o: { value: new THREE.Vector3() }, c0: { value: new THREE.Color() }, c1: { value: new THREE.Color() } },
+      vertexShader: 'uniform vec3 o;varying vec2 q,e;void main(){e=position.xy;q=position.xy*o.z+o.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', // q: metres from the middle of the body
+      fragmentShader: NOISE + HUES + `uniform float k,run,r,t;uniform vec2 a,w,n;uniform vec3 c0,c1;varying vec2 q,e;
+        float body(vec2 p){float l=dot(a,a);return length(p-a*(l>1e-5?clamp(dot(p,a)/l,-1.,1.):0.));}
+        float at(vec2 v,float s){return body(q-v*s)/(r*(.16+.84*pow(1.-s,.8)));}
+        void main(){float side=dot(q,vec2(n.y,-n.x)),L=length(w),g=mix(length(q),dot(q,n),smoothstep(.15,.8,L)); // side: across the wind, g: along it
+          vec2 v=w*(.5+.42*ns(vec2(side*2.6+7.,t*.9))+.3*ns(vec2(side*6.5,t*1.6))); // every tongue has a length of its own
+          float f=1e3,S=0.;for(int i=0;i<9;i++){float s=float(i)/8.,d=at(v,s);if(d<f){f=d;S=s;}}
+          float h=.0625;for(int i=0;i<4;i++){float s0=max(0.,S-h),s1=min(1.,S+h),d0=at(v,s0),d1=at(v,s1);if(d0<f){f=d0;S=s0;}if(d1<f){f=d1;S=s1;}h*=.5;}
+          if(f>4.)discard;
+          float lick=ns(vec2(side*3.2,g*1.15-run))*.6+ns(vec2(side*7.+4.,g*2.1-run*1.7))*.4;f+=(lick-.5)*(.34+.8*S);
+          float in_=smoothstep(1.08,.62,f),rim=in_*smoothstep(.3,.92,f),far=smoothstep(.9,2.4,body(q)/r),fade=1.-smoothstep(.35,1.,S)*.8;
+          float streak=smoothstep(.42,.72,lick),halo=exp(-max(0.,f-.75)*2.1)*(1.-in_)*.2*(1.-.6*S);
+          float o=clamp((in_*(.13+far*(.26+.5*streak))+rim*(.34+.4*lick))*fade+halo,0.,.9)*k*(1.-smoothstep(.82,1.,max(abs(e.x),abs(e.y))));
+          float hot=clamp(rim*lick*1.25+far*streak*(1.-S*.6)*.8,0.,1.);
+          vec3 lo=c0,hi=c1;if(rain>.5){lo=hue(g*.24+.08*side-rt);hi=mix(lo,vec3(1.),.45);}gl_FragColor=vec4(mix(lo,hi,hot)*o*1.4,o*.5);}` })); this.g.frustumCulled = false; this.g.renderOrder = 6; this.g.matrixAutoUpdate = false; this.g.visible = false;
   }
   tint(c0, c1, rain = false) { dye(this.g.material.uniforms, c0, c1, rain); }
   // p: the feet, h and r: how tall and wide the body is, k: how strong, v: how it moves. axis: from the feet to the head, if that is not straight up.
   show(dt, p, h, r, k, v, cam, soft = false, axis = UP) {
     this.k += (k - this.k) * (1 - Math.exp(-dt * (k > this.k ? 7 : 4))); this.axis.lerp(axis, 1 - Math.exp(-dt * 16)); if (this.axis.lengthSq() < .01) this.axis.copy(axis); this.axis.normalize();
-    const s = v ? v.length() : 0, on = v ? v.dot(this.axis) : 0, u01 = clamp((on - 3) / 13, 0, 1), fast = clamp((s - 20) / 60, 0, 1); this.flow += (1 - 2 * u01 * u01 * (3 - 2 * u01) - this.flow) * (1 - Math.exp(-dt * 8)); // moving head first, the tail is at the feet
-    this.g.visible = this.k > .015; if (!this.g.visible) return; const pace = (soft ? .55 : 1.1) * (1 + this.k * .4); this.t += dt * pace; this.run = (this.run + dt * pace * this.flow * (2 + 2.4 * fast) + 512) % 512;
-    const big = .9 + .2 * Math.min(1.6, this.k), H = h * .57 * big; let W = Math.max(r * 1.45, h * .4) * big * (1 - .16 * Math.max(0, -this.flow)); mid.copy(p); mid.y += h * .5; look.copy(cam.position).sub(mid).normalize(); const along = Math.abs(this.axis.dot(look)); wish.crossVectors(this.axis, look); if (wish.lengthSq() > .004) side.copy(wish).normalize(); else side.set(1, 0, 0).applyQuaternion(cam.quaternion); up.crossVectors(look, side).normalize(); side.crossVectors(up, look).normalize();
-    const short = Math.sqrt(Math.max(0, 1 - along * along) + (W / H * along) ** 2), bend = v ? clamp(-v.dot(side) / (18 + Math.abs(on)), -.7, .7) * H / W : 0; this.bend += (bend - this.bend) * (1 - Math.exp(-dt * 8)); // the tail trails off to where you come from. // seen end on, all of it closes up into a round glow
-    this.g.matrix.makeBasis(tmpA.copy(side).multiplyScalar(W * 2), tmpB.copy(up).multiplyScalar(H * REACH * short), look).setPosition(mid); this.g.matrixWorldNeedsUpdate = true; const u = this.g.material.uniforms; u.k.value = Math.min(1.25, this.k) * (soft ? .6 : 1); u.t.value = this.t; u.run.value = this.run; u.flow.value = this.flow; u.bend.value = this.bend; u.tail.value = lerp(2.3, 3.1, fast) * lerp(1, .55, along * along);
+    const s = v ? v.length() : 0, on = clamp((s - 3) / 13, 0, 1), go = on * on * (3 - 2 * on), fast = clamp((s - 20) / 60, 0, 1), big = .85 + .25 * Math.min(1.6, this.k);
+    wish.copy(UP).multiplyScalar(h * .75 * big * (1 - go)); if (s > .1) wish.addScaledVector(v, -go * h * lerp(1.15, 2.3, fast) / s); this.wind.lerp(wish, 1 - Math.exp(-dt * 7));
+    this.g.visible = this.k > .015; if (!this.g.visible) return; const pace = (soft ? .55 : 1.1) * (1 + this.k * .4); this.t = (this.t + dt * pace) % 512; this.run = (this.run + dt * pace * (1.9 + 3 * fast) + 512) % 512;
+    mid.copy(p); mid.y += h * .5; look.copy(cam.position).sub(mid).normalize(); side.set(1, 0, 0).applyQuaternion(cam.quaternion); up.crossVectors(look, side).normalize(); side.crossVectors(up, look).normalize();
+    const u = this.g.material.uniforms, R = Math.max(r * 1.05, h * .27) * big, w = u.w.value.set(this.wind.dot(side), this.wind.dot(up)), l = w.length(); u.a.value.set(this.axis.dot(side), this.axis.dot(up)).multiplyScalar(h * .4); if (l > .12) u.n.value.copy(w).divideScalar(l);
+    const half = h * .4 + R * 2.1 + l * .62; u.o.value.set(w.x * .55, w.y * .55, half); u.r.value = R; u.k.value = Math.min(1.25, this.k) * (soft ? .6 : 1); u.t.value = this.t; u.run.value = this.run;
+    mid.addScaledVector(side, w.x * .55).addScaledVector(up, w.y * .55); this.g.matrix.makeBasis(tmpA.copy(side).multiplyScalar(half), tmpB.copy(up).multiplyScalar(half), look).setPosition(mid); this.g.matrixWorldNeedsUpdate = true;
   }
   hide() { this.k = 0; this.g.visible = false; }
 }

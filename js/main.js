@@ -193,7 +193,7 @@ let kicking = false, blink = 0, longY = 0, longZ = -1, longR = -1; const slide =
 const trail = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(trailN * 12), 3)); const a = new Float32Array(trailN * 4), ix = []; for (let i = 0; i < trailN; i++) for (let s = 0; s < 2; s++) { a[(i * 2 + s * trailN * 2)] = a[i * 2 + 1 + s * trailN * 2] = 1 - i / trailN; if (i < trailN - 1) { const b = i * 2 + s * trailN * 2; ix.push(b, b + 1, b + 3, b, b + 3, b + 2); } } g.setAttribute('a', new THREE.BufferAttribute(a, 1)); g.setIndex(ix); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { rain: { value: 0 }, rt: RAIN.t, k: { value: 0 }, c0: { value: new THREE.Vector3(.05, .5, .9) }, c1: { value: new THREE.Vector3(.75, 1, 1) } }, vertexShader: 'attribute float a;varying float v;void main(){v=a;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: HUES + 'uniform float k;uniform vec3 c0,c1;varying float v;void main(){vec3 c=mix(c0,c1,v);if(rain>.5){c=hue(v*3.2+rt);c=mix(c,vec3(1.),.3*v*v)*1.15;}gl_FragColor=vec4(c*v*v*k,1.);}' })); m.frustumCulled = false; m.renderOrder = 6; return { m, pts: [[], []] }; })();
 
 // The flame round you and what it leaves behind: always while you fly without a pack, and for anybody who powers up.
-const flame = new Flame(), wake = new Wake(), wakeP = v3(), wakeWas = v3();
+const flame = new Flame(), wake = new Wake(), wakeP = v3(), wakeWas = v3(), wakeV = v3();
 
 /* ---------- state ---------- */
 const snd = new Sound(); let city, clubs, W, t = 0, now2002 = 0, mode = 'title', first = store.get("firstPerson", false), station = 'auto', club = null, danceOn = false, soundOK = false;
@@ -1408,8 +1408,8 @@ if (pl.ground) motion.foot(); if (!battle.active && !sitting && !pl.fly && ram =
 function burning(real) {
   if (gear.light.rain) RAIN.turn(real * (calm ? .05 : .14));
   const here = mode === 'play' && !sunk && !swimming && !sitting && !battle.active, own = here && gear.pack === 'aura', sp = pl.v.length(), me = xeno.me, fight = xeno.active, rush = fight && (me.dash > 0 || !!me.lunge || me.warpT > 1.2) || mach.on, k = here ? Math.max(xeno.surge.glow * (fight ? 1 : 0), own ? rush ? 1 : pl.fly ? .5 + clamp(sp / 60, 0, 1) * .45 : fight ? .3 : 0 : 0) : 0;
-  for (const m of [flame.g, wake.m]) if (m.parent !== hero.parent) { hero.parent.add(m); wake.cut(); } flame.show(real, pl.p, 1.8, .5, heroVis ? k : 0, pl.v, cam, calm, tmp.set(0, 1, 0).applyQuaternion(hero.quaternion)); if (!heroVis) flame.g.visible = false;
-  wakeP.copy(pl.p); wakeP.y += .95; const leap = wakeP.distanceTo(wakeWas); wakeWas.copy(wakeP); wakeP.addScaledVector(flame.axis, -1.1 * Math.max(0, -flame.flow)); if (!own) wake.cut(); else wake.show(real, wakeP, rush || pl.fly && sp > 14 || fight && leap > 2.2 && leap < 90, pl.fly ? .85 : .65, cam, calm);
+  for (const m of [flame.g, wake.m]) if (m.parent !== hero.parent) { hero.parent.add(m); wake.cut(); } flame.show(real, pl.p, 1.8, .5, heroVis ? k : 0, mach.on?.d ? wakeV.copy(mach.on.d).multiplyScalar(80) : pl.v, cam, calm, tmp.set(0, 1, 0).applyQuaternion(hero.quaternion)); if (!heroVis) flame.g.visible = false;
+  wakeP.copy(pl.p); wakeP.y += .95; const leap = wakeP.distanceTo(wakeWas); wakeWas.copy(wakeP); if (sp > 8) wakeP.addScaledVector(flame.wind, .4); if (!own) wake.cut(); else wake.show(real, wakeP, rush || pl.fly && sp > 14 || fight && leap > 2.2 && leap < 90, pl.fly ? .85 : .65, cam, calm);
 }
 
 // The world loops: the far gate of one bridge leads to the other, and flying off any edge brings you in from the opposite one.
