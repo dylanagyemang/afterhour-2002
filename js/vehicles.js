@@ -133,6 +133,26 @@ export function droneGeo(kind) { const d = DRONES[kind], g = new GB(); d.make(g)
 export function drone(kind, material) { drone.made ||= {}; const d = DRONES[kind], q = drone.made[kind] ||= { body: droneGeo(kind), rotors: d.rotors.map(r => blades(new GB(), r[3]).geo()) }, m = new THREE.Mesh(q.body, material); m.rotors = d.rotors.flatMap(([x, y, z], i) => [-1, 1].map(s => { const b = new THREE.Mesh(q.rotors[i], material); b.position.set(s * x, y, z); b.rotation.y = x + z * 5 * s; b.way = s * Math.sign(z); m.add(b); return b; })); return m; }
 export const turnRotors = (m, dt) => { for (const b of m.rotors) b.rotation.y += b.way * dt * 31; };
 
+/* ---------- what the police drive ---------- */
+const navyBlue = rgb('#16264e'), blueLight = [.12, .35, 1];
+// A patrol car with two fans on each side, a chequered band and a bar of lamps on the roof.
+export function policeCar(material) {
+  policeCar.made ||= (() => { const g = new GB(), roof = rgb('#e9eff3'), b = flyer(g, { long: 5, wide: [[-2.5, .74], [-1.5, .9], [.9, .86], [1.9, .66], [2.5, .4]], up: [[-2.5, .28], [-1.2, .38], [.7, .36], [2.5, .12]], down: [[-2.5, .16], [-1, .34], [1, .34], [2.5, .1]], cab: [-1.45, 1.3, .64, .86, (i, k) => k > 1 && k < 5 && i > 3 && i < 9 || i === 6 ? [roof, 0, [0, 0]] : null], fans: [[1.26, -.05, -1.45, .48], [1.16, -.05, 1.35, .4]] });
+    for (const s of [-1, 1]) { for (let i = 0; i < 9; i++) for (const r of [0, 1]) strip(g, b, s, -1.35 + i * .26, -1.09 + i * .26, .06 + r * .1, .16 + r * .1, (i + r) % 2 ? [.95, .97, 1] : navyBlue, .12, [0, 0], .02); g.box(s * .27, .9, -.15, .46, .11, .24, s > 0 ? red : blueLight, 1.5).box(s * .5, .2, 2.3, .07, .3, .09, dark); wrap(g, b, -1, s * .2, s * .62, .16, .24, s > 0 ? red : blueLight, 1.4); }
+    g.box(0, .85, -.15, 1.1, .06, .32, dark).box(0, -.02, 2.52, 1.1, .1, .08, dark).box(0, .24, 2.5, .96, .05, .06, dark); lens(g, 0, -.3, 1.2, .16, [.85, .95, 1]); return g.geo(); })();
+  return new THREE.Mesh(policeCar.made, material);
+}
+// A motorcycle. In the air its wheels lie flat and hold it up: roll(0 on the road to 1 flying, how far they have turned).
+export function policeBike(material) {
+  const R = .34, Z = [.82, -.78], made = policeBike.made ||= (() => {
+    const g = new GB(), white = [.93, .95, .97]; place(g, MV(0, .74, .18), () => hull(g, 1.25, .4, .2, .2, (i, k) => k > 5 && k < 9 ? [navyBlue] : k > 2 && k < 12 ? [white] : [dark])); place(g, MV(0, .86, -.62).multiply(RX(.12)), () => hull(g, 1, .32, .07, .12, (i, k) => k > 3 && k < 11 ? [black] : [white]));
+    place(g, MV(0, .98, .66).multiply(RX(-.62)), () => hull(g, .5, .46, .1, .16, () => [white])); g.quad(v3(-.19, 1.04, .72), v3(.19, 1.04, .72), v3(.13, 1.36, .5), v3(-.13, 1.36, .5), v3(0, .6, .8).normalize(), undefined, [.05, .09, .13], .1); g.box(0, .84, .9, .22, .1, .05, [.95, .98, 1], 2.2).box(0, .42, .02, .3, .3, .52, dark).box(0, .5, .02, .34, .05, .4, alloy);
+    for (const s of [-1, 1]) { place(g, MV(s * .13, .34, .82).multiply(RX(-.4)), () => g.cyl(0, 0, .72, 0, .026, .032, 8, chrome)); place(g, MV(s * .12, .34, -.78).multiply(RX(1.12)), () => g.cyl(0, 0, .62, 0, .03, .036, 8, dark)); place(g, MV(s * .1, 1.1, .52).multiply(RZ(-s * 1.4)), () => g.cyl(0, 0, .28, 0, .018, .02, 8, black)); g.box(s * .3, .52, -.72, .2, .36, .5, white).box(s * .405, .64, -.72, .012, .1, .5, navyBlue).box(s * .3, .54, -.98, .14, .07, .02, red, 1.4).box(s * .15, 1.02, .74, .1, .06, .05, s > 0 ? red : blueLight, 1.6); place(g, MV(s * .2, .36, -.4).multiply(RX(-Math.PI / 2)), () => g.cyl(0, 0, .5, 0, .055, .045, 10, chrome)); }
+    place(g, MV(0, .9, -1.02), () => g.cyl(0, 0, .5, 0, .012, .01, 6, chrome).box(0, .48, 0, .16, .08, .08, blueLight, 1.7));
+    const w = new GB(); w.lathe([[R - .09, -.06], [R - .02, -.07], [R, -.03], [R, .03], [R - .02, .07], [R - .09, .06], [R - .09, -.06]], 24, rubber).cyl(0, -.05, .05, 0, .07, .07, 10, chrome).lathe([[R - .12, -.03], [R - .09, -.045], [R - .09, .045], [R - .12, .03], [R - .12, -.03]], 24, cyan, 1.2); for (let i = 0; i < 5; i++) place(w, RY(i * 1.2566), () => w.box(0, -.02, (R - .05) / 2, .045, .04, R - .1, alloy)); return { body: g.geo(), wheel: w.geo() }; })();
+  const m = new THREE.Mesh(made.body, material), forks = Z.map(z => { const f = new THREE.Group(), w = new THREE.Mesh(made.wheel, material); f.position.set(0, R, z); f.add(w); m.add(f); return [f, w]; }); m.roll = (k, a) => { for (const [f, w] of forks) { f.rotation.z = (1 - k) * Math.PI / 2; w.rotation.y = -a % 6.2832; } }; m.roll(0, 0); return m;
+}
+
 /* ---------- the detailed ones near you ---------- */
 // Far cars are simple. Those close to the camera are drawn again in full, a few meshes for all of them.
 export class Fleet {

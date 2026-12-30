@@ -1,9 +1,10 @@
 // Fighting something bigger than you. You do not stand at its feet and punch its shins: every blow leaps to where it hurts, on the knee, the
-// chest, the jaw, and the last one of a string comes down on its head from above. The strings are GIANT in js/kata.js. The great ones are seen
+// chest, the jaw, and at full power the last one of a string comes down on its head from above. The strings are GIANT in js/kata.js. The great ones are seen
 // from down by its feet, looking up, with the world almost standing still as they land. So is your own defeat.
 import * as THREE from 'three';
 import { clamp, lerp } from './core.js';
-import { BLOWS, GIANT, limb } from './kata.js';
+import { BLOWS, FLOOR, GIANT, limb } from './kata.js';
+import { skin, touch } from './impact.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), HOLD = .34, BACK = .6, REST = 8; // seconds: how long it hangs as it lands, and back to full speed. REST: between two of these shots
 const PACE = { street: [1, 1], cyclone: [.95, .95], flurry: [.78, .74], titan: [1.28, 1.35], mind: [1.05, .95] }; // how long and how hard, by style
@@ -11,23 +12,22 @@ const tall = a => a.h * (a.jet ? a.d.size : 1);
 export const isGiant = a => a.big || a.kind === 'soldier';
 
 // real: seconds since the last picture, however slow the world is. off: how high you are.
-export function createGiant({ me, pl, live, foes, world, films, real, snd, soft, burst, pop, ring, dent, freeze, damage, off }) {
+export function createGiant({ me, pl, live, foes, world, films, real, snd, soft, burst, pop, ring, dent, freeze, damage, off, spotted }) {
   let film = null, rest = 0, low = 0; const tmp = new V(), look = new V(), at = new V(), side = new V();
   const fits = a => !!a && live(a) && isGiant(a) && (a.swat ? true : !a.air) && a.st !== 'fly';
   const solid = p => { const W = world(); return W.solid(p.x, p.y + .25, p.z) || W.solid(p.x, p.y + 1, p.z) || W.solid(p.x, p.y + 1.65, p.z); };
   const clear = (a, b) => { const W = world(); for (let i = 0; i <= 12; i++) { tmp.lerpVectors(a, b, i / 12); if (W.solid(tmp.x, tmp.y, tmp.z)) return false; } return true; };
   // The blow for this string, quicker or slower with your style.
-  function blow(str) { const c = GIANT[str], [l, h] = PACE[me.style.id] || PACE.street; return { ...c, long: c.long * l, at: c.at * l, hurt: c.hurt * h }; }
+  function blow(str) { const c = !(me.lit > 0) && FLOOR[str] || GIANT[str], [l, h] = PACE[me.style.id] || PACE.street; return { ...c, long: c.long * l, at: c.at * l, hurt: c.hurt * h }; }
   // Where the hand or the foot is as it lands, seen from the feet: ahead and up, with a somersault in it.
-  function tip(c) { const h = BLOWS[c.blow][c.left ? 'L' : 'R'][1], id = BLOWS[c.blow].limb, f = h.flip || 0; limb(h, c.left ? id[0] + 'L' : id, at); const cs = Math.cos(h.spin), sn = Math.sin(h.spin), z = at.z * cs - at.x * sn, y = at.y - .95; return { z: Math.max(.25, y * Math.sin(f) + z * Math.cos(f)), y: .95 + y * Math.cos(f) - z * Math.sin(f) + (h.up || 0) * .4 }; }
-  // The top of a monster's head, wherever it holds it.
-  function crown(a, o) { const b = a.beast, i = b ? b.names.indexOf('head') : -1; if (i < 0 || !b.mesh.parent) return false; b.bones[i].getWorldPosition(o); o.y += .24 * a.d.size; return Math.hypot(o.x - a.p.x, o.z - a.p.z) < a.r * 2.5; }
-  // Where you have to be for it. w: from which side.
-  function spot(l, w, o) { const { a, c } = l, r = a.r * (c.high > .84 ? .35 : .62); l.hit.set(a.p.x + Math.sin(w) * r, a.p.y + tall(a) * c.high, a.p.z + Math.cos(w) * r); if (c.high > .84 && crown(a, l.hit)) { l.hit.x += Math.sin(w) * .12 * a.d.size; l.hit.z += Math.cos(w) * .12 * a.d.size; } return o.set(l.hit.x + Math.sin(w) * l.tip.z, l.hit.y - l.tip.y, l.hit.z + Math.cos(w) * l.tip.z); }
+  function tip(c) { const h = BLOWS[c.blow][c.left ? 'L' : 'R'][1], id = BLOWS[c.blow].limb, f = h.flip || 0; limb(h, c.left ? id[0] + 'L' : id, at); const cs = Math.cos(h.spin), sn = Math.sin(h.spin), z = at.z * cs - at.x * sn, y = at.y - .95; return { z: Math.max(.2, y * Math.sin(f) + z * Math.cos(f) - .05), y: .95 + y * Math.cos(f) - z * Math.sin(f) + (h.up || 0) * .4 }; }
+  // Where you have to be for it. w: from which side. A monster is hit on its own skin (js/impact.js), somebody big where people are.
+  const find = (l, w) => { const { a, c } = l; l.v = touch(a, w, a.p.y + tall(a) * c.high, c.high > .84, c.over > 0); };
+  function spot(l, w, o) { const { a, c } = l; if (l.v >= 0 && a.beast?.mesh.parent) skin(a, l.v, l.hit); else spotted(a, c.over ? 'head' : c.high > .72 ? 'chin' : c.high > .55 ? 'body' : 'belly', w, l.hit); if (c.over && !(l.v >= 0)) l.hit.y += .1 * a.d.size; return o.set(l.hit.x + Math.sin(w) * l.tip.z, l.hit.y - l.tip.y, l.hit.z + Math.cos(w) * l.tip.z); }
   // Sets off on it. k: the blow under way. False if there is no room up there: then it has to be an ordinary one.
   function leap(k) {
-    const { a, c } = k, W = world(), w0 = Math.atan2(pl.p.x - a.p.x, pl.p.z - a.p.z), l = { a, c, tip: tip(c), hit: new V(), from: pl.p.clone(), w0, r0: Math.hypot(pl.p.x - a.p.x, pl.p.z - a.p.z), to: new V(), over: 0, w: w0, out: 0 }, turns = [c.side, -c.side, 0, .5, -.5, 1, -1];
-    let ok = false; for (const over of c.over ? [c.over, c.over * .5, .35] : [0]) { for (const s of turns) { l.w = w0 + s; l.over = over; spot(l, l.w, l.to); l.to.y = Math.max(l.to.y, W.floor(l.to.x, l.to.z, a.p.y + .8)); const mid = tmp.copy(l.to).lerp(l.from, .3).setY(l.to.y + over).clone(); if (!solid(l.to) && !solid(mid) && clear(mid.setY(mid.y + 1), side.copy(l.from).setY(l.from.y + 1).clone())) { ok = true; break; } } if (ok) break; }
+    const { a, c } = k, W = world(), w0 = Math.atan2(pl.p.x - a.p.x, pl.p.z - a.p.z), l = { a, c, tip: tip(c), hit: new V(), from: pl.p.clone(), w0, r0: Math.hypot(pl.p.x - a.p.x, pl.p.z - a.p.z), to: new V(), over: 0, w: w0, out: 0, v: -1 }, turns = [c.side, -c.side, 0, .5, -.5, 1, -1];
+    let ok = false; for (const s of turns) { l.w = w0 + s; find(l, l.w); for (const over of c.over ? [c.over, c.over * .5, .35] : [0]) { l.over = over; spot(l, l.w, l.to); l.to.y = Math.max(l.to.y, W.floor(l.to.x, l.to.z, a.p.y + .8)); const mid = tmp.copy(l.to).lerp(l.from, .3).setY(l.to.y + over).clone(); if (!solid(l.to) && !solid(mid) && clear(mid.setY(mid.y + 1), side.copy(l.from).setY(l.from.y + 1).clone())) { ok = true; break; } } if (ok) break; }
     if (!ok) return false; k.leap = l; pl.ground = false; me.safe = Math.max(me.safe, .12); if (c.end && films() && rest <= 0) shoot(k); if (off() < .8) { burst(tmp.copy(pl.p).setY(pl.p.y + .1), 8, '#c9c2b4', 4, 3); if (c.over > 1) ring(pl.p, .3, 2, .3, '#ffd9a0', false); } return true;
   }
   // Somewhere on the ground near its feet with a clear view up to where the blow lands.
@@ -51,9 +51,9 @@ export function createGiant({ me, pl, live, foes, world, films, real, snd, soft,
     // Along the way: up, over the top and down on it, or straight in. Then off it again.
     carry(k, dt) {
       const l = k.leap, { a, c } = l; if (live(a) && k.t < c.at * 1.05) { spot(l, l.w, l.to); l.to.y = Math.max(l.to.y, world().floor(l.to.x, l.to.z, a.p.y + .8)); }
-      const u = clamp(k.t / c.at, 0, 1), dw = Math.atan2(Math.sin(l.w - l.w0), Math.cos(l.w - l.w0)), turn = u * u * (3 - 2 * u), r1 = Math.hypot(l.to.x - a.p.x, l.to.z - a.p.z), w = l.w0 + dw * turn, r = lerp(l.r0, r1, l.over ? 1 - (1 - u) ** 2 : u ** .8), p = pl.p; let y;
+      const u = clamp(k.t / c.at, 0, 1), at1 = Math.atan2(l.to.x - a.p.x, l.to.z - a.p.z), dw = Math.atan2(Math.sin(at1 - l.w0), Math.cos(at1 - l.w0)), turn = u * u * (3 - 2 * u), r1 = Math.hypot(l.to.x - a.p.x, l.to.z - a.p.z), w = l.w0 + dw * turn, r = lerp(l.r0, r1, l.over ? 1 - (1 - u) ** 2 : u * u * (.4 + .6 * u)), p = pl.p; let y;
       if (l.over) y = u < .62 ? lerp(l.from.y, l.to.y + l.over, 1 - (1 - u / .62) ** 2) : lerp(l.to.y + l.over, l.to.y, ((u - .62) / .38) ** 2); else y = lerp(l.from.y, l.to.y, 1 - (1 - u) ** 2);
-      if (k.t <= c.at) p.set(a.p.x + Math.sin(w) * r, y, a.p.z + Math.cos(w) * r); else { const s = clamp((k.t - c.at) / Math.max(.05, c.long - c.at), 0, 1), b = (c.hits > 1 ? .1 : c.end ? .9 : .3) * s, q = tmp.set(l.to.x + Math.sin(l.w) * b, l.to.y + (c.end ? .55 : .12) * Math.sin(s * Math.PI * .5), l.to.z + Math.cos(l.w) * b); if (!solid(q)) p.copy(q); }
+      if (k.t <= c.at) p.set(a.p.x + Math.sin(w) * r, y, a.p.z + Math.cos(w) * r); else { const s = clamp((k.t - c.at) / Math.max(.05, c.long - c.at), 0, 1), b = (c.hits > 1 ? .1 : c.end ? .9 : .75) * s * (2 - s), q = tmp.set(l.to.x + Math.sin(l.w) * b, l.to.y + (c.end ? .55 * Math.sin(s * Math.PI * .5) : c.hits > 1 ? .1 * s : .2 * Math.sin(s * Math.PI) - .1 * s), l.to.z + Math.cos(l.w) * b); if (!solid(q)) p.copy(q); }
       pl.v.set(0, 0, 0); pl.ground = false; pl.face = Math.atan2(a.p.x - p.x, a.p.z - p.z);
     },
     // The string is over: off its head and away.

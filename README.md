@@ -73,7 +73,7 @@ Cass, Wren, Juno, Sol and Moss are more realistic heads, made from the [Vitruvia
 
 `js/motion.js` moves your body through the air. A jump starts with the arms, a long fall tips you flat on the wind, and your legs reach for the ground just before you touch it. Your knees give with the height of the drop, and from very high up you come down on one knee and a fist. In flight you lean in as you speed up, bank into turns and swing your legs forward to stop.
 
-Cars, buses, flying cars and drones are built by `js/vehicles.js`: four street cars, a van, a lorry, a double-decker, four flying cars, and police, hunter and courier drones. Within about 60 metres of the camera you see the full design. Further off, a simpler one takes its place.
+Cars, buses, flying cars and drones are built by `js/vehicles.js`: four street cars, a van, a lorry, a double-decker, four flying cars, a flying patrol car, a police motorcycle, and police, hunter and courier drones. Within about 60 metres of the camera you see the full design. Further off, a simpler one takes its place.
 
 Traffic is run by `js/traffic.js`. Cars keep their distance, brake for you and stop at the lights. Each junction lets one direction go at a time, and the lights change sooner when someone is waiting.
 
@@ -336,7 +336,7 @@ Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaz
 - **X** slows time for everyone but you, for about four seconds. It runs on focus, which fills with time, hits and dodges.
 - **Quick dodges:** as a blow is about to land, time may drag and a key lights up in the middle. Press it before the ring closes and you slip past, leaving the attacker open to harder hits. Wait until the ring turns green for a perfect dodge.
 - **Quick-key combos:** land the last blow of a combo on somebody strong and four to six keys light up one after the other. Each one you press in time is another blow, and the last counts most.
-- **Bigger than you:** against wardens, elders, rams, colossi, super soldiers and the big fighters in the Pit you leave the ground. Every blow leaps to the knee, chest or jaw, and the last one of a combo comes down on the head from above. There are eight combos, the same in every style, listed at the end of **Fight combos** in the menu. The big finishers are seen from the ground by their feet, looking up, at most once every eight seconds. Untick **Short films in fights and at mach boost** to turn that camera off. The combos are `GIANT` in `js/kata.js`, the leaps and the camera are in `js/giant.js`.
+- **Bigger than you:** against wardens, elders, rams, colossi, super soldiers and the big fighters in the Pit you leave the ground. Every blow leaps to the knee, chest or jaw, and lands on their real skin. They fold where you hit them, dip at the knees and step back, and a heavy blow from one of them throws you off your feet. There are eight combos, the same in every style, listed at the end of **Fight combos** in the menu. The five finishers that come down on the head from above only work [at full power](#powering-up-and-exploding). Without it those combos end with a blow from the ground. The big finishers are seen from the ground by their feet, looking up, at most once every eight seconds. Untick **Short films in fights and at mach boost** to turn that camera off. The combos are `FLOOR` and `GIANT` (full power) in `js/kata.js`, the leaps and the camera are in `js/giant.js`.
 - **Taunt:** after three rounds won, press **U** (hold the style button on a controller) and something stronger comes, for more credits. Monsters call a warden, ram, elder or colossus, or a great ray if you are in the air. SWAT sends a **super soldier** instead, never a monster. It also works for 15 seconds after a fight.
 - In first person your visor cracks as your health drops below 60, 44, 30 and 16, and mends as you recover.
 - **Enter** or **Esc** leaves the fight. Every monster you beat pays credits.
@@ -365,6 +365,14 @@ The weather, attacks and missions live in `js/wastes.js`, the creatures and move
 ## The police
 
 In 1982 and 2002, flying flat out between the buildings for about ten seconds, or going through two windows, makes you wanted. You get a warning first, unless you take out a whole front or a tower. Drones and officers with float packs come after you, and more of them the longer it lasts or the more you break. They never bother you during races, games, heists or shifts, and nobody is left to do the job in 2602. **City police** in the menu turns them off.
+
+A few seconds into a chase they use the radio (`js/pursuit.js`):
+
+- **Motorcycles**, from one star. They ride the streets and take off when you do. They are as fast as your best sprint, and the officer on one can grab you.
+- **Flying patrol cars**, from two stars, just as fast. They hang above you and hold you in a beam that slows your boost. They take wide turns, so put a corner between you.
+- **Cyber cops**, from two stars, in silver and blue armour. They run and fly at 95% of your pack's top speed. If you flee about 150 metres in a straight line, one that can see you may go mach. It crouches for a moment first, so turn a corner, or dodge when it arrives.
+
+While any of these are after you, your own boost is no longer held back and lasts longer. In the Warren and the mall the cars and motorcycles wait outside unless they can see you.
 
 - **Get out of sight.** Your boost runs dry during a chase, so turn corners. Once they lose you, stay hidden until the search ends. The Warren, the mall and the tunnels work best. Clubs, trains and the sea are safe, and so is dancing in a crowd.
 - **Slow time and quick dodges** work here too, and against the drones that chase you on a heist. A good dodge throws you clear and leaves them reeling.
@@ -474,7 +482,9 @@ A blow starts in the hips and runs through the chest into the arm or leg. The fi
 
 #### Powering up, and exploding
 
-When you are spent, press **B** twice and hold it. You are spent when two or more moves are still coming back, for a few seconds after a fully charged blast, and after a beam struggle however it ended. It takes two seconds. Moves, mach boost and focus fill up as you hold, and tower power by half of what is missing. Let go early and you keep what you got. Light blows only slow you down, a hard one breaks it off. Once you are full a shock wave throws everyone nearby back and bursts the windows around you.
+When you are spent, press **B** twice and hold it. The fight panel says **Power up** when you can. You are spent when two or more moves are still coming back, for a few seconds after a fully charged blast, and after a beam struggle however it ended. It takes two seconds. Moves, mach boost and focus fill up as you hold, and tower power by half of what is missing. Let go early and you keep what you got. Light blows only slow you down, a hard one breaks it off. Once you are full a shock wave throws everyone nearby back and bursts the windows around you.
+
+**Full power** then lasts 14 seconds, and a bar in the fight panel counts them down. Your blows, your blasts and your speed get 15% better, and combos against anything bigger than you end on its head. The flame dies down over the last three seconds.
 
 The outfitter sells the **explosion**. Below 35 health, or for 14 seconds after powering up all the way, press **6**, or **Kick** while you hold **Blast**, or tap **Explode**. It hits everyone within 17 metres, tears open the fronts around you and can bring down a tower. It uses up your tower power, and it takes 25 seconds until the next one.
 

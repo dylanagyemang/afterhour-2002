@@ -87,6 +87,26 @@ export class Fire {
   show(dt, soft) { this.m.visible = this.long > 0; if (!this.m.visible) return; this.t += dt; const u = this.t / this.long; if (u >= 1) { this.long = 0; this.m.visible = false; return; } this.m.scale.setScalar(this.R * (.08 + .92 * (1 - (1 - u) ** 3))); const q = this.m.material.uniforms; q.u.value = u; q.k.value = (soft ? .45 : .95) * Math.min(1, u * 12); }
 }
 
+/* ---------- the storm round somebody who gathers strength ---------- */
+// Ribbons of light that wind up round the body and draw in, and a glow on the ground that runs towards the feet. k: how strong, in: 0 wide, 1 close.
+const coilG = new THREE.CylinderGeometry(1, 1, 1, 64, 24, true).translate(0, .5, 0), poolG = new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2);
+export class Storm {
+  constructor() {
+    const u = this.u = { ...RB(), k: { value: 0 }, t: { value: 0 }, c0: { value: new THREE.Color() }, c1: { value: new THREE.Color() } }, make = (g, vertexShader, main) => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...MIX, uniforms: u, vertexShader, fragmentShader: NOISE + HUES + 'uniform float k,t;uniform vec3 c0,c1;varying vec2 q;varying vec3 n,e;void main(){vec3 lo=c0,hi=c1;float a=0.,w=0.;' + main + 'if(rain>.5){lo=hue(q.x+q.y*.3-rt);hi=mix(lo,vec3(1.),.45);}a=clamp(a,0.,.95);gl_FragColor=vec4(mix(lo,hi,w)*a*1.6,a*.55);}' })); m.renderOrder = 6; m.frustumCulled = false; return m; };
+    this.coil = make(coilG, 'uniform float t;varying vec2 q;varying vec3 n,e;void main(){q=uv;vec3 p=position;float r=.62+.5*pow(1.-uv.y,2.)+.3*uv.y*uv.y+.05*sin(uv.y*9.-t*2.+uv.x*12.566);p.xz*=r;vec4 m=modelViewMatrix*vec4(p,1.);n=normalMatrix*normal;e=-m.xyz;gl_Position=projectionMatrix*m;}',
+      'float s=q.x*3.+q.y*1.35-t*.55,b=abs(fract(s)-.5)*2.,h=ns(vec2(q.x*24.,q.y*5.-t*1.6)),th=.16+.16*h;w=smoothstep(th*.5,0.,1.-b);a=(smoothstep(th*2.,0.,1.-b)*.75+smoothstep(.62,.9,ns(vec2(q.x*40.,q.y*2.2-t*2.4)))*.28)*smoothstep(0.,.1,q.y)*pow(1.-q.y,.9)*k;');
+    this.pool = make(poolG, 'varying vec2 q;varying vec3 n,e;void main(){q=position.xz;n=e=vec3(0.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      'float r=length(q),g=atan(q.y,q.x),f=ns(vec2(g*4.5+20.,r*3.+t*1.7))*.6+ns(vec2(g*13.+60.,r*5.+t*2.6))*.4,j=smoothstep(3.1,2.7,abs(g));w=smoothstep(.45,.8,f)*(1.-r);a=(pow(1.-r,1.6)*.5+smoothstep(.42,.75,f)*(1.-r)*mix(.4,.7,j))*k;'); this.g = new THREE.Group(); this.g.add(this.coil, this.pool); this.g.visible = false; this.k = 0; this.near = 0;
+  }
+  tint(c0, c1, rain = false) { dye(this.u, c0, c1, rain); }
+  // floor: how far below the feet the ground is
+  show(dt, p, k, near, floor, soft) {
+    this.k += (k - this.k) * (1 - Math.exp(-dt * (k > this.k ? 5 : 3))); this.g.visible = this.k > .015; if (!this.g.visible) return; this.near += (near - this.near) * (1 - Math.exp(-dt * 4)); this.u.t.value = (this.u.t.value + dt * (soft ? .6 : 1.2) * (1 + this.k)) % 400; this.u.k.value = this.k * (soft ? .55 : 1);
+    const r = lerp(2.5, 1.15, this.near), h = 2.2 + 2.3 * this.k; this.g.position.copy(p); this.coil.scale.set(r, h, r); this.pool.visible = floor < 2.5; this.pool.position.y = .06 - floor; this.pool.scale.setScalar(2.2 + 2.6 * this.k);
+  }
+  hide() { this.k = 0; this.g.visible = false; }
+}
+
 /* ---------- how a body holds itself ---------- */
 // Fists at the hips, knees bent, everything shaking a little. tight: arms crossed and curled up, just before it goes off.
 export function gather(q, u, t, tight = 0) {
