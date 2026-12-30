@@ -10,8 +10,8 @@ export const READ = .4, ANSWER = .7, FILM = .35; // chances: that they see it co
 const BEAT = .36, BEATS = 7, PART = .6, REST = 12, V = THREE.Vector3;
 // Outside the Pit: how often each kind sees a blow coming. Those in SLIP only get out of the way, those in FAR also when it comes from far off.
 // What their own blow does, and how long the others leave you alone after one of them did it (Normal, Hard, Brutal).
-const SENSE = { man: .22, stalker: .3, captain: .38, soldier: .42, shield: .24, rifle: .18, outlaw: .18, warden: .24, elder: .3, colossus: .24, brood: .12, skitter: .14, spitter: .16, drifter: .16, ray: .16 }, SLIP = ['skitter', 'spitter', 'drifter', 'ray', 'outlaw'], FAR = ['man', 'stalker', 'captain', 'soldier'];
-const BACK = { stalker: 14, captain: 17, soldier: 21, shield: 13, rifle: 10, warden: 17, elder: 21, colossus: 21, brood: 11 }, GAP = [4, 3.2, 2.4], MEEK = ['mite', 'ram', 'spitter'];
+const SENSE = { blade: .26, gunner: .14, hulk: .22, hornet: .18, man: .22, stalker: .3, captain: .38, soldier: .42, shield: .24, rifle: .18, outlaw: .18, warden: .24, elder: .3, colossus: .24, brood: .12, skitter: .14, spitter: .16, drifter: .16, ray: .16 }, SLIP = ['hornet', 'skitter', 'spitter', 'drifter', 'ray', 'outlaw'], FAR = ['man', 'stalker', 'captain', 'soldier'];
+const BACK = { blade: 14, gunner: 11, hulk: 18, stalker: 14, captain: 17, soldier: 21, shield: 13, rifle: 10, warden: 17, elder: 21, colossus: 21, brood: 11 }, GAP = [4, 3.2, 2.4], MEEK = ['turret', 'cannon', 'mite', 'ram', 'spitter'];
 export const nameOf = a => a.name || a.who?.name || NAMES[a.kind] || a.kind[0].toUpperCase() + a.kind.slice(1);
 const HIGH = ['cross', 'hook', 'round', 'elbow', 'backfist', 'straight'], blow = (name, long = .36, at = .14, hurt = 0) => ({ ...VANISH.P, blow: name, long, at, hurt, hits: 1, end: false, name: '' });
 

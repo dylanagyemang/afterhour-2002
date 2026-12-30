@@ -9,7 +9,7 @@ import { reach } from './signs.js';
 const V = THREE.Vector3, UP = new V(0, 1, 0);
 export const STAGGER = 1.35, MORE = .3, REST = 5; // how long they reel, how much likelier each miss in a row makes it, seconds between two short films
 // How likely the first miss is to stagger each kind, and how hard the great blow throws them (1: about fifteen metres a second).
-const FOOT = { colossus: .05, warden: .15, ram: .15, elder: .25, brood: .6, stalker: .7, shield: .65, captain: .35, soldier: .2 }, THROW = { shield: 1.5, stalker: 1.7, captain: 1.15, soldier: .7 };
+const FOOT = { hulk: .15, gunner: .8, blade: .8, turret: 0, cannon: 0, colossus: .05, warden: .15, ram: .15, elder: .25, brood: .6, stalker: .7, shield: .65, captain: .35, soldier: .2 }, THROW = { shield: 1.5, stalker: 1.7, captain: 1.15, soldier: .7 };
 const steady = a => a.man ? a.big ? .2 : clamp(lerp(1, .3, (a.who.hp - 130) / 650), .3, 1) : FOOT[a.kind] ?? 1;
 const POISE = 3, FIRM = 6, LONGER = .3, MOST = 1.8; // seconds without a blow until they have their feet back, and until enough blows can do it again; how much longer each blow of a combo keeps them open, and at most
 export const odds = a => Math.min(.95 + (steady(a) >= 1 ? 1 : 0), steady(a) + MORE * (a.slips || 0));

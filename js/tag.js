@@ -17,7 +17,7 @@ function label(name, colour) { // name over the head, seen through walls
   x.beginPath(); x.moveTo(112, 60); x.lineTo(144, 60); x.lineTo(128, 82); x.closePath(); x.lineWidth = 6; x.stroke(); x.fill();
   const m = new THREE.CanvasTexture(c); m.colorSpace = THREE.SRGBColorSpace; return m;
 }
-export function createTag(scene, pl, { hint, chime, tight, alleys, slip }) {
+export function createTag(scene, pl, { hint, chime, tight, alleys, slip, jump }) {
   const hud = document.getElementById('race'), glow = new Beams(24), tmp = new V(), dir = new V(), hot = new THREE.Color(IT); scene.add(glow.mesh); glow.mesh.visible = false;
   const others = [0, 1, 2].map(n => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true, sizeAttenuation: false })); s.scale.set(.18, .0675, 1); s.renderOrder = 9; s.layers.set(1); s.visible = false; scene.add(s); return { n, jet: new Jet(n), p: null, v: new V(), want: new V(), goal: new V(), speed: 0, sign: s, it: 0, trail: [] }; });
   for (const a of others) a.p = a.jet.p;
@@ -25,9 +25,21 @@ export function createTag(scene, pl, { hint, chime, tight, alleys, slip }) {
   const free = (W, p) => !W.solid(p.x, p.y + .3, p.z) && !W.solid(p.x, p.y + 1, p.z) && !W.solid(p.x, p.y + 1.7, p.z);
   const hide = () => { for (const a of others) { a.jet.hide(); a.sign.visible = false; } glow.mesh.visible = false; };
   function sign(a) { const c = a === it ? IT : COLOURS[a.n], key = a.name + c; if (a.key === key) return; a.key = key; a.sign.material.map?.dispose(); a.sign.material.map = label(a.name, c); a.sign.material.needsUpdate = true; }
-  function pass(to, by) {
-    last = by; it = to; since = 0; tail.length = 0; for (const a of others) { sign(a); a.think = 0; } chime();
-    hint(!by ? to === you ? 'You are it! Touch someone.' : `${to.name} is it. Get away!` : to === you ? `${by.name} got you. You are it!` : by === you ? `You got ${to.name}. Now get away!` : `${by.name} got ${to.name}.`, by && to !== you && by !== you ? 1.8 : 3);
+  // Whoever is caught starts again in the middle of the playing area, so that two people cannot tag each other back and forth on one spot.
+  // Not right on top of somebody: the nearest place to the middle with room round it.
+  function centre(W, a) {
+    const alone = (p, r) => all.every(b => b === a || b.p.distanceTo(p) > r); let best = null, s = 1e9;
+    if (maze) { const P = net.points; if (heart.net !== net) { const box = new THREE.Box3(); for (const p of P) box.expandByPoint(p); box.getCenter(heart.p); heart.p.y = box.min.y + (foot ? 0 : 7); heart.net = net; } for (const p of P) { const d = p.distanceToSquared(heart.p); if (d < s && (!foot || p.stand) && free(W, p) && alone(p, 13)) { s = d; best = p; } } return best && best.clone(); }
+    for (let k = 0; k < 90; k++) { const r = k ? 2 + k * .4 : 0, w = k * 2.4, q = new V(mid.x + Math.sin(w) * r, mid.y + (k % 3) * 2, mid.z + Math.cos(w) * r); if (free(W, q) && alone(q, 16) && W.ceil(q.x, q.z, q.y + 1) - q.y > 4) return q; } return null;
+  }
+  const heart = { net: null, p: new V() };
+  function send(W, a, by) {
+    const q = centre(W, a); if (!q) return; const w = Math.atan2(by.p.x - q.x, by.p.z - q.z); a.trail.length = 0;
+    if (a === you) return jump(q, w); a.p.copy(q); a.v.set(0, 0, 0); a.want.set(0, 0, 0); a.speed = 0; a.jet.face = w; a.held = 0; a.over = 0; drop(a); if (a.was) a.was.set(0, -99, 0); if (maze) { a.goal.copy(q); a.way2 = 'run'; }
+  }
+  function pass(to, by, W) {
+    if (by && W) send(W, to, by); last = by; it = to; since = 0; tail.length = 0; for (const a of others) { sign(a); a.think = 0; } chime();
+    hint(!by ? to === you ? 'You are it! Touch someone.' : `${to.name} is it. Get away!` : to === you ? W ? `${by.name} got you. You are it, back in the middle!` : `${by.name} got you. You are it!` : by === you ? `You got ${to.name}. Now get away!` : `${by.name} got ${to.name}.`, by && to !== you && by !== you ? 1.8 : 3);
   }
   // Tries a handful of directions and takes the best one with room to fly.
   function steer(W, a, score, far = 13) {
@@ -49,7 +61,7 @@ export function createTag(scene, pl, { hint, chime, tight, alleys, slip }) {
     const stuck = stood(a, t, since < 2.2);
     const snap = () => { const n = net.points[net.find(a.p)]; a.p.copy(foot && a !== it && a.goal.distanceTo(a.p) < 9 ? a.goal : !foot && open(W, a.p, n) ? a.p.clone().lerp(n, .5) : n); };
     const burst = (t + a.n * 2.3) % 7 < 2.2; let speed, sure = false;
-    if (a === it) { const [prey] = all.filter(b => b !== a && b !== (since < 5 ? last : null)).sort((b, c) => b.p.distanceTo(a.p) - c.p.distanceTo(a.p)); speed = since < 2 ? 0 : foot ? burst ? 11.8 : 9.6 : burst ? 18 : 13.4; a.way = net.sweep(net.find(prey.p), a.way || undefined); sure = net.can(a.p, prey.p); if (sure) { tmp.copy(prey.p).addScaledVector(prey.v, foot ? 0 : .15); if (!stuck && a.route) drop(a); } else net.next(a.p, a.way, tmp); if (stuck && !replan(a, net, net.find(prey.p), t)) snap(); else if (a.route && a.way[a.routeEnd] > 5) drop(a); }
+    if (a === it) { const [prey] = all.filter(b => b !== a && b !== (since < 14 ? last : null)).sort((b, c) => b.p.distanceTo(a.p) - c.p.distanceTo(a.p)); speed = since < 2 ? 0 : foot ? burst ? 11.8 : 9.6 : burst ? 18 : 13.4; a.way = net.sweep(net.find(prey.p), a.way || undefined); sure = net.can(a.p, prey.p); if (sure) { tmp.copy(prey.p).addScaledVector(prey.v, foot ? 0 : .15); if (!stuck && a.route) drop(a); } else net.next(a.p, a.way, tmp); if (stuck && !replan(a, net, net.find(prey.p), t)) snap(); else if (a.route && a.way[a.routeEnd] > 5) drop(a); }
     else { const n = net.find(it.p); if (n !== fieldAt || !field) { field = net.sweep(n, field || undefined); fieldAt = n; } const d = field[net.find(a.p)]; speed = foot ? d > 14 ? 4 : burst && d < 7 ? 11 : 9 : d > 14 ? 6 : burst && d < 7 ? 16.5 : 12.4; net.escape(a.p, field, tmp); if (foot) sure = d > 2 && field[net.find(a.goal)] < 3; if (stuck && !replan(a, net, wayOut(a), t)) snap(); else if (a.route && field[a.routeEnd] < 3) drop(a); }
     const to = a.route && along(a, net, t, foot); if (to) { tmp.copy(to); sure = true; } // stood still too long: they keep to the best way now
     if (foot) { aim(a, tmp, t, sure || !a.speed); a.speed = speed; a.wall = net.points[net.find(a.p)].n; return; }
@@ -67,7 +79,7 @@ export function createTag(scene, pl, { hint, chime, tight, alleys, slip }) {
     if (t - a.held > .9 && since > 2) { a.held = t; for (let k = 0; k < 30; k++) { dir.set(Math.random() - .5, Math.random() - .3, Math.random() - .5).normalize(); tmp.copy(a.p).addScaledVector(dir, 3); if (free(W, tmp) && free(W, tmp.addScaledVector(dir, -1.5))) { a.want.copy(dir).multiplyScalar(14); a.v.copy(a.want); a.think = .55; return; } } }
     const slow = tight(a.p) ? .55 : 1, burst = (t + a.n * 2.3) % 7 < 2.2; let speed; a.aim = null;
     if (a === it) {
-      const [prey] = all.filter(b => b !== a && b !== (since < 5 ? last : null)).sort((b, c) => b.p.distanceTo(a.p) - c.p.distanceTo(a.p)), d = prey.p.distanceTo(a.p);
+      const [prey] = all.filter(b => b !== a && b !== (since < 14 ? last : null)).sort((b, c) => b.p.distanceTo(a.p) - c.p.distanceTo(a.p)), d = prey.p.distanceTo(a.p);
       const ahead = prey.p.clone().addScaledVector(prey.v, Math.min(.5, d / 45)); speed = burst ? 30 : 23.5;
       a.aim = open(W, a.p, ahead) ? ahead : open(W, a.p, prey.p) ? prey.p.clone() : null;
       if (a.aim) { a.over = 0; a.want.subVectors(a.aim, a.p).normalize(); } // straight at them
@@ -123,9 +135,9 @@ export function createTag(scene, pl, { hint, chime, tight, alleys, slip }) {
       since += dt; it.it += dt;
       for (const a of all) if (!a.trail.length || a.trail[0].distanceToSquared(a.p) > 9) { a.trail.unshift(a.p.clone()); if (a.trail.length > 24) a.trail.pop(); }
       for (const a of others) { if ((a.think -= dt) <= 0) { a.think = .14 + Math.random() * .06; think(W, a, t); } if (a === it && trip > 0) { trip -= dt; a.speed = 0; a.want.set(0, 0, 0); } fly(W, a, dt); }
-      safe -= dt; if (since > 2) for (const a of all) if (a !== it && !(a === last && since < 5) && a.p.distanceTo(it.p) < (it === you ? REACH + .6 : REACH)) { if (a === you && (safe > 0 || slip?.(it.p))) { if (safe <= 0) { safe = 1.6; trip = 1.1; } continue; } pass(a, it); break; }
+      safe -= dt; if (since > 2) for (const a of all) if (a !== it && !(a === last && since < 5) && a.p.distanceTo(it.p) < (it === you ? REACH + .6 : REACH)) { if (a === you && (safe > 0 || slip?.(it.p))) { if (safe <= 0) { safe = 1.6; trip = 1.1; } continue; } pass(a, it, W); break; }
       const away = indoors || !maze && pl.p.distanceTo(mid) > WIDE + 35; out = away ? out + dt : 0;
-      if (away && it !== you) { if (out - dt === 0) hint(indoors ? 'No hiding indoors! Come back out.' : 'Too far out! Come back or you are it.', 3); if (out > 6) { pass(you, it); hint('You left the game area. You are it!', 3); out = 0; } }
+      if (away && it !== you) { if (out - dt === 0) hint(indoors ? 'No hiding indoors! Come back out.' : 'Too far out! Come back or you are it.', 3); if (out > 6) { pass(you, it, indoors ? null : W); hint('You left the game area. You are it!', 3); out = 0; } }
       if (clock >= TIME) {
         const rank = [...all].sort((a, b) => a.it - b.it), n = rank.indexOf(you) + 1, won = maze ? [50, 25, 10, 0][n - 1] : 0; if (won) prize?.(won); if (maze) alleys.show(false); hint(n === 1 ? `Time! You win. It for only ${Math.round(you.it)} s.${won ? ` +${won} credits.` : ''}` : `Time! You came ${ordinal(n)}. ${rank[0].name} wins with ${Math.round(rank[0].it)} s, you had ${Math.round(you.it)} s.${won ? ` +${won} credits.` : ''}`, 7);
         on = false; hud.hidden = true; bye = 4; return 'end';

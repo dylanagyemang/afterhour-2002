@@ -8,7 +8,7 @@ const SUITS = [['#ff5a2a', '#2b1a1a'], ['#22b8ff', '#13283a'], ['#c9f02e', '#263
 const looks = new Map(); // one body for each suit
 function look(n) {
   if (looks.has(n)) return looks.get(n);
-  const r = rng(n * 77 + 5), d = dressed('street', r), [top, bot] = SUITS[n], g = figure({ head: ['pony', 'crop', 'locs', 'buns', 'cap', 'bob', 'afro', 'long'][n % 8], extra: 'phones', visor: true, ink: { ...d.ink, top, bot, shoe: '#f4f7f8', trim: SUITS[(n + 3) % SUITS.length][0], glass: SUITS[(n + 3) % SUITS.length][0] } });
+  const r = rng(n * 77 + 5), d = dressed('street', r), [top, bot] = SUITS[n], g = figure({ face: n % 2 ? 'orin' : 'vale', head: ['pony', 'crop', 'locs', 'buns', 'cap', 'bob', 'afro', 'long'][n % 8], extra: 'phones', visor: true, ink: { ...d.ink, top, bot, shoe: '#f4f7f8', trim: SUITS[(n + 3) % SUITS.length][0], glass: SUITS[(n + 3) % SUITS.length][0] } });
   looks.set(n, g); return g;
 }
 export class Jet {

@@ -61,9 +61,11 @@ Choose what you wear under **Menu → Sound and picture → Your outfit**: Float
 
 **Your look** (**Menu → Your look**, or from the outfitter) changes the rest. Pick your skin, one of the hairstyles and a hair colour. Choose a body and a height from 160 to 195 centimetres, and shape it with sliders for build, muscle, shoulders and hips. The face has its own: jaw, chin, cheeks, nose, eyes, lips, brows and eye colour. Mix hats, tops, bottoms and extras, and dye the top, bottom, shoes, details and visor. Pieces come with the outfits you own, and the ones that belong to no bought outfit are free. Your body turns beside it, and you can drag it round. Three looks can be saved. Your body, face, skin and hair stay when you change outfits. It lives in `js/look.js`, and the shapes in `js/shape.js`.
 
-The bodies and clothes are drawn by code in `js/people.js`, so they add no downloads. Your own body, and everyone else with a float pack, has shaped muscles, hands that close into fists, a face that blinks and frowns, and hair and cloth that trail behind at speed. The joints are listed at `JOINTS` in `js/core.js`.
+The bodies and clothes are drawn by code in `js/people.js`, so clothes and bodies add no downloads. Your own body, and everyone else with a float pack, has shaped muscles, hands that close into fists, a face that blinks and frowns, and hair and cloth that trail behind at speed. The joints are listed at `JOINTS` in `js/core.js`.
 
-Everyone drawn as a full character (you, SWAT, the Pit fighters, racers and other flyers) is sculpted by `js/sculptor.js` on a separate thread: one surface over shoulders and hips, folds in the cloth, and fingers. This takes a few seconds after the page loads. Until then, or if the browser does not allow it, they wear simpler bodies. Touch devices get a lighter version. The crowd keeps its own light bodies. Skin, eyes, brows, hairlines and cloth get their fine detail from the shader in `js/core.js`, only close to the camera, and people outdoors pick up the light of the street around them.
+Everyone drawn as a full character (you, SWAT, the Pit fighters, racers and other flyers) is sculpted by `js/sculptor.js` on a separate thread: one surface over shoulders and hips, folds in the cloth, and fingers. This takes a few seconds after the page loads. Until then, or if the browser does not allow it, they wear simpler bodies. Touch devices get a lighter version. The crowd keeps its own light bodies. Everyone is drawn with a small head, a narrow waist and long legs. That happens in one place, the vertex shader in `js/core.js`, after the joints have turned, so clothes and poses need no changes. Layered hairstyles are locks that the shader splits into strands. Skin, eyes, brows, hairlines and cloth get their fine detail from the shader in `js/core.js`, only close to the camera, and people outdoors pick up the light of the street around them.
+
+The heads, the hands and four hairstyles (Buzz cut, Side parting, Loose shoulder length, Two rolled buns) come from models: [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html) by Quaternius, public domain (CC0). They are fitted to the bodies and packed into `models/heads.bin`, about 850 KB. Choose Vale, Orin or First edition, the head drawn by code, under **Menu → Your look → Face → Head**. The crowd and the other flyers get one of them at random. The game starts without waiting for the file, and if it does not load, everyone keeps the drawn heads and hands.
 
 `js/stitch.js` does the tailoring: folds that follow the body, seams, stitches, pockets, zips, ribbed cuffs and worn edges for every garment. Four outfits, four hairstyles and the hair colours Silver and Rose are original designs in the style of early-2010s Japanese role-playing games: Vanguard, Wayfarer, Lancer and Gleaner at the outfitter. `js/shade.js` draws the sun and moon shadows.
 
@@ -206,6 +208,8 @@ Press **Y** or choose **Menu → Play tag** to play against three other flyers, 
 
 Names float over the others, even behind buildings, and dots on the small map show where they are. **Shift** gives a short burst that needs time to recharge. Stay in the air, within about 150 metres of the start and out of the clubs, or you become it. Press **Y** again to stop.
 
+Whoever is tagged starts again in the middle of the area, well away from the others, so nobody can tag straight back. The other players also leave whoever has just tagged them alone for 14 seconds. This goes for all three kinds of tag.
+
 **Warren tag** (games menu, or **Menu → Warren tag**) is the same game strictly inside the Warren, above ground. A net of light marks the edge when you come near it, and nobody gets out. Third place or better pays 50, 25 or 10 credits. In first person (**V**) your visor shows the others through the walls. The ways through the alleys are in `js/alleys.js`.
 
 **Warren tag on foot** is the same without float packs, for you and for them. Everybody runs, jumps gaps, climbs walls and drops down floors. Soles do not count, so it stays fair. How they move is in `js/afoot.js`.
@@ -346,9 +350,9 @@ Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaz
 | Warden, elder | Slam the ground and throw shards | Get off the red circle |
 | Colossus | As tall as a house. Slams and throws | A tower on its head |
 
-**Where the big ones turn up:** the colossus comes in the fifth invasion you beat your way to in 1982 or 2002 and every third one after it, in the thirteenth attack you survive in one stay above ground in 2602, and in the thirteenth round of Training. Elders come one step earlier in 2602 and in round eleven of Training. The SWAT captain leads the second lot at three stars.
+**Where the big ones turn up:** the colossus comes in the fifth invasion you beat your way to in 1982 or 2002 and every third one after it, in the seventeenth attack you survive in one stay above ground in 2602, and in round seventeen of Training. Elders come one step earlier in 2602 and in round fifteen of Training. At three stars the second lot of SWAT is led by the captain, or sometimes by a hulk (see [Robots and turrets](#robots-and-turrets)).
 
-Every monster has one skin over a real skeleton: joints bend without gaps, feet stay planted, and poses ease into each other. They are sculpted in code while the title is up, so there are no model files to load. `js/clay.js` is the sculpting tool. The warden, elder, skitter and stalker are in `js/beasts.js` and the other seven in `js/swarm.js`.
+Every monster has one skin over a real skeleton: joints bend without gaps, feet stay planted, and poses ease into each other. They are sculpted in code while the title is up, so monsters need no model files. `js/clay.js` is the sculpting tool. The warden, elder, skitter and stalker are in `js/beasts.js` and the other seven in `js/swarm.js`.
 
 Defeats are in `js/fall.js`. People drop to their knees, spin round, fold up, sit down, go over backwards, or skid along the ground and try once more to get up, depending on where the last blow came from. The tall monsters reel, go down on a knee and fall like a tree. Rams roll on their side, broods swell and burst, and flying ones spiral out of the sky.
 
@@ -382,13 +386,30 @@ In 2602 the bridges to the neighbouring towers snap off and drop too, and in 198
 
 It lives in `js/wreck.js`, and the holes in walls in `js/breach.js`. The falling pieces are cut from the city's own meshes and given back afterwards.
 
+## Robots and turrets
+
+In 2002 SWAT brings machines along about seven times in ten: navy and white, with blue eyes. In 2602 the same ones still run wild, rusty and red-eyed, in the attacks above ground. **Training** has them too, in any year.
+
+| Machine | What it does | What to do |
+| --- | --- | --- |
+| Blade | Runs in and strikes with its swords | Weave or dash, then hit back |
+| Gunner | Walks on two legs and fires bursts | Close in, or keep moving across its line |
+| Hulk | A big walker that takes a lot of damage | Heavy blows, or a tower on its head |
+| Hornet | Flies and shoots | Bolts, or fly up to it |
+| Turret | Stands still and fires from two barrels. A red line shows where | Step off the line, then get behind cover or close in |
+| Cannon | Stands still and lobs shells from far off | Leave the circle, then close in |
+
+Fly away from SWAT and the machines that cannot follow are recalled, with a hornet sent in their place.
+
+They come from the [Cyberpunk Game Kit](https://quaternius.com/packs/cyberpunkgamekit.html) by Quaternius, public domain (CC0), packed into `models/robots.bin`, about 750 KB. If the file does not load, other enemies take their places. They live in `js/robots.js`.
+
 ## The special unit
 
 At two stars or more, SWAT flyers sometimes take over from the ordinary police while you are out in the open. They also come when somebody gives your hiding place away. They fight by the rules of the fights in 2602, on the ground or in the air, with the same keys. **Space** and **C** move you up and down, and punches and dashes go wherever you look or steer.
 
 - **Riflemen** keep their distance. Their red aiming line stops moving just before they fire, so move then.
 - **Shield bearers** charge. Three punches, the last punch of a chain, the shockwave or rubble breaks the shield.
-- **The captain** comes with the second lot at three stars and does both.
+- **The captain** comes with the second lot at three stars, unless a hulk does, and does both.
 - **The super soldier** comes when you taunt SWAT. It fires bursts of six, charges in and hits hard, and it can fire a blast. Its armour takes most of the damage until you break it: heavy blows do that fastest. The next ones are Mk II and Mk III, with more health, for 60, 95 and 150 credits.
 - Beaten, their packs give out and they tumble until a parachute opens. Low down there is no time for that, and they hit the street. Beat both lots for 70 credits, and the search that follows is short.
 - To get away, hold boost until all of them are more than 42 metres behind you, or stay out of their sight for six seconds. The ordinary police then carry on. **Enter** does the same.

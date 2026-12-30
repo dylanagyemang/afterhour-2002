@@ -6,6 +6,7 @@ import { G, clamp } from './core.js';
 const V = THREE.Vector3, R = 1.28, BLANK = new THREE.Matrix4(), byPose = new Map(), here = new Map();
 const map = { value: null }, bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
 // The uniforms of one body. All its materials share them, whatever place it is in.
+export const uFist = { value: new THREE.DataTexture(new Float32Array(16), 1, 4, THREE.RGBAFormat, THREE.FloatType) }; uFist.value.needsUpdate = true; // where every point of a hand is when it is half closed and when it is a fist
 export function shadeOf(pose) { let s = byPose.get(pose); if (!s) byPose.set(pose, s = { pose, uniforms: { uShMap: map, uShM: { value: new THREE.Matrix4() }, uShK: { value: new THREE.Vector4(0, 0, 0, 0) }, uShD: { value: new V(0, 1, 0) } }, seen: -1 }); return s; }
 
 // A body tells when it is drawn. Whoever was in the last picture gets a shadow in the next one.
@@ -14,7 +15,7 @@ export const drawn = (pose, mesh) => here.set(pose, mesh);
 export function createShade(vertex, { cols, rows, tile }) {
   const MANY = cols * rows, rt = new THREE.WebGLRenderTarget(cols * tile, rows * tile, { format: THREE.RedFormat, depthTexture: new THREE.DepthTexture(cols * tile, rows * tile, THREE.UnsignedIntType) }), D = rt.depthTexture; D.compareFunction = THREE.LessEqualCompare; D.minFilter = D.magFilter = THREE.LinearFilter; map.value = D;
   const cam = new THREE.OrthographicCamera(-R, R, R, -R, .1, 6), stage = new THREE.Scene(), old = new THREE.Color(), dir = new V(), c = new V(), up = new V(), eye = new V(), look = new V(), m4 = new THREE.Matrix4(); stage.matrixWorldAutoUpdate = false;
-  const pit = { uP: { value: null }, uTime: G.uTime, uReflMat: { value: BLANK } }, body = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: 'void main(){gl_FragColor=vec4(1.);}', uniforms: pit, defines: { PERSON: 1, AVATAR: 1 }, side: THREE.DoubleSide, colorWrite: false })); body.frustumCulled = false; body.matrixAutoUpdate = body.matrixWorldAutoUpdate = false; stage.add(body);
+  const pit = { uP: { value: null }, uTime: G.uTime, uReflMat: { value: BLANK }, uFist }, body = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: 'void main(){gl_FragColor=vec4(1.);}', uniforms: pit, defines: { PERSON: 1, AVATAR: 1 }, side: THREE.DoubleSide, colorWrite: false })); body.frustumCulled = false; body.matrixAutoUpdate = body.matrixWorldAutoUpdate = false; stage.add(body);
   // What falls on the ground: a flat piece of it that looks itself up in the same picture.
   const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), floors = Array.from({ length: MANY }, () => { const m = new THREE.Mesh(flat, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: { uShMap: map, uShM: { value: new THREE.Matrix4() }, box: { value: new THREE.Vector4() }, k: { value: 0 }, mid: { value: new V() } },
     vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',

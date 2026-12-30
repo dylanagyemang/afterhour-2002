@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { clamp, lerp, mat } from './core.js';
 import { ASH, BONE, CHITIN, Clay, EMBER, FLESH, HIDE, HOT, ICE, NIGHT, PALE, PLATE, RUST, TAU, TIP, V, both } from './clay.js';
 import { SWARM } from './swarm.js';
+import { build, isRobot, scrap } from './robots.js';
 
 const Q = THREE.Quaternion, ease = u => u * u * (3 - 2 * u);
 
@@ -144,5 +145,5 @@ export class Beast {
   }
 }
 export const ready = () => BEASTS.every(k => pool[k]?.length || made[KINDS[k].from || k]);
-export const summon = kind => { const b = pool[kind]?.pop() || new Beast(kind); b.reset(); return b; };
-export const dismissed = b => { b.mesh.removeFromParent(); (pool[b.kind] ||= []).push(b); };
+export const summon = (kind, coat) => { if (isRobot(kind)) return build(kind, coat); const b = pool[kind]?.pop() || new Beast(kind); b.reset(); return b; };
+export const dismissed = b => { if (b.robot) return scrap(b); b.mesh.removeFromParent(); (pool[b.kind] ||= []).push(b); };
