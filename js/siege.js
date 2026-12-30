@@ -16,6 +16,28 @@ export function createSiege(scene, world, pl, store, { hint, snd, xeno, crew, re
   for (const [r, o] of [[1.1, .8], [3.6, .28]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.5, r, 260, 14, 1, true), new THREE.MeshBasicMaterial({ color: '#ff1f14', transparent: true, opacity: o, depthWrite: false, fog: false, side: THREE.DoubleSide })); m.userData.o = o; m.position.y = 130; pillar.add(m); } pillar.position.copy(base); pillar.visible = false; scene.add(pillar);
   const dress = (name, glass, i) => { if (!looks.has(name)) { const d = dressed('street', rng(i * 53 + 9)); looks.set(name, figure({ ...d, visor: true, ink: { ...d.ink, top: ['#7a6a4a', '#55624a', '#6b4f3e'][i % 3], glass, trim: glass } })); } return looks.get(name); };
 
+  /* ---- where they come from ---- */
+  // Open street all round the Warren and the square in the middle of it, never a room or a covered alley. Every free square of ground knows how
+  // far it is to the generators, so whatever lands behind the walls finds its way round them, or out through the alleys.
+  const LOW = [-386, 92], CELL = 1.5, NX = 124, NZ = 136, far = new Float32Array(NX * NZ), ZONES = [['street', 34], ['west', 16], ['east', 16], ['square', 26], ['back', 8]], spots = {};
+  const cellOf = (x, z) => { const i = Math.floor((x - LOW[0]) / CELL), k = Math.floor((z - LOW[1]) / CELL); return i < 0 || k < 0 || i >= NX || k >= NZ ? -1 : k * NX + i; }, mid = (n, o) => o.set(LOW[0] + (n % NX + .5) * CELL, .15, LOW[1] + ((n / NX | 0) + .5) * CELL);
+  function survey() {
+    const free = new Uint8Array(NX * NZ), p = new V(), line = []; for (let n = 0; n < free.length; n++) { mid(n, p); free[n] = Math.abs(world.floor(p.x, p.z, 1.2) - .15) < .5 && [[.7, .7], [-.7, .7], [.7, -.7], [-.7, -.7]].every(([a, b]) => !world.solid(p.x + a, 1.1, p.z + b)) ? 1 : 0; } far.fill(1e9);
+    for (const g of gens) for (let a = 0; a < 8; a++) { const n = cellOf(g.p.x + Math.sin(a * .785) * 2.6, g.p.z + Math.cos(a * .785) * 2.6); if (n >= 0 && free[n] && far[n] > 1) { far[n] = 0; line.push(n); } }
+    for (let q = 0; q < line.length; q++) { const n = line[q], i = n % NX; for (const m of [i ? n - 1 : -1, i < NX - 1 ? n + 1 : -1, n - NX, n + NX]) if (m >= 0 && m < free.length && free[m] && far[m] > 1e8) { far[m] = far[n] + 1; line.push(m); } }
+    for (const [z] of ZONES) spots[z] = []; for (const n of line) { mid(n, p); if (world.ceil(p.x, p.z, 1.6) < 1e8 || gens.some(g => g.p.distanceTo(p) < 9)) continue; const { x, z } = p, zone = z < 137 ? x > -366 && x < -222 ? 'street' : x < -300 ? 'west' : 'east' : z > 282 ? 'back' : x < -365 ? 'west' : x > -223 && x < -204 ? 'east' : x > -308 && x < -280 && z > 194 && z < 231 ? 'square' : ''; if (zone) spots[zone].push(n); }
+  }
+  // Big ones need the width of the street, and flyers would only get stuck behind the towers.
+  function spot(kind, big, fly) {
+    const l = big ? [ZONES[0]] : fly ? ZONES.slice(0, 3) : ZONES; let r = Math.random() * l.reduce((n, z) => n + z[1], 0), i = 0; while (i < l.length - 1 && (r -= l[i][1]) > 0) i++; const from = spots[l[i][0]]?.length ? spots[l[i][0]] : spots.street; if (!from?.length) return null; const p = new V();
+    for (let k = 0; k < 40; k++) { mid(from[Math.random() * from.length | 0], p); if (fly && p.z > 170) continue; if (p.distanceTo(pl.p) > 8 && xeno.foes.every(f => f.p.distanceTo(p) > 3) && (!big || [[2, 0], [-2, 0], [0, 2], [0, -2]].every(([x, z]) => !world.solid(p.x + x, 1.5, p.z + z)))) return p; } return p;
+  }
+  // The next bit of ground on the way there, or nothing once it is close enough to see for itself.
+  const step = new V(); function trek(a, T, dt) {
+    let n = cellOf(a.p.x, a.p.z); if (n >= 0 && far[n] > 1e8) for (const d of [1, -1, NX, -NX, NX + 1, NX - 1, 1 - NX, -1 - NX]) if (far[n + d] < 1e8) { n += d; break; } if (n < 0 || !(far[n] < 1e8) || far[n] < 9 || a.hp < a.d.hp || a.p.distanceTo(pl.p) < 11) { a.trek = false; return null; }
+    a.lag = (a.lag || 0) + dt; if (far[n] < (a.best ?? 1e9)) { a.best = far[n]; a.lag = 0; } let m = n; for (let i = 0; i < (a.lag > 2 ? 7 : 3); i++) { const x = m % NX; let b = m; for (const q of [x ? m - 1 : m, x < NX - 1 ? m + 1 : m, m - NX, m + NX]) if (far[q] < far[b]) b = q; m = b; } mid(m, step); step.y = a.p.y; if (a.lag > 3.5) { a.p.set(step.x, .15, step.z); a.lag = 0; } return step; // caught on something: over it
+  }
+
   /* ---- the generators ---- */
   // The nearest free bit of street.
   function open(x, z) { const p = new V(x, .15, z); for (let k = 0; k < 40; k++) { const w = k * 2.4, R = k * .16; p.set(x + Math.sin(w) * R, .15, z + Math.cos(w) * R); if (Math.abs(world.floor(p.x, p.z, 1.2) - .15) < .25 && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => !world.solid(p.x + a, 1.2, p.z + b))) break; } p.y = world.floor(p.x, p.z, 1.2); return p; }
@@ -43,16 +65,16 @@ export function createSiege(scene, world, pl, store, { hint, snd, xeno, crew, re
   /* ---- the fight ---- */
   const flyers = (l, role, k) => l.map(([name, glass], i) => ({ name, dress: dress(name, glass, i + k), role }));
   function fight() {
-    if (!gens) build(); for (const g of gens) { g.hp = FULL; g.safe = g.sore = 0; } now = { stage: 'fight', t: 0, lost: false }; for (const l of [GUARDS, MORE]) l.forEach(([n, c], i) => dress(n, c, i + (l === MORE ? 2 : 0))); ready();
-    xeno.launch('siege', 2, { mute: true, at: base, waves: WAVES, wages: WAGES, preys: gens, wound, most: 12, bold: 4, lead: .32, reach: 92, wide: true, rest: 6, label: () => `Siege ${clamp(xeno.wave + 1, 1, WAVES.length)} / ${WAVES.length}`,
+    if (!gens) build(); survey(); for (const g of gens) { g.hp = FULL; g.safe = g.sore = 0; } now = { stage: 'fight', t: 0, lost: false }; for (const l of [GUARDS, MORE]) l.forEach(([n, c], i) => dress(n, c, i + (l === MORE ? 2 : 0))); ready();
+    xeno.launch('siege', 2, { mute: true, at: base, waves: WAVES, wages: WAGES, preys: gens, wound, most: 12, bold: 4, lead: .32, reach: 135, leash: 175, spot, trek, wide: true, rest: 6, label: () => `Siege ${clamp(xeno.wave + 1, 1, WAVES.length)} / ${WAVES.length}`,
       begin(n) {
         crew.send(flyers(GUARDS, 'guard', 0).filter(g => !crew.mates.some(m => m.on && m.name === g.name)), .4); const boss = BOSS.indexOf(n);
         if (boss >= 0) { crew.send(flyers(MORE.slice(boss * 3, boss * 3 + 3), 'more', 2 + boss * 3), .7); hint(boss ? 'The ground shakes. The biggest of them are here! Every flyer who can is coming to help.' : 'Something big is coming. Three more flyers are on their way to you!', 5); snd.warn?.(); snd.boom?.(.8); }
         else if (n) hint(['', 'Some of them spit, some of them fly. Watch the generators.', '', 'Rams and stalkers! Get between them and the generators.', 'Broods. Kill one and its young climb out.'][n], 3.5); snd.shriek?.();
       },
-      hatched(a) { if (a.swat && Math.random() < .55) a.prey = any(); else if (a.prey && a.prey.hp <= 0) a.prey = any(); },
+      hatched(a) { if (!a.swat) a.trek = true; if (a.swat && Math.random() < .55) a.prey = any(); else if (a.prey && a.prey.hp <= 0) a.prey = any(); },
       between(n) { crew.release('more'); let fixed = 0; for (const g of gens) { if (g.hp < FULL) fixed++; g.hp = Math.min(FULL, g.hp > 0 ? g.hp + FULL * .3 : FULL * .35); } hint(`${BOSS.includes(n) ? 'The big one is down, and the extra flyers head home.' : 'They pull back.'}${fixed ? ' People run out of the Warren and patch up the generators.' : ''} Catch your breath.`, 4.5); } });
-    hint(near3('They want the generators. Without them the shield over the Warren goes out. Hold the street!', 'They want the three generators. Without them the shield over the Warren goes out. Hit whatever goes for them and it turns on you.', 'They want the three generators. Without them the shield over the Warren goes out. Hit whatever goes for them and it turns on you.'), 7); snd.alarm?.();
+    hint(near3('They want the generators. Without them the shield over the Warren goes out. Hold the street!', 'They want the three generators, and they come from all sides: the street, round the walls and out of the square in the Warren. Hit whatever goes for the generators and it turns on you.', 'They want the three generators, and they come from all sides: the street, round the walls and out of the square in the Warren. Hit whatever goes for them and it turns on you.'), 7); snd.alarm?.();
   }
   // From the fight: how it went.
   function ended(how) {
@@ -61,7 +83,7 @@ export function createSiege(scene, world, pl, store, { hint, snd, xeno, crew, re
   }
 
   const api = {
-    base, WAVES, get now() { return now; }, get on() { return now?.stage === 'fight'; }, get gens() { return gens; }, get wins() { return wins; }, set wait(v) { wait = v; }, get wait() { return wait; }, fight, ended,
+    base, WAVES, get now() { return now; }, get on() { return now?.stage === 'fight'; }, get gens() { return gens; }, get spots() { return spots; }, spot, survey, far: p => far[cellOf(p.x, p.z)], get wins() { return wins; }, set wait(v) { wait = v; }, get wait() { return wait; }, fight, ended,
     flare() { if (now) return; now = { stage: 'flare', t: 0 }; hint('A red flare over the Warren! They are coming for everyone in there. Get to the street in front of it.', 7); snd.alarm?.(); },
     near: p => here && !now && !!post && p.y < post.p.y + 3 && Math.hypot(p.x - post.p.x, p.z - post.p.z) < 2.8,
     get post() { return post; },

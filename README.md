@@ -492,6 +492,7 @@ Start one yourself with **Possessed club** under **Fights**, or switch them off 
 
 Everyone left in 2602 lives in the Warren, behind a shield that runs on three generators in the street. Now and then a red flare goes up over it: get there within 100 seconds and hold the street. If you do not, they manage without you. To start it yourself, press **E** at the siren post in front of the Warren in 2602, or choose **Siege of the Warren** under **Fights**. From another year you travel to 2602 first and it begins when you arrive.
 
+- **From all sides.** They come down in the street, on both sides of the Warren, behind it and in the square in the middle, and find their way round the walls or out through the alleys.
 - **Six waves.** The third and the sixth bring something big. You lose when all three generators are out, when you go down, or when you leave.
 - **Most of them go for the generators.** Hit one and it turns on you. Between waves people patch the generators up.
 - **You are not alone.** Two flyers from the Warren are always with you, three more join for each boss wave, and you can call your friends.
@@ -499,6 +500,19 @@ Everyone left in 2602 lives in the Warren, behind a shield that runs on three ge
 - Winning pays 345 credits and 15 popularity.
 
 Flares only go up while **Dangers of 2602** is on. It lives in `js/siege.js`.
+
+## Rift siege
+
+In 2602 something large works its way through over the Halo, and five rifts elsewhere on the map feed it. Start it at the beacon in Halo Plaza with **E**, or choose **Rift siege** under **Fights** or in the games menu. From another year you travel first.
+
+- **Find them with the visor.** In first person (**V**) it points at the nearest open rift, shows it through walls and beeps faster as you get closer. In third person you only see one within about 130 metres. A rift you have seen stays on the map.
+- **Where they open:** three in the city, one somewhere on the dry sea bed, and always one at the mouth of the old sewer outfall.
+- **Shut them.** Get close and its guards come out: two waves, harder with every rift you shut. If you leave, it stays open and you can come back.
+- **Seven minutes.** The clock stops while you fight. When it runs out the Halo opens anyway, and every rift still open makes the last battle harder.
+- **The Halo.** Three waves, then the Rift Tyrant. Twice it steps out through a rift and comes back behind you with more of them. Flyers help you from the first wave, and more join for the boss.
+- The sun and the poison cannot hurt you while it lasts. All of it pays about 460 credits, more on harder fights, and up to 25 popularity.
+
+It lives in `js/rifts.js`.
 
 ## The visor guide
 
