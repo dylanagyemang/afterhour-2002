@@ -19,7 +19,7 @@ const HIGH = ['cross', 'hook', 'round', 'elbow', 'backfist', 'straight'], blow =
 export function weave(q, back) { if (back) { q[0] = q[3] = -.9; q[1] = .5; q[4] = -.5; q[2] = q[5] = -1.7; q[6] = -.45; q[7] = .7; q[8] = .3; q[9] = .5; q[10] = -.12; q[11] = -.6; } else { q[0] = q[3] = -1.3; q[1] = -.1; q[4] = .1; q[2] = q[5] = -2.1; q[6] = -1.15; q[7] = 1.75; q[8] = -.45; q[9] = 1.5; q[10] = -.4; q[11] = .5; } }
 
 // world, base, plan and grade (0, 1 or 2: how hard it is) are functions, as they change from fight to fight. wits: this is the Pit.
-export function createRiposte({ me, pl, live, world, base, plan, grade, focus, snd, films, burst, pop, ring, damage, hurt, moved, say, freeze }) {
+export function createRiposte({ me, pl, live, world, base, plan, grade, focus, snd, films, burst, pop, ring, damage, hurt, moved, say, freeze, reel }) {
   let now = null, rest = 0, gap = 0, shoved = 0; const wits = () => !!plan().wits; const p2 = new V(), look = new V();
   const gone = p => { burst(p2.copy(p).setY(p.y + 1), 8, '#dffaff', 4, 3, .8); pop(p2.copy(p).setY(p.y + 1), .8, '#bff4ff', .2); };
   const free = p => { const W = world(), b = base(); return (!wits() || Math.max(Math.abs(p.x - b.x), Math.abs(p.z - b.z)) < 13) && !W.solid(p.x, p.y + .9, p.z) && !W.solid(p.x, p.y + .2, p.z) && Math.abs(W.floor(p.x, p.z, p.y + .6) - p.y) < .6; };
@@ -47,7 +47,7 @@ export function createRiposte({ me, pl, live, world, base, plan, grade, focus, s
     now = null; if (!live(a)) return; focus.wake(); me.go++; a.wary = 2.4;
     if (films() && rest <= 0 && Math.random() < FILM && begin(a)) return;
     const from = pl.p.clone(), q = new V(); if (beside(a.p, a.r + .95, a.face + Math.PI, [0, .6, -.6, 1.3, -1.3, 2.2, -2.2], q, a.swat)) { gone(from); pl.p.copy(q); pl.v.set(0, 0, 0); gone(q); moved(from); }
-    pl.face = turn(pl.p, a.p); me.atk = { c: { ...blow('cross', .4, .1), end: true }, a, t: .06, hit: true, n: 9, way: '' }; me.safe = Math.max(me.safe, .7); me.landed = .9; halt(a, 'hurt', .5); a.open = .3; damage(a, 24, pl.p, 'away', 1.1); say('Counter!'); pop(p2.copy(a.p).setY(a.p.y + 1.2), 1.4, '#ffe2a0', .28); snd.hit?.(1); freeze(.08, .2); plan().cheer?.(2);
+    pl.face = turn(pl.p, a.p); me.atk = { c: { ...blow('cross', .4, .1), end: true }, a, t: .06, hit: true, n: 9, way: '' }; me.safe = Math.max(me.safe, .7); me.landed = .9; halt(a, 'hurt', .5); a.open = .3; damage(a, 24, pl.p); if (live(a)) reel(a); say('Counter!'); pop(p2.copy(a.p).setY(a.p.y + 1.2), 1.4, '#ffe2a0', .28); snd.hit?.(1); freeze(.08, .2); plan().cheer?.(2);
   }
   // The blow back of one that is not a fighter: what it does is up to its kind, and a step away saves you.
   function lash(a, dt) {

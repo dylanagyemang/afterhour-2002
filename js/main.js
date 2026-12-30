@@ -1553,7 +1553,8 @@ function warpBeats() {
   }
   G.uCrowd.value = warp.move;
 }
-const clubBeat = id => ((snd.beat(activeTrack(id)) + warp.lights) % 4096 + 4096) % 4096, clubMove = id => clubBeat(id) + (calm ? 0 : warp.move);
+// Never below zero: after slow motion a new song starts at beat 0 while the lights still lag behind it.
+const lightBeat = song => ((snd.beat(song) + warp.lights) % 4096 + 4096) % 4096, clubBeat = id => lightBeat(activeTrack(id)), clubMove = id => clubBeat(id) + (calm ? 0 : warp.move);
 function drift(dt) { driftT = (driftT + dt / 150) % 1; cPos.getPoint(driftT, cam.position); cLook.getPoint(driftT, tmp); if (Math.abs(cam.fov - 58) > .01) { cam.fov = 58; cam.updateProjectionMatrix(); } cam.up.set(0, 1, 0); cam.lookAt(tmp); heroVis = false; for (let i = 0; i < 20 && city.world.solid(cam.position.x, cam.position.y, cam.position.z); i++) cam.position.y += 2; pl.yaw = Math.atan2(cam.position.x - tmp.x, cam.position.z - tmp.z); }
 const channelTrack = $('channelTrack');
 channelTrack.value = store.get('channelTrack','liquid');
@@ -1735,7 +1736,7 @@ function step(dt) {
   const inside = riding && ride; // a fade may just have taken you off
   if (inside || berth.on) { // the carriage you are in, or the one at the platform you are near
     const now = activeTrack(inside ? heard() : 'city'), old = inside ? ride.old : berth.kind === 'old', car = old ? oldCar : partyCar, at = inside ? wagon : berth.pose; (old ? partyCar : oldCar)?.hide();
-    old ? oldCar.show(at, snd.beat(now) + warp.lights, snd.section(now), calm, t) : partyCar.show(inside ? ride.look ??= trainLook() : trainLook(), at, snd.beat(now) + warp.lights, snd.section(now), calm, calm ? 0 : warp.move);
+    old ? oldCar.show(at, lightBeat(now), snd.section(now), calm, t) : partyCar.show(inside ? ride.look ??= trainLook() : trainLook(), at, lightBeat(now), snd.section(now), calm, calm ? 0 : warp.move);
     car.doors(berth.side, berth.on ? berth.open : 0);
   } else { partyCar?.hide(); oldCar?.hide(); }
   setTempo(dt); hear(); if (mode === 'play') ui(dt);
@@ -1751,7 +1752,9 @@ function early(now) { // is it too soon for the next one?
   const b = beat, gap = now - b.seen; b.seen = now; if (b.idle && gap > 2 && gap < 40) { b.gaps.push(gap); if (b.gaps.length > 30) { b.refresh = b.gaps.sort((p, q) => p - q)[4]; b.gaps.length = 0; } } // after a skipped one the gap is the screen's own
   const h = hold4(); return b.idle = h > 0 && now - last < h - (b.refresh || 8) * .5;
 }
-function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) { last = now; return; } padInput(now); if (early(now)) return; const dt = Math.min(.05, (now - last) / 1000 || .016), raw = now - last; last = now; step(dt); render(); if (raw >= 400 || PICS[pic].mode || calmly()) return; const due = hold4();
+// One part that fails must not stop the picture and the controls. Each fault is reported once.
+const tripped = new Set(); function trip(e) { const k = String(e?.stack || e); if (tripped.has(k) || tripped.size > 20) return; tripped.add(k); console.error('A part of this frame failed', e); }
+function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) { last = now; return; } padInput(now); if (early(now)) return; const dt = Math.min(.05, (now - last) / 1000 || .016), raw = now - last; last = now; try { step(dt); } catch (e) { trip(e); } render(); if (raw >= 400 || PICS[pic].mode || calmly()) return; const due = hold4();
   slow += raw;
   if (++frames < 90) return;
   const ms = slow / frames;
