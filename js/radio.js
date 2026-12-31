@@ -1,22 +1,22 @@
 // Day and night rotations stay within each venue genre, apart from guests in WERK 9 and the two underground rooms, SUMP and NINE DRAGONS (den).
 // Fights, chases, races and the other games only get fast songs, and hard techno opens most of them.
 const hard = ['altar','benediction','consecrated','sacred','blessing'], HARD = .65;
-const fights = [...hard,'credits','jargon','activez','midnight','sunset','liquid','never','falling'];
-const past = ['gentle','ether','muted','celestia','gentle','neon','muted','falling'];
+const fights = [...hard,'credits','jargon','activez','midnight','sunset','liquid','never','falling','knaliLevel','knaliMovement'];
+const past = ['gentle','ether','muted','celestia','neon','falling'];
 export const sets = {
   // The street has more than day and night: clear noon, then 1982 by day and by night. See lineup().
-  city:   [['muted','never','gentle','ether','falling','muted','celestia','gentle','neon','city'], ['tides','nightcity','waves','midnight','beyond','sunset'],
-           ['muted','gentle','ether','muted','gentle','celestia'], past, past],
+  city:   [['muted','ether','knaliBloom','knaliSuddenly','city','never','falling','knaliClean','knaliRooftop','gentle','celestia','neon'], ['knaliSolid','midnight','knaliStory','nightcity','knaliSin','tides','beyond','waves','knaliBaptism','sunset'],
+           ['muted','gentle','ether','knaliBloom','stride','celestia'], past, ['knaliSolid', ...past]],
   wheel:  [['ether','celestia','neon'], ['ether','celestia','neon']],
-  ukg:    [['ukg','bassline','nightukg','basswave','touch','rinse'], ['nightukg','rinse','touch','ukg','basswave','bassline']],
-  dnb:    [['jargon','activez','credits','sunset'], ['nightdnb','activez','credits','midnight']],
+  ukg:    [['ukg','knaliSuddenly','nightukg','bassline','basswave','touch','knaliMovement','rinse'], ['nightukg','rinse','knaliRebirth','touch','knaliMovement','ukg','basswave','knaliSuddenly','bassline']],
+  dnb:    [['jargon','activez','credits','knaliLevel','sunset'], ['nightdnb','knaliSolid','activez','midnight','credits','knaliLevel']],
   trance: [['lift','trance','nighttrance'], ['lift','nighttrance','trance']],
-  techno: [['techno','altar','feelings','consecrated','ai','sacred','benediction','blessing'], ['consecrated','techno','benediction','altar','feelings','blessing','sacred','ai']],
-  house:  [['pool','emptyroom','house','deepmidnight'], ['pool','deepmidnight','house','emptyroom']],
-  chill:  [['chill','muted','stride','gentle','synth421'], ['chill','synth421','gentle','stride','muted']],
+  techno: [['techno','feelings','ai','consecrated','sacred','altar','benediction','blessing'], ['consecrated','sacred','altar','benediction','blessing','techno','feelings','ai']],
+  house:  [['pool','emptyroom','knaliBloom','knaliSin','deepmidnight','house','knaliZero'], ['pool','knaliZero','house','deepmidnight','knaliSin','emptyroom']],
+  chill:  [['chill','muted','knaliRooftop','stride','knaliClean','gentle','synth421'], ['chill','synth421','knaliRooftop','gentle','stride','knaliClean','muted']],
   mall:   [['neon','ether','synth421','celestia','stride'], ['neon','nightcity','synth421','ether','stride']],
-  sump:   [['tides','beyond','orbit','collapsing','quiet','gravity','divergent','fragments','waves','ai','activez','sunset'], ['quiet','collapsing','gravity','waves','tides','divergent','orbit','beyond','fragments','ai','midnight','jargon','nightdnb']],
-  den:    [['gravity','activez','consecrated','midnight','collapsing','orbit','ai'], ['quiet','nightdnb','sacred','midnight','divergent','jargon']],
+  sump:   [['tides','beyond','knaliZero','orbit','collapsing','quiet','gravity','divergent','fragments','waves','knaliStory','ai','activez','sunset'], ['quiet','collapsing','knaliZero','gravity','waves','tides','divergent','orbit','beyond','fragments','knaliStory','ai','midnight','jargon','nightdnb']],
+  den:    [['gravity','activez','knaliRebirth','consecrated','midnight','collapsing','orbit','ai'], ['quiet','nightdnb','sacred','midnight','knaliSolid','divergent','knaliBaptism','jargon']],
   race:   [fights, fights]
 };
 
@@ -31,18 +31,18 @@ export function deal(live) {
   return first;
 }
 // Songs with a slow start come in where they pick up, in seconds.
-export const openAt = { midnight: 24, liquid: 62, altar: 20, benediction: 10, sacred: 25, blessing: 10 };
+export const openAt = { knaliLevel: 25, knaliMovement: 24, midnight: 24, liquid: 62, altar: 20, benediction: 10, sacred: 25, blessing: 10 };
 
 // Stations the player can pick outdoors. Every song belongs to exactly one, so skipping never changes genre.
 export const stations = {
   liquid:    { name:'Liquid DnB',   list:['never','falling','liquid'] },
-  jungle:    { name:'Jungle / DnB', list:['jargon','sunset','credits','midnight','activez','city','nightdnb'] },
+  jungle:    { name:'Jungle / DnB', list:['jargon','sunset','credits','midnight','activez','knaliLevel','city','nightdnb','knaliSolid'] },
   synthwave: { name:'Synthwave',    list:['ether','celestia','neon'] },
-  techno:    { name:'Techno',       list:['tides','orbit','waves','quiet','collapsing','gravity','beyond','fragments','divergent','feelings','techno'] },
-  house:     { name:'House',        list:['pool','emptyroom','deepmidnight','ai','house'] },
+  techno:    { name:'Techno',       list:['tides','orbit','waves','quiet','collapsing','gravity','beyond','fragments','divergent','feelings','techno','knaliStory'] },
+  house:     { name:'House',        list:['pool','knaliZero','house','ai','deepmidnight','emptyroom','knaliSin','knaliBloom'] },
   trance:    { name:'Trance',       list:['lift','trance','nighttrance'] },
-  garage:    { name:'UK garage',    list:['ukg','bassline','basswave','nightukg','rinse','touch'] },
-  chill:     { name:'Chill-out',    list:['chill','muted','stride','gentle','synth421','nightcity'] },
+  garage:    { name:'UK garage',    list:['ukg','knaliSuddenly','nightukg','knaliRebirth','bassline','basswave','touch','knaliMovement','rinse'] },
+  chill:     { name:'Chill-out',    list:['chill','muted','stride','nightcity','synth421','knaliRooftop','gentle','knaliBaptism','knaliClean'] },
   hard:      { name:'Hard techno',  list:hard.slice() }
 };
 export const stationOf = track => Object.keys(stations).find(id => stations[id].list.includes(track));

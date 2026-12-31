@@ -1,5 +1,22 @@
 # AFTERHOUR / 2002 music
 
+## KNALI
+
+Twelve original recordings by KNALI play on existing stations and in the following locations. Only the filenames changed.
+
+- [BLOOM](audio/knali-bloom.mp3) - Daytime and clear noon city radio, daytime PARALLELOGRAM and the House station
+- [MOVEMENT TECH](audio/knali-movement-tech.mp3) - MOTION, races, chases and fights
+- [SOLID STATE](audio/knali-solid-state.m4a) - Opening track for nighttime city radio, including 1982, plus SUB:LEVEL and NINE DRAGONS
+- [LEVEL GRIND](audio/knali-level-grind.mp3) - SUB:LEVEL, races, chases and fights
+- [MAIN STORY](audio/knali-main-story.mp3) - Nighttime city radio and SUMP
+- [CLEAN DISK](audio/knali-clean-disk.mp3) - Daytime city radio and SOFT RESET
+- [BUSHWICK ROOFTOP](audio/knali-bushwick-rooftop.mp3) - Daytime city radio and SOFT RESET
+- [SUDDENLY](audio/knali-suddenly.mp3) - MOTION and daytime city radio
+- [THE REBIRTH](audio/knali-the-rebirth.mp3) - MOTION and NINE DRAGONS
+- [THE SIN](audio/knali-the-sin.mp3) - PARALLELOGRAM and nighttime city radio
+- [0 (CLUB MIX)](audio/knali-0-club-mix.mp3) - PARALLELOGRAM and SUMP
+- [THE BAPTISM](audio/knali-the-baptism.mp3) - Nighttime city radio and NINE DRAGONS
+
 ## Installed jungle and drum & bass pack
 
 [PS1-Era Inspired Jungle/Drum & Bass Music Pack](https://elevchyt.itch.io/ps1-era-inspired-jungledrum-bass-music-pack-free) by **elevchyt**, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). These four recordings are the supplied seamless loop versions. Only the filenames changed. The game adjusts levels, filters and crossfades during playback. The BPM values are estimates for the light shows.
@@ -40,7 +57,7 @@ Both tracks are [CC0](https://creativecommons.org/publicdomain/zero/1.0/) and pl
 
 Gwamm Music supplied via local MP3 files. All nine Gwamm Music tracks play in the SUMP rotation and are selectable for Channel 02. Most also play in NINE DRAGONS. Estimated tempos are 123 BPM for Fading Orbit, Shape of Gravity and Fragments of Light 125 BPM for Tides of Existence, Quiet Singularity and Collapsing Stars, 124 BPM for Beyond the Loop, 122 BPM for Divergent Light and 126 BPM for Waves of Oblivion. The files are unchanged. See [Gwamm Music terms](#gwamm-music-terms).
 
-- [Tides of Existence](audio/tides-of-existence.mp3) also opens nighttime city radio.
+- [Tides of Existence](audio/tides-of-existence.mp3) also plays on nighttime city radio.
 - [Fading Orbit](audio/fading-orbit.mp3), [Shape of Gravity](audio/shape-of-gravity.mp3) and [Fragments of Light](audio/fragments-of-light.mp3) play in both basement lineups.
 - [Quiet Singularity](audio/quiet-singularity.mp3) opens the nighttime basement set.
 - [Beyond the Loop](audio/beyond-the-loop.mp3) and [Waves of Oblivion](audio/waves-of-oblivion.mp3) also play on nighttime city radio.

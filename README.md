@@ -16,7 +16,7 @@ Entering a club automatically switches to its genre. Leaving restores your outdo
 
 Pick a station from the player's menu or press **R** to cycle through them: Liquid DnB, Jungle / DnB, Synthwave, Techno, House, Trance, UK garage, Chill-out and Hard techno. The arrow buttons and **[** / **]** skip between songs in the same genre. **Auto / Nearby** plays mixed city radio and whatever you hear from the clubs. Skipping a song on Auto switches to that song's genre station. Stations you pick play whole songs.
 
-External playlists keep game music muted. Midnight Rain selects the night lineup, opening city radio with *Tides of Existence* by Gwamm Music. City radio and club lineups crossfade over the final four seconds of each 96-second slot. By day the street leans towards chillstep, most of all at Clear noon and in 1982, day and night. Open **Menu → Radio lineups and music credits** to see the schedules.
+External playlists keep game music muted. Midnight Rain selects the night lineup, opening city radio with *SOLID STATE* by KNALI. City radio and club lineups crossfade over the final four seconds of each 96-second slot. By day the street leans towards chillstep, most of all at Clear noon and in 1982, day and night. Open **Menu → Radio lineups and music credits** to see the schedules.
 
 City radio, SUB:LEVEL, races and fights feature four [jungle and drum & bass loops by elevchyt](MUSIC.md) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Browsers without Ogg Vorbis support fall back to the original soundtrack.
 
@@ -216,7 +216,7 @@ Press **Y** or choose **Menu → Play tag** to play against three other flyers, 
 
 Names float over the others, even behind buildings, and dots on the small map show where they are. **Shift** gives a short burst that needs time to recharge. Stay in the air, within about 150 metres of the start and out of the clubs, or you become it. Press **Y** again to stop.
 
-Whoever is tagged starts again in the middle of the area, well away from the others, so nobody can tag straight back. The other players also leave whoever has just tagged them alone for 14 seconds. This goes for all three kinds of tag.
+Whoever is tagged starts again in the middle of the area, well away from the others, so nobody can tag straight back. The other players also leave whoever has just tagged them alone for 14 seconds, or five if that player camps in the Warren. This goes for all three kinds of tag.
 
 **Warren tag** (games menu, or **Menu → Warren tag**) is the same game strictly inside the Warren, above ground. A net of light marks the edge when you come near it, and nobody gets out. Third place or better pays 50, 25 or 10 credits. In first person (**V**) your visor shows the others through the walls. The ways through the alleys are in `js/alleys.js`.
 
@@ -233,7 +233,9 @@ Start it from the games menu or **Menu → Warren manhunt**. Four to six flyers 
 
 **Manhunt on foot** has the same rules, but nobody flies. A run at a wall takes you up it, and they climb after you.
 
-**The best way.** Stand still for two and a half seconds in a Warren game and your visor draws arrows along the best route: to the nearest player when you are it, otherwise to a place you reach before whoever is after you. In first person you see them through walls. They stay while you follow them. The computer's players do the same for themselves: when they get stuck they plan a new route around the spot. **Direction and danger on the visor** in the menu turns yours off. See `js/route.js`.
+**The best way.** Stand still for two and a half seconds in a Warren game and your visor draws arrows along the best route: to another player when you are it, otherwise to a place you reach before whoever is after you. In first person you see them through walls. They stay while you follow them. The computer's players do the same for themselves: when they get stuck they plan a new route around the spot. **Direction and danger on the visor** in the menu turns yours off. See `js/route.js`.
+
+**No camping.** Anybody who stays in one small spot of the Warren draws attention, also when they pace up and down the same few metres. When you are it in tag, the arrows lead to whoever stands still, at once and before anybody nearer who is on the move. When it is you who stays, for about six seconds in tag and eight in a manhunt (nine and twelve where there is more room), they come straight for you at full speed: whoever is it in tag, the two nearest hunters in a manhunt, camouflage or not. In a manhunt you get a warning three seconds before. Orange arrows show the way they take. Move about ten metres on and they have to look for you again. See `js/camp.js`.
 
 **Near misses.** Slip out of somebody's hands in tag, a manhunt or a police chase and time drags for a second while you bend, spin or roll away, seen from the side. In tag, a hand that reaches you while you run sometimes closes on nothing. See `js/nearmiss.js`.
 

@@ -118,6 +118,30 @@ export const TRACKS = {
   midnight: jungle('Midnight Trial', 160, 'midnight-trial.ogg'),
   lift: { title: 'The Lift', artist: 'Kevin MacLeod', genre: 'Trance', bpm: 133,
     file: 'the-lift.mp3', stream: true, form: ['dbml'] },
+  knaliBloom: { title: 'BLOOM', artist: 'KNALI', genre: 'Deep house', bpm: 102,
+    file: 'knali-bloom.mp3', stream: true, form: ['dbml'] },
+  knaliMovement: { title: 'MOVEMENT TECH', artist: 'KNALI', genre: 'Electronic', bpm: 154,
+    file: 'knali-movement-tech.mp3', stream: true, form: ['dbml'] },
+  knaliSolid: { title: 'SOLID STATE', artist: 'KNALI', genre: 'Electronic', bpm: 154,
+    file: 'knali-solid-state.m4a', stream: true, form: ['dbml'] },
+  knaliLevel: { title: 'LEVEL GRIND', artist: 'KNALI', genre: 'Electronic', bpm: 179,
+    file: 'knali-level-grind.mp3', stream: true, form: ['dbml'] },
+  knaliStory: { title: 'MAIN STORY', artist: 'KNALI', genre: 'Electronic', bpm: 75,
+    file: 'knali-main-story.mp3', stream: true, form: ['dbml'] },
+  knaliClean: { title: 'CLEAN DISK', artist: 'KNALI', genre: 'Electronic', bpm: 143,
+    file: 'knali-clean-disk.mp3', stream: true, form: ['dbml'] },
+  knaliRooftop: { title: 'BUSHWICK ROOFTOP', artist: 'KNALI', genre: 'Downtempo', bpm: 70,
+    file: 'knali-bushwick-rooftop.mp3', stream: true, form: ['dbml'] },
+  knaliSuddenly: { title: 'SUDDENLY', artist: 'KNALI', genre: 'UK garage', bpm: 130,
+    file: 'knali-suddenly.mp3', stream: true, form: ['dbml'] },
+  knaliRebirth: { title: 'THE REBIRTH', artist: 'KNALI', genre: 'UK garage', bpm: 135,
+    file: 'knali-the-rebirth.mp3', stream: true, form: ['dbml'] },
+  knaliSin: { title: 'THE SIN', artist: 'KNALI', genre: 'Deep house', bpm: 114,
+    file: 'knali-the-sin.mp3', stream: true, form: ['dbml'] },
+  knaliZero: { title: '0 (CLUB MIX)', artist: 'KNALI', genre: 'Tech house', bpm: 132,
+    file: 'knali-0-club-mix.mp3', stream: true, form: ['dbml'] },
+  knaliBaptism: { title: 'THE BAPTISM', artist: 'KNALI', genre: 'Half-time bass', bpm: 70,
+    file: 'knali-the-baptism.mp3', stream: true, form: ['dbml'] },
   pool: { title: 'Pool', artist: 'KV', genre: 'French house', bpm: 129,
     file: 'kv-pool.mp3', stream: true, form: ['dbml'] },
   ai: { title: 'AI', artist: 'Diomi ft. Gocat', genre: 'Future house', bpm: 127,
@@ -282,7 +306,10 @@ export class Sound {
   }
   addStream(id, track) {
     const media = new Audio();
-    if (!media.canPlayType(track.file.endsWith('.mp3') ? 'audio/mpeg' : 'audio/ogg; codecs="vorbis"')) return;
+    const type = track.file.endsWith('.mp3') ? 'audio/mpeg'
+      : track.file.endsWith('.m4a') ? 'audio/mp4; codecs="mp4a.40.2"'
+      : 'audio/ogg; codecs="vorbis"';
+    if (!media.canPlayType(type)) return;
     media.preload = 'none';
     media.loop = true;
     const c = this.c, out = c.createGain(), lp = c.createBiquadFilter(), pan = c.createStereoPanner();
