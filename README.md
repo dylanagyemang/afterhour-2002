@@ -319,7 +319,8 @@ Prices, levels and what each thing does are in the lists at the top of `js/shop.
 Above ground, 2602 is out to get you. A bar at the top left shows your health and what is hurting you.
 
 - **By day the sun burns.** Shade from a tower, a bridge or a roof stops it, so move from shadow to shadow.
-- **At night it is poison:** toxic fog in the blue hour, poison rain at midnight. Shade is no use then. You need a roof.
+- **At midnight it is acid rain.** Shade is no use then. You need a roof.
+- **At dusk it is toxic fog.** It is heavy and lies in the streets: worst below five metres, gone above seventeen. Climb or fly out of it, or get under a roof.
 - **You heal** out of harm's way, slowly outdoors and faster indoors. The Warren, the mall, the clubs and the tunnels are safe.
 - **If your health runs out** you wake up in the Warren, up to 15 credits poorer.
 - **Monsters find you.** After half a minute or so above ground something attacks, and again every half minute to minute after you beat it. The groups get bigger. Fly, or stand on a high roof, and winged ones called drifters come instead. Get far enough away, or press **Enter**, and you have left the fight.
@@ -654,6 +655,7 @@ In 1982 and 2002, somebody with something in them sometimes runs through the cit
 
 - **The chase:** they run along the streets, climb walls and leap from roof to roof, a little faster than you can go. Now and then they go at mach speed. They leave a faint purple trail, and in first person (**V**) you see them through walls.
 - **Throw something at them:** **Blast** (B, LB or the button on screen) sends pressed air out of your open hand. It breaks up the ground under them: they stumble, run at half speed for a moment and come off a wall. At mach speed it trips them. **Rubble** (T, RB or the button) tears a rock out of the street and hurls it. Where it lands the ground gives way and they fall flat. It takes four seconds before you can do it again.
+- **They do not carry far:** a blast reaches 28 metres and a rock 22, so you have to stay close. The buttons are dim while nobody is in reach, and trying anyway costs nothing.
 - **You have three blasts.** The dots on the button show how many are left. Each comes back in about three and a half seconds. After a hit they are ready for the next one, which does little until that has passed.
 - **They can dodge.** About one blast in three, never twice within six seconds: they flip, roll or spin out of the way. Time drags, the camera cuts in close, and often a key lights up. Hit it in time and a second blast bends after them and always brings them down.
 - **Their shockwave:** stay within about ten metres and now and then they let one go. A ring on the ground shows how far it will reach, three quarters of a second before. Drop back out of it or put a wall in between. If it gets you, you are thrown back and cannot move for half a second, and for three seconds you can neither fly nor go at mach speed. The bounty panel counts them down.
@@ -674,6 +676,8 @@ The same hunt in 2602, against the clock. Runners have pulled the reactor cores 
 - **Which one first?** Press **R**, tap one in the list, or use the style button on a controller to follow another core. The nearest is not always the one to go for.
 - **Catch, beat, bring back.** Slow or trip a runner and touch them. They put the core down and fight. Win, pick the core up and take it to the generators in front of the Warren. You can carry two. The generators stay dark until their core is back.
 - **If you lose the fight** or walk away, they snatch the core up and run on.
+- **Mind the weather while you carry one.** Sun and acid rain eat at a core in the open, and its time runs up to twice as fast. Run from shade to shade by day, and from roof to roof in the rain. Toxic fog at dusk is worst by the ground, so fly above it. The tunnels are always safe. The list turns orange and says what is getting at it, and the core smokes. The same goes for a core left lying about. With **Dangers of 2602** off, none of this happens.
+- **In the fog some go underground.** About half the runners make for a hatch and carry on in B1. The marker shows the nearest way down. You can catch and fight them there too.
 - **EMP:** they drop charges behind them. A ring shows the reach. Get caught in it and for three seconds you can neither fly nor boost, and the times on your visor are scrambled for five.
 - **Whistling:** they can call creatures up. It takes a moment: a blast or rubble shuts them up. If they get it out, you have a fight on your hands while the cores tick on.
 - **When one goes off** it breaks the street and hurts everyone near it. That includes you, if it is on your back.

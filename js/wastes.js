@@ -8,8 +8,9 @@ import { dressed, figure } from './people.js';
 import { sees, words } from './loot.js';
 
 const V = THREE.Vector3, TAU = Math.PI * 2, CRATES = 9, LOOT = 9, HANDS = 3, TOUGH = 60;
-// How fast each sky eats at you: health a second in the open. Shade stops the sun, only a roof stops the rest.
-const HARM = [{ name: 'Toxic fog', rate: .55, away: 'Get under a roof' }, { name: 'Poison rain', rate: .85, away: 'Get under a roof' }, { name: 'Sun radiation', rate: .55, away: 'Find shade', sun: true }, { name: 'Sun radiation', rate: .85, away: 'Find shade', sun: true }];
+// How fast each sky eats at you: health a second in the open. Shade stops the sun, a roof stops the rest.
+// The fog is heavy and lies in the streets: it is at its worst at your knees and gone above the lamps, so you can also climb or fly out of it.
+const FOG = [5, 17], HARM = [{ name: 'Toxic fog', rate: .8, away: 'Get up out of it', low: true }, { name: 'Poison rain', rate: .85, away: 'Get under a roof' }, { name: 'Sun radiation', rate: .55, away: 'Find shade', sun: true }, { name: 'Sun radiation', rate: .85, away: 'Find shade', sun: true }];
 // Attacks grow with every one you beat, up to the last and then round again from the middle.
 const GROUND = [[{ skitter: 2 }], [{ skitter: 2, mite: 2 }], [{ blade: 2 }], [{ skitter: 2, spitter: 1 }], [{ skitter: 3, drifter: 1 }], [{ gunner: 1, blade: 2 }], [{ brood: 1, skitter: 1 }], [{ skitter: 2, warden: 1 }], [{ ram: 1, skitter: 2 }], [{ turret: 2, gunner: 1 }], [{ stalker: 2 }], [{ skitter: 3 }, { spitter: 2, drifter: 1 }], [{ warden: 1, brood: 1, skitter: 1 }], [{ hulk: 1, blade: 2, hornet: 1 }], [{ stalker: 1, ram: 2 }], [{ skitter: 3 }, { elder: 1, skitter: 2 }], [{ brood: 2 }, { colossus: 1, mite: 3 }]];
 const AIR = [[{ drifter: 2 }], [{ hornet: 2 }], [{ drifter: 3 }], [{ drifter: 2, ray: 1 }], [{ drifter: 2 }, { ray: 2 }], [{ ray: 3 }], [{ hornet: 3 }, { hornet: 2, ray: 1 }], [{ drifter: 3 }, { drifter: 2, ray: 2 }]];
@@ -24,10 +25,12 @@ export function createWastes(scene, world, pl, store, { hint, snd, xeno, pay, pu
   /* ---- the weather ---- */
   // Is there anything between you and it? The sun is blocked by whatever stands that way, the rest by a roof.
   function cover(W, p, h) { if (W.ceil(p.x, p.z, p.y + 1.6) < p.y + 60) return true; if (!h.sun) return false; sun.copy(G.uSunDir.value); if (sun.y < .02) return true; for (let d = 1.5; d < 110; d += d < 20 ? 1.2 : 2.4) if (W.solid(p.x + sun.x * d, p.y + 1.4 + sun.y * d, p.z + sun.z * d)) return true; return false; }
+  // How much of it reaches a place, 0 to 1.
+  function reach(W, p, h) { const k = h.low ? 1 - clamp((p.y - FOG[0]) / (FOG[1] - FOG[0]), 0, 1) : 1; return k <= 0 || cover(W, p, h) ? 0 : k; }
   function weather(dt, c) {
-    if ((look -= dt) <= 0) { look = .2; const h = HARM[c.sky]; state = { out: c.out, h, safe: !c.out || cover(c.W, pl.p, h) }; }
-    const burn = state.out && !state.safe, fight = xeno.active; harm += ((burn ? 1 : 0) - harm) * Math.min(1, dt * 1.6);
-    if (burn) { me.hp = Math.max(fight ? 1 : 0, me.hp - state.h.rate * dt * (fight ? .5 : 1)); if (state.h.sun && (tickT -= dt) <= 0) { tickT = .25 + Math.random() * 1.1; snd.geiger?.(); } once('out' + (state.h.sun ? 1 : 0), state.h.sun ? 'The sun burns through what is left of the sky. Stay in the shade of the towers.' : 'There is poison in the air tonight. A roof over your head keeps it off.', 6); if (me.hp < 30) once('low', `${state.h.away}, quickly! The Warren, the mall and the tunnels are safe.`, 5); if (me.hp > 45) told.low = false; }
+    if ((look -= dt) <= 0) { look = .2; const h = HARM[c.sky]; const k = c.out ? reach(c.W, pl.p, h) : 0; state = { out: c.out, h, k, safe: k < .05 }; }
+    const burn = state.out && !state.safe, fight = xeno.active; harm += ((burn ? state.k : 0) - harm) * Math.min(1, dt * 1.6);
+    if (burn) { me.hp = Math.max(fight ? 1 : 0, me.hp - state.h.rate * state.k * dt * (fight ? .5 : 1)); if (state.h.sun && (tickT -= dt) <= 0) { tickT = .25 + Math.random() * 1.1; snd.geiger?.(); } once('out' + state.h.name, state.h.low ? 'Toxic fog lies in the streets. It is thick by the ground and gone higher up: climb or fly out of it, or get under a roof.' : state.h.sun ? 'The sun burns through what is left of the sky. Stay in the shade of the towers.' : 'There is poison in the air tonight. A roof over your head keeps it off.', 6); if (me.hp < 30) once('low', `${state.h.away}, quickly! The Warren, the mall and the tunnels are safe.`, 5); if (me.hp > 45) told.low = false; }
     else if (!fight && me.hp < 100) me.hp = Math.min(100, me.hp + dt * (state.out ? 1.6 : 4));
     if (me.hp <= 0) { me.hp = 45; fell(); }
   }
@@ -77,6 +80,8 @@ export function createWastes(scene, world, pl, store, { hint, snd, xeno, pay, pu
   function pack() { plan = null; for (const h of crew) { h.jet.hide(); h.bar.visible = false; } for (const c of crates) { c.g.visible = false; c.bar.visible = false; } }
 
   const api = {
+    // For what you carry (js/cores.js): what is in the air at a place, and how much of it gets there.
+    air: (W, p, sky) => on ? { h: HARM[sky], k: reach(W, p, HARM[sky]) } : null,
     get on() { return on; }, set on(v) { on = v; store.set('hazards', v); if (!v) { me.hp = 100; harm = 0; box.hidden = true; if (xeno.active && xeno.kind === 'ambush') xeno.stop(''); } }, get harm() { return harm; }, get state() { return state; }, get mission() { return plan; }, get done() { return done; }, get crates() { return crates; }, get crew() { return crew; }, askers, begin, get hub() { return hub; }, set wait(v) { wait = v; }, get wait() { return wait; }, get beaten() { return beaten; }, set beaten(v) { beaten = v; },
     // Someone who wants your help, if you are next to them.
     near(below) { if (!here) return null; const a = askers.find(a => a.below === !!below && a.p && a.p.distanceTo(pl.p) < 2.8); return a || null; },
@@ -88,7 +93,7 @@ export function createWastes(scene, world, pl, store, { hint, snd, xeno, pay, pu
       quiet -= dt; const was = here; here = c.era === 1; if (!here) { if (was) { me.hp = 100; harm = 0; wait = 30; beaten = 0; box.hidden = true; if (plan) xeno.stop(''); } return; } if (!was) { wait = 24 + Math.random() * 14; me.hp = 100; told = {}; }
       for (const a of askers) if (a.below === !!c.below && !a.p) { a.p = room(c.W, ...a.at); a.jet = new Jet(70 + (a.below ? 1 : 0)); a.jet.wear(clothes()); a.jet.p.copy(a.p); }
       if (plan && xeno.active) mission(dt); if (!on) { if (!xeno.active) me.hp = 100; return; } weather(dt, c); if (!xeno.active) prowl(dt, c);
-      if ((wrote -= dt) <= 0) { wrote = .15; const burn = state.out && !state.safe; box.hidden = xeno.active || (!burn && me.hp > 99.5 && !state.out); box.classList.toggle('burn', burn); box.classList.toggle('low', me.hp < 35); bar.style.width = me.hp + '%'; const s = burn ? `${state.h.name}  \u00b7  ${state.h.away}` : state.out ? state.h.sun ? 'In the shade' : 'Under cover' : 'Safe in here'; if (text.textContent !== s) text.textContent = s; box.setAttribute('aria-valuenow', Math.round(me.hp)); }
+      if ((wrote -= dt) <= 0) { wrote = .15; const burn = state.out && !state.safe; box.hidden = xeno.active || (!burn && me.hp > 99.5 && !state.out); box.classList.toggle('burn', burn); box.classList.toggle('low', me.hp < 35); bar.style.width = me.hp + '%'; const s = burn ? `${state.h.name}  \u00b7  ${state.h.away}` : state.out ? state.h.sun ? 'In the shade' : state.h.low && pl.p.y > FOG[0] ? 'Above the fog' : 'Under cover' : 'Safe in here'; if (text.textContent !== s) text.textContent = s; box.setAttribute('aria-valuenow', Math.round(me.hp)); }
     },
     draw(dt, t, cam, parent, env, below) {
       sign.visible = false; for (const a of askers) { if (!a.jet) continue; if (!here || a.below !== !!below || plan || xeno.active && xeno.kind === 'siege') { a.jet.hide(); continue; } stride(a.jet.goal, null, t); const d = a.p.distanceTo(pl.p); if (d < 9) { const w = Math.atan2(pl.p.x - a.p.x, pl.p.z - a.p.z); a.jet.face += Math.atan2(Math.sin(w - a.jet.face), Math.cos(w - a.jet.face)) * Math.min(1, dt * 4); if (d < 7) { a.jet.goal[3] = -2.6 + Math.sin(t * 6) * .25; a.jet.goal[4] = -.3; if (!a.said && quiet < 0) { a.said = true; hint('\u201c' + TALK[Math.random() * TALK.length | 0] + '\u201d', 5); } } } if (d > 40) a.said = false; a.jet.show(dt, parent, env); if (sign.parent !== parent) parent.add(sign); sign.visible = d < 60; sign.position.set(a.p.x, a.p.y + 2.45, a.p.z); sign.quaternion.copy(cam.quaternion); }

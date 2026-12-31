@@ -7,9 +7,10 @@ import { mirror, pose } from './kata.js';
 import { rest } from './fall.js';
 import { sees } from './loot.js';
 
-const V = THREE.Vector3, UP = new V(0, 1, 0), SPEED = 95, SHOTS = 3, ROCKS = 2, FAR = 90, WIND = .13, LIFT = .4;
+const V = THREE.Vector3, UP = new V(0, 1, 0), SPEED = 95, SHOTS = 3, ROCKS = 2, WIND = .13, LIFT = .4;
 export const RELOAD = { blast: .5, rock: 4 }, CHARGES = 3, REFILL = 3.6, REACH = 3.3; // CHARGES: blasts in a row, REFILL: seconds until one of them is back. RELOAD: seconds between two of
 // them. REACH: how far from where the rock lands somebody still trips.
+export const RANGE = { blast: 28, rock: 22 }; // how far each of them carries, in metres
 const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, ARMS = [0, 1, 2, 3, 4, 5, 12, 16, 20, 21];
 // seconds, pose. Only the arms and the twist of the body: your legs go on running.
 const MOVES = {
@@ -50,16 +51,18 @@ export function createFling(scene, pl, { snd, cam, wreck, soft, near3 }) {
   /* ---- who it is meant for ---- */
   // list: [{ p, v, mach, hide }]. The one nearest to where you look, if there is a way through to them.
   function mark(o) {
-    cam.getWorldDirection(dir); let best = null, s = near3(1, 0, 0) ? .72 : .86; for (const a of o.list()) { if (a.hide) continue; tmp.copy(a.p).setY(a.p.y + 1).sub(cam.position); const l = tmp.length(), k = tmp.dot(dir) / (l || 1) + (l < 16 ? .08 : 0); if (l > FAR || k < s || !sees(o.w, side.copy(pl.p).setY(pl.p.y + 1.5), at.copy(a.p).setY(a.p.y + 1))) continue; s = k; best = a; } return best;
+    cam.getWorldDirection(dir); let best = null, s = near3(1, 0, 0) ? .72 : .86; for (const a of o.list()) { if (a.hide) continue; tmp.copy(a.p).setY(a.p.y + 1).sub(cam.position); const l = tmp.length(), k = tmp.dot(dir) / (l || 1) + (l < 16 ? .08 : 0); if (a.p.distanceTo(pl.p) > RANGE[o.kind] + 1.5 || k < s || !sees(o.w, side.copy(pl.p).setY(pl.p.y + 1.5), at.copy(a.p).setY(a.p.y + 1))) continue; s = k; best = a; } return best;
   }
   const hand = o => o.copy(pl.p).add(tmp.set(Math.sin(pl.face) * .75 - Math.cos(pl.face) * .22, 1.42, Math.cos(pl.face) * .75 + Math.sin(pl.face) * .22));
   const ahead = (a, sec) => at.copy(a.p).addScaledVector(a.v, a.mach ? sec * .25 : Math.min(.9, sec));
+  // Is anybody within reach of it at all? True as well if there is nobody to hit.
+  const reaches = (kind, l) => { l = l.filter(a => !a.hide && !a.away); return !l.length || l.some(a => a.p.distanceTo(pl.p) <= RANGE[kind]); };
   function send() {
     const o = cast, a = o.at || mark(o); o.sent = true; thrown++;
     if (o.kind === 'blast') {
-      const s = shots.find(q => q.life <= 0) || shots[0]; hand(s.p); if (a) { ahead(a, a.p.distanceTo(s.p) / SPEED); at.y += .55; dir.copy(at).sub(s.p).normalize(); } else cam.getWorldDirection(dir); s.v.copy(dir).multiplyScalar(SPEED); s.life = 1.05; s.pit = o.pit; s.w = o.w; s.trod = 0; s.asked = !!o.at; s.miss = null; s.home = o.at || null; ripple(s.p, dir, 1.5); snd.whoosh?.(true); snd.noise?.('lowpass', 1300, 90, .32, .4); return;
+      const s = shots.find(q => q.life <= 0) || shots[0]; hand(s.p); if (a) { ahead(a, a.p.distanceTo(s.p) / SPEED); at.y += .55; dir.copy(at).sub(s.p).normalize(); } else cam.getWorldDirection(dir); s.v.copy(dir).multiplyScalar(SPEED); s.life = 1.05; s.far = o.at ? 90 : RANGE.blast + 5; s.pit = o.pit; s.w = o.w; s.trod = 0; s.asked = !!o.at; s.miss = null; s.home = o.at || null; ripple(s.p, dir, 1.5); snd.whoosh?.(true); snd.noise?.('lowpass', 1300, 90, .32, .4); return;
     }
-    const r = o.rock; if (!r || r.st !== 'lift') return; r.st = 'fly'; r.t = 0; r.from.copy(r.p); if (a) { r.T = clamp(a.p.distanceTo(r.p) / 58, .22, .95); r.to.copy(ahead(a, r.T)); r.high = a.p.y - o.w.floor(a.p.x, a.p.z, a.p.y + .5) > 1; } else { cam.getWorldDirection(dir); let l = 6; while (l < 34 && !o.w.solid(pl.p.x + dir.x * l, pl.p.y + 1.4 + dir.y * l, pl.p.z + dir.z * l)) l += 1; r.to.copy(pl.p).addScaledVector(dir, l - 1); r.T = clamp(l / 58, .22, .9); r.high = false; }
+    const r = o.rock; if (!r || r.st !== 'lift') return; r.st = 'fly'; r.t = 0; r.from.copy(r.p); if (a) { r.T = clamp(a.p.distanceTo(r.p) / 58, .22, .95); r.to.copy(ahead(a, r.T)); r.high = a.p.y - o.w.floor(a.p.x, a.p.z, a.p.y + .5) > 1; } else { cam.getWorldDirection(dir); let l = 6; while (l < RANGE.rock && !o.w.solid(pl.p.x + dir.x * l, pl.p.y + 1.4 + dir.y * l, pl.p.z + dir.z * l)) l += 1; r.to.copy(pl.p).addScaledVector(dir, l - 1); r.T = clamp(l / 58, .22, .9); r.high = false; }
     if (!r.high) r.to.y = o.w.floor(r.to.x, r.to.z, r.to.y + 1.5); else r.to.y += 1; snd.whoosh?.(true); snd.noise?.('bandpass', 500, 160, .35, .35, 1);
   }
   function lift(o) { // it comes up out of the street beside you
@@ -70,19 +73,20 @@ export function createFling(scene, pl, { snd, cam, wreck, soft, near3 }) {
   function breakUp(p, r, pit) { snd.boom?.(r > 2 ? .75 : .4); snd.hit?.(r > 2 ? .8 : .45); ripple(tmp.copy(p).setY(p.y + .12).clone(), UP, r * 1.9); if (pit) return; const W = wreck(); if (!W) return; W.crater(p.clone(), r); if (r > 2) { W.rubble(p.clone(), 7, 1.2, 7, .5); W.jolt(.3, p); } }
 
   const api = {
-    shots, rocks, get reload() { return reload; }, get charges() { return charges; }, set charges(v) { charges = v; }, pips: () => '\u25cf'.repeat(charges) + '\u25cb'.repeat(CHARGES - charges), get heavy() { return heavy; }, get busy() { return !!cast; }, get thrown() { return thrown; }, breakUp, ripple,
+    shots, rocks, reaches, get reload() { return reload; }, get charges() { return charges; }, set charges(v) { charges = v; }, pips: () => '\u25cf'.repeat(charges) + '\u25cb'.repeat(CHARGES - charges), get heavy() { return heavy; }, get busy() { return !!cast; }, get thrown() { return thrown; }, breakUp, ripple,
     // o: { list(): who it may hit, w: the walls, pit: whether that is down in B1 }
-    blast(o) { if (reload > 0 || cast?.kind === 'rock' && !cast.sent) return false; if (charges < 1) { snd.tick?.(false); return null; } charges--; reload = RELOAD.blast; cast = { kind: 'blast', t: 0, ...o }; return true; },
+    // false: not now, null: none left, 'far': out of reach, and it costs nothing.
+    blast(o) { if (reload > 0 || cast?.kind === 'rock' && !cast.sent) return false; if (!reaches('blast', o.list())) return 'far'; if (charges < 1) { snd.tick?.(false); return null; } charges--; reload = RELOAD.blast; cast = { kind: 'blast', t: 0, ...o }; return true; },
     // The second one, after they dodged: it costs nothing, and it follows them. at: whom.
     snap(o, at) { cast = { kind: 'blast', t: WIND - .05, ...o, at }; },
-    rock(o) { if (heavy > 0 || cast && !cast.sent) return false; heavy = RELOAD.rock; cast = { kind: 'rock', t: 0, ...o }; lift(cast); return true; },
+    rock(o) { if (heavy > 0 || cast && !cast.sent) return false; if (!reaches('rock', o.list())) return 'far'; heavy = RELOAD.rock; cast = { kind: 'rock', t: 0, ...o }; lift(cast); return true; },
     clear() { cast = null; reload = heavy = 0; for (const s of shots) s.life = 0; for (const r of rocks) r.st = ''; for (const r of rings) r.t = 9; root.visible = false; },
     // dodge(a): a blast is about to reach them; true if they get out of its way. targets: as in list(). hit(a, how): 'blast' or 'rock' has got them, or 'near' if the rock only just missed.
     update(dt, targets, hit, dodge) {
       if (charges < CHARGES && (fill += dt) >= REFILL) { fill = 0; charges++; } reload = Math.max(0, reload - dt); heavy = Math.max(0, heavy - dt); if (cast) { const c = cast; c.t += dt; if (!c.sent) { const a = c.at || mark(c); if (a) { const w = Math.atan2(a.p.x - pl.p.x, a.p.z - pl.p.z); turn = clamp(Math.atan2(Math.sin(w - pl.face), Math.cos(w - pl.face)), -1.1, 1.1); } else turn = clamp(Math.atan2(Math.sin(pl.yaw + Math.PI - pl.face), Math.cos(pl.yaw + Math.PI - pl.face)), -1.1, 1.1); if (c.t >= (c.kind === 'blast' ? WIND : LIFT)) send(); } if (c.t > MOVES[c.kind].at(-1)[0]) cast = null; }
       for (const r of rings) r.t += dt;
       for (const s of shots) { if (s.life <= 0) continue; s.life -= dt; if (s.home) { if (s.home.away) s.home = null; else { at.copy(s.home.p).y += .8; at.sub(s.p).normalize(); s.v.copy(at).multiplyScalar(SPEED); } } if (!s.asked) for (const a of targets) if (!a.hide && !a.away && s.v.dot(tmp.copy(a.p).sub(s.p)) > 0 && a.p.distanceTo(s.p) < 9.5) { s.asked = true; if (dodge?.(a)) s.miss = a; break; } const n = Math.ceil(SPEED * dt / .7); for (let i = 0; i < n && s.life > 0; i++) {
-        s.p.addScaledVector(s.v, dt / n); const f = s.w.floor(s.p.x, s.p.z, s.p.y + .5); s.trod += SPEED * dt / n; if (s.trod > 4.5 && s.p.y - f < 2.4 && !s.pit) { s.trod = 0; tmp.set(s.p.x, f + .1, s.p.z); wreck()?.smoke(tmp.clone(), 1, .5, 1, .55); wreck()?.rubble(tmp.clone(), 1, .3, 2, .16); }
+        s.p.addScaledVector(s.v, dt / n); const f = s.w.floor(s.p.x, s.p.z, s.p.y + .5); s.trod += SPEED * dt / n; if ((s.far -= SPEED * dt / n) <= 0) { s.life = 0; ripple(s.p, dir.copy(s.v).normalize(), 1.7); break; } /* the air runs out of push */ if (s.trod > 4.5 && s.p.y - f < 2.4 && !s.pit) { s.trod = 0; tmp.set(s.p.x, f + .1, s.p.z); wreck()?.smoke(tmp.clone(), 1, .5, 1, .55); wreck()?.rubble(tmp.clone(), 1, .3, 2, .16); }
         if (s.w.solid(s.p.x, s.p.y, s.p.z) || s.p.y < f) { s.life = 0; const down = s.p.y < f + .3; if (down) breakUp(tmp.set(s.p.x, f, s.p.z).clone(), 1.2, s.pit); else ripple(s.p, dir.copy(s.v).normalize().negate(), 1.6); for (const a of down ? targets : []) if (!a.hide && a !== s.miss && a.p.distanceTo(s.p) < 2) { hit(a, 'blast'); break; } }
         else for (const a of targets) if (!a.away && a !== s.miss && Math.abs(s.p.y - a.p.y - 1) < 1.5 && Math.hypot(s.p.x - a.p.x, s.p.z - a.p.z) < 1.2) { s.life = 0; ripple(s.p, dir.copy(s.v).normalize(), 1.9); const g = s.w.floor(a.p.x, a.p.z, a.p.y + .5); if (a.p.y - g < .6) breakUp(at.set(a.p.x, g, a.p.z).clone(), 1.35, s.pit); hit(a, s.home ? 'snap' : 'blast'); break; } } }
       for (const r of rocks) { if (!r.st) continue; r.t += dt; if (r.st === 'lift') { beside(r.t / .33, r.p); if (r.t > LIFT + .3) r.st = ''; continue; } const u = Math.min(1, r.t / r.T); r.p.lerpVectors(r.from, r.to, u); r.p.y += Math.sin(u * Math.PI) * Math.min(3.2, r.T * 4.2); if (u < 1) continue; r.st = ''; const q = r.to.clone(), g = r.w.floor(q.x, q.z, q.y + .6); if (q.y - g < 1.2) breakUp(q.setY(g), 2.7, r.pit); else { ripple(q, dir.copy(r.to).sub(r.from).normalize(), 2.4); if (!r.pit) wreck()?.rubble(q.clone(), 8, .6, 6, .4); snd.hit?.(.8); }
