@@ -93,6 +93,8 @@ export function createRebound({ me, pl, live, foes, world, plan, grade, off, aim
     if (push < FLUNG || me.hp <= 0) return; let a = null, s = 9; for (const b of foes) { const l = live(b) ? b.p.distanceTo(from) - b.r : 9; if (l < Math.min(s, 3)) { s = l; a = b; } } a ||= aim.at; fling = { push, t: 0, a, back: chance(0), floor: push >= FLOORED || pit() && Math.random() < YOURS, long: .23 }; if (pit()) { me.knockT = Math.max(me.knockT, .32); fling.long = .33; } const h = off(), W = world();
     if (push >= 15 && h > 1.5 && h < 14 && Math.random() < .6 && W.floor(pl.p.x, pl.p.z, pl.p.y + .3) > -.8) { me.splat = { k: 'drop', t: 0 }; fling.back = false; }
   }
+  // A charged blast carries you much further than a fist: off your feet and back for `long` seconds, and into whatever wall is on the way.
+  function blasted(long) { if (!fling || !(me.knockT > 0) || me.splat) return; me.knockT = long; fling.long = long + .02; fling.back = false; me.stun = Math.max(me.stun, long); me.safe = Math.max(me.safe, long + .15); if (!pl.fly && off() < .6) { pl.v.y = Math.max(pl.v.y, 3); pl.ground = false; } }
   function flatten() { me.splat = { k: 'flat', t: 0, a: fling?.a, back: chance(0) }; me.reelT = me.knockT = 0; dent(pl.p.clone(), 1.9); burst(pl.p, 16, '#c9c2b4', 8, 5, 1.2); ring(pl.p, .4, 3.2, .4, '#ffd9a0', false); snd.boom?.(.6); shake(.2); say('Ground splat'); tell(); }
   const tell = () => { if (taught < 2 && me.cool.dash <= 0) hint(near3('Tap Dash to push off and go straight back at them.', `${key('dash')} pushes you off, straight back at them.`, `${btn('dash')} pushes you off, straight back at them.`), 2.5); };
   // Called from the walk. True: this decides where you go.
@@ -112,7 +114,7 @@ export function createRebound({ me, pl, live, foes, world, plan, grade, off, aim
     if (s.k === 'wall') { pl.face = Math.atan2(s.n.x, s.n.z); me.flip = -.06 * (1 - home); } else { const u = s.k === 'drop' ? flat(s.t / .2) : 1 - home; me.flip = -1.5 * u; if (s.k === 'flat') me.rise = touchdown(q, me.flip, 0) + .22 * Math.sin(clamp(s.t / .24, 0, 1) * Math.PI); } return true;
   }
   return {
-    wall, ground, topple, run, shows, spring, thrown, drive, tick, stance, get fling() { return fling; }, set gap(v) { gap = v; }, draw(dt) { for (const c of marks) { c.m.visible = (c.t -= dt) > 0; if (c.m.visible) c.u.k.value = Math.min(1, c.t / 2); } },
+    wall, ground, topple, run, shows, spring, thrown, blasted, drive, tick, stance, get fling() { return fling; }, set gap(v) { gap = v; }, draw(dt) { for (const c of marks) { c.m.visible = (c.t -= dt) > 0; if (c.m.visible) c.u.k.value = Math.min(1, c.t / 2); } },
     // Dash while you are stuck: off you go, if you have one. True: that is what the key was for.
     kick() { const s = me.splat; if (!s) return false; const a = s.a && live(s.a) ? s.a : aim.at; if (s.k !== 'drop' && s.t > .1 && ready(a)) back(a); return true; },
     // Seconds until one of them is back at you.

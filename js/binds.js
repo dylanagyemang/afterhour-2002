@@ -15,7 +15,7 @@ export const ACTIONS = [
   ['spin', 'Quick turn (on foot)', 'Moving', 'spin', 'Digit9', null, 'all', ''],
   ['focus', 'Slow or fast time', 'Moving', 'KeyX', 'KeyX', 10, 'all', 'all'],
   ['view', 'First or third person', 'Moving', 'KeyV', 'KeyV', 1, 'all', 'city'],
-  ['punch', 'Punch (hold: warp to the target, with Kick: grab)', 'Fighting', 'KeyE', 'KeyE', 2, 'fight', 'fight'],
+  ['punch', 'Punch (with Kick: grab; hold: warp, once you own it)', 'Fighting', 'KeyE', 'KeyE', 2, 'fight', 'fight'],
   ['kick', 'Kick (with Punch: grab)', 'Fighting', 'KeyG', 'KeyG', 3, 'fight', 'fight'],
   ['dash', 'Dash (twice: at the target)', 'Fighting', 'KeyQ', 'KeyQ', 1, 'fight', 'fight'],
   ['shock', 'Shockwave', 'Fighting', 'KeyR', 'KeyR', null, 'fight', 'fight'],

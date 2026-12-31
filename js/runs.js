@@ -7,9 +7,9 @@ import { Jet, flyPose } from './jets.js';
 const V = THREE.Vector3;
 // Corners of each loop: x, y, z and how wide to take it.
 export const RUNS = [
-  { id: 'city', name: 'City loop', laps: 2, wide: 5, cruise: 40, boost: 52, pace: 47, near: '#22d8ff', far: '#ff4fd0', pad: { x: 22, y: .15, z: -21, a: .8 },
+  { id: 'city', name: 'City loop', laps: 2, wide: 5, cruise: 46, boost: 62, pace: 62, bend: 125, near: '#22d8ff', far: '#ff4fd0', pad: { x: 22, y: .15, z: -21, a: .8 },
     at: [[42, 30, -10, 0], [42, 30, 210, 16], [-42, 14, 210, 16], [-210, 14, 210, 16], [-210, 66, 42, 16], [-42, 66, 42, 16], [-42, 26, -42, 12], [-42, 26, -210, 16], [126, 40, -210, 16], [126, 40, -42, 14], [42, 32, -42, 14]] },
-  { id: 'warren', name: 'Warren loop', laps: 2, wide: 1.75, cruise: 18, boost: 24, pace: 23, near: '#ff9a3a', far: '#6dff8a', pad: { x: -278, y: .15, z: 137.6, a: Math.PI },
+  { id: 'warren', name: 'Warren loop', laps: 2, wide: 1.75, cruise: 20, boost: 27, pace: 29, bend: 110, near: '#ff9a3a', far: '#6dff8a', pad: { x: -278, y: .15, z: 137.6, a: Math.PI },
     at: [[-278, 21.6, 135, 0], [-278, 21.6, 226, 3], [-210, 24, 226, 9], [-210, 57.6, 290, 12], [-310, 57.6, 290, 8], [-310, 57.6, 194, 3], [-372, 57.6, 194, 8], [-372, 32, 133, 9], [-278, 25, 133, 3]] }
 ];
 function loop(at) { // corners cut with a curve, one point about every metre
@@ -22,6 +22,17 @@ function loop(at) { // corners cut with a curve, one point about every metre
   raw.push(raw[0].clone()); const out = []; let left = 0;
   for (let i = 1; i < raw.length; i++) { const l = raw[i].distanceTo(raw[i - 1]); let s = left; for (; s < l; s++) out.push(raw[i - 1].clone().lerp(raw[i], s / l)); left = s - l; }
   return out;
+}
+// The way the others take: out wide before a bend, close past the inside of it and wide again, which makes every bend a gentler one. lane: how far to the
+// side of the middle, top: how fast you can be there and still make the bends to come. Both once for every metre.
+function plan(r) {
+  const P = r.path, n = P.length, K = r.wide > 3 ? 6 : 3, room = r.wide * .52, at = i => (i + n * 4) % n, X = new Float32Array(n), Z = new Float32Array(n), lane = new Float32Array(n), top = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const a = P[at(i - 2)], b = P[at(i + 2)], x = b.x - a.x, z = b.z - a.z, l = Math.hypot(x, z) || 1; X[i] = z / l; Z[i] = -x / l; }
+  const x = i => P[i].x + X[i] * lane[i], z = i => P[i].z + Z[i] * lane[i];
+  for (let k = 0; k < 500; k++) for (let i = 0; i < n; i++) { const a = at(i - K), b = at(i + K); lane[i] = clamp(lane[i] + .6 * (((x(a) + x(b)) / 2 - x(i)) * X[i] + ((z(a) + z(b)) / 2 - z(i)) * Z[i]), -room, room); }
+  for (let i = 0; i < n; i++) { const a = at(i - K), b = at(i + K), u = Math.atan2(x(i) - x(a), z(i) - z(a)), w = Math.atan2(x(b) - x(i), z(b) - z(i)), t = Math.abs(Math.atan2(Math.sin(w - u), Math.cos(w - u))), l = Math.hypot(x(b) - x(a), z(b) - z(a)) / 2; top[i] = clamp(Math.sqrt(r.bend * l / Math.max(t, 1e-4)), r.pace * .62, r.pace * 1.2); }
+  for (let i = n * 2; i--;) top[i % n] = Math.min(top[i % n], Math.sqrt(top[at(i + 1)] ** 2 + 2 * r.pace * 1.1)); /* braking in time */
+  r.lane = lane; r.top = top;
 }
 const VS = `attribute float along;attribute float ring;varying float s,a;varying vec3 w;void main(){s=along;a=ring;w=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`;
 const FS = `uniform float uTime,at,len,view,inside;uniform vec3 near,far;varying float s,a;varying vec3 w;
@@ -42,7 +53,7 @@ void main(){
 export function createRuns(scene, pl, store, hint) {
   const hud = document.getElementById('race'), jets = [0, 1, 2].map(n => new Jet(n)), tmp = new V(), tan = new V(), side = new V();
   for (const r of RUNS) {
-    r.path = loop(r.at); r.len = r.path.length;
+    r.path = loop(r.at); r.len = r.path.length; plan(r);
     const pos = [], along = [], ring = [], ix = [], M = 20, step = r.wide > 3 ? 3 : 1, N = Math.floor(r.len / step);
     for (let i = 0; i <= N; i++) { const s = Math.min(i * step, r.len), p = r.path[s % r.len], q = r.path[(s + 2) % r.len], o = r.path[(s - 2 + r.len) % r.len]; tan.subVectors(q, o).normalize(); side.set(tan.z, 0, -tan.x).normalize(); const up = new V().crossVectors(tan, side);
       for (let k = 0; k <= M; k++) { const a = k / M * Math.PI * 2, x = Math.cos(a) * r.wide, y = Math.sin(a) * r.wide; pos.push(p.x + side.x * x + up.x * y, p.y + up.y * y, p.z + side.z * x + up.z * y); along.push(i === N ? r.len : s); ring.push(k / M); if (i < N && k < M) { const b = i * (M + 1) + k; ix.push(b, b + 1, b + M + 2, b, b + M + 2, b + M + 1); } } }
@@ -67,7 +78,7 @@ export function createRuns(scene, pl, store, hint) {
     speed: fast => (fast ? run.boost : run.cruise) * (1 + .13 * draft), get draft() { return draft; }, // faster in somebody's slipstream
     launch(r) {
       run = r; draft = 0; clock = -3.2; s = 0; done = 0; lost = 0; hud.hidden = false; r.mesh.visible = true; back(); pl.face = pl.yaw + Math.PI;
-      field = jets.map((j, i) => ({ j, d: 2 + i * 1.6, v: 0, w: [.99, 1.03, .95][i], ph: i * 2.1, end: 0 }));
+      field = jets.map((j, i) => ({ j, d: 2 + i * 1.6, v: 0, w: [.985, 1.01, .955][i], line: [.85, 1, .65][i], o: (i - 1) * r.wide * .45, ph: i * 2.1, end: 0 }));
       hint('Hold forward and follow the light. Boost, and fly close behind somebody to use their slipstream. Change the view to fly inside the path.', 6);
     },
     // Bends the flight along the path. Looking around by hand always wins over the steering.
@@ -92,10 +103,19 @@ export function createRuns(scene, pl, store, hint) {
     // The others: racing, or hovering at the nearest pad until you turn up.
     others(dt, t, cam, parent, home, taken) {
       if (run) {
+        const big = run.wide > 3, near = big ? 7 : 3.5, apart = big ? 2 : 1.1; heading(run, s, tan); point(run, s, tmp); const l = Math.hypot(tan.x, tan.z) || 1, mine = ((pl.p.x - tmp.x) * tan.z - (pl.p.z - tmp.z) * tan.x) / l, you = { d: done, o: mine };
         for (const f of field) {
-          if (clock > 0 && !f.end) { const lead = f.d - done, target = run.pace * f.w * (1 + .05 * Math.sin(clock * .6 + f.ph)) * (1 + clamp(-lead / (run.wide > 3 ? 260 : 90), -.1, .13)); f.v += (target - f.v) * (1 - Math.exp(-dt * 1.4)); f.d += f.v * dt; if (f.d > run.len * run.laps) f.end = clock; }
-          const { j } = f, sway = run.wide * .5, a = clock * .7 + f.ph; point(run, f.d, j.p); heading(run, f.d, tan); const bend = Math.atan2(tan.x, tan.z), turn = Math.atan2(Math.sin(bend - j.face), Math.cos(bend - j.face)); j.face += turn * Math.min(1, dt * 8);
-          j.p.x += Math.cos(bend) * Math.sin(a) * sway; j.p.z -= Math.sin(bend) * Math.sin(a) * sway; j.p.y += Math.sin(a * 1.3) * sway * .5 - .9; const moving = f.end ? 0 : f.v; j.tilt += (clamp(moving / 24, 0, 1) * 1.25 - j.tilt) * Math.min(1, dt * 4); flyPose(j.goal, moving, t + f.ph); if (f.end) j.hide(); else j.show(dt, parent, null, 0, clamp(-turn * 1.5, -.7, .7));
+          const at = ((Math.floor(f.d) % run.len) + run.len) % run.len, all = [...field.filter(q => q !== f && !q.end), you]; /* you last: nobody gives way to another by flying into you */
+          if (clock > 0 && !f.end) { // flat out on the straights, only as slow as a bend needs, and quicker behind somebody, just like you
+            const lead = f.d - done, tow = all.some(q => q.d - f.d > 1.5 && q.d - f.d < (big ? 16 : 7)) ? 1.05 : 1, fair = Math.min(run.pace * f.w * tow * (1 + .02 * Math.sin(clock * .6 + f.ph)), run.top[at] * (.94 + .06 * f.line)) * (1 + clamp(-lead / (big ? 300 : 100), -.09, .1)); let goal = fair;
+            for (const q of all) { const g = q.d - f.d; if (g > 0 && g < 1.8 && Math.abs(q.o - f.o) < .8) goal = Math.min(goal, (q === you ? pl.v.length() : q.v) * .93); } /* no way past yet: wait behind */
+            f.v += (goal - f.v) * (1 - Math.exp(-dt * (goal < f.v ? 5 : 1.8))); f.d += f.v * dt; if (f.d > run.len * run.laps) f.end = clock;
+          }
+          let want = run.lane[at] * f.line + Math.sin(clock * .5 + f.ph) * run.wide * .06; /* round whoever is in the way, on the side with more room */
+          for (const q of all) { const g = q.d - f.d; if (g < -2 || g > near || Math.abs(q.o - want) > apart) continue; const way = Math.abs(q.o) > run.wide * .2 ? -Math.sign(q.o) : f.o >= q.o ? 1 : -1; want = q.o + way * apart; }
+          want = clamp(want, -run.wide * .6, run.wide * .6); f.o += (want - f.o) * (1 - Math.exp(-dt * (big ? 3.2 : 4.5)));
+          const { j } = f, sway = run.wide * .3, a = clock * .7 + f.ph; point(run, f.d, j.p); heading(run, f.d, tan); const bend = Math.atan2(tan.x, tan.z), turn = Math.atan2(Math.sin(bend - j.face), Math.cos(bend - j.face)); j.face += turn * Math.min(1, dt * 8);
+          j.p.x += Math.cos(bend) * f.o; j.p.z -= Math.sin(bend) * f.o; j.p.y += Math.sin(a * 1.3) * sway * .5 - .9; const moving = f.end ? 0 : f.v; j.tilt += (clamp(moving / 24, 0, 1) * 1.25 - j.tilt) * Math.min(1, dt * 4); flyPose(j.goal, moving, t + f.ph); if (f.end) j.hide(); else j.show(dt, parent, null, 0, clamp(-turn * 1.5, -.7, .7));
         }
         return;
       }
