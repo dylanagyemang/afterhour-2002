@@ -19,7 +19,7 @@ export const G = {
   uDetail: U(0), uTime: U(0), uWorld: U(0), uSkyTop: U(col('#04122e')), uSkyMid: U(col('#0d4a78')), uSkyHor: U(col('#5fb4c4')),
   uSunDir: U(v3(-.5, .12, -.85).normalize()), uSunCol: U(col('#ff9a4a')), uAmbSky: U(col('#456')), uAmbGnd: U(col('#234')),
   uKey: U(col('#000')), uNight: U(0), uLamp: U(1), uWin: U(.4), uFog: U(.0023), uStars: U(1), uCloud: U(.5), uWet: U(1),
-  uLM: U(null), uUnder: U(null), uHoles: U(Array.from({ length: 6 }, () => new THREE.Vector4(1e6, 1e6, 1e6, 1e6))), uRefl: U(null), uReflMat: U(new THREE.Matrix4()), uBeat: U(0), uCrowd: U(0), uPulse: U(0),
+  uLM: U(null), uUnder: U(null), uHoles: U(Array.from({ length: 6 }, () => new THREE.Vector4(1e6, 1e6, 1e6, 1e6))), uRefl: U(null), uReflMat: U(new THREE.Matrix4()), uBeat: U(0), uTempo: U(125), uCrowd: U(0), uPulse: U(0),
   uTall: U(null), uEnvA: U(null), uEnvB: U(null), uEnvPA: U(v3()), uEnvPB: U(v3()), uEnvMix: U(1), uEnvOn: U(0),
   uRelief: U(null), uReal: U(0), uPour: U(0), // surfaces with depth and rain on them, see js/relief.js. uPour: how hard it rains
   uMist: U(0), uFlash: U(0), uBolt: U(v3(0, .3, 1)), // the storm of 1982: fog in the streets, the light of a strike and where it came from
@@ -98,7 +98,7 @@ attribute float aPart,aWear; varying vec3 vRaw; varying vec2 vSew; varying vec4 
 #ifdef AVATAR
 uniform float uP[${JOINTS}]; attribute float aBind; uniform float uEyes; uniform sampler2D uFist,uFace; // uEyes: seen by the one who is in it, so without a head.  how much a point goes along with its limb, for bodies from js/sculptor.js. 2: all the way, the old way
 #else
-attribute vec4 iA,iPal,iPal2; uniform float uCB,uCrowd;
+attribute vec4 iA,iPal,iPal2; uniform float uCB,uCrowd,uTempo;
 vec3 dye(float f){vec3 c=vec3(mod(f,256.),mod(floor(f/256.),256.),floor(f/65536.))/255.;return c*c;}
 #endif
 vec3 ry(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x*c+p.z*s,p.y,p.z*c-p.x*s);}
@@ -140,7 +140,7 @@ void main(){
   aL=uP[0];sL=uP[1];eL=uP[2];aR=uP[3];sR=uP[4];eR=uP[5];tL=uP[6];kL=uP[7];tR=uP[8];kR=uP[9];bob=uP[10];lean=uP[11];
   turn=uP[12];side=uP[13];oL=uP[14];oR=uP[15];nod=uP[16];look=uP[17];fL=uP[18];fR=uP[19];gL=uP[20];gR=uP[21];yL=uP[22];yR=uP[23];mood=uP[24];shout=uP[25];wind=uP[26];shut=uP[27];loose=vec2(uP[28],uP[29]);
  #else
-  float st=iA.y,sd=iA.w,b=uCB+uCrowd+sd*.12,s1=sin(3.14159*b),pu=pow(abs(cos(3.14159*b)),3.);
+  float st=iA.y,sd=iA.w,quick=step(149.5,uTempo),b=uCB*(1.-.5*quick)+uCrowd+sd*.12,s1=sin(3.14159*b),pu=pow(.5+.5*cos(6.28318*b),1.5); // fast songs are danced at half their beat
   // Every dance has two moves. People change over on their own phrase.
   float ph=b/16.+sd*7.,mv=mix(step(.5,hash(vec2(floor(ph),sd))),step(.5,hash(vec2(floor(ph)+1.,sd))),smoothstep(.94,1.,fract(ph)));
   float gz=sd*50.+uTime*.35; look=(vnoise(vec2(gz,sd*9.))-.5)*1.5;
@@ -159,6 +159,14 @@ void main(){
   else if(st<4.5){float w=uTime*.8+sd*40.,f=sd*6.;sway=.03*sin(w*.6)+(fract(f)-.5)*.06;hip=-sway*.8;oL=.05;oR=-.05;nod=sin(w*.7)*.07;kL=.05+.12*step(.5,fract(f));tL=-kL*.5; // everybody stands in their own way
     if(f<2.){aL=-.12+sin(w)*.04;aR=-.62;eR=-1.45+.12*sin(w*.9);nod+=.22;look*=.4;}else if(f<3.5){aL=aR=.22;eL=eR=-.85;sL=.42;sR=-.42;}else if(f<4.6){aL=-.5;aR=-.42;eL=-1.55;eR=-1.62;sL=-.28;sR=.3;}else{aL=-.1+sin(w)*.05;aR=-.05-sin(w*.8)*.05;}}
   else{aL=-.75+s1*.12;aR=-.75-sin(uTime*1.7)*.15;eL=-.7;eR=-.6;sL=.15;sR=-.15;nod=pu*.3;bob=-pu*.03;kL=kR=.08;hip=s1*.02;}
+  if(st>.5&&st<3.5){ // Now and then everybody does something that fits the speed of the song: sway to a slow one, step and point to house, skank to a fast one.
+    float pf=b/24.+sd*5.,pn=floor(pf),fr=pf-pn,g=step(.42,hash(vec2(pn,sd*3.+1.)))*smoothstep(0.,.05,fr)*(1.-smoothstep(.95,1.,fr));
+    if(g>.001){float h=sin(1.5708*b),h2=sin(1.5708*(b-.4)),l=sin(3.14159*(b-.18)),u=pow(max(0.,s1),1.25),v=pow(max(0.,-s1),1.25),z=step(.5,hash(vec2(pn+3.,sd))),a1,a2,e1,e2,o1,o2,t1,t2,k1,k2,w1=.06,w2=.06,sw,le=.04,tn;
+      if(uTempo<113.){t1=-.12-max(0.,-h)*.18;t2=-.12-max(0.,h)*.18;k1=-2.*t1;k2=-2.*t2;sw=h*.09;tn=-h*.16;o1=o2=.28;a1=mix(-.4+h2*.3,-2.6,z);a2=mix(-.4-h2*.3,-2.6,z);e1=mix(-.95,-.45,z);e2=e1;o1+=h2*.38*z;o2-=h2*.38*z;}
+      else if(quick<.5){t1=t2=-.1-pu*.12;k1=k2=.2+pu*.24;w1+=max(0.,h)*.32;w2+=max(0.,-h)*.32;sw=-h*.08;tn=h*.14;o1=o2=.3;a1=mix(-.95-max(0.,h2)*.5,.1,z);a2=mix(-.95-max(0.,-h2)*.5,-1.6-h2*1.1,z);e1=-1.3;e2=mix(-1.3,-.25,z);o1+=.35*z;}
+      else{t1=-.18-u*.7;t2=-.18-v*.7;k1=.28+u*1.05;k2=.28+v*1.05;sw=-s1*.05;tn=l*.28;le=.14;o1=o2=.24;a1=mix(-1.2+l*.5,-.75,z);a2=mix(-1.2-l*.5,-2.35+pu*.2,z);e1=-1.55;e2=mix(-1.55,-.6-pu*.4,z);}
+      aL=mix(aL,a1,g);aR=mix(aR,a2,g);eL=mix(eL,e1,g);eR=mix(eR,e2,g);sL=mix(sL,o1,g);sR=mix(sR,-o2,g);tL=mix(tL,t1,g);tR=mix(tR,t2,g);kL=mix(kL,k1,g);kR=mix(kR,k2,g);oL=mix(oL,w1,g);oR=mix(oR,-w2,g);sway=mix(sway,sw,g);lean=mix(lean,le,g);turn=mix(turn,tn,g);hip=mix(hip,0.,g);
+      bob=mix(bob,max((.42*cos(t1)+.4*cos(t1+k1))*cos(w1),(.42*cos(t2)+.4*cos(t2+k2))*cos(w2))-.82,g);} }
   float u=uv.x; if(u>5.5)vC*=dye(iPal2.y);else if(u>4.5)vC*=dye(iPal2.x);else if(u>3.5)vC*=dye(iPal.w);else if(u>2.5)vC*=dye(iPal.z);else if(u>1.5)vC*=dye(iPal.y);else if(u>.5){vC*=dye(iPal.x);if(uv.y>9.5){vP.w-=10.;vT=vec4(dye(iPal2.y),1.+floor(fract(sd*17.)*7.));}}
   // builds: broader or slighter, wider at the shoulder or the hip
   float bd=iPal2.z,sh=fract(sd*13.)*2.-1.,body=1.-smoothstep(1.46,1.52,Y)*.7;p.x*=1.+body*(bd*.11+sh*mix(-.08,.08,smoothstep(.9,1.35,Y)));p.z*=1.+body*bd*.15;

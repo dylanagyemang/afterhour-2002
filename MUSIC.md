@@ -144,4 +144,4 @@ These recordings are recommendations based on catalog descriptions and published
 
 Check the license supplied with each chosen file against its source page. For [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), retain the supplied credits and notices, link the source and license, and describe edits such as trimming or looping. Include this information alongside the files and in the game's credits. [CC0](https://creativecommons.org/publicdomain/zero/1.0/) does not require attribution, but keeping the creator and source makes the catalog easier to maintain.
 
-Use **Menu → Play your own track** to audition a local file in the city. This plays it for the current session without uploading it or adding it to the repository.
+Use **Menu → Sound → Play your own track** to audition a local file in the city. This plays it for the current session without uploading it or adding it to the repository.

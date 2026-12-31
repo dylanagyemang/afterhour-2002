@@ -8,6 +8,7 @@ import { crowd } from './people.js';
 import { scatter } from './city.js';
 import { cv, tex } from './textures.js';
 import { DECAL, paste } from './aerials.js';
+import { post, signStuff } from './waysigns.js';
 
 const DEEP = 8, NI = 38, K0 = -3, NK = 40; // storeys, columns, first row and rows of the grid
 export const HALL = { x0: -289, x1: -215, z0: 131, z1: 205 }; // the block of B1 it replaces
@@ -92,7 +93,7 @@ export function buildLower(scene, city, ctx) {
 
   /* ---------- walls, floors and ceilings ---------- */
   const { panelUV } = ctx, cages = [], acs = [], dry = [], TINT = ['#b9b2a2', '#a7b0a4', '#c0a894', '#9aa7ab', '#b3a08c', '#8f9c96'];
-  const old = rng(7331), any = a => a[old() * a.length | 0], stuck = new GB(), junk = { dish: [], yagi: [], meters: [], loom: [], weeds: [], bags: [], heap: [], dangle: [] };
+  const old = rng(7331), any = a => a[old() * a.length | 0], stuck = new GB(), papers = [], junk = { dish: [], yagi: [], meters: [], loom: [], weeds: [], bags: [], heap: [], dangle: [] };
   const hall = (i, k) => i > 22 && i < 33 && k > 1 && k < 12;
   for (const [key, what] of cells) {
     const n = key, j = Math.floor(n / 5000) - DEEP, k = Math.floor(n % 5000 / 50) + K0, i = n % 5000 % 50 - 1, x = cx(i), z = cz(k), y = level(j), base = j % 2 === 0;
@@ -111,7 +112,7 @@ export function buildLower(scene, city, ctx) {
         if (old() < (base ? .28 : .14)) junk.loom.push([...on(0, y + 2.5 + old() * .3, 0), 1, any(['#6b7470', '#8c7a5e', '#59646a'])]);
         if (old() < .1) junk.weeds.push([...on(e, y + (old() < .4 ? .06 : 2.8), 0), .8 + old() * .8]);
         if (base) { if (old() < .15) junk.meters.push([...on(e * .4, y, 0), 1, any(['#8f958c', '#a39a82', '#76827e'])]); if (old() < .13) (old() < .7 ? junk.bags : junk.heap).push([...on(e * .5, y, 0), .7 + old() * .2, any(['#8a8f86', '#5d5448', '#3c4042'])]); }
-        const paper = (kind, w, h, yy, o = .012 + old() * .012) => { const [X, Y, Z, R] = on(e * .7, yy, o), f = .66 + old() * .4; paste(stuck, X, Y, Z, R, w, h, any(DECAL[kind]), [f, f, f]); };
+        const paper = (kind, w, h, yy, o = .012 + old() * .012) => { const [X, Y, Z, R] = on(e * .7, yy, o), f = .66 + old() * .4; paste(stuck, X, Y, Z, R, w, h, any(DECAL[kind]), [f, f, f]); if (kind !== 'leak') papers.push([X, Y, Z, w * .4]); };
         if (old() < .15) paper('hole', 1.3 + old() * 1.3, 1.1 + old(), y + .8 + old() * 1.2); if (old() < .24) paper('leak', 1.2 + old() * 1.8, 2.2, y + 1.88, .03);
         if (base) { if (old() < .3) paper('bills', 1.3, 1.3, y + 1.45); if (old() < .2) paper('poster', .95, .95, y + 1.6); if (old() < .2) paper('tag', 1.8, 1.5, y + 1.35); if (old() < .06) paper('plate', .6, .6, y + 1.9); }
       }
@@ -200,6 +201,15 @@ export function buildLower(scene, city, ctx) {
     if (r() < .6) for (let q = 0, y = 0; q < 1 + (r() * 4 | 0); q++, y += .31) K.box((r() - .5) * .1, y, 0, .55, .3, .42, rgb(pick(['#8c5a34', '#3f6f8c', '#a83f34', '#6a7a4a', '#b99a5a']))); else K.box(0, 0, 0, .7, .9 + r() * .5, .4, rgb(pick(['#5c6a66', '#6f5a48', '#4a5a6a']))); K.home();
   }
 
+  /* ---------- notices that know the way to the lifts and the stairs up: see js/waysigns.js ---------- */
+  const notices = new GB(), posts = [], luck = rng(5311);
+  for (const j of [-8, -6, -4, -2]) {
+    const list = []; for (const [n, what] of cells) if (Math.floor(n / 5000) - DEEP === j && (what === STREET || (what === VOID && j === -8))) list.push([n % 5000 % 50 - 1, Math.floor(n % 5000 / 50) + K0]);
+    const on = new Set(list.map(c => c.join())), open = (i, k) => on.has(i + ',' + k), taken = junk.meters.filter(m => Math.abs(m[1] - level(j)) < 1).map(m => [m[0], m[1], m[2], .45]); if (j === -8) for (const d of DOORS) taken.push([d.x, level(j), d.z, d.w + .3]); // their frames stand out from the wall
+    const wall = (i, k, dx, dz) => !kind(i + dx, k + dz, j) && !exits.has([i, k, j, DIRS.findIndex(q => q[0] === dx && q[1] === dz)].join());
+    posts.push(...post(notices, { cells: list, open, wall, xz: (i, k) => [cx(i), cz(k)], y: level(j), busy: taken, papers, r: luck, goals: [lifts.map(l => [l.i + l.dx, l.k + l.dz]), stairs.map(s => [s.i, s.k])] }));
+  }
+
   /* ---------- people ---------- */
   const lanes = []; for (const j of [-8, -4, -2, -6]) { const y = level(j), a = (x, z, dx, dz, len) => lanes.push({ x, y, z, dx, dz, len });
     a(cx(0), cz(13), 1, 0, (j === -8 ? 15 : j === -6 ? 13 : 20) * C); a(cx(13), cz(14), 0, 1, 20 * C); a(cx(14), cz(21), 1, 0, 20 * C); a(cx(23), cz(2), 1, 0, 9 * C); a(cx(23), cz(11), 1, 0, 9 * C); a(cx(23), cz(2), 0, 1, 9 * C); a(cx(32), cz(2), 0, 1, 9 * C); if (j > -5) a(cx(21), cz(0), 0, 1, 20 * C); }
@@ -226,7 +236,7 @@ export function buildLower(scene, city, ctx) {
     cars = lifts; lightmap();
     const { cage, ac, wash, tube, plain, cloth } = fittings;
     for (const [geo, m, list] of [[cage, plain, cages], [ac, plain, acs], [wash, cloth, dry], [tube, plain, tubes], ...Object.keys(junk).map(n => [relics.kit[n], n === 'meters' || n === 'heap' ? plain : cloth, junk[n]])]) for (const band of bands(list)) for (const q of scatter(geo.geo(), m, band, 40)) { q.computeBoundingSphere(); detail.push(q); group.add(q); }
-    group.add(stuck.mesh(relics.scrapMat), W.mesh(wallMat), K.mesh(solidMat), S.mesh(signMat), folk, glows(glow));
+    group.add(stuck.mesh(relics.scrapMat), W.mesh(wallMat), K.mesh(solidMat), S.mesh(signMat), notices.mesh(signStuff()), folk, glows(glow));
     for (const l of lifts) group.add(l.group);
     group.traverse(q => q.layers.set(1)); // never in the street's reflections
     for (const c of hits) if (c.y1 > -9) city.world.add(c); // the shafts, as far as the city needs them
@@ -258,5 +268,5 @@ export function buildLower(scene, city, ctx) {
     for (const [n, what] of cells) { const j = Math.floor(n / 5000) - DEEP, k = Math.floor(n % 5000 / 50) + K0, i = n % 5000 % 50 - 1; if (j === -8 && what !== SHOP) { map.fillStyle = what === SHAFT ? '#5ffff4' : what === VOID ? '#f0b070' : '#d98a5a'; map.fillRect(X0 + i * C, Z0 + k * C, C + .2, C + .2); } }
   }
   const stops = l => [-8, -6, -4, -2].filter(j => kind(l.i + l.dx, l.k + l.dz, j) === STREET);
-  return { G: K, S, W, lamp, glow, stops, finish, stub, inside, shaftAt, update, fit, floor, group, shops, lanes, kind, seats };
+  return { G: K, S, W, posts, lamp, glow, stops, finish, stub, inside, shaftAt, mouths: stairs.map(({ i, k }) => [X0 + (i + .5) * C, .15, Z0 + (k + .5) * C]), update, fit, floor, group, shops, lanes, kind, seats };
 }

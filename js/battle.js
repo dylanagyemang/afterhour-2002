@@ -100,7 +100,7 @@ export function createBattle(scene, pl, { hint, store, snd, groove, words }) {
     hit.done = 1; const fine = late < .065; dance(me, lane, fine ? 100 : 60); say(fine ? 'Perfect' : hit.b > b ? 'Early' : 'Late');
   }
   function groovy(q, d, mine) { // the pose of one of the two, returns turn and height
-    const out = { spin: 0, lift: 0 }; groove(q); const rest = turn === (mine ? 1 : 0) || end ? 1 : .55; for (let i = 0; i < 12; i++) q[i] *= rest; q[1] = Math.max(q[1], .16); q[4] = Math.min(q[4], -.16);
+    const out = { spin: 0, lift: 0 }; groove(q); const rest = turn === (mine ? 1 : 0) || end ? 1 : .55; for (let i = 0; i < 20; i++) q[i] *= rest; q[1] = Math.max(q[1], .16); q[4] = Math.min(q[4], -.16);
     if (end) { if (won === mine) { q[0] = q[3] = -2.9; q[1] = .5; q[4] = -.5; q[2] = q[5] = -.15; } else { q[0] = q[3] = -.95; q[1] = .1; q[4] = -.1; q[2] = q[5] = -1.35 + Math.sin(beat * TAU) * .12; } return out; }
     if (d.lane >= 0 && d.age < 1.15) moves(q, d.lane, (d.n >> 1) % 2, smooth(d.age * 9) * (1 - smooth((d.age - .7) / .45)), d.age, out);
     if (d.slip < .7) { const k = Math.sin(d.slip / .7 * Math.PI); q[11] += .5 * k; q[1] += .6 * k; q[4] -= .6 * k; q[6] -= .4 * k; q[7] += .5 * k; }

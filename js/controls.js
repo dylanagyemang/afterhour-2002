@@ -7,7 +7,7 @@ export function createControls({ store, touch, pad }) {
   const sections = [...new Set(ACTIONS.map(a => a.section))], cell = (dev, a) => `<button data-col="${dev}" data-id="${a.id}"></button>`;
   page.innerHTML = `<section class="touchset" ${touch ? '' : 'hidden'}><h3>Touch</h3><label for="lefty">Stick on the right, buttons on the left<input id="lefty" type="checkbox"></label></section>` +
     sections.map(s => `<section><h3>${s}</h3><div class="binds"><span></span><small>Key</small><small>Controller</small>${ACTIONS.filter(a => a.section === s).map(a => `<span>${a.words}</span>${cell('key', a)}${a.padIn ? cell('pad', a) : '<i>Left stick</i>'}`).join('')}</div></section>`).join('') +
-    `<section><h3>Mouse</h3>${MOUSE.map(([name], b) => `<label for="mouse${b}">${name}<select id="mouse${b}" data-mouse="${b}"><option value="">Nothing</option>${mouseTakes(b).map(a => `<option value="${a.id}">${a.words}</option>`).join('')}</select></label>`).join('')}<p>The left button also turns the view, so it only takes fighting moves.</p></section>`;
+    `<section><h3>Mouse</h3>${MOUSE.map(([name], b) => `<label for="mouse${b}">${name}<select id="mouse${b}" data-mouse="${b}"><option value="">Nothing</option>${mouseTakes(b).map(a => `<option value="${a.id}">${a.words.replace(/( \(|,).*/, '')}</option>`).join('')}</select></label>`).join('')}<p>The left button also turns the view, so it only takes fighting moves.</p></section>`;
   const cells = [...page.querySelectorAll('[data-id]')], words = id => ACTIONS.find(a => a.id === id).words.replace(/( \(|,).*/, '');
   function write() {
     for (const b of cells) {

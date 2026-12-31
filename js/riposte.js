@@ -6,6 +6,7 @@ import { clamp, lerp } from './core.js';
 import { girth } from './impact.js';
 import { VANISH } from './kata.js';
 import { NAMES } from './aim.js';
+import { gear } from './shop.js';
 
 export const READ = .4, ANSWER = .35, FILM = .35; // chances: that they see it coming, that a key lights up so that you may answer, that the answer becomes a film
 const SLACK = .1; // seconds more to dash away when no key lights up
@@ -48,7 +49,7 @@ export function createRiposte({ me, pl, live, world, base, plan, grade, focus, s
     if (a.big) { if (far || !hit) return false; q.copy(a.p); } else if (!near || slips) { if (!beside(a.p, 2.6, turn(a.p, pl.p), [1.5, -1.5, 2.1, -2.1, 2.8], q, a.swat)) return false; } else if (!beside(pl.p, hit ? front(a) : a.r + 2.4, back, hit ? [0, .5, -.5, 1, -1, 1.5, -1.5] : [1.5, -1.5, 1, -1, 2.2, -2.2, 0], q, a.swat)) return false; if (!pit) gap = GAP[level] * (hit ? 1 : .6);
     a.slipped = me.go; a.wary = 2.4; a.prey = null; const seen = !hit && !a.big && !a.fade && step(a, q); if (!a.big && !seen) { warped(a, a.p, q); a.p.copy(q); if (hit) stays(a); } a.face = turn(a.p, pl.p); snd.noise?.('bandpass', 3000, 700, .13, .2, 2); if (!far) { me.atk = me.chase = null; me.str = ''; me.chainT = me.buf = 0; }
     if (!hit) { halt(a, 'chase'); a.cd = .45; if (seen) a.dodge = seen; else sway(a, .34); say(`${nameOf(a)} ${seen ? 'dodges' : 'slips away'}`); told(); return true; }
-    const key = Math.random() < ANSWER, stay = [.5, .43, .37][level] + (key ? 0 : SLACK); if (man) wind(a, stay, { ...blow('straight', .44, .13, pit ? 17 : 22), end: true, way: 'away' }); else { halt(a, 'wind', stay + (a.big ? .16 : .06)); a.rip = { n: BACK[a.kind] || 12 }; ring(a.p, .3, a.r + 1.9, a.stay, '#ff3a1c', true); snd.warn?.(); } a.asked = true; say(`${nameOf(a)} counters!`);
+    const key = Math.random() < ANSWER * gear.read, stay = [.5, .43, .37][level] + (key ? 0 : SLACK); if (man) wind(a, stay, { ...blow('straight', .44, .13, pit ? 17 : 22), end: true, way: 'away' }); else { halt(a, 'wind', stay + (a.big ? .16 : .06)); a.rip = { n: BACK[a.kind] || 12 }; ring(a.p, .3, a.r + 1.9, a.stay, '#ff3a1c', true); snd.warn?.(); } a.asked = true; say(`${nameOf(a)} counters!`);
     if (key && focus.offer(1, () => answer(a), { save: 'Counter back!', done: 'Countered!', badge: 'Counter', real: [1.05, .9, .75][level] })) { now = { a }; me.charge = 0; }
     return true;
   }
@@ -56,7 +57,7 @@ export function createRiposte({ me, pl, live, world, base, plan, grade, focus, s
   function behind(a) { const q = new V(); if (now || !beside(pl.p, front(a), pl.face + Math.PI, [0, .5, -.5, 1, -1, 1.5, -1.5], q, a.swat)) return false; warped(a, a.p, q); a.p.copy(q); stays(a); a.v.set(0, 0, 0); a.air = false; a.face = turn(a.p, pl.p); a.wary = 1; snd.noise?.('bandpass', 3000, 700, .13, .2, 2); return true; }
   // The blow that follows. n: what it takes. Dash gets you away from it, and mostly a key lights up as well.
   function pounce(a, n) {
-    const level = grade(), key = Math.random() < ANSWER, stay = [.62, .54, .46][level] + (key ? 0 : SLACK); if (a.man) wind(a, stay, { ...blow('straight', .44, .13, n), end: true, way: 'away' }); else { halt(a, 'wind', stay + (a.big ? .16 : .04)); a.rip = { n }; ring(a.p, .3, a.r + 1.9, a.stay, '#ff3a1c', true); } a.asked = true; snd.warn?.(); say('Behind you!');
+    const level = grade(), key = Math.random() < ANSWER * gear.read, stay = [.62, .54, .46][level] + (key ? 0 : SLACK); if (a.man) wind(a, stay, { ...blow('straight', .44, .13, n), end: true, way: 'away' }); else { halt(a, 'wind', stay + (a.big ? .16 : .04)); a.rip = { n }; ring(a.p, .3, a.r + 1.9, a.stay, '#ff3a1c', true); } a.asked = true; snd.warn?.(); say('Behind you!');
     if (key && focus.offer(1, () => answer(a), { save: 'Behind you!', done: 'Countered!', badge: 'Counter', real: [1.1, .95, .8][level] })) { now = { a }; me.charge = 0; }
   }
   // You were quicker.

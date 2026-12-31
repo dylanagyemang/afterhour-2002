@@ -10,6 +10,7 @@ import { pose } from './kata.js';
 import { girth, into, reachFor } from './impact.js';
 import { Flame, Storm } from './aura.js';
 import { nameOf } from './riposte.js';
+import { gear } from './shop.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), PI = Math.PI, flat = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, part = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
 export const TOGETHER = .1; // seconds between the two keys at most
@@ -77,12 +78,12 @@ export function createGrapple({ me, pl, live, foes, world, grade, hard, focus, s
     const h = now, slips = a.duck > 0, w = who(a), k = HARDER[grade()], shaky = a.open > 0 || a.st === 'hurt' || a.st === 'down' || a.st === 'fly', up = a.st === 'wind' && a.move === 'grab';
     if (a.kind === 'colossus' && !(me.lit > 0) && !weak(a)) { now = null; me.stun = .35; me.knock.copy(pl.p).sub(a.p).setY(0).normalize().multiplyScalar(9); me.knockT = .2; a.cd = Math.min(a.cd, .4); say('Too heavy'); hint(`${nameOf(a)} is too heavy to grab, unless you are at full power.`, 3); snd.hit?.(.6); return; }
     if (weak(a)) return drain(a);
-    if (a.big && Math.random() > Math.min(.9, ((HEFT[a.kind] ?? .25) + (a.open > 0 || a.stagger > 0 || a.st === 'down' ? OPEN : 0) + (a.hp < a.d.hp * .4 ? WORN : 0) + (me.lit > 0 ? STRONG : 0)) / k)) return shrug(a); if (a.big) me.cool.grab = 1.4; snd.hit?.(.5); freeze(.04, .1); burst(tmp.copy(a.p).setY(a.p.y + Math.min(1.3, tall(a) * .6)), 7, '#ffe2a0', 4, 3, .7); if (slips) say('Caught mid-dodge'); cheer?.(1);
+    if (a.big && Math.random() > Math.min(.9, ((HEFT[a.kind] ?? .25) + (a.open > 0 || a.stagger > 0 || a.st === 'down' ? OPEN : 0) + (a.hp < a.d.hp * .4 ? WORN : 0) + (me.lit > 0 ? STRONG : 0)) * gear.hold / k)) return shrug(a); if (a.big) me.cool.grab = 1.4; snd.hit?.(.5); freeze(.04, .1); burst(tmp.copy(a.p).setY(a.p.y + Math.min(1.3, tall(a) * .6)), 7, '#ffe2a0', 4, 3, .7); if (slips) say('Caught mid-dodge'); cheer?.(1);
     if (armed(a) && (a.big || up || !shaky && Math.random() < (hard(a) ? Math.max(.6, w.hands) : w.hands * k))) return clasp(a);
     if (a.big && !(me.lit > 0) && a.kind !== 'ram' && a.kind !== 'hulk') { now = null; return; }
     const reeling = a.stagger > 0 || a.open > .25 || a.st === 'down' ? CLUB : a.st === 'hurt' ? DAZED : 0; a.stagger = 0; h.club = !a.big && Math.random() < reeling;
     take(a, q => { for (let i = 0; i < 26; i++) q[i] = h.st === 'hold' ? TAKEN[i] : LIMP[i]; if (h.H || h.st === 'swing') { q[0] = q[3] = -2.7; q[1] = .5; q[4] = -.5; q[6] = q[8] = -.05; q[7] = q[9] = .05; q[11] = -.1; } const s = Math.sin(h.t * 31) * .05; q[0] += s; q[3] -= s; a.grip.legs = !(h.H || h.st === 'swing'); });
-    Object.assign(h, { st: 'hold', a, t: 0, f: turn(pl.p, a.p), long: a.big ? .34 : .2, y: pl.p.y, at: a.p.clone().setY(a.p.y + pivot(a)) }); weigh(a); const r = Math.random() / k / (shaky ? .25 : 1) / (a.hp < a.d.hp * .3 ? .6 : 1); h.fate = h.club ? '' : r < w.turn ? 'turn' : r < w.turn + w.loose ? 'loose' : '';
+    Object.assign(h, { st: 'hold', a, t: 0, f: turn(pl.p, a.p), long: a.big ? .34 : .2, y: pl.p.y, at: a.p.clone().setY(a.p.y + pivot(a)) }); weigh(a); const r = Math.random() * gear.hold / k / (shaky ? .25 : 1) / (a.hp < a.d.hp * .3 ? .6 : 1); h.fate = h.club ? '' : r < w.turn ? 'turn' : r < w.turn + w.loose ? 'loose' : '';
   }
   // Somebody big does not let you: they shake you off, and for a moment you stand there.
   let shrugs = 0; function shrug(a) {

@@ -10,19 +10,27 @@ The orbs round the tower on Halo Plaza are made of thousands of beads that pour 
 
 New visitors start in **Midnight Rain**. The game remembers your last sky choice on this browser.
 
+## Where you start
+
+You wake up in [the loft](#the-loft-heists-and-courier-shifts), looking out over the roof. A small card has an idea for the night: one of the clubs, the Underground, the Pit, a bet, tag, a manhunt, a race or the sewers. **E** has your visor show you the way and **Q** asks for another one (**X** and **B** on a controller). It goes away by itself after 40 seconds, or when you walk out.
+
+You see the way only in first person (**V**); in third person the card says so and has a button for it. The visor leads you step by step: to a hatch before the tunnels, or to the Warren and then along arrows through its alleys. It does so with the display or the visor guide switched off, too. At the Pit, the sewer runner or where a game begins, **E** starts it. **Stop** on the card forgets about it, and so does starting something else. The ideas are `ideas` in `js/main.js`, the card is `js/ideas.js`.
+
+The menu (**H**) has five tabs: **Play**, **Settings**, **Sound**, **Controls** and **Save**. LB and RB step through them on a controller.
+
 ## Radio and soundtrack
 
 Entering a club automatically switches to its genre. Leaving restores your outdoor station. Inside a club, R selects what plays outside.
 
 Pick a station from the player's menu or press **R** to cycle through them: Liquid DnB, Jungle / DnB, Synthwave, Techno, House, Trance, UK garage, Chill-out and Hard techno. The arrow buttons and **[** / **]** skip between songs in the same genre. **Auto / Nearby** plays mixed city radio and whatever you hear from the clubs. Skipping a song on Auto switches to that song's genre station. Stations you pick play whole songs.
 
-External playlists keep game music muted. Midnight Rain selects the night lineup, opening city radio with *SOLID STATE* by KNALI. City radio and club lineups crossfade over the final four seconds of each 96-second slot. By day the street leans towards chillstep, most of all at Clear noon and in 1982, day and night. Open **Menu → Radio lineups and music credits** to see the schedules.
+External playlists keep game music muted. Midnight Rain selects the night lineup, opening city radio with *SOLID STATE* by KNALI. City radio and club lineups crossfade over the final four seconds of each 96-second slot. By day the street leans towards chillstep, most of all at Clear noon and in 1982, day and night. Open **Menu → Sound → Music credits** to see the schedules.
 
 City radio, SUB:LEVEL, races and fights feature four [jungle and drum & bass loops by elevchyt](MUSIC.md) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Browsers without Ogg Vorbis support fall back to the original soundtrack.
 
 ## Spotify and YouTube playlists
 
-Open **Menu (H)**, paste a Spotify, YouTube, or YouTube Music playlist link, and select **Open in Spotify** or **Open in YouTube**. Press Play in the new tab and return to the game. The city ambience stays on if you entered with sound. The radio, club music, and race soundtrack fade out.
+Open **Menu (H) → Sound**, paste a Spotify, YouTube, or YouTube Music playlist link, and select **Open in Spotify** or **Open in YouTube**. Press Play in the new tab and return to the game. The city ambience stays on if you entered with sound. The radio, club music, and race soundtrack fade out.
 
 Control playlist playback and volume in the external tab. To switch back, pause the playlist there and press **R** in the city or select **Restore game music** in the menu. Closing the playlist tab alone leaves game music muted.
 
@@ -45,7 +53,7 @@ In a club or the party train, the music changes with the time: half speed in slo
 Press **X** on your feet or in the air to change the city's speed while you move as normal:
 
 - **Bullet time:** everyone else all but stops, so you can walk between raindrops and fly around cars that hang in the air. Falling slows down as well: step off a roof and you drift down, steering as you go.
-- **After-images:** while time drags, you and everybody you fight or run from leave a soft, fading trail of themselves in the air. The city stays sharp. **Softer light shows** makes the trails fainter, and **After-images in bullet time** in the menu turns them off. See `js/echo.js`.
+- **After-images:** while time drags, you and everybody you fight or run from leave a soft, fading trail of themselves in the air. The city stays sharp. **Softer light shows** makes the trails fainter, and **After-images** in the menu turns them off. See `js/echo.js`.
 - **Sloth time:** the city races past you in streaks of light.
 
 Press **X** again for the next one, or use the buttons on screen to go back to normal. Races always run in normal time.
@@ -58,15 +66,15 @@ Land on the roof of either train and it carries you along. Press **Z** to sit do
 
 Everyone has a face, hands and early-2000s clothes: baggy jeans, puffer jackets, tracksuits, hoodies, crop tops, skirts, fluffy boots and long coats. What people wear depends on where they are. WERK 9 is black with harnesses, ORBITAL has dyed hair and glowing bangles, PARALLELOGRAM is all colour, and the Warren wears workwear and aprons. In 1982 they are in pressed white, and in 2602 in long mended coats. They come in many heights and builds, with different faces, skin and hair, and carry their own things: glasses, scarves, hoop earrings, watches, ties, passes, cameras, belt bags, umbrellas and skateboards. The lists are `WARDROBE` and `MORE` in `js/people.js`.
 
-Choose what you wear under **Menu → Sound and picture → Your outfit**: Float suit, Hoodie and jeans, Puffer and tracksuit, Rave kit, Warehouse black, Disco or Racer. The outfitter sells fourteen more. The browser remembers it.
+Choose what you wear under **Menu → Play → Outfit**: Float suit, Hoodie and jeans, Puffer and tracksuit, Rave kit, Warehouse black, Disco or Racer. The outfitter sells fourteen more. The browser remembers it.
 
-**Your look** (**Menu → Your look**, or from the outfitter) changes the rest. Pick your skin, one of the hairstyles and a hair colour. Choose a body and a height from 160 to 195 centimetres, and shape it with sliders for build, muscle, shoulders and hips. The face has its own: jaw, chin, cheeks, nose, eyes, lips, brows and eye colour. Mix hats, tops, bottoms and extras, and dye the top, bottom, shoes, details and visor. Pieces come with the outfits you own, and the ones that belong to no bought outfit are free. Your body turns beside it, and you can drag it round. Three looks can be saved. Your body, face, skin and hair stay when you change outfits. It lives in `js/look.js`, and the shapes in `js/shape.js`. Every hairstyle button shows the style on your own head.
+**Your look** (**Menu → Play → Your look**, or from the outfitter) changes the rest. Pick your skin, one of the hairstyles and a hair colour. Choose a body and a height from 160 to 195 centimetres, and shape it with sliders for build, muscle, shoulders and hips. The face has its own: jaw, chin, cheeks, nose, eyes, lips, brows and eye colour. Mix hats, tops, bottoms and extras, and dye the top, bottom, shoes, details and visor. Pieces come with the outfits you own, and the ones that belong to no bought outfit are free. Your body turns beside it, and you can drag it round. Three looks can be saved. Your body, face, skin and hair stay when you change outfits. It lives in `js/look.js`, and the shapes in `js/shape.js`. Every hairstyle button shows the style on your own head.
 
 The bodies and clothes are drawn by code in `js/people.js`, so clothes and bodies add no downloads. Your own body, and everyone else with a float pack, has shaped muscles, hands that close into fists, a face that blinks and frowns, and hair and cloth that trail behind at speed. The joints are listed at `JOINTS` in `js/core.js`.
 
 Everyone drawn as a full character (you, SWAT, the Pit fighters, racers and other flyers) is sculpted by `js/sculptor.js` on a separate thread: one surface over shoulders and hips, folds in the cloth, and fingers. This takes a few seconds after the page loads. Until then, or if the browser does not allow it, they wear simpler bodies. Touch devices get a lighter version. The crowd keeps its own light bodies. Everyone is drawn with a small head, a narrow waist and long legs. That happens in one place, the vertex shader in `js/core.js`, after the joints have turned, so clothes and poses need no changes. Layered hairstyles are locks that the shader splits into strands. Skin, eyes, brows, hairlines and cloth get their fine detail from the shader in `js/core.js`, only close to the camera, and people outdoors pick up the light of the street around them.
 
-The heads, the hands and four hairstyles (Buzz cut, Side parting, Loose shoulder length, Two rolled buns) come from models: [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html) by Quaternius, public domain (CC0). They are fitted to the bodies and packed into `models/heads.bin`, about 850 KB. Choose Vale, Orin, Cass, Wren, Juno, Sol or Moss under **Menu → Your look → Face → Head**. While you work on the face, whatever covers it comes off in the picture. Choosing a hairstyle takes your hat off. The crowd and the other flyers get one of them at random. The game starts without waiting for the file, and if it does not load, everyone keeps the drawn heads and hands. The other hairstyles are grown lock by lock on the shape of the head you chose, in `js/hair.js`.
+The heads, the hands and four hairstyles (Buzz cut, Side parting, Loose shoulder length, Two rolled buns) come from models: [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html) by Quaternius, public domain (CC0). They are fitted to the bodies and packed into `models/heads.bin`, about 850 KB. Choose Vale, Orin, Cass, Wren, Juno, Sol or Moss under **Menu → Play → Your look → Face → Head**. While you work on the face, whatever covers it comes off in the picture. Choosing a hairstyle takes your hat off. The crowd and the other flyers get one of them at random. The game starts without waiting for the file, and if it does not load, everyone keeps the drawn heads and hands. The other hairstyles are grown lock by lock on the shape of the head you chose, in `js/hair.js`.
 
 Cass, Wren, Juno, Sol and Moss are more realistic heads, made from the [Vitruvian Project](https://withinamnesia.itch.io/vitruvian-project-cc0), public domain (CC0). They have a picture of real skin that takes on whatever skin colour you choose, a blink of their own, and teeth and a tongue. Each is a file of about 320 KB in `models/`, plus a picture of the skin of about 90 KB that Cass, Wren, Juno and Sol share. Moss is older and has a picture with wrinkles, about 130 KB. They only load when you wear them, and only you wear them. If a head does not load, you get Vale.
 
@@ -80,7 +88,7 @@ Traffic is run by `js/traffic.js`. Cars keep their distance, brake for you and s
 
 ## Super time lapse
 
-Press **B**, hold **T** or the **Sky** button for half a second, tap **Era**, or pick a year under **Menu → Sound and picture** to run the city through the centuries around you. Day and night roll over while the years count by, which takes 10 to 13 seconds. Each press or hold goes on to the far future, then back to the opening year, then home to 2002.
+Press **B**, hold **T** or the **Sky** button for half a second, tap **Era**, or pick a year under **Menu → Play** to run the city through the centuries around you. Day and night roll over while the years count by, which takes 10 to 13 seconds. Each press or hold goes on to the far future, then back to the opening year, then home to 2002.
 
 - **2602, the far future:** nature has the city. Concrete brutalist blocks, bridges and terraces grow over the old towers, hung with vines, moss and trees. The sea has dropped by 15 metres, so you can climb down and walk out over the dry bed to the wrecks. Cars rust in the streets and the surface clubs are dead. PRISM is a ruin with its lights off. The people who are left live in the Warren and B1, where the lamps and the music are still on. The ringed planet in the sky has broken up: its core is gone, red cracks run through what is left of the crust, and rubble drifts away from it. Midnight brings a thunderstorm with rain.
 - **1982, the opening year:** the same city on the day it opened. Everything is white and spotless with a few blocks of red, yellow and blue, and red pipes and ramps cross the roofs. There is hardly anyone about. It never rains: midnight (**T**, or **Night**) brings a dry storm instead, with fog lying in the streets, forked lightning over the water and the towers, and thunder rolling in after it.
@@ -89,7 +97,7 @@ You need to be above ground, on foot or flying, to travel. Races, trains, the Wa
 
 ## Party train
 
-Three monorail trains cross the city. The line runs beside both bridges and through its own loop gates, so a ride never ends. Press **E** at one of four yellow-green **TRAIN** rings on the pavement to go up to the platform. A train pulls in a few seconds later. When it stops, the lime platform gates and the doors of the party carriage slide open: walk in. Walk out again at any stop, or stay on when the doors close. **Menu → Ride the party train** puts you on board from anywhere. The map marks the stations.
+Three monorail trains cross the city. The line runs beside both bridges and through its own loop gates, so a ride never ends. Press **E** at one of four yellow-green **TRAIN** rings on the pavement to go up to the platform. A train pulls in a few seconds later. When it stops, the lime platform gates and the doors of the party carriage slide open: walk in. Walk out again at any stop, or stay on when the doors close. **Menu → Play → Ride the party train** puts you on board from anywhere. The map marks the stations.
 
 Changing the sky during a ride changes only the view outside. The carriage and its music stay as they were when you boarded, and the new sky's lineup starts when you get off.
 
@@ -124,7 +132,7 @@ The pavements have lamp posts with banners and a second small lantern, traffic l
 
 The roofs carry stair huts, water tanks, air conditioning, skylights, washing lines and gardens. The pier has stalls, a ticket booth and bunting, and the parks have ponds, flower beds and a bandstand. All of that is in `js/dressing.js`, and what fills the hall round the Pit is in `js/pithall.js`.
 
-Board at an orange **RUST LINE** ring with **E**: **East Shore** and **North Quay** on the street, **The Warren** on the sixth floor (take a lift), and **B1** in the tunnel south of SUMP. On the street, **E** takes you up to the platform and a train follows; in the Warren and B1, where the ring is on the platform, it puts you straight on board. You can also walk on: the back door of the middle carriage, framed in orange, opens at every stop. **Menu → Ride the Rust Line** boards at the nearest stop. The map shows the line as an orange dashed trail above ground and an orange line below.
+Board at an orange **RUST LINE** ring with **E**: **East Shore** and **North Quay** on the street, **The Warren** on the sixth floor (take a lift), and **B1** in the tunnel south of SUMP. On the street, **E** takes you up to the platform and a train follows; in the Warren and B1, where the ring is on the platform, it puts you straight on board. You can also walk on: the back door of the middle carriage, framed in orange, opens at every stop. **Menu → Play → Ride the Rust Line** boards at the nearest stop. The map shows the line as an orange dashed trail above ground and an orange line below.
 
 There is no club on board, just graffiti, boarded windows, failing lamps and a few passengers. Your station plays through a boombox. **F** gets you off anywhere, and so does **E** at the back doors. In B1 the train runs at floor level and pushes you aside if you stand on the track. **Softer light shows** keeps the lamps steady.
 
@@ -139,6 +147,8 @@ A walled city fills the south-west corner: 53 fused blocks of flats around an ol
 Walk in from any side, or press **M** and choose **The Warren**.
 
 The walls show their age: soot and rust runs, mould, cracks, and brick where the plaster has dropped off. Satellite dishes and aerials crowd the walls and roofs, with cable runs, electricity meters, greasy ducts, torn posters and rubbish in the alleys. The same neglect carries on in the lower Warren and through the B1 tunnels.
+
+If you are lost, read the walls. Tailors' and dentists' posters, lane plates, noodle shop boards, notices from the residents' committee and old paint mention the nearest lift or stairs (電梯 is a lift, 樓梯 are stairs) with a small arrow, and the arrow is always right. They hang mostly at corners and crossings, on the ground, on the walkways and on all four levels of the lower Warren. The stairwells have a **樓梯 STAIRS** board of their own. What they say and where they hang is in `js/waysigns.js`.
 
 ### The lower Warren
 
@@ -164,29 +174,29 @@ Press **M** and choose **PRISM**, or **Roof of PRISM** to land in the garden. Th
 
 ## B1 underground and SUMP
 
-Look for cyan hatches around Halo Plaza and at four outer intersections. Press **M** and select a cyan dot to travel to a street hatch. Step inside the ring and press **E** or tap **Underground** to descend. **Menu → Explore underground** takes you straight to the south entrance.
+Look for cyan hatches around Halo Plaza and at four outer intersections. Press **M** and select a cyan dot to travel to a street hatch. Step inside the ring and press **E** or tap **Underground** to descend. **Menu → Play → Explore underground** takes you straight to the south entrance.
 
 Walk or fly through the tunnels 24 metres below the streets. The underground map shows eight cyan exits and the pink dance floor beneath Halo Plaza. The tunnels are dim and foggy, with failing ceiling lamps, turning red beacons, rust, rubble and spray paint. Follow the lasers and coloured strips into **SUMP**, where a DJ and crowd dance to a rotation of melodic techno, jungle and drum & bass under a full laser show and a strobe. Press **E** to dance.
 
-The tunnels play the sewer run's music, chosen in **Menu → Sewer music**. The song buttons switch between tracks of the same style. SUMP bleeds in, muffled at first, as you get close and takes over on the dance floor. A station you picked on the street returns when you go back up.
+The tunnels play the sewer run's music, chosen in **Menu → Sound → Sewer music**. The song buttons switch between tracks of the same style. SUMP bleeds in, muffled at first, as you get close and takes over on the dance floor. A station you picked on the street returns when you go back up.
 
-**Contains flashing lights.** The strobe stays below three flashes a second. **Menu → Softer light shows** turns off the strobe, lamp flicker and beacon flashing.
+**Contains flashing lights.** The strobe stays below three flashes a second. **Menu → Settings → Softer light shows** turns off the strobe, lamp flicker and beacon flashing.
 
 The lime line on the map is the metro tunnel. It loops like the bridges do: walk or fly through the glowing lime gate at either end and you come in at the other end.
 
-Use **E** at any cyan exit to emerge on the corresponding street. **Menu → Return to street** brings you back to Halo Plaza. You can also start Channel 02 from below and return to the tunnels after the run.
+Use **E** at any cyan exit to emerge on the corresponding street. **Menu → Play → Return to street** brings you back to Halo Plaza. You can also start Channel 02 from below and return to the tunnels after the run.
 
 ## Channel 02 sewer run
 
-Choose **Menu → Sewer music** to switch between *By Your Side* by Gwamm Music (liquid DnB, cued at 1:02), *Spillway* (original atmospheric jungle), *Tides of Existence*, *Quiet Singularity*, *Fading Orbit*, *Shape of Gravity*, *Fragments of Light*, the newer NCV and Gwamm Music tracks or *AI*. Retrying keeps the beat going. Leaving restores the city mix.
+Choose **Menu → Sound → Sewer music** to switch between *By Your Side* by Gwamm Music (liquid DnB, cued at 1:02), *Spillway* (original atmospheric jungle), *Tides of Existence*, *Quiet Singularity*, *Fading Orbit*, *Shape of Gravity*, *Fragments of Light*, the newer NCV and Gwamm Music tracks or *AI*. Retrying keeps the beat going. Leaving restores the city mix.
 
-Press **U**, choose **Menu → Sewer run**, or climb into the sewer runner to fly through a 1.28 km armoured service tunnel in first person. Its colour changes every 256 metres: violet, amber fog, a near-blackout in indigo, red, then teal. The plating is rusted, sooty and missing in places, with old satellite dishes, aerials, wiring, meters, weeds, rubbish, flyers and tags along the walls. **Balanced** picture quality keeps the objects and leaves out the rust and soot. Lights and barriers swell on the beat. Forward movement is automatic. The tunnel twists, climbs and dips, and each bend pushes you towards the outside wall, harder when you boost. **Softer light shows** halves the bends, stops the camera tilting and holds the lights steady. Steer up, down and sideways through the gaps in 20 scanline barriers to beat your saved high score. The gaps sit at different heights. A missed gap costs one point of the possible 20 and the run continues.
+Press **U**, choose **Menu → Play → Sewer run**, or climb into the sewer runner to fly through a 1.28 km armoured service tunnel in first person. Its colour changes every 256 metres: violet, amber fog, a near-blackout in indigo, red, then teal. The plating is rusted, sooty and missing in places, with old satellite dishes, aerials, wiring, meters, weeds, rubbish, flyers and tags along the walls. **Balanced** picture quality keeps the objects and leaves out the rust and soot. Lights and barriers swell on the beat. Forward movement is automatic. The tunnel twists, climbs and dips, and each bend pushes you towards the outside wall, harder when you boost. **Softer light shows** halves the bends, stops the camera tilting and holds the lights steady. Steer up, down and sideways through the gaps in 20 scanline barriers to beat your saved high score. The gaps sit at different heights. A missed gap costs one point of the possible 20 and the run continues.
 
 Use **A/D** to steer sideways, **W/S** to climb and dive, **Shift** to boost and **Space** to brake. The arrow keys and on-screen buttons work too. Press **Enter** to retry, **L** to switch endless on or off, or **U** or **Esc** to return to your previous city location. On touchscreens, use **Retry** or **Exit**.
 
 ### Endless run
 
-Tick **Menu → Endless sewer run**, press **L**, or use the **Endless** button during a run. Barriers keep coming in a new order each time and there is no finish. The score is your streak: each barrier cleared makes the run slightly faster, and a miss resets the streak and slows you down. The browser saves your best streak separately from the 20-barrier score. Changing the setting during a run starts a new one.
+Tick **Menu → Play → Sewer run → Endless**, press **L**, or use the **Endless** button during a run. Barriers keep coming in a new order each time and there is no finish. The score is your streak: each barrier cleared makes the run slightly faster, and a miss resets the streak and slows you down. The browser saves your best streak separately from the 20-barrier score. Changing the setting during a run starts a new one.
 
 ### The sewer runner
 
@@ -196,7 +206,7 @@ The look is inspired by [HelloRun](https://helloenjoy.itch.io/hellorun) by Hello
 
 ## Skyline jetpack race
 
-Press **J** or open **Menu → Jetpack race** to start a 20-gate time trial. After the three-second countdown, aim with the mouse and hold **W** to fly. **Shift** boosts, **Space** climbs, and **C** dives. On touchscreens, steer with the stick and drag to look.
+Press **J** or open **Menu → Play → Jetpack race** to start a 20-gate time trial. After the three-second countdown, aim with the mouse and hold **W** to fly. **Shift** boosts, **Space** climbs, and **C** dives. On touchscreens, steer with the stick and drag to look.
 
 Fly through each cyan ring in order. Orange shows the following gate. The arrow points toward your target and the height cue tells you when to climb or dive. Your best time stays in this browser. Opening the menu or map, or switching tabs, pauses the race. Press **J** during a run to quit or after finishing to race again.
 
@@ -213,19 +223,19 @@ A see-through path of light shows the way. Hold forward and it does most of the 
 
 ## Tag
 
-Press **Y** or choose **Menu → Play tag** to play against three other flyers, right where you are if you are out in the open and over Halo Plaza if not. Whoever is it glows orange and has to touch someone else. After two minutes, the one who was it for the shortest time wins.
+Press **Y** or choose **Menu → Play → Tag** to play against three other flyers, right where you are if you are out in the open and over Halo Plaza if not. Whoever is it glows orange and has to touch someone else. After two minutes, the one who was it for the shortest time wins.
 
 Names float over the others, even behind buildings, and dots on the small map show where they are. **Shift** gives a short burst that needs time to recharge. Stay in the air, within about 150 metres of the start and out of the clubs, or you become it. Press **Y** again to stop.
 
 Whoever is tagged starts again in the middle of the area, well away from the others, so nobody can tag straight back. The other players also leave whoever has just tagged them alone for 14 seconds, or five if that player camps in the Warren. This goes for all three kinds of tag.
 
-**Warren tag** (games menu, or **Menu → Warren tag**) is the same game strictly inside the Warren, above ground. A net of light marks the edge when you come near it, and nobody gets out. Third place or better pays 50, 25 or 10 credits. In first person (**V**) your visor shows the others through the walls. The ways through the alleys are in `js/alleys.js`.
+**Warren tag** (games menu, or **Menu → Play → Tag → Warren**) is the same game strictly inside the Warren, above ground. A net of light marks the edge when you come near it, and nobody gets out. Third place or better pays 50, 25 or 10 credits. In first person (**V**) your visor shows the others through the walls. The ways through the alleys are in `js/alleys.js`.
 
 **Warren tag on foot** is the same without float packs, for you and for them. Everybody runs, jumps gaps, climbs walls and drops down floors. Soles do not count, so it stays fair. How they move is in `js/afoot.js`.
 
 ## Warren manhunt
 
-Start it from the games menu or **Menu → Warren manhunt**. Four to six flyers hunt you through the Warren. You get 12 seconds to hide, then you have to stay free for two and a half minutes.
+Start it from the games menu or **Menu → Play → Manhunt**. Four to six flyers hunt you through the Warren. You get 12 seconds to hide, then you have to stay free for two and a half minutes.
 
 - **Hide:** stand still out of their sight and press **X** for camouflage. Time slows down, and they fly past unless they almost touch you.
 - **Run:** once they are after you, **X** is fast motion instead, for getting away when they are close. **Shift** boosts.
@@ -234,13 +244,17 @@ Start it from the games menu or **Menu → Warren manhunt**. Four to six flyers 
 
 **Manhunt on foot** has the same rules, but nobody flies. A run at a wall takes you up it, and they climb after you.
 
-**The best way.** Stand still for two and a half seconds in a Warren game and your visor draws arrows along the best route: to another player when you are it, otherwise to a place you reach before whoever is after you. In first person you see them through walls. They stay while you follow them. The computer's players do the same for themselves: when they get stuck they plan a new route around the spot. **Direction and danger on the visor** in the menu turns yours off. See `js/route.js`.
+**The best way.** Stand still for two and a half seconds in a Warren game and your visor draws arrows along the best route: to another player when you are it, otherwise to a place you reach before whoever is after you. In first person you see them through walls. They stay while you follow them. The computer's players do the same for themselves: when they get stuck they plan a new route around the spot. **Visor guide** in the menu turns yours off. See `js/route.js`.
 
 **No camping.** Anybody who stays in one small spot of the Warren draws attention, also when they pace up and down the same few metres. When you are it in tag, the arrows lead to whoever stands still, at once and before anybody nearer who is on the move. When it is you who stays, for about six seconds in tag and eight in a manhunt (nine and twelve where there is more room), they come straight for you at full speed: whoever is it in tag, the two nearest hunters in a manhunt, camouflage or not. In a manhunt you get a warning three seconds before. Orange arrows show the way they take. Move about ten metres on and they have to look for you again. See `js/camp.js`.
 
 **Near misses.** Slip out of somebody's hands in tag, a manhunt or a police chase and time drags for a second while you bend, spin or roll away, seen from the side. In tag, a hand that reaches you while you run sometimes closes on nothing. See `js/nearmiss.js`.
 
 Staying free pays 25 credits and 15 more for each hunter. **Y** ends the game. It lives in `js/manhunt.js`.
+
+## Dancing
+
+**E** dances. The moves follow the tempo of the song that plays where you are: slow sways, rolls and waves below 106 BPM, house steps around 120, stomps and shuffles for techno and trance, and skanks, gunfingers and heel steps for drum and bass. There are seventeen, one after the other every eight beats, and never the same one twice in a row. The crowds in the clubs change theirs with the tempo too. The moves are in `js/dance.js`.
 
 ## Dance battles
 
@@ -263,11 +277,11 @@ The outfitter sells **Sprung soles**: walk, run and climb up to 60% faster. With
 
 ### In first person
 
-Press **V**. You see your own arms pump as you run, your hand on the wall, your hands on the edge you climb and your legs when you look down or slide. The view moves with your steps, dips when you land and widens with your speed. You hear your steps, and your breath when you have run for a while. **Head movement in first person** in the menu turns that off, keeps it light, or adds the whole turn of a roll.
+Press **V**. You see your own arms pump as you run, your hand on the wall, your hands on the edge you climb and your legs when you look down or slide. The view moves with your steps, dips when you land and widens with your speed. You hear your steps, and your breath when you have run for a while. **Head movement** in the menu turns that off, keeps it light, or adds the whole turn of a roll.
 
 It is `js/freerun.js`: the numbers for momentum and landings are at the top. Roof runs and fights keep their fixed speed, and in the Warren games without flying the momentum is smaller, because the others do not get faster.
 
-People in a crowd stay solid when you stand among them. **Solid crowds in first person** in the menu turns that off, and whoever is right in front of you fades again so you can see past.
+People in a crowd stay solid when you stand among them. **Solid crowds** in the menu turns that off, and whoever is right in front of you fades again so you can see past.
 
 ### Mach running
 
@@ -303,12 +317,23 @@ It is an old workshop with brick walls, tall windows on to the real city, a kitc
 
 ## The outfitter
 
-Spend credits under **Menu → Outfitter**, or from the loft page. Heists, courier shifts, fights and missions in 2602 earn them.
+Spend credits under **Menu → Play → Outfitter**, or from the loft page. Heists, courier shifts, fights and missions in 2602 earn them.
 
+- **Fighting styles:** you start with Street and buy Cyclone, Flurry, Titan and Mind. If you played before they were for sale, you keep the one you had chosen.
+- **Fighting skills:** three lessons each. You can do all of this from the start, but not as often as you would like.
+
+| Skill | When you start | After one, two and three lessons |
+| --- | --- | --- |
+| Bullet combos: quick keys light up after you finish a combo on somebody strong | 30% | 50%, 75%, 100% |
+| Giant combos: a combo on a big one leaps for the knees, chest and jaw | 45% | 65%, 85%, 100% |
+| Throws: getting hold of big ones, and nobody tearing loose | | 30%, 70%, 120% better grip |
+| Counters: strong ones lose their balance when they miss you, and a key lets you answer their counters | | 30%, 55%, 90% more often |
+
+  The police cannot take styles or skills from you.
 - **Fighting:** power gloves, a plated vest, a shock coil, a throwing arm, an energy cell for blasts, a psi amplifier for tower power and a focus chip, three levels each.
 - **Boost:** a bigger tank and a faster charger, three levels each, for chases, heists and courier shifts.
 - **Supplies:** Medi-gel gives back 50 health, Adrenaline fills focus and boost and makes you hit harder for 10 seconds, and a Smoke flare blinds everyone after you for 5 seconds. Carry up to five of each and use them in a fight or a chase with **1**, **2** and **3**, a tap, or left, up and right on the D-pad.
-- **Jetpacks:** Kestrel wings turn faster, Twin turbines and Comet are faster. Each has its own shape, and the exhaust comes in thirteen colours. **No pack, just aura** has you fly on your own power, with a flame round you and a trail behind you when you charge, warp or vanish. Races and tag ignore the pack, so your times stay comparable.
+- **Jetpacks:** Kestrel wings turn faster, Twin turbines and Comet are faster. Each has its own shape and its own exhaust: two clean cones for the Float pack, fine lines off every feather for the wings, shock rings and a twisted wake for the turbines, and a broad tail full of sparks for the Comet. It comes in thirteen colours and is drawn in `js/exhaust.js`. **No pack, just aura** has you fly on your own power, with a flame round you and a trail behind you when you charge, warp or vanish. Races and tag ignore the pack, so your times stay comparable.
 - **Exhaust:** its colour is also that of your aura, your blasts and your beam. **Rainbow** runs through all of them, along the trail, the flame and the beam, slowly and without flashing.
 - **Guns:** they change what a quick tap on Blast does. The Spark pistol hits harder, Twin pistols fire two bolts, the Burst rifle four, the Scatter gun eight in a cone, and one shot from the Rail cannon goes through everyone in its way. Charged blasts still come from your bare hands and use no ammunition. Every gun runs empty: 12 taps for the Spark pistol, 10 for the Twins, 8 for the Burst rifle, 6 for the Scatter gun and 4 for the Rail cannon. The number stands on the Blast button. When it is empty, tap **B** twice to reload, which takes about one to one and a half seconds. Tap twice and keep holding, and you [power up](#powering-up-and-exploding) instead. In the Pit guns do 40% less damage, the Rail cannon 64% less. The list is `GUNS` in `js/guns.js`.
 - **On foot:** sprung soles, three levels: walk, run and climb faster and jump higher from a run.
@@ -371,8 +396,8 @@ Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaz
 - **Big ones have a temper.** Once a warden, hulk, ram, elder or colossus has begun an attack, punches and kicks still hurt it but do not stop it. That takes a counter, a shockwave, a blast, a rock or a tower. After about six to eight blows in a row on Normal, and three to five on Brutal, it has had enough and swipes at you, also in the air. A red ring shows it coming. Keep a few metres off and it charges. Dash or weave until it has missed with all of it: then it is **winded**, and open to everything for about two seconds. It lives in `js/temper.js`.
 - **X** slows time for everyone but you, for about four seconds. It runs on focus, which fills with time, hits and dodges.
 - **Quick dodges:** as a blow is about to land, time may drag and a key lights up in the middle. Press it before the ring closes and you slip past, leaving the attacker open to harder hits. Wait until the ring turns green for a perfect dodge.
-- **Quick-key combos:** land the last blow of a combo on somebody strong and four to six keys light up one after the other. Each one you press in time is another blow, and the last counts most. You warp to another side of them for every key, and after the last one you stand back, gather yourself and go through them. It is seen as a short film unless you look through your own eyes. This is `js/barrage.js`.
-- **Bigger than you:** against wardens, elders, rams, colossi, super soldiers and the big fighters in the Pit you leave the ground. Every blow leaps to the knee, chest or jaw, and lands on their real skin. They fold where you hit them, dip at the knees and step back, and a heavy blow from one of them throws you off your feet. There are eight combos, the same in every style, listed at the end of **Fight combos** in the menu. The five finishers that come down on the head from above only work [at full power](#powering-up-and-exploding). Without it those combos end with a blow from the ground. The big finishers are seen from the ground by their feet, looking up, at most once every eight seconds. Untick **Short films in fights and at mach boost** to turn that camera off. The combos are `FLOOR` and `GIANT` (full power) in `js/kata.js`, the leaps and the camera are in `js/giant.js`.
+- **Quick-key combos:** land the last blow of a combo on somebody strong and often (always, once you have learned it all from [the outfitter](#the-outfitter)) four to six keys light up one after the other. Each one you press in time is another blow, and the last counts most. You warp to another side of them for every key, and after the last one you stand back, gather yourself and go through them. It is seen as a short film unless you look through your own eyes. This is `js/barrage.js`.
+- **Bigger than you:** against wardens, elders, rams, colossi, super soldiers and the big fighters in the Pit you leave the ground, more often the more **Giant combos** you have learned. Every blow then leaps to the knee, chest or jaw, and lands on their real skin. They fold where you hit them, dip at the knees and step back, and a heavy blow from one of them throws you off your feet. There are eight combos, the same in every style, listed at the end of **Fight combos** in the menu. The five finishers that come down on the head from above only work [at full power](#powering-up-and-exploding). Without it those combos end with a blow from the ground. The big finishers are seen from the ground by their feet, looking up, at most once every eight seconds. Untick **Short films** to turn that camera off. The combos are `FLOOR` and `GIANT` (full power) in `js/kata.js`, the leaps and the camera are in `js/giant.js`.
 - **Taunt:** after three rounds won, press **U** (hold the style button on a controller) and something stronger comes, for more credits. Monsters call a warden, ram, elder or colossus, or a great ray if you are in the air. SWAT sends a **super soldier** instead, never a monster. It also works for 15 seconds after a fight.
 - In first person your visor cracks as your health drops below 60, 44, 30 and 16, and mends as you recover.
 - **Enter** or **Esc** leaves the fight. Every monster you beat pays credits.
@@ -396,7 +421,7 @@ Every monster has one skin over a real skeleton: joints bend without gaps, feet 
 
 Defeats are in `js/fall.js`. People drop to their knees, spin round, fold up, sit down, go over backwards, or skid along the ground and try once more to get up, depending on where the last blow came from. The tall monsters reel, go down on a knee and fall like a tree. Rams roll on their side, broods swell and burst, and flying ones spiral out of the sky.
 
-The weather, attacks and missions live in `js/wastes.js`, the creatures and moves in `js/xeno.js`, slow time and dodges in `js/focus.js`. **Quick dodge prompts** in the menu turns the prompts off. **Buttons in a fight** sets the bar at the bottom of the screen: small (only the keys), with names, or hidden. Your first three fights show the names. During a fight the music player and the top menu fade, and they come back when you point at them with the mouse free. **Softer light shows** turns off the camera shake.
+The weather, attacks and missions live in `js/wastes.js`, the creatures and moves in `js/xeno.js`, slow time and dodges in `js/focus.js`. **Quick dodge prompts** in the menu turns the prompts off. **Buttons on screen** sets the bar at the bottom of the screen: small (only the keys), with names, or hidden. Your first three fights show the names. During a fight the music player and the top menu fade, and they come back when you point at them with the mouse free. **Softer light shows** turns off the camera shake.
 
 ## The police
 
@@ -464,7 +489,7 @@ At two stars or more, SWAT flyers sometimes take over from the ordinary police w
 - **Too slow** and it tackles you, however fast you are flying: it carries you off, drives you into the ground or the nearest wall, and you get up without your flight speed. Then you fight it alone. Every few seconds it takes a run at you and follows you wherever you go, faster than you can fly. A key lights up each time: press it or dash, or you are carried off again. Stand so that it hits a wall and it lies open. Fly far away or hide and it finds you, up to four times. Beating it pays 30 credits and gives you some health back, and then the team comes.
 - **The team** arrives at the same speed. In the air they run into you from all sides. On the ground they come down round you in a meteor stomp each. **Space** skips to the fight.
 
-A mach boost does not save you: it waits about two seconds and then catches up. With **Short films in fights and at mach boost** off, or in first person, the same happens around you while you keep moving, and in first person you look the super cop in the face as it carries you. In alleys and halls the team comes in close by, without any of this. It lives in `js/entrance.js`.
+A mach boost does not save you: it waits about two seconds and then catches up. With **Short films** off, or in first person, the same happens around you while you keep moving, and in first person you look the super cop in the face as it carries you. In alleys and halls the team comes in close by, without any of this. It lives in `js/entrance.js`.
 
 - **Riflemen** keep their distance. Their red aiming line stops moving just before they fire, so move then.
 - **Shield bearers** charge. Three punches, the last punch of a chain, the shockwave or rubble breaks the shield.
@@ -478,7 +503,7 @@ A mach boost does not save you: it waits about two seconds and then catches up. 
 
 Tap **Shift** twice and keep holding it the second time. You take off faster than sound for up to two and a half seconds.
 
-- Time all but stops as you set off: a shock wave spreads out from you and the windows around you burst as it reaches them. **Short films in fights and at mach boost** in the menu turns these shots off.
+- Time all but stops as you set off: a shock wave spreads out from you and the windows around you burst as it reaches them. **Short films** in the menu turns these shots off.
 - Every window you pass bursts, and no building stops you: you leave a hole where you go in and another where you come out, with a way right through between them that you can see and fly along until the robots mend it. If a wall cannot take a proper hole, the tower comes down instead, where it can. Steer by looking.
 - Go through the same tower again while it still has a hole, and its top comes down.
 - It needs about 7 seconds to charge again. A bar shows how far it is.
@@ -507,7 +532,7 @@ Each invasion you beat makes the next one harder, up to a colossus in the fifth.
 
 These work in every fight: ambushes, missions and the special unit. **Fights → Training** starts a practice fight wherever you stand, in any year. It costs nothing and pays nothing.
 
-**Z** changes your style, also in the middle of a fight. The browser remembers it.
+**Z** changes between the styles you know, also in the middle of a fight. You start with Street; [the outfitter](#the-outfitter) teaches the others. The browser remembers it.
 
 | Style | How it fights | Combos (P punch, K kick) |
 | --- | --- | --- |
@@ -545,7 +570,7 @@ When you are spent, press **B** twice and hold it. The fight panel says **Power 
 
 The outfitter sells the **explosion**. Below 35 health, or for 14 seconds after powering up all the way, press **6**, or **Kick** while you hold **Blast**, or tap **Explode**. It hits everyone within 17 metres, tears open the fronts around you and can bring down a tower. It uses up your tower power, and it takes 25 seconds until the next one.
 
-Wardens, elders, colossi, SWAT captains, super soldiers and the hardest fighters in the Pit can do it as well, mostly once they are badly hurt. A red circle shows how far it reaches. Get out of it, get behind a wall, dash just as it goes off, or hit them hard enough to stop it. Afterwards they are worn out for a moment. It lives in `js/surge.js`, and the flames in `js/aura.js`. **Short films in fights and at mach boost** turns the shots off.
+Wardens, elders, colossi, SWAT captains, super soldiers and the hardest fighters in the Pit can do it as well, mostly once they are badly hurt. A red circle shows how far it reaches. Get out of it, get behind a wall, dash just as it goes off, or hit them hard enough to stop it. Afterwards they are worn out for a moment. It lives in `js/surge.js`, and the flames in `js/aura.js`. **Short films** turns the shots off.
 
 #### When they power up
 
@@ -559,7 +584,7 @@ The strong ones power up as well: elders, wardens, colossi, hybrids, stalkers, c
 
 If they get there, they are at **full power** for 13 to 17 seconds. Their blows do 35% more, yours do 38% less, and they are 20% faster. Now and then they vanish and come out behind you with a blow: dash, or, about one time in three, press the key that lights up. If you are at full power too, you may now and then catch the fist or the foot in your hand without looking, and send them back.
 
-This is `js/menace.js`: who can do it and what it takes is the list `WHO` at the top. With **Short films in fights** off, or in first person, there are no films, only the warning and the lock.
+This is `js/menace.js`: who can do it and what it takes is the list `WHO` at the top. With **Short films** off, or in first person, there are no films, only the warning and the lock.
 
 #### When they push back
 
@@ -575,7 +600,7 @@ This is `js/backlash.js`. How likely each kind is, how far it reaches and what i
 
 Some of those you fight charge a blast too: wardens, elders, colossi, stalkers, riflemen, captains and super soldiers of the special unit, fighters in the Pit and, less often, the possessed. Only one does it at a time. A ball of light grows in front of them, then a thin line shows where it will go. From then on they no longer turn, so step or dash off the line. Any blow stops an ordinary one, and a big one needs a heavy blow.
 
-**You sense it coming.** The fight holds still for a second or so, you turn, and the view shows who it is. When it is over you face them and they are your target, marked in orange, until the blast is gone. That works with following switched off too, and turning the view by hand does not lose them. So in a crowd all you have to do is hold **B** and let go. A blast you were already holding stays charged, and the others hold back for a moment. If you did not answer, the target goes back to whoever it was before. Space skips the film. In first person, or with **Short films in fights** off, time slows for a moment and the view turns to them instead. Pick another target yourself and that one counts.
+**You sense it coming.** The fight holds still for a second or so, you turn, and the view shows who it is. When it is over you face them and they are your target, marked in orange, until the blast is gone. That works with following switched off too, and turning the view by hand does not lose them. So in a crowd all you have to do is hold **B** and let go. A blast you were already holding stays charged, and the others hold back for a moment. If you did not answer, the target goes back to whoever it was before. Space skips the film. In first person, or with **Short films** off, time slows for a moment and the view turns to them instead. Pick another target yourself and that one counts.
 
 - **From behind:** charge your own blast all the way, press punch to warp behind them and let go. Theirs goes off in their hands and yours hits much harder. About one time in four on Normal, one in three on Hard and nearly every other time on Brutal they notice and counter.
 - **Beam against beam:** let go of a beam (not a bolt) while you face them and the two meet. The view moves to the side and keys light up one after another: four, or five against the strong. You may miss once. Miss twice and you are hit. On a touch screen, tap the ring.
@@ -585,7 +610,7 @@ Some of those you fight charge a blast too: wardens, elders, colossi, stalkers, 
 | Ordinary ones | You win | You win | You win |
 | Big or powerful ones: warden, elder, colossus, captain, super soldier, champions | A draw, and you are both thrown back | Nothing | You win |
 
-Where no tower can be had, such as in the Pit, a boulder takes its place. With quick prompts switched off, a full charge beats an ordinary one and everything else is a draw. With **Short films in fights** off, the view stays behind you, and in first person you see it through your own eyes.
+Where no tower can be had, such as in the Pit, a boulder takes its place. With quick prompts switched off, a full charge beats an ordinary one and everything else is a draw. With **Short films** off, the view stays behind you, and in first person you see it through your own eyes.
 
 **Both at full power:** the two beams swell until they dwarf you both. Stones rise, the ground breaks open, windows and fronts are torn away, and the view changes with every key. There are six keys, and you may miss once. Whoever wins, what is left of the beam ploughs on through the street behind the loser. Win and even the big ones go down under it. The robots repair the street afterwards.
 
@@ -611,6 +636,8 @@ A cage in B1, north-east of SUMP. Pick a fight under **Fights** (in the top bar,
 - **Free for all:** four, five or six others, who fight each other as well. The last one standing gets 50, 70 or 95 credits.
 - **Tournament:** three rounds. It costs 30 credits to enter and pays 200, or 60 for second place.
 - **Survival:** waves of the possessed without end. The first brings four, later ones up to ten, and each wave is tougher and hits harder than the last. Skitters, spitters, stalkers and hybrids of xenoform and machine join in as you go. A boss comes with every fifth wave, and now and then in between: an elder, a warden, a hybrid walker or blade, and from the eleventh wave a colossus. [Drain it](#fighting) when it is weak. A wave pays 6 credits, and each one after it 3 more. You keep what you earned when you go down, and your best wave stays on the board.
+- **Bet on a fight:** two from the list go at each other while you watch from outside the cage. Put 10, 25, 50 or 100 credits on one of them, or nothing. The odds follow how good they are, and nothing is fixed: a long shot does win now and then. Look round to turn the camera. **E** skips to the end. The house keeps about 8%, so it does not pay in the long run. This is `js/bets.js`; change a fighter's style and the odds at its top need measuring again.
+- **Called out:** fighters from the list may walk up to you in the street, about one try in ten while you are unknown and more than half the time once you are number one. They try every minute and a half or so. Fight them on the spot (**E**) for half as much again as the Pit pays, and for their place. Lose and you keep yours. Walk away (**Q**) and you are a little less popular. Switch it off with **Fighters calling you out** in the menu. It lives in `js/rivals.js`.
 - **How hard:** pick it above the fights. This is for the Pit only; for all other fights see [How hard the other fights are](#how-hard-the-other-fights-are).
 
 | | Normal | Hard | Brutal |
@@ -623,7 +650,7 @@ A cage in B1, north-east of SUMP. Pick a fight under **Fights** (in the top bar,
 | At you at once in a free for all | 2 | 3 | 3 |
 
 - **They read you.** Each time you start an attack there is a 40% chance that they see it coming and vanish. Mostly they come out behind you with a blow of their own.
-- **Counter their counter.** About one time in three a key lights up then. Press it in time and you hit them first. Now and then that becomes a short film instead: the two of you dodge, vanish and strike until you stand apart again. **Space** or **Enter** skips it, and **Short films in fights and at mach boost** in the menu turns it off. If no key lights up, dash.
+- **Counter their counter.** About one time in three a key lights up then. Press it in time and you hit them first. Now and then that becomes a short film instead: the two of you dodge, vanish and strike until you stand apart again. **Space** or **Enter** skips it, and **Short films** in the menu turns it off. If no key lights up, dash.
 - **In first person** there is no film. Somebody who warps behind you leaves your view where it is. Press the key in time and you turn round and hit them. Miss it and you go on facing the way you were, until you strike or turn yourself.
 - **Same combo again?** They block it more often each time, and may hit back after a block.
 - **They break free:** beat on one for too long and they shove you off and swing. On Normal that takes about three seconds, on Brutal one.
@@ -633,7 +660,7 @@ A cage in B1, north-east of SUMP. Pick a fight under **Fights** (in the top bar,
 
 ### How hard the other fights are
 
-Police, xenoforms, raids, possessed clubs and the siege draw a level each time, and the panel shows which one you got. **Fights outside the Pit** in the menu fixes it instead.
+Police, xenoforms, raids, possessed clubs and the siege draw a level each time, and the panel shows which one you got. **Difficulty** in the menu fixes it instead.
 
 | | Normal | Hard | Brutal |
 | --- | --- | --- | --- |
@@ -672,7 +699,7 @@ In 1982 and 2002, somebody with something in them sometimes runs through the cit
 - **When you catch up:** they may dodge a blast or twist out of your grip. About four times in ten you get keys to hit to have them after all. The first time it is three quick keys, then two, then one, and after that one with more time. Right by a hatch or the door of a club you get no key: they win that one and run inside.
 - **Into the Warren:** some run into the alleys, over the walkways and up the walls, and come out again after half a minute or so. Lose sight of them for long and they lie low in there.
 - **When they hide:** they dive through a hatch into B1, press themselves against a wall there or in the Warren, or put on ordinary clothes and dance in a club. The view through walls stops there, and the trail fades. The Rubble button turns into **visor vision** (T, RB or the button) for as long as they hide. Turn it on and look round: it lights them up, but only if nothing stands between you. Keep them in view for a moment and they run again. Now and then you hear how far away they are.
-- **Hiding in the Warren:** arrows and a **Search here** marker lead you to the area they are in. The bounty panel says how close you are, from **Cold** to **Very hot**, and how many floors up or down. The longer it takes, the closer the arrows get, because people living there tell you what they saw. The last bit you search yourself. **Direction and danger on the visor** in the menu turns the arrows and the marker off.
+- **Hiding in the Warren:** arrows and a **Search here** marker lead you to the area they are in. The bounty panel says how close you are, from **Cold** to **Very hot**, and how many floors up or down. The longer it takes, the closer the arrows get, because people living there tell you what they saw. The last bit you search yourself. **Visor guide** in the menu turns the arrows and the marker off.
 - **In a club:** bumping into people does nothing. Go up to one person, face them so that the ring and the arrow show, and press **E**, X / Square or **Take a look**. The visor shows who it is only from about six metres. Pick wrong four or five times and the bouncer throws you out, and the bounty is gone. He warns you before the last one.
 - **The arrest:** once you have them for good, you pull them down on their knees, the smoke leaves them, and **Bounty caught** goes across the picture with your credits. If they get away, that is written there too.
 - **Losing them:** they get away if you fall too far behind, do not follow them underground, or do not find them within 85 seconds.
@@ -778,7 +805,7 @@ Dance in any club, then press **K** or the **Conga line** button. Eight dancers 
 
 ### Changing them
 
-Open **Menu → Change controls**. Pick a key or controller button in the list, then press the one you want there. Esc cancels.
+Open **Menu → Controls → Change controls**. Pick a key or controller button in the list, then press the one you want there. Esc cancels.
 
 - If it is already taken, the two trade places, so nothing is left without a key. On a controller an action can end up without a button, but never the menu. The line at the top says what else moved
 - The city and fights have their own actions, so one key can dance in the city and punch in a fight, as E does from the start
@@ -803,15 +830,15 @@ These are the keys you start with. The rest of this page uses them too.
 - B: super time lapse to the far future, the opening year or back to 2002
 - Y: start or stop a game of tag
 - K: start or end a conga line in a club
-- V or the touch View button toggles first-person and third-person views, including during jetpack races. You can also select **Menu → Sound and picture → First-person view**. The browser remembers your choice.
+- V or the touch View button toggles first-person and third-person views, including during jetpack races. You can also select **Menu → Settings → First-person view**. The browser remembers your choice.
 - T: cycle blue hour, midnight rain, sunrise, and clear noon, or hold it to change the era; direct Day/Night buttons select noon or midnight
-- P: drift camera (hands-off). Choose the city in its current sky, by day or by night, the underground or the sewer in **Menu → Drift camera**, or press V while drifting to change place. Your own sky returns when you stop
-- I: ride the Ferris wheel in a hands-free skyline view, also available from **Menu → Ferris wheel view**. Press I again or tap the scene to return to your previous location.
+- P: drift camera (hands-off). Choose the city in its current sky, by day or by night, the underground or the sewer in **Menu → Play → Drift camera**, or press V while drifting to change place. Your own sky returns when you stop
+- I: ride the Ferris wheel in a hands-free skyline view, also available from **Menu → Play → Ferris wheel view**. Press I again or tap the scene to return to your previous location.
 - M: map, quick-travel to venues and landmarks
 - E: dance, take a seat, use a lift or train, or start a race on its pad. Dancing works in the air too, and you can keep flying while you do it
 - 1 to 9: pick a radio station by its number in the list (0 is Auto), Q and R: previous and next station
 - [ and ] or , and .: previous and next song in the genre, N: mute, H: menu, G: picture quality
-- O: hide or show the display. Prompts and race times still appear, and song changes are named briefly. Also in **Menu → Sound and picture → Show the display**
+- O: hide or show the display. Prompts and race times still appear, and song changes are named briefly. Also in **Menu → Settings → Show the display**
 
 ### Controller
 
@@ -853,7 +880,7 @@ Actual resolution depends on the display and window size. The first three preset
 
 ## Your save
 
-The game saves by itself in the browser, under names that start with `ps2city-`. Nothing is sent anywhere. A save belongs to one browser on one device, and clearing the browser's data deletes it. At the bottom of the menu, under **Your save**:
+The game saves by itself in the browser, under names that start with `ps2city-`. Nothing is sent anywhere. A save belongs to one browser on one device, and clearing the browser's data deletes it. In the menu, on the **Save** tab:
 
 - **Export save** downloads everything in one small file
 - **Import save** loads such a file, on this device or another. It shows what is in the file and asks before it replaces your progress. Picture quality, the frame limit and the side of the touch stick stay as they are on that device

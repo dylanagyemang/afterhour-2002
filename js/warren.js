@@ -8,6 +8,7 @@ import { FONTS, cv, fit, rr, tex } from './textures.js';
 import { INSIDE } from './oldline.js';
 import { buildLower } from './lower.js';
 import { Lift } from './lifts.js';
+import { post, signStuff } from './waysigns.js';
 import { DECAL, paste, pieces, scraps } from './aerials.js';
 
 const N = 35, C = 4, F = 3, TOP = 62, G0 = .15, WALKS = [6, 18, 30, 42], STAIR = 24; // cells, cell size, storey, tallest, pavement, walkway levels, stair height
@@ -96,7 +97,7 @@ export const panelUV = n => { const a = (n % 4) / 4, b = 1 - ((n >> 2) + 1) / 4,
 
 // 16 hanging signs and 8 shop boards. Dentists, noodles and fishballs, as the alleys would have it.
 const TALL = ['牙科', '魚蛋', '麻雀館', '冰室', '藥房', '五金', '理髮', '電器', '燒臘', '粥麵', '當舖', '茶樓', '診所', '裁縫', '唱片', '夜總會'];
-const WIDE = [ /* the last eight hang below the street */ '牙醫 DENTIST', '九龍冰室 CAFE', '魚蛋大王 FISHBALLS', '電視維修 TV REPAIR', '五金水電 HARDWARE', '涼茶 HERBAL TEA', '理髮 BARBER 24H', '粥粉麵飯 NOODLES', '電梯 LIFT', '下城 LOWER WARREN', '出口 STREET', '地下 B1 / SUMP', '點心 DIM SUM', '車仔麵 CART NOODLES', '奶茶 MILK TEA', '串燒 SKEWERS'];
+const WIDE = [ /* the last eight hang below the street */ '樓梯 STAIRS', '九龍冰室 CAFE', '魚蛋大王 FISHBALLS', '電視維修 TV REPAIR', '五金水電 HARDWARE', '涼茶 HERBAL TEA', '理髮 BARBER 24H', '粥粉麵飯 NOODLES', '電梯 LIFT', '下城 LOWER WARREN', '出口 STREET', '地下 B1 / SUMP', '點心 DIM SUM', '車仔麵 CART NOODLES', '奶茶 MILK TEA', '串燒 SKEWERS'];
 const NEON = ['#ff4a5c', '#48ffd0', '#ffd24a', '#ff5fc0', '#5fc8ff', '#a8ff5a', '#ff8a3a', '#f4f1dc'];
 function signs() {
   const [c, x] = cv(2048, 1024); x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -222,7 +223,7 @@ export function buildWarren(scene, city) {
     K.home();
   };
   // Dishes, aerials and everything else nobody ever took down. A separate stream of chance, so the plan stays as it was.
-  const old = rng(6117), any = a => a[old() * a.length | 0], stuck = new GB(), relics = { dish: [], yagi: [], meters: [], loom: [], duct: [], weeds: [], bags: [], heap: [], dangle: [], mast: [], roofDish: [] };
+  const old = rng(6117), any = a => a[old() * a.length | 0], stuck = new GB(), papers = [], relics = { dish: [], yagi: [], meters: [], loom: [], duct: [], weeds: [], bags: [], heap: [], dangle: [], mast: [], roofDish: [] };
   const OFFWHITE = ['#c9c6b8', '#b3ab96', '#d6d2c4', '#9aa39e', '#a8967c', '#7f8a88'];
   const cages = [], acs = [], pipes = [], dry = [], tubes = [], rnd = () => r();
   for (let i = 0; i < N; i++) for (let k = 0; k < N; k++) for (let j = 0; j < TOP; j++) {
@@ -252,7 +253,7 @@ export function buildWarren(scene, city) {
           else if (old() < .16) relics.duct.push([...on(e * .8, 0, 0), 1, any(['#8f9490', '#7d7a70', '#a09a8a'])]);
           if (old() < .15) (old() < .72 ? relics.bags : relics.heap).push([...on(e * .5, G0, 0), .72 + old() * .2, any(['#8a8f86', '#5d5448', '#3c4042'])]);
         }
-        const paper = (kind, w, h, yy, o = .012 + old() * .012) => { if (lit && n > 13) return; const [X, Y, Z, R] = on(e * .7, yy, o), f = .62 + old() * .4; paste(stuck, X, Y, Z, R, w, h, any(DECAL[kind]), [f, f, f]); };
+        const paper = (kind, w, h, yy, o = .012 + old() * .012) => { if (lit && n > 13) return; const [X, Y, Z, R] = on(e * .7, yy, o), f = .62 + old() * .4; paste(stuck, X, Y, Z, R, w, h, any(DECAL[kind]), [f, f, f]); if (kind !== 'leak') papers.push([X, Y, Z, w * .4]); };
         if (j < 16) { if (old() < .13) paper('hole', 1.3 + old() * 1.3, 1.1 + old(), y + .8 + old() * 1.3); if (old() < .2) paper('leak', 1.2 + old() * 1.8, 2.2, y + 1.9, .03); }
         if (j === 0 && !shop) { if (old() < .3) paper('bills', 1.3, 1.3, y + 1.45); if (old() < .22) paper('poster', .95, .95, y + 1.6); if (old() < .2) paper('tag', 1.8, 1.5, y + 1.35); if (old() < .06) paper('plate', .6, .6, y + 1.9); }
         else if (j < 5 && old() < .06) paper('tag', 2.2, 1.9, y + 1.4);
@@ -269,7 +270,7 @@ export function buildWarren(scene, city) {
     if (!has(i, j + 1, k)) K.flat(x, y + F, z, 4, 4, (f => grime.map(v => v * f))(.72 + r() * .3));
   }
   for (const s of shops) { // counter, board and light
-    const x = cx(s.i), z = cz(s.k), ry = s.a * Math.PI / 2, n = r() * 8 | 0;
+    const x = cx(s.i), z = cz(s.k), ry = s.a * Math.PI / 2, n = (r() * 8 | 0) || 5; // 0 is for the stairs
     K.at(x, G0, z, ry).box(.5, 0, 1.35, 2.7, .95, .55, pick([rgb('#7a5a3c'), steel, rgb('#8c3a2c')])).box(.5, .95, 1.35, 2.8, .05, .65, rgb('#c9c4b2')).home();
     const c = v3(x + s.dx * 1.35 + Math.cos(ry) * .5, 0, z + s.dz * 1.35 - Math.sin(ry) * .5);
     world.box(c.x, c.z, s.dx ? .55 : 2.7, s.dx ? 2.7 : .55, G0, G0 + 1);
@@ -294,7 +295,7 @@ export function buildWarren(scene, city) {
   for (const { i, k, s } of stairs) {
     const x = X0 + i * C, edge = Z0 + (s > 0 ? k + 1 : k) * C;
     flights(K, tubes, x, edge, s, 0, STAIR, (...a) => world.box(...a));
-    S.at(x + 2, G0 + 2.45, edge - s * .06, s > 0 ? Math.PI : 0).quad(v3(-1.3, 0, 0), v3(1.3, 0, 0), v3(1.3, .5, 0), v3(-1.3, .5, 0), v3(0, 0, 1), wideUV(5), [1, 1, 1], .95).home();
+    S.at(x + 2, G0 + 2.45, edge - s * .06, s > 0 ? Math.PI : 0).quad(v3(-1.3, 0, 0), v3(1.3, 0, 0), v3(1.3, .5, 0), v3(-1.3, .5, 0), v3(0, 0, 1), wideUV(0), [1, 1, 1], .95).home();
     light(x + 2, edge + s * 3, 7, '#c8ffd8', .8);
   }
 
@@ -339,6 +340,16 @@ export function buildWarren(scene, city) {
       const [dx, dz] = DIRS[wall]; trail.push([cx(c[0]) + dx * 1.95, G0 + 1.75, cz(c[1]) + dz * 1.95, (wall + 2) * Math.PI / 2, (next[0] - c[0]) * -dz + (next[1] - c[1]) * dx]);
     }
   }
+  /* notices that know the way to the lifts and the stairs: on the ground, and on the walkways that lead to them */
+  const notices = new GB(), posts = [];
+  { const luck = rng(5309), hut = (i, k) => i > 15 && i < 19 && k > 15 && k < 19, taken = [...relics.meters, ...relics.duct, ...pipes.map(p => [p[0], G0, p[2], .3]), ...trail.map(t => [t[0], G0, t[2], .5])].map(b => [b[0], G0, b[2], b.length === 4 ? b[3] : .45]);
+    if (den) taken.push([den.door.x, G0, den.door.z, 1.6]);
+    for (const j of [0, ...WALKS]) {
+      const open = j ? (i, k) => main.has(i + ',' + k) : (i, k) => i >= 0 && k >= 0 && i < N && k < N && own[i][k] < 0 && !has(i, 0, k) && !hut(i, k), cells = [];
+      for (let i = 0; i < N; i++) for (let k = 0; k < N; k++) if (open(i, k)) cells.push([i, k]);
+      const wall = (i, k, dx, dz) => has(i + dx, j, k + dz) && !(j && railCell(i, k) && j >= railFloor(k) && j < RAILTOP);
+      posts.push(...post(notices, { cells, open, wall, xz: (i, k) => [cx(i), cz(k)], y: level(j), busy: j ? [] : taken, papers, r: luck, goals: [LIFTS.filter(l => j < l.lot.h).map(l => [l.i + l.dx, l.k + l.dz]), j < STAIR ? stairs.map(s => [s.i, s.k]) : []] }));
+    } }
   /* big signs on the outer walls, facing the streets */
   for (let n = 0; n < 130; n++) { const a = n % 4, [dx, dz] = DIRS[a], t = 1 + (r() * (N - 2) | 0), i = dx ? (dx > 0 ? N - 1 : 0) : t, k = dz ? (dz > 0 ? N - 1 : 0) : t, j = 1 + (r() ** 2 * 30 | 0); if (!has(i, j, k) || !has(i, j + 1, k) || (i > 14 && i < 20 && j > 1 && j < 9)) continue;
     const q = r() * 16 | 0, x = cx(i) + dx * 3, z = cz(k) + dz * 3; for (const f of [0, 1]) S.at(x, level(j), z, a * Math.PI / 2 + Math.PI / 2 + f * Math.PI).quad(v3(-.8, 0, .07), v3(.8, 0, .07), v3(.8, 5.2, .07), v3(-.8, 5.2, .07), v3(0, 0, 1), tallUV(q), [1, 1, 1], 1).home(); if (j < 6) light(x + dx * 2, z + dz * 2, 8, NEON[q % 8], .5); }
@@ -395,6 +406,7 @@ export function buildWarren(scene, city) {
   const scrapMat = mat({ defs: ['MAP', 'CUT'], map: scraps() }), scrapMesh = stuck.mesh(scrapMat); scrapMesh.layers.set(1); scene.add(scrapMesh); far.push(scrapMesh);
 
   /* ---- meshes ---- */
+  const noticeMesh = notices.mesh(signStuff()); noticeMesh.layers.set(1); scene.add(noticeMesh);
   const wallMat = mat({ defs: ['FLATS'], map: panels() }), signMat = mat({ defs: ['MAP'], map: signs(), side: THREE.DoubleSide }), solidMat = mat({ defs: ['GRIT', 'FOUL'], side: THREE.DoubleSide });
   const lower = buildLower(scene, city, { panelUV, stairs, lifts: LIFTS, main, X0, Z0, G0, C, F, N, hits, hit, flights, wire, wideUV, tallUV, NEON, wallMat, signMat, solidMat, relics: { kit, scrapMat, OFFWHITE }, fittings: { cage, ac, wash, tube, plain, cloth }, bands });
   const lifts = LIFTS.map(l => new Lift(l, { x: cx(l.i), z: cz(l.k), y0: G0, F, top: l.lot.h, walks: WALKS, streets: lower.stops(l), K, S, W, U: lower.G, US: lower.S, UW: lower.W, wideUV, panelUV, add: c => hits.push(c), light, lamp: lower.lamp, material: solidMat }));
@@ -419,7 +431,7 @@ export function buildWarren(scene, city) {
     const d = Math.max(Math.abs(cam.x - WARREN.x), Math.abs(cam.z - WARREN.z)) - N * C / 2;
     for (const m of near) { const s = m.boundingSphere.center; m.visible = (s.x - cam.x) ** 2 + (s.y - cam.y) ** 2 * .8 + (s.z - cam.z) ** 2 < (d < 0 ? 62 : 85) ** 2; }
     for (const m of small) { const s = m.boundingSphere; m.visible = d < 60 && m.boundingSphere.center.distanceTo(cam) < 30 + s.radius * .7; }
-    for (const m of far) m.visible = d < 170;
+    noticeMesh.visible = d < 60; for (const m of far) m.visible = d < 170;
     folk.visible = d < 60 && cam.y < 60;
     if (!folk.visible) return;
     walkers.forEach((p, i) => {
@@ -431,5 +443,5 @@ export function buildWarren(scene, city) {
   }
   // Ground plan for the map: x, z, width, depth.
   const layout = lots.map(l => [X0 + l.x0 * C, Z0 + l.z0 * C, (l.x1 - l.x0 + 1) * C, (l.z1 - l.z0 + 1) * C]);
-  return { wallMat, den: den && { ...den, trail }, update, layout, lots, has, own, stairs, main, lower, lifts, size: { N, C, F, TOP, X0, Z0 } };
+  return { wallMat, posts, den: den && { ...den, trail }, update, layout, lots, has, own, stairs, main, lower, lifts, size: { N, C, F, TOP, X0, Z0 } };
 }

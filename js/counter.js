@@ -6,6 +6,7 @@ import { clamp, lerp } from './core.js';
 import { BLOWS, VANISH } from './kata.js';
 import { girth } from './impact.js';
 import { reach } from './signs.js';
+import { gear } from './shop.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0);
 export const STAGGER = 1.35, MORE = .3, REST = 5; // how long they reel, how much likelier each miss in a row makes it, seconds between two short films
@@ -42,7 +43,7 @@ export function createCounter({ me, pl, live, foes, world, films, real, snd, sof
   const skinOf = (a, d) => a.beast ? girth(a, Math.atan2(-d.x, -d.z), .8, 1.6) : a.r * .7; // from the middle of them to where a blow going d meets them
   // They have missed. Off balance, or on with it?
   function missed(a) {
-    a.missT = 0; if (!live(a) || a.beam || a.nova || a.rise || !['wind', 'strike', 'chase'].includes(a.st)) return; if (Math.random() < odds(a)) return reel(a); a.slips = (a.slips || 0) + 1; a.slipT = 4; if (a.rip) return;
+    a.missT = 0; if (!live(a) || a.beam || a.nova || a.rise || !['wind', 'strike', 'chase'].includes(a.st)) return; if (Math.random() < odds(a) * gear.read) return reel(a); a.slips = (a.slips || 0) + 1; a.slipT = 4; if (a.rip) return;
     if (a.man) { a.miss = 0; a.tough = Math.max(a.tough || 0, .3); if (a.st === 'strike' && a.i + 1 >= a.seq.length) a.seq = [...a.seq, a.seq[0]]; } else { a.st = 'wind'; a.t = 0; a.stay = .34; a.done = false; a.mark = null; a.fired = 0; a.asked = true; if (a.swat) a.move = 'charge'; }
   }
   function reel(a) {
@@ -55,7 +56,7 @@ export function createCounter({ me, pl, live, foes, world, films, real, snd, sof
     a.poise = (a.poise || 0) + 1; a.poiseT = POISE; const s = clamp(steady(a), 0, 1); if (a.firm > 0 || a.poise < lerp(8, 4, s) || !can(a) || Math.random() > lerp(.18, .4, s)) return; reel(a);
   }
   // The shockwave: does this one stagger where it stands instead of being thrown?
-  const shaken = a => can(a) && Math.random() < lerp(.2, .6, clamp(steady(a), 0, 1));
+  const shaken = a => can(a) && Math.random() < lerp(.2, .6, clamp(steady(a), 0, 1)) * gear.read;
   // Whoever is near enough for the great blow.
   function near() { let a = null, s = 99; for (const b of foes) { const l = b.p.distanceTo(pl.p) - b.r; if (b.stagger > 0 && live(b) && b.hp > 0 && b.st !== 'fly' && l < reach(b) && l < s) { s = l; a = b; } } return a; }
   // Somewhere at the side with a clear view of both.
