@@ -44,9 +44,9 @@ export function createFocus({ hint, snd, near3, usingPad, held, button }) {
     // combo: a run of so many keys that are blows of your own; the first moment forgives a wrong one, since you may still be hitting.
     // A blow is coming in `long` seconds of its own time. win runs if the player gets out of the way.
     // more: save (what the ring says when it is about somebody else), real (seconds to press), steps (how many keys), step (after each),
-    // title, done, fail (words of its own), lose (runs if it fails), skip (moves that never light up, because they do something else meanwhile).
+    // title, done, fail (words of its own), lose (runs if it fails), skip (moves that never light up, because they do something else meanwhile), only (nothing but these blows).
     offer(long, win, more = {}) {
-      const set = (more.combo ? RUN : KEYS).filter(k => !more.skip?.includes(k[1])); if (!on || ask || !more.save && !more.combo && (wait > 0 || mode || slip > 0)) return false; const free = set.filter(k => usingPad() ? padOf(k[2]) >= 0 && !button(padOf(k[2])) : keyOf(k[1]) && !held(keyOf(k[1]))); if (!free.length) return false; const k = free[Math.random() * free.length | 0], real = more.real || clamp(long / .3 * .92, .65, 1.35);
+      const set = (more.combo || more.only ? RUN : KEYS).filter(k => more.only ? more.only.includes(k[1]) : !more.skip?.includes(k[1])); if (!on || ask || !more.save && !more.combo && (wait > 0 || mode || slip > 0)) return false; const free = set.filter(k => usingPad() ? padOf(k[2]) >= 0 && !button(padOf(k[2])) : keyOf(k[1]) && !held(keyOf(k[1]))); if (!free.length) return false; const k = free[Math.random() * free.length | 0], real = more.real || clamp(long / .3 * .92, .65, 1.35);
       ask = { t: 0, long: real, win, steps: 1, set, ...more }; if (!more.combo) word.textContent = more.save || 'Dodge!'; call(k); box.classList.toggle('save', !!more.save); box.classList.toggle('combo', !!more.combo); box.classList.toggle('low', !!(more.title || more.low)); box.hidden = false; delete box.dataset.end; box.setAttribute('aria-label', (more.save || 'Dodge') + ': ' + badge.textContent); snd.warn?.(); if (!told.q) told.q = 1; return true;
     },
     // true: the key belonged to the dodge. A wrong one gives the dodge away but still does what it always does.

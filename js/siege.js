@@ -11,7 +11,7 @@ const GUARDS = [['Sable', '#7fe8a8'], ['Moss', '#ffd36a']], MORE = [['Kestrel', 
 
 export function createSiege(scene, world, pl, store, { hint, snd, xeno, crew, ready, near3, fame, soft }) {
   const base = new V(...BASE), tmp = new V(), looks = new Map(), pillar = new THREE.Group(), plane = new THREE.PlaneGeometry(1, 1), bar = c => new THREE.MeshBasicMaterial({ color: c, depthTest: false, transparent: true }), dark = bar('#0c1a12'), green = bar('#7fe8a8'), red = bar('#ff6a3c');
-  let now = null, wait = 260 + Math.random() * 160, gens = null, sewn = 0, post = null, wins = Math.max(0, +store.get('sieges', 0) || 0), here = false; // now: { stage: 'flare' or 'fight', t }
+  let now = null, wait = 260 + Math.random() * 160, gens = null, sewn = 0, post = null, wins = Math.max(0, +store.get('sieges', 0) || 0), here = false, lit = null; // lit: how many still run while their cores are gone (js/cores.js), or null. now: { stage: 'flare' or 'fight', t }
   // Solid red, not light on light: it has to show against a bright sky as well.
   for (const [r, o] of [[1.1, .8], [3.6, .28]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.5, r, 260, 14, 1, true), new THREE.MeshBasicMaterial({ color: '#ff1f14', transparent: true, opacity: o, depthWrite: false, fog: false, side: THREE.DoubleSide })); m.userData.o = o; m.position.y = 130; pillar.add(m); } pillar.position.copy(base); pillar.visible = false; scene.add(pillar);
   const dress = (name, glass, i) => { if (!looks.has(name)) { const d = dressed('street', rng(i * 53 + 9)); looks.set(name, figure({ ...d, visor: true, ink: { ...d.ink, top: ['#7a6a4a', '#55624a', '#6b4f3e'][i % 3], glass, trim: glass } })); } return looks.get(name); };
@@ -83,7 +83,7 @@ export function createSiege(scene, world, pl, store, { hint, snd, xeno, crew, re
   }
 
   const api = {
-    base, WAVES, get now() { return now; }, get on() { return now?.stage === 'fight'; }, get gens() { return gens; }, get spots() { return spots; }, spot, survey, far: p => far[cellOf(p.x, p.z)], get wins() { return wins; }, set wait(v) { wait = v; }, get wait() { return wait; }, fight, ended,
+    base, WAVES, set lit(v) { lit = v; }, get now() { return now; }, get on() { return now?.stage === 'fight'; }, get gens() { return gens; }, get spots() { return spots; }, spot, survey, far: p => far[cellOf(p.x, p.z)], get wins() { return wins; }, set wait(v) { wait = v; }, get wait() { return wait; }, fight, ended,
     flare() { if (now) return; now = { stage: 'flare', t: 0 }; hint('A red flare over the Warren! They are coming for everyone in there. Get to the street in front of it.', 7); snd.alarm?.(); },
     near: p => here && !now && !!post && p.y < post.p.y + 3 && Math.hypot(p.x - post.p.x, p.z - post.p.z) < 2.8,
     get post() { return post; },
@@ -99,7 +99,7 @@ export function createSiege(scene, world, pl, store, { hint, snd, xeno, crew, re
     draw(dt, t, cam) {
       const flare = now?.stage === 'flare'; pillar.visible = flare; if (flare) for (const m of pillar.children) m.material.opacity = m.userData.o * (soft() ? .8 : .88 + .12 * Math.sin(t * 1.6)); if (!gens) return;
       const show = here && Math.hypot(cam.position.x - base.x, cam.position.z - base.z) < 190; post.g.visible = show; post.s.visible = !now; for (const g of gens) {
-        g.g.visible = show; g.b.visible = false; if (!show) continue; const u = g.hp / FULL, k = g.hp > 0 ? (.75 + .25 * Math.sin(t * 2 + g.n * 2)) * (soft() ? .8 : 1) : .06; g.glow.material.color.setRGB(lerp(1.5, .35, u) * k, lerp(.35, 1.5, u) * k, lerp(.12, .8, u) * k); g.g.position.x = g.p.x + (soft() ? 0 : Math.sin(t * 50) * .05 * g.sore);
+        g.g.visible = show; g.b.visible = false; if (!show) continue; const u = g.hp / FULL, k = g.hp > 0 && (lit === null || g.n < lit) ? (.75 + .25 * Math.sin(t * 2 + g.n * 2)) * (soft() ? .8 : 1) : .06; g.glow.material.color.setRGB(lerp(1.5, .35, u) * k, lerp(.35, 1.5, u) * k, lerp(.12, .8, u) * k); g.g.position.x = g.p.x + (soft() ? 0 : Math.sin(t * 50) * .05 * g.sore);
         if (api.on) { g.b.visible = true; g.b.position.set(g.p.x, g.p.y + 3.1, g.p.z); g.b.quaternion.copy(cam.quaternion); g.fill.material = u > .4 ? green : red; g.fill.scale.set(Math.max(.001, 2 * u), .11, 1); g.fill.position.x = -(1 - u); g.fill.position.z = .01; }
       }
     }

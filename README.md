@@ -650,13 +650,30 @@ Every few minutes somebody flies past with the police or monsters after them, be
 In 1982 and 2002, somebody with something in them sometimes runs through the city. The police ask you to bring them in, or you see them go by. You can also start one with **Bounty pursuit** in the games list. It pays 140 credits, and 60 more if you need less than 75 seconds.
 
 - **The chase:** they run along the streets, climb walls and leap from roof to roof, a little faster than you can go. Now and then they go at mach speed. They leave a faint purple trail, and in first person (**V**) you see them through walls.
-- **Slow them down:** **Blast** (B, LB or the button on screen) fires a bolt. A hit halves their speed for a moment and knocks them off a wall. They shake it off, and the next few hits do little until that has passed.
+- **Throw something at them:** **Blast** (B, LB or the button on screen) sends pressed air out of your open hand. It breaks up the ground under them: they stumble, run at half speed for a moment and come off a wall. At mach speed it trips them. **Rubble** (T, RB or the button) tears a rock out of the street and hurls it. Where it lands the ground gives way and they fall flat. It takes four seconds before you can do it again.
+- **You have three blasts.** The dots on the button show how many are left. Each comes back in about three and a half seconds. After a hit they are ready for the next one, which does little until that has passed.
+- **They can dodge.** About one blast in three, never twice within six seconds: they flip, roll or spin out of the way. Time drags, the camera cuts in close, and often a key lights up. Hit it in time and a second blast bends after them and always brings them down.
 - **Their shockwave:** stay within about ten metres and now and then they let one go. A ring on the ground shows how far it will reach, three quarters of a second before. Drop back out of it or put a wall in between. If it gets you, you are thrown back and cannot move for half a second, and for three seconds you can neither fly nor go at mach speed. The bounty panel counts them down.
-- **Catch them:** touch them. They twist free while they have energy left. Touch them while they are slowed and it takes more.
-- **When they hide:** they dive through a hatch into B1 and press themselves against a wall, or put on ordinary clothes and dance in a club. The view through walls stops there, and the trail fades. Turn on **visor vision** (T, RB or the button) and look round: it lights them up, but only if nothing stands between you. Keep them in view for a moment and they run again. Now and then you hear how far away they are.
+- **Catch them:** touch them. While they have energy left they may tear loose, in a short scene of its own. Hit the key that lights up and you get hold of them again and keep them. Touch them while they are slowed and it takes more out of them.
+- **When they hide:** they dive through a hatch into B1 and press themselves against a wall, or put on ordinary clothes and dance in a club. The view through walls stops there, and the trail fades. The Rubble button turns into **visor vision** (T, RB or the button) for as long as they hide. Turn it on and look round: it lights them up, but only if nothing stands between you. Keep them in view for a moment and they run again. Now and then you hear how far away they are.
 - **Losing them:** they get away if you fall too far behind, do not follow them underground, or do not find them within 85 seconds.
 
-A race, a fight or a heist ends the chase. Switch it off with **Bounties on the run** in the menu. It lives in `js/bounty.js`.
+A race, a fight or a heist ends the chase. Switch it off with **Bounties on the run** in the menu. The close-ups stay away in first person and with the finishing films switched off; the keys still come. It lives in `js/bounty.js`, what you throw in `js/fling.js` and the dodges in `js/slipaway.js`.
+
+### Stolen cores
+
+The same hunt in 2602, against the clock. Runners have pulled the reactor cores out of the Warren's generators, and the cores are coming apart. The Warren calls you now and then, or choose **Stolen cores** under **Fights**. From another year you travel there first.
+
+- **Three to five runners, three to five cores.** The first time there are three. Every core has its own time left, from under two minutes to about six. Your visor lists them with the shortest on top, and each carries its time above it. The list turns yellow, then red.
+- **Which one first?** Press **R**, tap one in the list, or use the style button on a controller to follow another core. The nearest is not always the one to go for.
+- **Catch, beat, bring back.** Slow or trip a runner and touch them. They put the core down and fight. Win, pick the core up and take it to the generators in front of the Warren. You can carry two. The generators stay dark until their core is back.
+- **If you lose the fight** or walk away, they snatch the core up and run on.
+- **EMP:** they drop charges behind them. A ring shows the reach. Get caught in it and for three seconds you can neither fly nor boost, and the times on your visor are scrambled for five.
+- **Whistling:** they can call creatures up. It takes a moment: a blast or rubble shuts them up. If they get it out, you have a fight on your hands while the cores tick on.
+- **When one goes off** it breaks the street and hurts everyone near it. That includes you, if it is on your back.
+- **Pay:** 70 credits for each core, and 120 more if every one comes home.
+
+The sun and the poison leave you alone during the hunt. **Bounties on the run** switches the calls off as well. It lives in `js/cores.js`.
 
 ### Friends who come when you call
 
