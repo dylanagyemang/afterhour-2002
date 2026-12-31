@@ -61,9 +61,15 @@ export function createBacklash({ me, pl, live, foes, world, plan, grade, hard, f
   function reaches(a) { const h = now; if (!h?.arms?.bones) return; const l = h.arms.len * .86; for (const n of [0, 1]) bendArm(a, h.arms, n, F, tmp.copy(a.p).addScaledVector(F, -l).addScaledVector(S, (n ? 1 : -1) * h.arms.len * .4).setY(a.p.y + h.arms.sh + .05 * l)); }
   function stance(q) { const h = now; if (!h) return false; me.flip = me.rise = 0; stands(q, false); const v = h.t / .16; if (v < 1) for (let i = 0; i < 26; i++) q[i] = lerp(h.from[i], q[i], v); return true; }
   function ask() {
-    const h = now, left = Math.max(2, h.all - h.done); if (focus.offer(1, () => { if (now === h) { h.done++; settle('won'); } }, { combo: left, steps: left, real: [1.25, 1.05, .9][grade()], title: 'Push', badge: 'Push', done: 'Broken through!', fail: 'You give way', step() { if (now !== h) return focus.drop(); h.done++; h.want = .1 + .55 * h.done / h.all - h.miss * .15; h.push = 1; snd.hit?.(.4); pop(M, 1.5, h.c[1], .28); burst(M, 8, h.c[1], 7, 4, .8); next(); }, lose() { if (now !== h) return; h.miss++; h.want -= .55; h.push = 1; snd.hit?.(.6); pop(M, 1.5, hue(h.a)[1], .28); if (h.miss > 1) settle('lost'); else { h.step = 'wait'; h.next = .8; h.tries = 0; next(); } } })) { h.step = 'ask'; return; }
+    const h = now, left = Math.max(2, h.all - h.done); if (focus.offer(1, () => { if (now === h) { h.done++; settle('won'); } }, { combo: left, steps: left, real: [1.25, 1.05, .9][grade()], title: 'Push', badge: 'Push', skip: ['rubble'], done: 'Broken through!', fail: 'You give way', step() { if (now !== h) return focus.drop(); h.done++; h.want = .1 + .55 * h.done / h.all - h.miss * .15; h.push = 1; snd.hit?.(.4); pop(M, 1.5, h.c[1], .28); burst(M, 8, h.c[1], 7, 4, .8); next(); }, lose() { if (now === h) slips(); } })) { h.step = 'ask'; return; }
     if (focus.prompts && h.tries++ < 6) { h.next = .25; return; } h.step = 'auto'; h.next = 1.6; h.want = me.lit > 0 || me.hp > 55 && !(h.a.lit > 0) ? .5 : -.4; // no quick keys: the fresher one wins
   }
+  // A wrong key, or something that throws you off. The second time it is lost.
+  function slips() { const h = now; h.miss++; h.want -= .55; h.push = 1; snd.hit?.(.6); pop(M, 1.5, hue(h.a)[1], .28); if (h.miss > 1) settle('lost'); else { h.step = 'wait'; h.next = .8; h.tries = 0; next(); } }
+  const open2 = () => now && ['wait', 'ask', 'auto'].includes(now.step);
+  // Somebody helps you (js/aid.js): an ordinary one breaks, a strong one gives ground and you are forgiven a wrong key.
+  function aided() { if (!open2()) return; const h = now; focus.drop(); h.push = 1; if (!hard(h.a) && !(h.a.lit > 0) || h.done >= h.all - 1) return settle('won'); h.done++; h.miss = Math.max(0, h.miss - 1); h.want = .1 + .55 * h.done / h.all - h.miss * .15; h.step = 'wait'; h.next = .4; h.tries = 0; }
+  function shoved() { if (!open2()) return; focus.drop(); slips(); }
   const settle = how => { const h = now; h.step = how; h.next = .55; h.want = how === 'won' ? 1 : -1; h.view = 0; h.viewT = 0; }, next = () => { const h = now; if (!h.eyes || h.viewT < .7) return; h.view = (h.view + 1) % h.eyes.length; h.viewT = 0; };
   function play(real) {
     const h = now, a = h.a; if (!foes.includes(a) || a.hp <= 0 || a.st !== 'led') { drop(); return; } h.t += real; h.viewT += real; h.push = Math.max(0, h.push - real * 1.6); h.u += (h.want + Math.sin(h.t * 4.7) * .05 - h.u) * (1 - Math.exp(-real * (h.step === 'won' || h.step === 'lost' ? 8 : 4))); set(h.t / .22); me.safe = 1; me.buf = 0;
@@ -98,7 +104,7 @@ export function createBacklash({ me, pl, live, foes, world, plan, grade, hard, f
     if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); }
   }
   return {
-    fed, start, run, meet, open, odds, stance, frame, get on() { return !!now; }, get now() { return now; }, get seen() { return !!now?.eyes || !!tail; }, set gap(v) { gap = v; }, get gap() { return gap; }, get wins() { return wins; },
+    fed, start, run, meet, open, aided, shoved, odds, stance, frame, get on() { return !!now; }, get now() { return now; }, get seen() { return !!now?.eyes || !!tail; }, set gap(v) { gap = v; }, get gap() { return gap; }, get wins() { return wins; },
     // Which way a dash goes if you do not steer: away from it.
     flee(o) { const a = open(); if (!a) return false; o.copy(pl.p).sub(a.p).setY(0); if (o.lengthSq() < .01) return false; o.normalize(); return true; },
     // Your own shockwave, just as theirs is about to go off. True: they meet.

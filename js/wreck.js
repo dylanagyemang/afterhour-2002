@@ -249,7 +249,7 @@ export function createWreck(scene, city, { snd, soft, open, shove, crush, slam }
   const api = {
     pierce, sonic, twice, fell, join: (a, b) => breaches.join(a, b), tunnel: p => breaches.through(p), ground: (x, z, y) => breaches.tunnels.length ? breaches.ground(x, z, y) : -1e9, get tunnels() { return breaches.tunnels; },
     root, holes, shatter, bots, rockM, rocks, plateM, plates, craters, plots, groups, get job() { return job; }, get busy() { return !!job || groups.length > 0 || breaches.list.length > 0 || bots.some(b => b.on); }, get towers() { return plots.length; }, smash, smoke, rubble: lumps, blast(p, n, R, now) { W = world; era = now ?? era; return blast(p, n, R); }, crater, jolt, breaches, topple(plot, p, v, now = 0) { W = world; era = now; return !job && topple(plot, p, v); },
-    grab(p, f, now) { W = world; era = now ?? era; return grab(p, f); }, carry, hurl, get grip() { return job?.st === 'grip' ? job.grip : null; },
+    grab(p, f, now) { W = world; era = now ?? era; return grab(p, f); }, carry, hurl, get grip() { return job?.st === 'grip' ? job.grip : null; }, get aloft() { const g = job?.grip; return g && (job.st === 'grip' || job.st === 'fall' && job.t < g.long + .35) ? g : null; }, // aloft: also on its way down
     // Called when a wall pushes you back. n points out of the wall, k is how hard you met it. Says what broke.
     ram(w, pl, n, k, now, chase) {
       if (k < GLASS || busy > 0) return null; W = w; era = now ?? 0; const p = pl.p; side.set(-n.z, 0, n.x); for (const s of [-1.6, 0, 1.6]) for (const y of [.4, 2.6]) if (!W.solid(p.x - n.x * 1.1 + side.x * s, p.y + y, p.z - n.z * 1.1 + side.z * s)) return null; // a wall, not a lamp post

@@ -20,7 +20,7 @@ const WAY = () => ['under', 'back', 'slip'][Math.random() * 3 | 0];
 export function weave(q, back) { if (back) { q[0] = q[3] = -.9; q[1] = .5; q[4] = -.5; q[2] = q[5] = -1.7; q[6] = -.45; q[7] = .7; q[8] = .3; q[9] = .5; q[10] = -.12; q[11] = -.6; } else { q[0] = q[3] = -1.3; q[1] = -.1; q[4] = .1; q[2] = q[5] = -2.1; q[6] = -1.15; q[7] = 1.75; q[8] = -.45; q[9] = 1.5; q[10] = -.4; q[11] = .5; } }
 
 // world, base, plan and grade (0, 1 or 2: how hard it is) are functions, as they change from fight to fight. wits: this is the Pit.
-export function createRiposte({ me, pl, live, world, base, plan, grade, focus, snd, films, burst, pop, ring, damage, hurt, moved, say, freeze, reel, told = () => { } }) {
+export function createRiposte({ me, pl, live, world, base, plan, grade, focus, snd, films, burst, pop, ring, damage, hurt, moved, say, freeze, reel, told = () => { }, warped = () => { }, eyes = () => false, stays = () => { }, turns = () => { } }) {
   let now = null, rest = 0, gap = 0, shoved = 0; const wits = () => !!plan().wits, pits = () => wits() && !plan().many; /* many: a crowd in the ring, and they read you no better than outside */ const p2 = new V(), look = new V();
   const gone = p => { burst(p2.copy(p).setY(p.y + 1), 8, '#dffaff', 4, 3, .8); pop(p2.copy(p).setY(p.y + 1), .8, '#bff4ff', .2); };
   const free = p => { const W = world(), b = base(); return (!wits() || Math.max(Math.abs(p.x - b.x), Math.abs(p.z - b.z)) < 13) && !W.solid(p.x, p.y + .9, p.z) && !W.solid(p.x, p.y + .2, p.z) && Math.abs(W.floor(p.x, p.z, p.y + .6) - p.y) < .6; };
@@ -42,14 +42,14 @@ export function createRiposte({ me, pl, live, world, base, plan, grade, focus, s
     if (a.slipped === me.go) return true; if (now || a.rise || a.rolled === me.go || a.wary > 0 || focus.prompt || a.open > 0 && !sure || a.air || me.tower || !['chase', 'wind', 'strike', 'hurt'].includes(a.st)) return false;
     a.rolled = me.go; const pit = pits(), level = grade(), man = a.man, slips = SLIP.includes(a.kind); if (!pit && gap > 0 && !sure || Math.random() >= (sure || sense(a))) return false; const q = new V(), back = pl.face + Math.PI, near = !far || FAR.includes(a.kind), hit = !slips && near && (sure || Math.random() < (far ? .5 : .7));
     if (a.big) { if (far || !hit) return false; q.copy(a.p); } else if (!near || slips) { if (!beside(a.p, 2.6, turn(a.p, pl.p), [1.5, -1.5, 2.1, -2.1, 2.8], q, a.swat)) return false; } else if (!beside(pl.p, hit ? a.r + .85 : a.r + 2.4, back, hit ? [0, .5, -.5, 1, -1, 1.5, -1.5] : [1.5, -1.5, 1, -1, 2.2, -2.2, 0], q, a.swat)) return false; if (!pit) gap = GAP[level] * (hit ? 1 : .6);
-    a.slipped = me.go; a.wary = 2.4; a.prey = null; const seen = !hit && !a.big && !a.fade && step(a, q); if (!a.big && !seen) { gone(a.p); a.p.copy(q); gone(a.p); } a.face = turn(a.p, pl.p); snd.noise?.('bandpass', 3000, 700, .13, .2, 2); if (!far) { me.atk = me.chase = null; me.str = ''; me.chainT = me.buf = 0; }
+    a.slipped = me.go; a.wary = 2.4; a.prey = null; const seen = !hit && !a.big && !a.fade && step(a, q); if (!a.big && !seen) { warped(a, a.p, q); a.p.copy(q); if (hit) stays(a); } a.face = turn(a.p, pl.p); snd.noise?.('bandpass', 3000, 700, .13, .2, 2); if (!far) { me.atk = me.chase = null; me.str = ''; me.chainT = me.buf = 0; }
     if (!hit) { halt(a, 'chase'); a.cd = .45; if (seen) a.dodge = seen; else sway(a, .34); say(`${nameOf(a)} ${seen ? 'dodges' : 'slips away'}`); told(); return true; }
     const stay = [.5, .43, .37][level]; if (man) wind(a, stay, { ...blow('straight', .44, .13, pit ? 17 : 22), end: true, way: 'away' }); else { halt(a, 'wind', stay + (a.big ? .16 : .06)); a.rip = { n: BACK[a.kind] || 12 }; ring(a.p, .3, a.r + 1.9, a.stay, '#ff3a1c', true); snd.warn?.(); } a.asked = true; say(`${nameOf(a)} counters!`);
     if (Math.random() < ANSWER && focus.offer(1, () => answer(a), { save: 'Counter back!', done: 'Countered!', badge: 'Counter', real: [1.05, .9, .75][level] })) { now = { a }; me.charge = 0; }
     return true;
   }
   // Gone, and out again at your back. False: there is no room.
-  function behind(a) { const q = new V(); if (now || !beside(pl.p, a.r + .85, pl.face + Math.PI, [0, .5, -.5, 1, -1, 1.5, -1.5], q, a.swat)) return false; gone(a.p); a.p.copy(q); gone(q); a.v.set(0, 0, 0); a.air = false; a.face = turn(a.p, pl.p); a.wary = 1; snd.noise?.('bandpass', 3000, 700, .13, .2, 2); return true; }
+  function behind(a) { const q = new V(); if (now || !beside(pl.p, a.r + .85, pl.face + Math.PI, [0, .5, -.5, 1, -1, 1.5, -1.5], q, a.swat)) return false; warped(a, a.p, q); a.p.copy(q); stays(a); a.v.set(0, 0, 0); a.air = false; a.face = turn(a.p, pl.p); a.wary = 1; snd.noise?.('bandpass', 3000, 700, .13, .2, 2); return true; }
   // The blow that follows. n: what it takes. Dash gets you away from it, and mostly a key lights up as well.
   function pounce(a, n) {
     const level = grade(), stay = [.62, .54, .46][level]; if (a.man) wind(a, stay, { ...blow('straight', .44, .13, n), end: true, way: 'away' }); else { halt(a, 'wind', stay + (a.big ? .16 : .04)); a.rip = { n }; ring(a.p, .3, a.r + 1.9, a.stay, '#ff3a1c', true); } a.asked = true; snd.warn?.(); say('Behind you!');
@@ -58,8 +58,8 @@ export function createRiposte({ me, pl, live, world, base, plan, grade, focus, s
   // You were quicker.
   function answer(a) {
     now = null; if (!live(a)) return; focus.wake(); me.go++; a.wary = 2.4;
-    if (films() && rest <= 0 && Math.random() < FILM && begin(a)) return;
-    const from = pl.p.clone(), q = new V(); if (beside(a.p, a.r + .95, a.face + Math.PI, [0, .6, -.6, 1.3, -1.3, 2.2, -2.2], q, a.swat)) { gone(from); pl.p.copy(q); pl.v.set(0, 0, 0); gone(q); moved(from); }
+    if (!eyes() && films() && rest <= 0 && Math.random() < FILM && begin(a)) return; // through your own eyes you turn round and hit them where they stand
+    const from = pl.p.clone(), q = new V(); if (eyes()) turns(a); else if (beside(a.p, a.r + .95, a.face + Math.PI, [0, .6, -.6, 1.3, -1.3, 2.2, -2.2], q, a.swat)) { warped(null, from, q); pl.p.copy(q); pl.v.set(0, 0, 0); moved(from); }
     pl.face = turn(pl.p, a.p); me.atk = { c: { ...blow('cross', .4, .1), end: true }, a, t: .06, hit: true, n: 9, way: '' }; me.safe = Math.max(me.safe, .7); me.landed = .9; halt(a, 'hurt', .5); a.open = .3; damage(a, 24, pl.p); if (live(a)) reel(a); say('Counter!'); pop(p2.copy(a.p).setY(a.p.y + 1.2), 1.4, '#ffe2a0', .28); snd.hit?.(1); freeze(.08, .2); plan().cheer?.(2);
   }
   // The blow back of one that is not a fighter: what it does is up to its kind, and a step away saves you.

@@ -6,14 +6,15 @@ import { limb } from './kata.js';
 
 // shots: from one tap. gap: seconds between them (0: all at once). hurt: of each shot, next to 8 from the bare hand. rest: seconds to the next tap.
 // spread: how far they scatter, speed and far: metres a second and seconds in the air, through: goes on through those it hits, size: of the bolt. two: one in each hand, both: held with both.
+// mag: how many taps until it is empty, load: seconds to fill it again. Bare hands never run out.
 // pit: how much of its harm is left in the Pit, .6 if it does not say.
 export const HANDS = { id: 'hands', name: 'Bare hands', what: 'One bolt a tap', cost: 0, shots: 1, gap: 0, hurt: 8, rest: .3, spread: 0, speed: 46, far: 1.3, size: .27 };
 export const GUNS = [HANDS,
-  { id: 'spark', name: 'Spark pistol', what: 'Bolts hit 75% harder', cost: 120, shots: 1, gap: 0, hurt: 14, rest: .28, spread: 0, speed: 56, far: 1.3, size: .25 },
-  { id: 'twins', name: 'Twin pistols', what: 'One in each hand: two bolts a tap', cost: 240, shots: 2, gap: .09, hurt: 11, rest: .3, spread: .012, speed: 56, far: 1.3, size: .23, two: true },
-  { id: 'burst', name: 'Burst rifle', what: 'Four quick bolts a tap', cost: 380, shots: 4, gap: .07, hurt: 9, rest: .5, spread: .014, speed: 66, far: 1.3, size: .2, both: true },
-  { id: 'scatter', name: 'Scatter gun', what: 'Eight bolts in a wide cone. Best up close', cost: 420, shots: 8, gap: 0, hurt: 8.5, rest: .75, spread: .12, speed: 44, far: .4, size: .18, both: true },
-  { id: 'rail', name: 'Rail cannon', what: 'One heavy shot that goes through everyone in its way', cost: 650, shots: 1, gap: 0, hurt: 60, rest: .85, spread: 0, speed: 95, far: 1, size: .4, through: true, both: true, pit: .36 }
+  { id: 'spark', name: 'Spark pistol', what: 'Bolts hit 75% harder. 12 taps', mag: 12, load: 0.85, cost: 120, shots: 1, gap: 0, hurt: 14, rest: .28, spread: 0, speed: 56, far: 1.3, size: .25 },
+  { id: 'twins', name: 'Twin pistols', what: 'One in each hand: two bolts a tap. 10 taps', mag: 10, load: 1.1, cost: 240, shots: 2, gap: .09, hurt: 11, rest: .3, spread: .012, speed: 56, far: 1.3, size: .23, two: true },
+  { id: 'burst', name: 'Burst rifle', what: 'Four quick bolts a tap. 8 taps', mag: 8, load: 1.15, cost: 380, shots: 4, gap: .07, hurt: 9, rest: .5, spread: .014, speed: 66, far: 1.3, size: .2, both: true },
+  { id: 'scatter', name: 'Scatter gun', what: 'Eight bolts in a wide cone. Best up close. 6 taps', mag: 6, load: 1.35, cost: 420, shots: 8, gap: 0, hurt: 8.5, rest: .75, spread: .12, speed: 44, far: .4, size: .18, both: true },
+  { id: 'rail', name: 'Rail cannon', what: 'One heavy shot that goes through everyone in its way. 4 taps', mag: 4, load: 1.6, cost: 650, shots: 1, gap: 0, hurt: 60, rest: .85, spread: 0, speed: 95, far: 1, size: .4, through: true, both: true, pit: .36 }
 ];
 export const gunOf = id => GUNS.find(g => g.id === id) || HANDS;
 
@@ -34,18 +35,20 @@ export function gunGeo(id) {
 }
 // In your hands. skin: what the metal is drawn with.
 export function createHolster(skin) {
-  const glow = new THREE.MeshBasicMaterial(), one = () => { const g = new THREE.Group(), a = new THREE.Mesh(new THREE.BufferGeometry(), skin), b = new THREE.Mesh(a.geometry, glow); g.add(a, b); a.frustumCulled = b.frustumCulled = false; g.visible = false; return g; }, held = [one(), one()], tip = new THREE.Vector3(), back = new THREE.Vector3(), up = new THREE.Vector3(), x = new THREE.Vector3(), M = new THREE.Matrix4(), about = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI); let now = '';
-  const dress = (gun, colour) => { if (gun.id !== now) { now = gun.id; if (gun.cost) { const [a, b] = gunGeo(gun.id); for (const h of held) { h.children[0].geometry = a; h.children[1].geometry = b; } } } glow.color.copy(colour); };
+  const glow = new THREE.MeshBasicMaterial(), one = () => { const g = new THREE.Group(), a = new THREE.Mesh(new THREE.BufferGeometry(), skin), b = new THREE.Mesh(a.geometry, glow); g.add(a, b); a.frustumCulled = b.frustumCulled = false; g.visible = false; return g; }, held = [one(), one()], tip = new THREE.Vector3(), back = new THREE.Vector3(), up = new THREE.Vector3(), x = new THREE.Vector3(), M = new THREE.Matrix4(), roll = new THREE.Quaternion(), lean = new THREE.Euler(), about = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI); let now = '', full = 1;
+  const dress = (gun, colour) => { if (gun.id !== now) { now = gun.id; if (gun.cost) { const [a, b] = gunGeo(gun.id); for (const h of held) { h.children[0].geometry = a; h.children[1].geometry = b; } } } glow.color.copy(colour).multiplyScalar(.12 + .88 * full); };
   return {
+    // How full it is, 0 to 1: its light goes down with every shot.
+    set full(v) { full = v; },
     // body: the mesh they belong to, with its feet at the origin. out: 0 to 1, whether the gun is drawn.
     show(body, pose, gun, out, colour) {
       if (!body) return; dress(gun, colour);
-      held.forEach((h, i) => { h.visible = out > 0 && !!gun.cost && (!i || !!gun.two); if (!h.visible) return; if (h.parent !== body) body.add(h); limb(pose, i ? 'hL' : 'hR', tip); limb(pose, i ? 'hL' : 'hR', back, 1); back.sub(tip).negate().normalize(); up.set(0, 1, 0); if (Math.abs(back.y) > .95) up.set(0, 0, -1); x.crossVectors(up, back).normalize(); up.crossVectors(back, x); h.quaternion.setFromRotationMatrix(M.makeBasis(x, up, back)); h.position.copy(tip).addScaledVector(back, .045); h.scale.setScalar(out); });
+      held.forEach((h, i) => { h.visible = out > 0 && !!gun.cost && (!i || !!gun.two); if (!h.visible) return; if (h.parent !== body) body.add(h); limb(pose, i ? 'hL' : 'hR', tip); limb(pose, i ? 'hL' : 'hR', back, 1); back.sub(tip).negate().normalize(); up.set(0, 1, 0); if (Math.abs(back.y) > .95) up.set(0, 0, -1); x.crossVectors(up, back).normalize(); up.crossVectors(back, x); h.quaternion.setFromRotationMatrix(M.makeBasis(x, up, back)); h.position.copy(tip).addScaledVector(back, .045).addScaledVector(x, (i ? 1 : -1) * (body.geometry?.userData.hand || 0)); h.scale.setScalar(out); });
     },
     // Through your own eyes: low in the picture, pointing where you look. world: what to put it in, kick: 1 just after a shot, then down to 0.
-    eyes(world, cam, gun, out, colour, kick) {
-      dress(gun, colour); const k = Math.max(0, kick * 3 - 2);
-      held.forEach((h, i) => { h.visible = out > 0 && !!gun.cost && (!i || !!gun.two); if (!h.visible) return; if (h.parent !== world) world.add(h); h.quaternion.copy(cam.quaternion).multiply(about); h.position.set((i ? -1 : 1) * (gun.two ? .3 : .24), -.25 - (1 - out) * .3 + k * .02, -(gun.both ? .68 : .66) + k * .07).applyQuaternion(cam.quaternion).add(cam.position); h.scale.setScalar(1); });
+    eyes(world, cam, gun, out, colour, kick, load = 0) { // load: how far on you are with filling it, 0 to 1. It dips and rolls to the side meanwhile
+      dress(gun, colour); const k = Math.max(0, kick * 3 - 2), dip = load > 0 && load < 1 ? Math.min(1, load * 5, (1 - load) * 5) : 0, tap = Math.max(0, 1 - Math.abs(load - .62) * 14);
+      held.forEach((h, i) => { h.visible = out > 0 && !!gun.cost && (!i || !!gun.two); if (!h.visible) return; if (h.parent !== world) world.add(h); h.quaternion.copy(cam.quaternion).multiply(about); if (dip) h.quaternion.multiply(roll.setFromEuler(lean.set(-.5 * dip, .25 * dip, (i ? -1 : 1) * .75 * dip))); h.position.set((i ? -1 : 1) * (gun.two ? .3 : .24), -.25 - (1 - out) * .3 + k * .02 - .07 * dip + .03 * tap, -(gun.both ? .68 : .66) + k * .07).applyQuaternion(cam.quaternion).add(cam.position); h.scale.setScalar(1); });
     },
     hide() { for (const h of held) h.visible = false; }
   };

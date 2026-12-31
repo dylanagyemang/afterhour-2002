@@ -303,7 +303,7 @@ Spend credits under **Menu → Outfitter**, or from the loft page. Heists, couri
 - **Supplies:** Medi-gel gives back 50 health, Adrenaline fills focus and boost and makes you hit harder for 10 seconds, and a Smoke flare blinds everyone after you for 5 seconds. Carry up to five of each and use them in a fight or a chase with **1**, **2** and **3**, a tap, or left, up and right on the D-pad.
 - **Jetpacks:** Kestrel wings turn faster, Twin turbines and Comet are faster. Each has its own shape, and the exhaust comes in thirteen colours. **No pack, just aura** has you fly on your own power, with a flame round you and a trail behind you when you charge, warp or vanish. Races and tag ignore the pack, so your times stay comparable.
 - **Exhaust:** its colour is also that of your aura, your blasts and your beam. **Rainbow** runs through all of them, along the trail, the flame and the beam, slowly and without flashing.
-- **Guns:** they change what a quick tap on Blast does. The Spark pistol hits harder, Twin pistols fire two bolts, the Burst rifle four, the Scatter gun eight in a cone, and one shot from the Rail cannon goes through everyone in its way. Charged blasts still come from your bare hands. In the Pit guns do 40% less damage, the Rail cannon 64% less. The list is `GUNS` in `js/guns.js`.
+- **Guns:** they change what a quick tap on Blast does. The Spark pistol hits harder, Twin pistols fire two bolts, the Burst rifle four, the Scatter gun eight in a cone, and one shot from the Rail cannon goes through everyone in its way. Charged blasts still come from your bare hands and use no ammunition. Every gun runs empty: 12 taps for the Spark pistol, 10 for the Twins, 8 for the Burst rifle, 6 for the Scatter gun and 4 for the Rail cannon. The number stands on the Blast button. When it is empty, tap **B** twice to reload, which takes about one to one and a half seconds. Tap twice and keep holding, and you [power up](#powering-up-and-exploding) instead. In the Pit guns do 40% less damage, the Rail cannon 64% less. The list is `GUNS` in `js/guns.js`.
 - **On foot:** sprung soles, three levels: walk, run and climb faster and jump higher from a run.
 - **Abilities:** the explosion, see [Powering up](#powering-up-and-exploding), and [mach running](#mach-running).
 - **Clothes:** fourteen more outfits, from a skater's shorts to a dojo gi, arena armour and a halo.
@@ -335,7 +335,7 @@ Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaz
 
 - **Punch** with the mouse button or **E**, **kick** with **G** or the wheel button. Mix them into combos: which blow comes next depends on what you press. The last blow of a combo sends them flying. Hold **Space** on it to launch them and follow them up. Off the ground, a combo that ends in a punch drives them into the street.
 - **Your target** has yellow brackets round it, and the camera turns to it. **4**, the mouse wheel or a flick of the right stick picks the next one, and on a touch screen you tap them or the **Target** button. If the target is out of view, an arrow points to it. Look well away by hand and the camera lets go until you strike again, so you can still run. Hold **4** to have the camera to yourself, or switch off **Camera follows your target** in the menu.
-- **Warp:** hold punch and you vanish and come out behind your target with a blow. Hold **Back** as well to come out in front. With a fully charged blast in your hands, press punch to warp and let go of the blast at their back. It works again after a second and a half, and only if you can see them.
+- **Warp:** hold punch and you vanish and come out behind your target with a blow. Hold **Back** as well to come out in front. With a fully charged blast in your hands, press punch to warp and let go of the blast at their back. It works again after a second and a half, and only if you can see them. Whoever warps is pulled into thin slices of light and put together again at the other end, and so are enemies who do it. In first person the picture stretches and a hole opens in it that you come out of. **Softer light shows** makes that a plain fade (`js/warp.js`).
 - **Vanish:** press punch or kick again while they are flying. You disappear, come out in front of them and hit them once more, up to three times. Behind something too big to throw it works once.
 - **Grab and throw:** press punch and kick together (**E** and **G**, **X** and **Y** on a controller, both buttons on a touch screen). A grab goes through dodges and guards, so use it on whoever keeps slipping away. What follows is up to you: nothing for a **Giant swing**, steer away for a **Shoulder throw**, hold **Space** for a **Sky toss**, or grab in the air for a **Meteor drop**. Whoever is thrown into others knocks them down. Big ones go over your head, but a colossus is too heavy unless you are at full power. A blow that lands while you reach stops it.
 - **Getting out of a grab:** they may tear loose, or turn it round on you: press the key that lights up to hold on. Fighters, soldiers and monsters grab you too, and dodging does not help. Hit them first, press punch and kick yourself, or press the key that lights up to break free. The odds for each kind are at the top of `js/grapple.js`.
@@ -351,6 +351,8 @@ Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaz
 - **Weave:** press **Q** just as a punch, a kick, a claw or a light shot is about to land and you slip it on the spot instead. You can weave three times in a row before Dash has to charge. Steer away from them and you dash clear as usual. Weaving does not work against monsters as big as a warden, beams, acid, rams or explosions: get out of their way.
 - **Signs:** **Dodged** lights up beside you when a blow has missed, with how many weaves you have left in a row. **Staggered** (amber) stands over whoever is off balance, and **Counter!** (green, with the keys) over the one you are close enough to counter. The bar under it runs out as they recover. They live in `js/signs.js`.
 - **Stagger and counter:** whoever misses you may lose their balance. Weak ones do at once. Strong ones often keep coming, but each miss in a row makes it likelier. A quick-time dodge or counter staggers whoever attacked. So can landing several blows in a row (about four on weak ones, eight on the strongest) or the shockwave: anyone it does not stagger is thrown back as before. **Punch** while they stagger and they stay open for a whole combo, which ends in a great blow. **Kick** for the great blow at once: slow motion, seen from the side; light ones fly right across the street, the heaviest are only pushed back. The odds and distances are at the top of `js/counter.js`.
+- **Wall and ground splats:** throw somebody hard into a wall and they crack it and stick to it for a moment, open to anything. Throw them down hard and they lie flat in a crater. Both can happen to you.
+- **Revenge rebound:** whoever is knocked away may push off again and dash straight back at whoever did it, if their Dash is ready. For you that is about three times in ten, more at full power, when you are badly hurt or off a wall. Steer away and you stay where you are. Or press **Q** yourself while you are stuck to the wall or on the ground. When they do it, slip aside with **Q** as they arrive. The odds are at the top of `js/rebound.js`.
 - **T** throws rubble at the nearest one.
 - Skitters lunge, two or three at a time. The others are in the table below. Wardens raise both arms first: get off the red circle, or jump. If you stay far away or in the air, they throw shards.
 - **X** slows time for everyone but you, for about four seconds. It runs on focus, which fills with time, hits and dodges.
@@ -516,7 +518,7 @@ The same list of combos is in the menu under **Fight combos**. The combos are th
 
 A blow starts in the hips and runs through the chest into the arm or leg. The fist or foot goes to the spot that is hit, your standing foot stays on the ground, and whoever is hit gives way at that spot: the head snaps round, the body folds, the knees buckle. Big ones barely move. Where people are hit, the reach, the giving way and the swing of hems and hair are in `js/impact.js`.
 
-- **Blast (B or the right mouse button):** tap for a bolt, or for whatever [your gun](#the-outfitter) does. Hold for up to a second and let go for a beam, which goes through everyone in its way and breaks holes in walls. You can steer it while it burns.
+- **Blast (B or the right mouse button):** tap for a bolt, or for whatever [your gun](#the-outfitter) does. Hold for up to a second and let go for a beam, which goes through everyone in its way and breaks holes in walls. You can steer it while it burns. You keep walking, strafing or flying through all of it: a little slower while you charge, slower still while the beam burns.
 - **Tower (Y):** landing blows fills your power. When it is full, you tear the top off a nearby tower. Keep holding to aim, let go to throw. It comes down on whoever is in front of you, or goes straight through flyers, and the shock never hurts you. The robots put it back afterwards. Indoors, or while another tower is down, you throw a boulder for about half the power.
 - **On a controller:** left bumper for the blast, right stick for the tower, D-pad down for the style. On a phone the three are buttons in the fight panel.
 
@@ -568,9 +570,19 @@ Some of those you fight charge a blast too: wardens, elders, colossi, stalkers, 
 | Ordinary ones | You win | You win | You win |
 | Big or powerful ones: warden, elder, colossus, captain, super soldier, champions | A draw, and you are both thrown back | Nothing | You win |
 
-Where no tower can be had, such as in the Pit, a boulder takes its place. With quick prompts switched off, a full charge beats an ordinary one and everything else is a draw. With **Short films in fights** off, the view stays behind you.
+Where no tower can be had, such as in the Pit, a boulder takes its place. With quick prompts switched off, a full charge beats an ordinary one and everything else is a draw. With **Short films in fights** off, the view stays behind you, and in first person you see it through your own eyes.
 
 **Both at full power:** the two beams swell until they dwarf you both. Stones rise, the ground breaks open, windows and fronts are torn away, and the view changes with every key. There are six keys, and you may miss once. Whoever wins, what is left of the beam ploughs on through the street behind the loser. Win and even the big ones go down under it. The robots repair the street afterwards.
+
+**Help from outside.** In a beam struggle, and in one of shock against shock, neither of you has to stay alone:
+
+- **Call for backup:** press **5**. A friend dives at them and breaks their hold, if any would [come when you call](#friends-who-come-when-you-call) and they are not on their break.
+- **Your mind:** **T** throws rubble at them and **Y** a tower, if they are ready. They may knock it aside.
+- **They do it too.** Another of them jumps in, a stone comes flying, or a big one lifts a tower. Press **T** in time to knock it aside. Otherwise it costs you a key, and a tower costs you the struggle.
+
+Whenever a tower goes up, yours or theirs, the camera moves to show it over the two of you. In first person your view pans to it and back (`js/loom.js`).
+
+The odds are at the top of `js/aid.js`.
 
 This is `js/clash.js`. Who can do it, how often and how hard it hits is the list `WHO` at the top.
 
@@ -597,6 +609,7 @@ A cage in B1, north-east of SUMP. Pick a fight under **Fights** (in the top bar,
 
 - **They read you.** Each time you start an attack there is a 40% chance that they see it coming and vanish. Mostly they come out behind you with a blow of their own.
 - **Counter their counter.** Seven times in ten a key lights up then. Press it in time and you hit them first. Now and then that becomes a short film instead: the two of you dodge, vanish and strike until you stand apart again. **Space** or **Enter** skips it, and **Short films in fights and at mach boost** in the menu turns it off. If no key lights up, dash.
+- **In first person** there is no film. Somebody who warps behind you leaves your view where it is. Press the key in time and you turn round and hit them. Miss it and you go on facing the way you were, until you strike or turn yourself.
 - **Same combo again?** They block it more often each time, and may hit back after a block.
 - **They break free:** beat on one for too long and they shove you off and swing. On Normal that takes about three seconds, on Brutal one.
 - **Second wind:** the top five get faster and angrier once they are down to a third of their health.

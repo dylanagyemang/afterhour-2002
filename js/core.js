@@ -186,9 +186,9 @@ void main(){
  else if(q>1.5){
   bool l=q<3.5;float a=l?aL:aR,s=l?sL:sR,e0=l?eL:eR,e=e0*smoothstep(1.22,1.06,Y),x=l?.2:-.2,g=l?gL:gR,w=l?yL:yR;
   #ifdef AVATAR
-  if(uv.x<-.5){if(g>.01){int id=int(-uv.x-.5);float sg=l?1.:-1.,h=min(1.,g); // a hand from a model: loose, half closed and a fist, and everything between them
-   vec3 half3=texelFetch(uFist,ivec2(id,0),0).xyz,hn=texelFetch(uFist,ivec2(id,1),0).xyz,fist=texelFetch(uFist,ivec2(id,2),0).xyz,fn=texelFetch(uFist,ivec2(id,3),0).xyz,o=vec3(p.x*sg,p.yz),m=vec3(n.x*sg,n.yz);
-   o=o*(1.-h)*(1.-2.*h)+half3*4.*h*(1.-h)+fist*h*(2.*h-1.);m=h<.5?mix(m,hn,h*2.):mix(hn,fn,h*2.-1.);p=vec3(o.x*sg,o.yz);n=normalize(vec3(m.x*sg,m.yz));}}
+  if(uv.x<-.5){if(g>.01){int id=int(-uv.x-.5);float sg=l?1.:-1.,h=min(1.,g),out1=(-uv.x-1.-float(id))*.25; // a hand from a model: loose, half closed and a fist, and everything between them. out1: how much further out the arm of this body hangs, see js/shape.js
+   vec3 half3=texelFetch(uFist,ivec2(id,0),0).xyz,hn=texelFetch(uFist,ivec2(id,1),0).xyz,fist=texelFetch(uFist,ivec2(id,2),0).xyz,fn=texelFetch(uFist,ivec2(id,3),0).xyz,o=vec3(p.x*sg-out1,p.yz),m=vec3(n.x*sg,n.yz);
+   o=o*(1.-h)*(1.-2.*h)+half3*4.*h*(1.-h)+fist*h*(2.*h-1.);m=h<.5?mix(m,hn,h*2.):mix(hn,fn,h*2.-1.);p=vec3((o.x+out1)*sg,o.yz);n=normalize(vec3(m.x*sg,m.yz));}}
   else
   #endif
   if(g>.01&&Y<.86){float sg=l?1.:-1.; // the hand closes: two joints for the fingers, and the thumb folds over them

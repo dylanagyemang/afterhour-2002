@@ -24,7 +24,7 @@ export function createAim(pl, foes, { live, sees, soft, store, aloft, snd }) {
     // It is over. back: you had no part in it, so on with whoever it was before.
     free(back) { const a = kept, o = was; kept = was = null; if (back && a && at === a && o && fine(o[0])) set(...o); },
     clear() { at = kept = was = null; picked = loose = false; rest = push = pause = blind = think = 0; age = 9; el.hidden = true; },
-    set, wait(s) { pause = Math.max(pause, s); }, tight() { loose = false; rest = 0; },
+    set, wait(s) { pause = Math.max(pause, s); }, tight() { loose = false; rest = 0; }, let() { if (at !== kept) loose = true; }, // let: the view stays where it is until you strike, or turn to them yourself
     hit(a) { if (!picked && fine(a)) set(a); },
     // The next one: 1 to the right of the target, -1 to the left. near: only if it is on that side, not all the way round.
     next(way = 1, near = false) {

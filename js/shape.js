@@ -14,7 +14,7 @@ const step = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (
 
 // s: numbers by the names above. Whatever is missing or 0 stays as it was made.
 export function shape(g, s) {
-  if (!s || !TUNES.some(k => s[k])) return g; const P = g.attributes.position.array, Q = g.attributes.aPart.array, W = g.attributes.aBind.array, v = Object.fromEntries(TUNES.map(k => [k, s[k] || 0])), b = v.build, m = v.muscle, fat = Math.max(0, b), broad = v.shoulders * .17 + b * .07 + Math.max(0, m) * .07;
+  if (!s || !TUNES.some(k => s[k])) return g; const P = g.attributes.position.array, Q = g.attributes.aPart.array, W = g.attributes.aBind.array, U = g.attributes.uv.array, v = Object.fromEntries(TUNES.map(k => [k, s[k] || 0])), b = v.build, m = v.muscle, fat = Math.max(0, b), broad = v.shoulders * .17 + b * .07 + Math.max(0, m) * .07;
   for (let i = 0; i < Q.length; i++) {
     const n = i * 3, q = Q[i], y = P[n + 1], x0 = P[n], z0 = P[n + 2]; let x = x0, z = z0; const o = Math.sign(x) || 1, a = Math.abs(x), arm = q > 1.5 && q < 5.5, leg = q > 5.5 && q < 9.5;
     if (q < .5 || q > 1.5) { // how a limb changes and how the trunk does meet at the shoulder and the hip the way the joints do
@@ -24,6 +24,7 @@ export function shape(g, s) {
       if (arm) { const u = x - o * .236, l = Math.hypot(u, z) || 1, grow = Math.min(l, .07) * step(.93, 1.06, y) * (1 - step(1.36, 1.46, y)) * (b * .27 + m * (.13 + .22 * bump(y, 1.12, 1.27, 1.42))); lx = u / l * grow + o * (w * broad + fat * .045 * (1 - step(1.12, 1.36, y))); lz = z / l * grow; }
       else if (leg) { const u = x - o * .098, l = Math.hypot(u, z) || 1, grow = Math.min(l, .1) * step(.1, .32, y) * (1 - step(.84, .95, y)) * (b * .22 + m * (.05 + .1 * bump(y, .5, .74, .9)) + v.hips * .12 * step(.5, .75, y)) * (b < 0 || m < 0 ? step(0, .06, a) : 1); lx = tx + u / l * grow; lz = tz + z / l * grow; }
       else { const wide = .1 * Math.max(0, b * .26 + v.hips * .14 + Math.max(0, m) * .14) * (1 - step(.88, 1, y)); lx = tx += x / Math.max(.12, Math.hypot(x, z)) * wide; lz = tz += z / Math.max(.12, Math.hypot(x, z)) * wide * 1.3; } // skirts and coats go round the thighs
+      if (arm && U[i * 2] < -.5) { U[i * 2] -= lx * o * 4; g.userData.hand = lx * o; } // a closed fist is drawn from a picture of its points, so it has to be told how far out this arm hangs
       x += tx + (lx - tx) * k; z += tz + (lz - tz) * k; if (leg && x * o < .003 && a > .003) x = o * .003; // thighs meet, they do not cross
     } else {
       const neck = bump(y, 1.4, 1.49, 1.56); x += x * neck * (m * .2 + b * .14) * (q < 1.1 ? 1 : 0); z += clamp(z, -.07, .07) * neck * (m * .16 + b * .12) * (q < 1.1 ? 1 : 0);

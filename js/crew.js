@@ -20,7 +20,7 @@ export function createCrew(scene, pl, store, { hint, snd, xeno, fame, look, near
     a.sting = n => { if (!a.on || a.safe > 0) return; a.hp -= n; a.pop = 1; a.safe = .45; a.st = 'hurt'; a.late = .35; if (a.hp > 0) return; a.hp = 0; leave(a); xeno.burst(tmp.copy(a.p).setY(a.p.y + 1), 14, '#7fe8a8', 5, 5); hint(`${a.name} has to pull out.`, 2.2); snd.whoosh?.(true); };
     mates.push(a); xeno.allies.push(a); snd.whoosh?.(true); return a;
   }
-  function leave(a) { if (!a.on) return; a.on = false; a.mode = 'bye'; a.late = 0; a.wt = 3.2; a.st = 'chase'; a.move = ''; a.foe = null; const i = xeno.allies.indexOf(a); if (i >= 0) xeno.allies.splice(i, 1); for (const f of xeno.foes) if (f.prey === a) f.prey = null; }
+  function leave(a) { if (!a.on) return; a.held = false; a.on = false; a.mode = 'bye'; a.late = 0; a.wt = 3.2; a.st = 'chase'; a.move = ''; a.foe = null; const i = xeno.allies.indexOf(a); if (i >= 0) xeno.allies.splice(i, 1); for (const f of xeno.foes) if (f.prey === a) f.prey = null; }
   function drop(a) { leave(a); scene.remove(a.bar); xeno.dismiss(a); mates.splice(mates.indexOf(a), 1); }
   function send(list, gap = .5) { let n = 0; for (const o of list) if (here() < MOST) due.push({ stay: 1e9, role: 'crew', ...o, t: .3 + n++ * gap }); return n; }
   function gather(n) { const l = friends.map(f => ({ name: f.name, look: f.look })); for (const [name, k] of SPARE) if (!l.some(f => f.name === name)) l.push({ name, look: k }); return l.filter(f => !mates.some(m => m.on && m.name === f.name)).slice(0, n); }
@@ -34,6 +34,7 @@ export function createCrew(scene, pl, store, { hint, snd, xeno, fame, look, near
   const turn = (a, p, k) => { const w = Math.atan2(p.x - a.p.x, p.z - a.p.z); a.face += Math.atan2(Math.sin(w - a.face), Math.cos(w - a.face)) * Math.min(1, k); };
   function choose(a) { let o = null, s = 1e9; for (const f of xeno.foes) { if (!xeno.live(f) || f.hp <= 0) continue; let d = f.p.distanceTo(a.p) * .6 + f.p.distanceTo(pl.p) * .4 + Math.random() * 5; for (const b of mates) if (b !== a && b.on && b.foe === f) d += f.big ? 3 : 9; if (d < s) { s = d; o = f; } } return o; }
   function fly(a, dt) {
+    if (a.held) { a.pop = Math.max(0, a.pop - dt * 6); return; } // js/aid.js has them
     a.pop = Math.max(0, a.pop - dt * 6); a.safe -= dt; if (a.st === 'hurt' && (a.late -= dt) <= 0) a.st = 'chase';
     if (a.mode === 'bye') { a.wt -= dt; steer(a, tmp.copy(a.p).add(goal.set(Math.sin(a.w) * 24, 15, Math.cos(a.w) * 24)), 21, dt, 1.6); turn(a, tmp, dt * 5); return; }
     if ((a.left -= dt) <= 0) return leave(a); if (a.p.distanceTo(pl.p) > 75) { a.p.copy(pl.p).add(tmp.set(Math.sin(a.w) * 7, 11, Math.cos(a.w) * 7)); a.v.set(0, 0, 0); a.mode = 'come'; }
