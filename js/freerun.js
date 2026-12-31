@@ -64,10 +64,11 @@ export function createFreerun({ pl, moves, snd, hint, tip, level, said, bumped }
       cam.position.y += bob; cam.rotateZ(tilt + up * (moves.quick ? .07 : .025) - (moves.state === 'slide' ? .05 : 0)); cam.rotateX(-nod - clamp(dip, 0, .5) * .35 - up * (moves.quick ? .1 : 0)); if (r) cam.rotateX(k > 1 ? -ease(r) * PI * 2 : -Math.sin(r * PI) * .55);
     },
     // Puts the body under the eyes: shoulders below them, feet on the ground.
-    wear(hero, cam, q, o) { // o: dt, fixed (somebody else turns the body), hs
-      if (!o.fixed) { const to = pl.yaw + PI, d0 = wrap(hero.rotation.y - to), d = Math.abs(d0) > 1.9 ? wrap(d0 - PI) : d0; if (body === null) body = to; const aim = to + clamp(o.hs > .6 || moves.state ? d : wrap(body - to), -.8, .8); body += wrap(aim - body) * (1 - Math.exp(-o.dt * 16)); if (Math.abs(wrap(body - to)) > .95) body = to + Math.sign(wrap(body - to)) * .95; hero.rotation.y = body; } else body = hero.rotation.y;
-      const y0 = hero.position.y, a = q[11], c = Math.cos(a), s = Math.sin(a), u = .66, z = .09 + .23 * ease((-pl.pitch - .35) / .9); eye.set(0, .92 + u * c - z * s + q[10], u * s + z * c); { const b = q[13], x = -(eye.y - .92) * Math.sin(b); eye.x += x; } eye.multiplyScalar(1.042); eye.y -= .95; eye.multiplyScalar(hero.scale.y); E.copy(hero.rotation); Q.setFromEuler(E); eye.applyQuaternion(Q);
-      at.copy(cam.position).sub(eye); const free = pl.ground && !moves.rolling && Math.abs(hero.rotation.x) < .3 ? 0 : 1; hero.position.set(at.x, lerp(y0, at.y, free), at.z); hero.updateMatrixWorld();
+    wear(hero, cam, q, o) { // o: dt, fixed (somebody else turns the body), hs, dance. Gives back how far the body has faded, 0 to 1: nobody can look down their own back
+      const spin = o.dance ? wrap(hero.rotation.y - pl.face) : 0; // the turns that belong to the dance
+      if (!o.fixed) { const to = pl.yaw + PI, d0 = wrap(hero.rotation.y - to), d = Math.abs(d0) > 1.9 ? wrap(d0 - PI) : d0; if (body === null) body = to; const aim = to + (!o.dance && (o.hs > .6 || moves.state) ? clamp(d, -.8, .8) : clamp(wrap(body - to), -.35, .35)); body += wrap(aim - body) * (1 - Math.exp(-o.dt * 16)); if (Math.abs(wrap(body - to)) > .95) body = to + Math.sign(wrap(body - to)) * .95; hero.rotation.y = body + spin; } else body = hero.rotation.y;
+      const y0 = hero.position.y, a = q[11], c = Math.cos(a), s = Math.sin(a), u = .66, z = .09 + .23 * ease((-pl.pitch - .35) / .9), w = wrap(pl.yaw + PI - hero.rotation.y), zf = z * Math.cos(w); eye.set(z * Math.sin(w), .92 + u * c - zf * s + q[10], u * s + zf * c); { const b = q[13], x = -(eye.y - .92) * Math.sin(b); eye.x += x; } eye.multiplyScalar(1.042); eye.y -= .95; eye.multiplyScalar(hero.scale.y); E.copy(hero.rotation); Q.setFromEuler(E); eye.applyQuaternion(Q);
+      at.copy(cam.position).sub(eye); const free = pl.ground && !moves.rolling && Math.abs(hero.rotation.x) < .3 ? 0 : 1; hero.position.set(at.x, lerp(y0, at.y, free), at.z); hero.updateMatrixWorld(); return ease((Math.abs(w) - .95) / .35);
     }
   };
   return api;

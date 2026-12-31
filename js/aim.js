@@ -37,13 +37,13 @@ export function createAim(pl, foes, { live, sees, soft, store, aloft, snd }) {
     flick(x, dt) { if (Math.abs(x) < .3) { armed = true; eat = 0; return false; } eat -= dt; if (armed && Math.abs(x) > .8) { armed = false; if (follow && !loose && api.next(Math.sign(x), true)) eat = .3; } return eat > 0; },
     // A tap on one of them on a touch screen.
     tap(x, y) { if (!seen) return false; let o = null, s = 80; for (const a of foes) { if (!fine(a)) continue; v.copy(a.p).y += a.h * .5; v.project(seen); if (v.z > 1) continue; const d = Math.hypot((v.x + 1) / 2 * innerWidth - x, (1 - v.y) / 2 * innerHeight - y); if (d < s) { s = d; o = a; } } if (o) set(o, true); return !!o; },
-    update(dt) {
+    update(dt, first) { // first: through your own eyes, where you see nothing of whoever is beside you. So it turns quicker, and looks at the chest and the head
       age += dt; push *= Math.exp(-dt * 4); rest = Math.max(0, rest - dt); pause = Math.max(0, pause - dt);
       if (at && !fine(at)) { at = null; picked = false; think = 0; }
       if ((think -= dt) <= 0) { think = .2; if (at) blind = sees(at) ? 0 : blind + .2; if (!at) { const b = best(); if (b) set(b); } else if (!picked) { const b = best(); if (b && b !== at && (!follow || dist(at) > 9 && dist(b) < 4.5 || blind > 1.4 && sees(b))) set(b); } }
       if (!at || !follow) return; const e = wrap(bearing(at) - pl.yaw); if (loose && Math.abs(e) < .6 && rest <= 0) loose = false; if (loose || rest > 0 || pause > 0) return;
-      const l = Math.hypot(at.p.x - pl.p.x, at.p.z - pl.p.z), up = at.p.y + at.h * .5 - pl.p.y - 1.25, k = (1 - Math.exp(-dt * (soft() ? 3.2 : 6.5))) * clamp(l / 1.3, 0, 1), most = dt * (soft() ? 2.6 : 7);
-      const y = clamp((e - clamp(e, -.05, .05)) * k, -most, most), p = clamp((clamp(Math.atan2(up, Math.max(l, 3)) - (pl.fly ? 0 : .07), -.95, .8) - pl.pitch) * k, -most, most); pl.yaw += y; pl.pitch += p; turned.yaw += y; turned.pitch += p;
+      const l = Math.hypot(at.p.x - pl.p.x, at.p.z - pl.p.z), up = at.p.y + at.h * (first ? .68 : .5) - pl.p.y - (first ? 1.5 : 1.25), quick = first && !soft(), k = (1 - Math.exp(-dt * (quick ? 13 : soft() ? 3.2 : 6.5))) * clamp(l / (first ? .8 : 1.3), 0, 1), most = dt * (quick ? 12 : soft() ? 2.6 : 7);
+      const y = clamp((e - clamp(e, -.05, .05)) * k, -most, most), p = clamp((clamp(Math.atan2(up, Math.max(l, first ? 1.6 : 3)) - (pl.fly || first ? 0 : .07), -.95, .8) - pl.pitch) * k, -most, most); pl.yaw += y; pl.pitch += p; turned.yaw += y; turned.pitch += p;
     },
     // The brackets, or an arrow at the edge if the target is out of sight.
     draw(cam, show) {

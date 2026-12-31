@@ -23,14 +23,14 @@ export const G = {
   uTall: U(null), uEnvA: U(null), uEnvB: U(null), uEnvPA: U(v3()), uEnvPB: U(v3()), uEnvMix: U(1), uEnvOn: U(0),
   uRelief: U(null), uReal: U(0), uPour: U(0), // surfaces with depth and rain on them, see js/relief.js. uPour: how hard it rains
   uMist: U(0), uFlash: U(0), uBolt: U(v3(0, .3, 1)), // the storm of 1982: fog in the streets, the light of a strike and where it came from
-  uEra: U(0), uOld: U(0), uBio: U(0), // the super time lapse: -1 the clean past, 0 now, 1 the far future. uOld is the same for rooms, which only change if they ask to. uBio: how much the visor shows of the light in the overgrowth
+  uEra: U(0), uOld: U(0), uBio: U(0), uClose: U(0), // the super time lapse: -1 the clean past, 0 now, 1 the far future. uOld is the same for rooms, which only change if they ask to. uBio: how much the visor shows of the light in the overgrowth
 };
 
 // Who is about in the streets, from 0 to 1. The time lapse changes these, and the city reads them every frame.
 export const life = { people: 1, cars: 1, air: 1, show: 1, sound: 1 }; // air: flying traffic, ferries and couriers. show, sound: club lights and music
 
 export const COMMON = /* glsl */`
-uniform float uDetail,uTime,uWorld,uLamp,uWin,uFog,uWet,uStars,uCloud,uBeat,uPulse,uNight,uEra,uMist,uFlash,uBio; uniform vec3 uBolt;
+uniform float uDetail,uTime,uWorld,uLamp,uWin,uFog,uWet,uStars,uCloud,uBeat,uPulse,uNight,uEra,uMist,uFlash,uBio,uClose; uniform vec3 uBolt;
 uniform vec3 uSkyTop,uSkyMid,uSkyHor,uSunDir,uSunCol,uAmbSky,uAmbGnd,uKey;
 float hash(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -354,12 +354,16 @@ vec2 scales(vec3 p){vec3 i=floor(p-.5),f=p-i;float a=9.,b=9.;for(int k=0;k<8;k++
 #endif
 void main(){
  #ifdef AVATAR // see-through the old way: every other dot is missing
- if(uEyes>.5&&vT.w>-.5&&(uEyes>1.5||vP.y>1.38||!gl_FrontFacing))discard;
- if(uGhost>.01){vec2 g=mod(floor(gl_FragCoord.xy*.5),4.);if((mod(g.x*2.+g.y*3.,4.)*4.+mod(g.x*3.+g.y,4.)+.5)/16.<uGhost)discard;}
+ float gone=floor(uEyes/10.),seen=uEyes-gone*10.;gone=max(gone/16.,uGhost);if(seen>1.5&&vT.w<-.5&&vT.w>-1.5){float near=distance(cameraPosition,vW);gone=max(gone,1.-smoothstep(.13,.24,near));if(vP.y>1.24)gone=max(gone,(1.-smoothstep(.62,.8,near))*smoothstep(1.24,1.28,vP.y));} // an arm right in front of your eyes: rather gone than cut open. The shoulders go sooner uEyes: 1 or 2, and 10 for every 16th that the body has faded while you look over your shoulder
+ if(seen>.5&&vT.w>-.5&&(seen>1.5||vP.y>1.38||!gl_FrontFacing))discard;
+ if(gone>.01){vec2 g=mod(floor(gl_FragCoord.xy*.5),4.);if((mod(g.x*2.+g.y*3.,4.)*4.+mod(g.x*3.+g.y,4.)+.5)/16.<gone)discard;}
  #endif
  vec3 N=normalize(vN); vec3 V=cameraPosition-vW; float dist=length(V); V/=dist;
  #ifdef TWOSIDE
  if(!gl_FrontFacing)N=-N;
+ #endif
+ #ifdef SCRAP // rubble in your face while you fight through your own eyes. uClose: from how near
+ if(dist<uClose&&hash(floor(gl_FragCoord.xy))>smoothstep(uClose*.7,uClose,dist))discard;
  #endif
  #if defined(PERSON)&&!defined(AVATAR)
  if(dist<2.4&&hash(floor(gl_FragCoord.xy))>smoothstep(1.1,2.4,dist))discard;
