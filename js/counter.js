@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { clamp, lerp } from './core.js';
 import { BLOWS, VANISH } from './kata.js';
+import { girth } from './impact.js';
 import { reach } from './signs.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0);
@@ -29,10 +30,15 @@ export const STYLE = {
   mind: { cam: 'over', slow: .07, col: '#c39aff', far: 3.3, P: { name: 'Still Point', force: 1.35, beats: [b('lift', .55, { lift: 1.1, hold: 'lift' }), b('crush', .5, { lift: 1.2, hold: 'crush' }), b('nova', .42, { lift: 1.2, hold: 'crush' })] }, K: { name: 'Second Gravity', way: 'down', beats: [b('raise', .55, { lift: 2, hold: 'lift' }), b('twist', .4, { lift: 2.3, hold: 'twist' }), b('slam', .55, { lift: 2.3, hold: 'twist' })] } }
 };
 
+// With the shockwave it is the same for every style: you never touch them. It has the colour of your exhaust.
+const HAND = { cam: 'side', slow: .06, far: 3.5, hand: true, S: { name: 'Open Hand', force: 1.5, beats: [b('clutch', .5, { lift: .45, hold: 'lift' }), b('openhand', .4, { lift: .5, hold: 'push' })] } }, HURT = { P: 38, K: 44, S: 42 };
+
 // real: seconds since the last picture, however slow the world is.
-export function createCounter({ me, pl, live, foes, world, films, real, snd, soft, burst, pop, ring, damage, say, freeze, colour, jolt, sparks, dent, stand }) {
+export function createCounter({ me, pl, live, foes, world, films, real, snd, soft, burst, pop, ring, damage, say, freeze, aura, jolt, sparks, dent, stand, crash }) {
   let now = null, rest = 0; const look = new V(), tmp = new V(), side = new V();
+  const mine = () => '#' + aura.getHexString();
   const chest = a => tmp.copy(a.p).setY(a.p.y + Math.min(1.35, a.h * .62));
+  const skinOf = (a, d) => a.beast ? girth(a, Math.atan2(-d.x, -d.z), .8, 1.6) : a.r * .7; // from the middle of them to where a blow going d meets them
   // They have missed. Off balance, or on with it?
   function missed(a) {
     a.missT = 0; if (!live(a) || a.beam || a.nova || a.rise || !['wind', 'strike', 'chase'].includes(a.st)) return; if (Math.random() < odds(a)) return reel(a); a.slips = (a.slips || 0) + 1; a.slipT = 4; if (a.rip) return;
@@ -60,29 +66,35 @@ export function createCounter({ me, pl, live, foes, world, films, real, snd, sof
   // The great blow. True if somebody close by was reeling.
   function go(key) {
     const a = near(); if (!a) return false;
-    const d = a.p.clone().sub(pl.p).setY(0); if (d.lengthSq() < .01) d.set(Math.sin(pl.face), 0, Math.cos(pl.face)); d.normalize(); const W = world(), kit = STYLE[me.style.id] || STYLE.street, plan = kit[key === 'K' ? 'K' : 'P'];
+    const d = a.p.clone().sub(pl.p).setY(0); if (d.lengthSq() < .01) d.set(Math.sin(pl.face), 0, Math.cos(pl.face)); d.normalize(); const W = world(), kit = key === 'S' ? { ...HAND, col: mine() } : me.style.id === 'mind' ? { ...STYLE.mind, col: mine() } : STYLE[me.style.id] || STYLE.street, plan = kit[key];
     const mid = a.p.clone().addScaledVector(d, -a.r * .8); mid.y += 1.2; const eye = films() && rest <= 0 ? seat(mid, d) : null, beats = (eye ? plan.beats : [{ ...plan.beats.at(-1), d: QUICK, w: 0, lift: 0, hold: '' }]).map(q => { const B = BLOWS[q.blow]; return { ...q, w: eye ? q.w : 0, c: { ...VANISH.P, blow: q.blow, left: q.left, long: Math.max(B.long, B.at + .4), at: B.at, hurt: 0, hits: B.beat ? B.hits : 1, end: true, name: plan.name, far: kit.far, psi: kit.far ? B.psi : undefined } }; }); let t = 0; for (const q of beats) q.end = t += q.d;
     // Round them only where there is room for it.
     if (eye && beats.at(-1).w) for (const s of [1, -1, 0]) { if (beats.every(q => { const p = spot(q.w * s); return !W.solid(p.x, p.y + .9, p.z) && !W.solid(p.x, p.y + .3, p.z); }) || !s) { for (const q of beats) q.w *= s; break; } }
     if (kit.far) mid.addScaledVector(d, -1.35); now = { a, d, key, kit, plan, beats, i: -1, t: 0, meet: t, long: t + HANG + BACK, eye, mid, hit: false, g: a.p.y, from: pl.p.clone(), was: 0, w: 0, y0: pl.p.y }; if (eye) rest = REST;
-    me.duck = me.buf = me.dash = me.charge = 0; me.chase = null; me.str = ''; me.safe = Math.max(me.safe, .5); pl.v.set(0, 0, 0); begin(0); say(plan.name); snd.whoosh?.(true); if (eye) snd.noise?.('lowpass', 260, 40, 1, .4); return true;
+    me.duck = me.buf = me.dash = me.charge = me.cast = 0; me.chase = null; me.str = ''; me.safe = Math.max(me.safe, .5); pl.v.set(0, 0, 0); begin(0); say(plan.name); snd.whoosh?.(true); if (eye) snd.noise?.('lowpass', 260, 40, 1, .4); return true;
     // Where you stand when you have come so far round them.
     function spot(w) { return new V(a.p.x - Math.cos(w) * d.x * 1.4 + Math.sin(w) * d.z * 1.4, a.p.y, a.p.z - Math.cos(w) * d.z * 1.4 - Math.sin(w) * d.x * 1.4); }
   }
   // The next blow. It starts out of whatever the last one left you in.
   function begin(i) {
-    const n = now, q = n.beats[i], a = n.a; n.i = i; n.start = i ? n.beats[i - 1].end : 0; n.w0 = i ? n.beats[i - 1].w : 0; n.lift0 = i ? n.beats[i - 1].lift : 0; n.far0 = Math.hypot(pl.p.x - a.p.x, pl.p.z - a.p.z); const k = me.atk, from = k ? Object.assign(Float32Array.from(n.pose || []), n.root) : null; n.reach = n.kit.far && n.eye ? n.kit.far : n.kit.far ? Math.max(a.r + .8, Math.min(n.far0, n.kit.far)) : a.big ? a.r + .8 : stand(q.c, a);
-    if (n.kit.far && world().solid(a.p.x - n.d.x * n.reach, a.p.y + .9, a.p.z - n.d.z * n.reach)) n.reach = Math.min(n.reach, a.r + 1); me.atk = { c: q.c, a, t: 0, hit: true, n: 9, way: '', from: from?.length ? from : undefined }; if (i) snd.whoosh?.(!!(i === n.beats.length - 1));
+    const n = now, q = n.beats[i], a = n.a; n.i = i; n.start = i ? n.beats[i - 1].end : 0; n.w0 = i ? n.beats[i - 1].w : 0; n.lift0 = i ? n.beats[i - 1].lift : 0; n.far0 = Math.hypot(pl.p.x - a.p.x, pl.p.z - a.p.z); const k = me.atk, from = k ? Object.assign(Float32Array.from(n.pose || []), n.root) : null; n.reach = n.kit.far && n.eye ? n.kit.far : n.kit.far ? Math.max(a.r + .8, Math.min(n.far0, n.kit.far)) : stand(q.c, a, null, Math.atan2(-n.d.x, -n.d.z), a.p.y);
+    if (n.kit.far && world().solid(a.p.x - n.d.x * n.reach, a.p.y + .9, a.p.z - n.d.z * n.reach)) n.reach = Math.min(n.reach, a.r + 1); me.atk = { c: q.c, a, t: 0, hit: true, n: 9, way: '', to: n.kit.hand ? a : undefined, from: from?.length ? from : undefined }; if (i) snd.whoosh?.(!!(i === n.beats.length - 1));
   }
   // One of the blows before the last: it is felt, but the bill comes at the end.
   function touch(q) {
-    const n = now, a = n.a, big = n.kit.heavy ? 1.3 : n.beats.length > 4 ? .55 : .9, p = chest(a).addScaledVector(n.dir, -a.r * .7).clone(); jolt(a, pl.p, q.blow, big, q.left); if (n.kit.far) { a.psiK = 1; if (q.blow === 'crush') ring(a.p, .4, 3, .6, n.kit.col, false); return snd.noise?.('bandpass', 500 + n.i * 160, 200, .4, .2, 2); }
+    const n = now, a = n.a, big = n.kit.heavy ? 1.3 : n.beats.length > 4 ? .55 : .9, p = chest(a).addScaledVector(n.dir, -skinOf(a, n.dir)).clone(); jolt(a, pl.p, q.blow, big, q.left); if (!n.kit.far) crash.hit(p, n.dir, .8 * big, { col: n.kit.col, ground: false }); if (n.kit.far) { a.psiK = 1; if (q.blow === 'crush') ring(a.p, .4, 3, .6, n.kit.col, false); return snd.noise?.('bandpass', 500 + n.i * 160, 200, .4, .2, 2); }
     if (BLOWS[q.blow].spot === 'head') p.y += .35; if (BLOWS[q.blow].spot === 'leg') p.y = a.p.y + .4; pop(p, n.beats.length > 4 ? .5 : .8, n.kit.col, .3); sparks(p, n.dir, n.beats.length > 4 ? 5 : 8, !!n.kit.heavy); snd.hit?.(n.kit.heavy ? .9 : .5); if (n.kit.cam === 'orbit') ring(a.p, .5, 2.6, .5, n.kit.col, false); if (n.kit.heavy) snd.boom?.(.4);
   }
   function land() {
-    const { a, key, eye, kit, plan, dir } = now, k = thrown(a) * (plan.force || 1), p = chest(a).addScaledVector(dir, -a.r * .7).clone(), way = eye && plan.way || 'away'; now.hit = true; a.hang = null; if (!live(a)) return; a.stagger = 0; a.open = Math.max(a.open || 0, .4); a.asked = true; if (kit.far) { a.psi = null; a.psiK = 1; }
-    pop(p, 1.5, kit.col, eye ? .6 : .3); pop(p, .8, '#ffffff', eye ? .4 : .2); burst(p, kit.heavy ? 34 : 26, kit.col, 10, 5, 1.2); ring(a.p, .4, kit.cam === 'orbit' ? 7 : 5, .5, kit.col, false); if (kit.cam === 'orbit') ring(a.p, .3, 4.4, .7, kit.col, false); snd.hit?.(1); snd.boom?.(kit.heavy ? 1.1 : .9); if (kit.heavy && eye && !pl.fly) { dent(a.p.clone(), 3.4); burst(a.p, 24, '#c9c2b4', 9, 7, 1.7); ring(a.p, .5, 6.5, .6, '#c9c2b4', false); }
-    a.p.y = Math.max(a.p.y, now.g); damage(a, key === 'K' ? 44 : 38, pl.p, way, way === 'away' ? k : 1); if (a.st === 'fly' && eye && plan.beats.at(-1).tip) a.spin = 1.35; if (way === 'down' && live(a) && a.st === 'fly') { a.v.set(dir.x * 5 * k, -26, dir.z * 5 * k); a.open = Math.max(a.open, 1.4); } if (!eye) freeze(.13, .3); say(way === 'down' ? 'Into the ground!' : k > 1.6 ? 'Sent flying!' : 'Great counter'); if (live(a) && way !== 'down') me.chase = { a, n: 0, t: 1 }; if (a.big && live(a)) { a.stay = 1.1; a.open = 1.1; }
+    const { a, key, eye, kit, plan, dir } = now, k = thrown(a) * (plan.force || 1), p = chest(a).addScaledVector(dir, -skinOf(a, dir)).clone(), way = eye && plan.way || 'away'; now.hit = true; a.hang = null; if (!live(a)) return; a.stagger = 0; a.open = Math.max(a.open || 0, .4); a.asked = true; if (kit.far) { a.psi = null; a.psiK = 1; }
+    if (kit.hand) blast(p, dir, a, eye); crash.hit(p, dir, eye ? 2.6 : 1.8, { col: kit.col }); if (way === 'down') crash.land(a.p, 1.6); pop(p, 1.5, kit.col, eye ? .6 : .3); pop(p, .8, '#ffffff', eye ? .4 : .2); burst(p, kit.heavy ? 34 : 26, kit.col, 10, 5, 1.2); ring(a.p, .4, kit.cam === 'orbit' ? 7 : 5, .5, kit.col, false); if (kit.cam === 'orbit') ring(a.p, .3, 4.4, .7, kit.col, false); snd.hit?.(1); snd.boom?.(kit.heavy ? 1.1 : .9); if (kit.heavy && eye && !pl.fly) { dent(a.p.clone(), 3.4); burst(a.p, 24, '#c9c2b4', 9, 7, 1.7); ring(a.p, .5, 6.5, .6, '#c9c2b4', false); }
+    a.p.y = Math.max(a.p.y, now.g); damage(a, HURT[key], pl.p, way, way === 'away' ? k : 1); if (a.st === 'fly' && eye && plan.beats.at(-1).tip) a.spin = 1.35; if (way === 'down' && live(a) && a.st === 'fly') { a.v.set(dir.x * 5 * k, -26, dir.z * 5 * k); a.open = Math.max(a.open, 1.4); } if (!eye) freeze(.13, .3); say(way === 'down' ? 'Into the ground!' : k > 1.6 && a.st === 'fly' ? 'Sent flying!' : 'Great counter'); if (live(a) && way !== 'down') me.chase = { a, n: 0, t: 1 }; if (a.big && live(a)) { a.stay = 1.1; a.open = 1.1; }
+  }
+  // Out of the open hand: fronts that grow on their way to them, air that is dragged along, and anybody else who stands in it goes too.
+  function blast(p, dir, a, film) {
+    const o = pl.p.clone().addScaledVector(dir, .95); o.y += 1.28; const d = p.clone().sub(o), l = d.length() || 1; d.divideScalar(l); for (let i = 0; i < 4; i++) crash.front(o.clone().addScaledVector(d, l * i / 3.4), d, .4 + i * .34, now.kit.col, .34 + i * .07, 0, i * .02); crash.front(o.clone().addScaledVector(d, l * .5), d, .7 + l * .5, now.kit.col, .4, 1); crash.front(p, d, 3.4, now.kit.col, .55, 1, .04);
+    if (world().floor(pl.p.x, pl.p.z, pl.p.y + .5) > pl.p.y - .6) crash.dust(pl.p, 6, { speed: 2.4, size: .8 }); snd.noise?.('lowpass', 1500, 60, film ? .8 : .4, .5); snd.noise?.('bandpass', 300, 1800, .3, .2, 1.4);
+    for (const b of [...foes]) if (b !== a && live(b)) { tmp.copy(b.p).sub(pl.p).setY(0); const r = tmp.length(); if (r < 8 && tmp.dot(dir) > r * .75) damage(b, 14, pl.p, 'away', 1.3); }
   }
   return {
     missed, reel, go, near, struck, shaken, get on() { return now; }, get film() { return !!now?.eye; },
@@ -94,7 +106,7 @@ export function createCounter({ me, pl, live, foes, world, films, real, snd, sof
       const n = now; if (!n) return; if (!live(n.a) && !n.hit) { n.a.hang = null; now = null; me.atk = null; return; } n.t += Math.min(.05, real()); me.safe = Math.max(me.safe, .35); me.buf = 0; const a = n.a, last = n.beats.length - 1;
       while (!n.hit && n.t >= n.beats[n.i].end) { const q = n.beats[n.i]; place(1); if (me.atk) me.atk.t = q.c.at; if (n.i === last) { land(); if (!now) return; } else { touch(q); begin(n.i + 1); } } const q = n.beats[n.i], k = me.atk;
       if (!n.hit) { const u = clamp((n.t - n.start) / q.d, 0, 1); a.t = 0; place(u); if (k) k.t = q.c.at * (n.eye && q.d > .2 ? u < .7 ? .6 * Math.sqrt(u / .7) : lerp(.6, 1, (u - .7) / .3) : u); }
-      else if (k) k.t = q.c.at + (n.eye ? Math.min(.03, (n.t - n.meet) * .1) + Math.max(0, n.t - n.meet - HANG) * .5 : n.t - n.meet);
+      else if (k) k.gust = n.kit.hand ? n.t - n.meet : 0, k.t = q.c.at + (n.eye ? Math.min(.03, (n.t - n.meet) * .1) + Math.max(0, n.t - n.meet - HANG) * .5 : n.t - n.meet);
       if (n.t > (n.eye ? n.long : n.meet + .2)) { now = null; me.atk = null; me.buf = 0; me.chainT = .4; if (n.eye) { pl.yaw = pl.face + Math.PI; pl.pitch = -.05; } }
       // You at your place and them at theirs, so far (0 to 1) into this blow.
       function place(u) {
@@ -109,7 +121,7 @@ export function createCounter({ me, pl, live, foes, world, films, real, snd, sof
     // In towards the two of you until it lands, then after whoever goes flying. Every style is seen in its own way.
     frame(cam) {
       const n = now, W = world(), after = clamp((n.t - n.meet) / (HANG + BACK), 0, 1), u = clamp(n.t / n.meet, 0, 1), s = u * u * (3 - 2 * u), kind = n.kit.cam; let R = lerp(1, kind === 'low' ? .8 : .72, s) + .24 * after, turn = 0, up = 0, fov = lerp(56, 46, u) + after * 12;
-      if (kind === 'orbit') turn = (n.beats.at(-1).w > 0 ? -1 : 1) * lerp(.55, -.75, s); else if (kind === 'slide') { turn = lerp(-.38, .38, u); R *= .92; } else if (kind === 'low') { up = lerp(-.55, -.85, s); R *= .74; fov += 4; } else if (kind === 'over') { up = lerp(.1, .75, s); R = lerp(1.25, 1.42, s) + .16 * after; if (cam.aspect < .8) R *= 1.45; }
+      if (kind === 'orbit') turn = (n.beats.at(-1).w > 0 ? -1 : 1) * lerp(.55, -.75, s); else if (n.kit.hand) { turn = lerp(.12, -.3, s); R = lerp(1.3, 1.08, s) + .3 * after; if (cam.aspect < .8) R *= 1.4; } else if (kind === 'slide') { turn = lerp(-.38, .38, u); R *= .92; } else if (kind === 'low') { up = lerp(-.55, -.85, s); R *= .74; fov += 4; } else if (kind === 'over') { up = lerp(.1, .75, s); R = lerp(1.25, 1.42, s) + .16 * after; if (cam.aspect < .8) R *= 1.45; }
       const at = r => { tmp.copy(n.eye).sub(n.mid); const c = Math.cos(turn), k = Math.sin(turn), x = tmp.x * c - tmp.z * k, z = tmp.z * c + tmp.x * k; return cam.position.set(n.mid.x + x * r, Math.max(n.mid.y + tmp.y * r + up, W.floor(n.mid.x + x * r, n.mid.z + z * r, n.mid.y) + .28), n.mid.z + z * r); }; at(R); for (let i = 0; i < 6 && blocked(cam.position, n.mid); i++) { if (i === 2) turn = 0; at(R *= .88); }
       look.copy(n.a.p).setY(n.a.p.y + 1).sub(n.mid).clampLength(0, 9).multiplyScalar(after * .8).add(n.mid); if (n.a.hang || n.kit.far) look.y += (n.a.p.y - n.g) * .45 * (1 - after); cam.up.set(0, 1, 0); cam.lookAt(look); fov = (soft() ? 52 : fov) + (cam.aspect < .8 ? 16 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); }
     }

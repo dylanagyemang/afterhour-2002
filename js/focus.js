@@ -39,13 +39,15 @@ export function createFocus({ hint, snd, near3, usingPad, held, button }) {
     wake() { slip = 0; rate = self = 1; },
     // The danger has passed some other way.
     drop() { if (ask?.save || ask?.combo) { ask = null; box.hidden = true; } },
+    // Takes the ring away at once, so that nothing covers what comes next.
+    tidy() { if (!ask) { after = 0; box.hidden = true; } },
     // combo: a run of so many keys that are blows of your own; the first moment forgives a wrong one, since you may still be hitting.
     // A blow is coming in `long` seconds of its own time. win runs if the player gets out of the way.
     // more: save (what the ring says when it is about somebody else), real (seconds to press), steps (how many keys), step (after each),
     // title, done, fail (words of its own), lose (runs if it fails), skip (moves that never light up, because they do something else meanwhile).
     offer(long, win, more = {}) {
       const set = (more.combo ? RUN : KEYS).filter(k => !more.skip?.includes(k[1])); if (!on || ask || !more.save && !more.combo && (wait > 0 || mode || slip > 0)) return false; const free = set.filter(k => usingPad() ? padOf(k[2]) >= 0 && !button(padOf(k[2])) : keyOf(k[1]) && !held(keyOf(k[1]))); if (!free.length) return false; const k = free[Math.random() * free.length | 0], real = more.real || clamp(long / .3 * .92, .65, 1.35);
-      ask = { t: 0, long: real, win, steps: 1, set, ...more }; if (!more.combo) word.textContent = more.save || 'Dodge!'; call(k); box.classList.toggle('save', !!more.save); box.classList.toggle('combo', !!more.combo); box.classList.toggle('low', !!more.title); box.hidden = false; delete box.dataset.end; box.setAttribute('aria-label', (more.save || 'Dodge') + ': ' + badge.textContent); snd.warn?.(); if (!told.q) told.q = 1; return true;
+      ask = { t: 0, long: real, win, steps: 1, set, ...more }; if (!more.combo) word.textContent = more.save || 'Dodge!'; call(k); box.classList.toggle('save', !!more.save); box.classList.toggle('combo', !!more.combo); box.classList.toggle('low', !!(more.title || more.low)); box.hidden = false; delete box.dataset.end; box.setAttribute('aria-label', (more.save || 'Dodge') + ': ' + badge.textContent); snd.warn?.(); if (!told.q) told.q = 1; return true;
     },
     // true: the key belonged to the dodge. A wrong one gives the dodge away but still does what it always does.
     key(code) { if (!ask) return false; if (code === ask.key) { api.hit(); return true; } if (ask.set.some(k => k[0] === code)) { if (ask.combo && ask.t < .4) return true; close(false); } return false; },

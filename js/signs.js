@@ -32,7 +32,7 @@ export function createSigns({ pl, foes, live, soft, busy, near3, key, btn, phone
       open.sort((a, b) => a.p.distanceTo(pl.p) - b.p.distanceTo(pl.p));
       over.forEach((o, n) => { const a = open[n]; if (!a) return hide(o); const great = a.stagger > 0 && a.st === 'hurt', near = a.p.distanceTo(pl.p) - a.r < reach(a), go = great && near, few = n ? ' few' : ''; // only the nearest gets words, or they would cover each other
         if (go && a === at) now = true;
-        write(o, go ? 'Counter!' : 'Staggered', go ? near3('Punch: combo / Kick: big hit', `${key('punch')} combo / ${key('kick')} big hit`, `${btn('punch')} combo / ${btn('kick')} big hit`) : great ? 'Get close to counter' : near ? 'Hits hurt more' : 'Go for them', (go ? 'go' : 'open') + few + (soft() ? ' calm' : ''));
+        write(o, go ? 'Counter!' : 'Staggered', go ? near3('Punch: combo / Kick: big hit / Shock: blast', `${key('punch')} combo / ${key('kick')} big hit / ${key('shock')} blast`, `${btn('punch')} combo / ${btn('kick')} big hit${btn('shock') ? ` / ${btn('shock')} blast` : ''}`) : great ? 'Get close to counter' : near ? 'Hits hurt more' : 'Go for them', (go ? 'go' : 'open') + few + (soft() ? ' calm' : ''));
         o.i.style.transform = `scaleX(${clamp((great ? a.stagger : a.open) / was.get(a).long, 0, 1).toFixed(3)})`; v.copy(a.p).y += a.h * Math.max(1, a.d.size || 1) + .95; put(o, v.clone(), cam, 0, top); });
       aim.classList.toggle('now', now);
     }

@@ -23,9 +23,18 @@ export function skin(a, i, o) { const m = a.beast.mesh; return m.getVertexPositi
 const tallest = a => (a.h || 3) * 1.6 + 1;
 export function touch(a, w, y, head, top) {
   const b = a.beast, m = b?.mesh; if (!m?.isSkinnedMesh || !m.parent) return -1; m.updateWorldMatrix(true, true); const G = m.geometry.attributes, n = G.position.count, step = Math.max(1, Math.floor(n / 500)), kind = b.places ||= b.names.map(s => /^(head|jaw|neck)$/i.test(s) ? 2 : ARMS.test(s) ? 0 : 1), heads = head && kind.includes(2), s = Math.sin(w), c = Math.cos(w); let best = -1, most = -1e9;
-  for (let i = 0; i < n; i += step) { let j = 0; for (let k = 1; k < 4; k++) if (G.skinWeight.getComponent(i, k) > G.skinWeight.getComponent(i, j)) j = k; const p = kind[G.skinIndex.getComponent(i, j)]; if (heads ? p !== 2 : !p) continue; skin(a, i, S0); const x = S0.x - a.p.x, z = S0.z - a.p.z, f = x * s + z * c, l = Math.abs(x * c - z * s), score = top ? S0.y * 1.6 + f * .4 - l : f - l * 1.3 - (heads ? 0 : Math.abs(S0.y - y) * 2.2); if (score > most) { most = score; best = i; } }
+  for (let i = 0; i < n; i += step) { let j = 0; for (let k = 1; k < 4; k++) if (G.skinWeight.getComponent(i, k) > G.skinWeight.getComponent(i, j)) j = k; const p = kind[G.skinIndex.getComponent(i, j)]; if (heads ? p !== 2 : !p) continue; skin(a, i, S0); const x = S0.x - a.p.x, z = S0.z - a.p.z, f = x * s + z * c, l = Math.abs(x * c - z * s), score = top ? S0.y * 1.6 + f * .4 - l : f - l * 1.3 - (heads ? 0 : Math.abs(S0.y - y) * .8 + Math.max(0, Math.abs(S0.y - y) - .5) * 3); if (score > most) { most = score; best = i; } }
   if (best >= 0) { skin(a, best, S0); if (Math.hypot(S0.x - a.p.x, S0.z - a.p.z) > (a.r || 1) + 2.2 || Math.abs(S0.y - a.p.y) > tallest(a)) return -1; } // it has moved since it was last drawn
   return best;
+}
+
+// How far its skin is from its middle on the side w, between these heights above its feet. Nobody stands nearer than that. The skin is looked at
+// again every few steps, tick() counts them. People: about their chest.
+let steps = 0; export const tick = () => { steps++; };
+export function girth(a, w, lo = .2, hi = 1.7, wide = .28) {
+  const b = a.beast, m = b?.mesh; if (!m?.isSkinnedMesh || !m.parent) return a.jet ? .16 * (a.d?.size || 1) : (a.r || .4) * .7; let H = b.hull;
+  if (!H || steps - H.at > 5) { const G = m.geometry.attributes, n = G.position.count; if (!H || H.n !== n) { const kind = b.places ||= b.names.map(s => /^(head|jaw|neck)$/i.test(s) ? 2 : ARMS.test(s) ? 0 : 1), all = kind.some(Boolean), l = []; for (let i = 0, step = Math.max(1, Math.floor(n / 700)); i < n; i += step) { let j = 0; for (let k = 1; k < 4; k++) if (G.skinWeight.getComponent(i, k) > G.skinWeight.getComponent(i, j)) j = k; if (!all || kind[G.skinIndex.getComponent(i, j)]) l.push(i); } H = b.hull = { n, l, p: new Float32Array(l.length * 3) }; } m.updateWorldMatrix(true, true); H.at = steps; H.face = a.face; const o = a.g?.position || a.p; H.l.forEach((i, j) => { skin(a, i, S0); H.p[j * 3] = S0.x - o.x; H.p[j * 3 + 1] = S0.y - o.y; H.p[j * 3 + 2] = S0.z - o.z; }); }
+  const t = w - a.face + H.face, s = Math.sin(t), c = Math.cos(t); let far = 0; for (let i = 0, p = H.p; i < p.length; i += 3) { if (p[i + 1] < lo || p[i + 1] > hi || Math.abs(p[i] * c - p[i + 2] * s) > wide) continue; const f = p[i] * s + p[i + 2] * c; if (f > far) far = f; } return Math.min(far, (a.r || 1) * 1.9 + .5);
 }
 
 /* ---------- reaching it ---------- */

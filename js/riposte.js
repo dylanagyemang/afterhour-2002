@@ -3,6 +3,7 @@
 // their counter. Now and then that turns into a short film: the two of you dodge, vanish and strike until you stand apart again.
 import * as THREE from 'three';
 import { clamp, lerp } from './core.js';
+import { girth } from './impact.js';
 import { VANISH } from './kata.js';
 import { NAMES } from './aim.js';
 
@@ -26,6 +27,8 @@ export function createRiposte({ me, pl, live, world, base, plan, grade, focus, s
   const gone = p => { burst(p2.copy(p).setY(p.y + 1), 8, '#dffaff', 4, 3, .8); pop(p2.copy(p).setY(p.y + 1), .8, '#bff4ff', .2); };
   const free = p => { const W = world(), b = base(); return (!wits() || Math.max(Math.abs(p.x - b.x), Math.abs(p.z - b.z)) < 13) && !W.solid(p.x, p.y + .9, p.z) && !W.solid(p.x, p.y + .2, p.z) && Math.abs(W.floor(p.x, p.z, p.y + .6) - p.y) < .6; };
   const turn = (a, to) => Math.atan2(to.x - a.x, to.z - a.z);
+  // How far apart you stand when they face you, and when you are at their back.
+  const front = a => Math.max(a.r + .85, girth(a, a.face) + .55), back = a => a.beast ? girth(a, a.face + Math.PI) + .75 : a.r + .95;
   // Puts q beside p, R away, at the first of these angles that has room. air: for somebody who flies, so there need not be a floor.
   function beside(p, R, w0, turns, q, air) { const W = world(); for (const w of turns) { q.set(p.x + Math.sin(w0 + w) * R, p.y, p.z + Math.cos(w0 + w) * R); const f = W.floor(q.x, q.z, p.y + .6); if (air) { q.y = Math.max(p.y, f); if (q.y - p.y < 1.6 && !W.solid(q.x, q.y + .9, q.z) && !W.solid(q.x, q.y + .2, q.z)) return true; } else { q.y = f; if (Math.abs(f - p.y) < 1.6 && free(q)) return true; } } return false; }
   function halt(a, st, stay = 0) { a.st = st; a.t = 0; a.stay = stay; a.v.set(0, 0, 0); a.move = ''; a.blockT = 0; a.rip = a.mark = null; a.fade = 0; if (a.ring) { a.ring.life = 0; a.ring = null; } }
@@ -42,7 +45,7 @@ export function createRiposte({ me, pl, live, world, base, plan, grade, focus, s
   function read(a, far, sure = 0) {
     if (a.slipped === me.go) return true; if (now || a.rise || a.rolled === me.go || a.wary > 0 || focus.prompt || a.open > 0 && !sure || a.air || me.tower || !['chase', 'wind', 'strike', 'hurt'].includes(a.st)) return false;
     a.rolled = me.go; const pit = pits(), level = grade(), man = a.man, slips = SLIP.includes(a.kind); if (!pit && gap > 0 && !sure || Math.random() >= (sure || sense(a))) return false; const q = new V(), back = pl.face + Math.PI, near = !far || FAR.includes(a.kind), hit = !slips && near && (sure || Math.random() < (far ? .5 : .7));
-    if (a.big) { if (far || !hit) return false; q.copy(a.p); } else if (!near || slips) { if (!beside(a.p, 2.6, turn(a.p, pl.p), [1.5, -1.5, 2.1, -2.1, 2.8], q, a.swat)) return false; } else if (!beside(pl.p, hit ? a.r + .85 : a.r + 2.4, back, hit ? [0, .5, -.5, 1, -1, 1.5, -1.5] : [1.5, -1.5, 1, -1, 2.2, -2.2, 0], q, a.swat)) return false; if (!pit) gap = GAP[level] * (hit ? 1 : .6);
+    if (a.big) { if (far || !hit) return false; q.copy(a.p); } else if (!near || slips) { if (!beside(a.p, 2.6, turn(a.p, pl.p), [1.5, -1.5, 2.1, -2.1, 2.8], q, a.swat)) return false; } else if (!beside(pl.p, hit ? front(a) : a.r + 2.4, back, hit ? [0, .5, -.5, 1, -1, 1.5, -1.5] : [1.5, -1.5, 1, -1, 2.2, -2.2, 0], q, a.swat)) return false; if (!pit) gap = GAP[level] * (hit ? 1 : .6);
     a.slipped = me.go; a.wary = 2.4; a.prey = null; const seen = !hit && !a.big && !a.fade && step(a, q); if (!a.big && !seen) { warped(a, a.p, q); a.p.copy(q); if (hit) stays(a); } a.face = turn(a.p, pl.p); snd.noise?.('bandpass', 3000, 700, .13, .2, 2); if (!far) { me.atk = me.chase = null; me.str = ''; me.chainT = me.buf = 0; }
     if (!hit) { halt(a, 'chase'); a.cd = .45; if (seen) a.dodge = seen; else sway(a, .34); say(`${nameOf(a)} ${seen ? 'dodges' : 'slips away'}`); told(); return true; }
     const key = Math.random() < ANSWER, stay = [.5, .43, .37][level] + (key ? 0 : SLACK); if (man) wind(a, stay, { ...blow('straight', .44, .13, pit ? 17 : 22), end: true, way: 'away' }); else { halt(a, 'wind', stay + (a.big ? .16 : .06)); a.rip = { n: BACK[a.kind] || 12 }; ring(a.p, .3, a.r + 1.9, a.stay, '#ff3a1c', true); snd.warn?.(); } a.asked = true; say(`${nameOf(a)} counters!`);
@@ -50,7 +53,7 @@ export function createRiposte({ me, pl, live, world, base, plan, grade, focus, s
     return true;
   }
   // Gone, and out again at your back. False: there is no room.
-  function behind(a) { const q = new V(); if (now || !beside(pl.p, a.r + .85, pl.face + Math.PI, [0, .5, -.5, 1, -1, 1.5, -1.5], q, a.swat)) return false; warped(a, a.p, q); a.p.copy(q); stays(a); a.v.set(0, 0, 0); a.air = false; a.face = turn(a.p, pl.p); a.wary = 1; snd.noise?.('bandpass', 3000, 700, .13, .2, 2); return true; }
+  function behind(a) { const q = new V(); if (now || !beside(pl.p, front(a), pl.face + Math.PI, [0, .5, -.5, 1, -1, 1.5, -1.5], q, a.swat)) return false; warped(a, a.p, q); a.p.copy(q); stays(a); a.v.set(0, 0, 0); a.air = false; a.face = turn(a.p, pl.p); a.wary = 1; snd.noise?.('bandpass', 3000, 700, .13, .2, 2); return true; }
   // The blow that follows. n: what it takes. Dash gets you away from it, and mostly a key lights up as well.
   function pounce(a, n) {
     const level = grade(), key = Math.random() < ANSWER, stay = [.62, .54, .46][level] + (key ? 0 : SLACK); if (a.man) wind(a, stay, { ...blow('straight', .44, .13, n), end: true, way: 'away' }); else { halt(a, 'wind', stay + (a.big ? .16 : .04)); a.rip = { n }; ring(a.p, .3, a.r + 1.9, a.stay, '#ff3a1c', true); } a.asked = true; snd.warn?.(); say('Behind you!');
@@ -60,7 +63,7 @@ export function createRiposte({ me, pl, live, world, base, plan, grade, focus, s
   function answer(a) {
     now = null; if (!live(a)) return; focus.wake(); me.go++; a.wary = 2.4;
     if (!eyes() && films() && rest <= 0 && Math.random() < FILM && begin(a)) return; // through your own eyes you turn round and hit them where they stand
-    const from = pl.p.clone(), q = new V(); if (eyes()) turns(a); else if (beside(a.p, a.r + .95, a.face + Math.PI, [0, .6, -.6, 1.3, -1.3, 2.2, -2.2], q, a.swat)) { warped(null, from, q); pl.p.copy(q); pl.v.set(0, 0, 0); moved(from); }
+    const from = pl.p.clone(), q = new V(); if (eyes()) turns(a); else if (beside(a.p, back(a), a.face + Math.PI, [0, .6, -.6, 1.3, -1.3, 2.2, -2.2], q, a.swat)) { warped(null, from, q); pl.p.copy(q); pl.v.set(0, 0, 0); moved(from); }
     pl.face = turn(pl.p, a.p); me.atk = { c: { ...blow('cross', .4, .1), end: true }, a, t: .06, hit: true, n: 9, way: '' }; me.safe = Math.max(me.safe, .7); me.landed = .9; halt(a, 'hurt', .5); a.open = .3; damage(a, 24, pl.p); if (live(a)) reel(a); say('Counter!'); pop(p2.copy(a.p).setY(a.p.y + 1.2), 1.4, '#ffe2a0', .28); snd.hit?.(1); freeze(.08, .2); plan().cheer?.(2);
   }
   // The blow back of one that is not a fighter: what it does is up to its kind, and a step away saves you.

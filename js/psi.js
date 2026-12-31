@@ -49,11 +49,13 @@ export function createPsi({ me, pl, live, world, body, burst, ring, snd, soft, s
     // Standing ready without standing. Writes the legs into q and returns how high you are.
     hover(q, t, w = 1) { for (const [i, v] of [[6, AFLOAT.tL], [7, AFLOAT.kL], [8, AFLOAT.tR], [9, AFLOAT.kR], [18, .75], [19, .85], [10, 0]]) q[i] = lerp(q[i], v, w); q[0] = lerp(q[0], -.75 + .06 * Math.sin(t * 1.7), w); q[1] = lerp(q[1], .55, w); q[2] = lerp(q[2], -.8, w); q[3] = lerp(q[3], -1.1 + .06 * Math.sin(t * 1.9), w); q[4] = lerp(q[4], -.3, w); q[5] = lerp(q[5], -.75, w); q[20] = lerp(q[20], .1, w); q[21] = lerp(q[21], .1, w); q[11] = lerp(q[11], .04, w); return (.17 + .035 * Math.sin(t * 2.1)) * w; },
     get held() { return k; },
-    // real: seconds since the last picture. on: in a fight in this style. line: draws one violet thread.
+    // real: seconds since the last picture. on: in a fight in this style. line: draws one thread of light.
     draw(dt, real, on, foes, line) {
       clock += dt; const c = me.atk?.c, act = on && !!c?.psi, u = act ? clamp(me.atk.t / c.at, 0, 1) : 0; near = lerp(near, on && (act || me.chainT > 0 || me.charge > .2) ? 1 : on ? .35 : 0, 1 - Math.exp(-real * 4)); k = lerp(k, act ? 1 : 0, 1 - Math.exp(-real * 9));
       self.yaw = pl.face + (me.spun || 0); self.rise = me.rise; palms.forEach((m, i) => { m.visible = k > .02 && !body().first; if (!m.visible) return; out(self, limb(body().pose, i ? 'hR' : 'hL', tmp)); m.position.copy(tmp); m.scale.setScalar(.11 + .05 * k + .012 * Math.sin(clock * 5 + i * 2)); m.material.uniforms.k.value = k * (soft() ? .5 : .85); });
       let n = 0; for (const a of foes) if (a.psiK > 0 && n < shells.length && a.st !== 'dead') { const m = shells[n++], h = a.h * (a.jet ? a.d.size || 1 : 1); m.visible = true; m.position.copy(a.p).setY(a.p.y + h * .52); m.scale.set(Math.max(.62, a.r * 1.25), h * .62, Math.max(.62, a.r * 1.25)); m.material.uniforms.k.value = a.psiK * (soft() ? .3 : .52); m.material.uniforms.t.value = clock; if (act && line && me.atk.to === a && a.psiK > .3) for (const [i, y] of [[0, .8], [1, .28]]) { if (body().first) break; out(self, limb(body().pose, i ? 'hR' : 'hL', tmp)); line(tmp.clone(), S.copy(a.p).setY(a.p.y + h * y).clone(), .035, .16, .55 * a.psiK * (soft() ? .5 : 1)); } } for (; n < shells.length; n++) shells[n].visible = false;
+      // The gust out of your open hand: it swells, widens and thins out.
+      { const g = me.atk?.gust, a = me.atk?.a; if (g > 0 && a && line) { const w = Math.min(1, g * 14) * Math.exp(-g * 2.6) * (soft() ? .4 : 1), h = Math.min(a.h * .55, 1.7); if (body().first) tmp.set(pl.p.x + Math.sin(pl.face) * .7, pl.p.y + 1.3, pl.p.z + Math.cos(pl.face) * .7); else out(self, limb(body().pose, 'hR', tmp)); const o = tmp.clone(), to = S.copy(a.p).setY(a.p.y + h).clone(); line(o, to, .1, .5 + Math.min(1.3, g * 5), 1.1 * w); line(o, to, .05, .3, 1.3 * w); } }
       rocks.visible = near > .02; if (!rocks.visible) { for (const s of stones) s.k = 0; return; } const G = pl.p.y; idle += real * lerp(.35, 1.1, near);
       stones.forEach((s, i) => {
         if (s.fly) { const f = s.fly; f.t += dt / f.long; if (f.t >= 1 || !f.a) { if (f.a) burst(s.p, 4, '#b8b2a2', 4, 3, .8); s.fly = null; s.k = -.5; } else { tmp.copy(f.a.p).setY(f.a.p.y + f.a.h * f.y); s.p.lerpVectors(f.from, tmp, f.t * f.t); } }
@@ -64,5 +66,5 @@ export function createPsi({ me, pl, live, world, body, burst, ring, snd, soft, s
     clear() { for (const m of [...palms, ...shells]) m.visible = false; rocks.visible = false; near = k = 0; for (const s of stones) { s.fly = null; s.k = 0; } }
   };
   // Two or three of the stones round you go for them.
-  function hurl(a) { for (let i = 0; i < 2; i++) { const s = stones[spare++ % STONES]; if (s.fly) continue; s.fly = { a, from: s.p.clone(), t: 0, long: .13 + i * .05, y: .35 + Math.random() * .45 }; } snd.whoosh?.(false); if (Math.random() < .5) ring(a.p, .3, a.r + .7, .3, '#b48cff', false); }
+  function hurl(a) { for (let i = 0; i < 2; i++) { const s = stones[spare++ % STONES]; if (s.fly) continue; s.fly = { a, from: s.p.clone(), t: 0, long: .13 + i * .05, y: .35 + Math.random() * .45 }; } snd.whoosh?.(false); if (Math.random() < .5) ring(a.p, .3, a.r + .7, .3, '#' + light.getHexString(), false); }
 }

@@ -25,7 +25,7 @@ const SPREAD = pose({ aL: -.12, sL: 1.35, eL: -.3, aR: -.05, sR: -1.15, eR: -.55
 const CROUCH = pose({ aL: .4, sL: .4, eL: -1.2, aR: .5, sR: -.4, eR: -1.4, tL: -1.3, kL: 1.9, tR: -.7, kR: 1.7, lean: .55, nod: -.4, bob: -.34, turn: 0, gL: 1, gR: 1 });
 const RUSH = pose({ aL: .55, sL: .35, eL: -.9, aR: -1.7, sR: -.05, eR: -.1, tL: -.5, kL: 1.1, tR: .45, kR: .5, lean: .35, nod: -.55, bob: 0, turn: .45, fL: .6, fR: .7, gL: 1, gR: 1, shout: .5 });
 
-export function createRebound({ me, pl, live, foes, world, plan, grade, off, aim, focus, snd, soft, near3, hint, say, freeze, burst, pop, ring, bang, dent, shake, hurt, slip, clearShot, busy, lunge, wish, add, calmly = () => false, pit = () => false, cheer = () => { } }) {
+export function createRebound({ me, pl, live, foes, world, plan, grade, off, aim, focus, snd, soft, near3, hint, say, freeze, burst, pop, ring, bang, dent, shake, hurt, slip, clearShot, busy, lunge, wish, add, crash, calmly = () => false, pit = () => false, cheer = () => { } }) {
   const tmp = new V(), d = new V(); let gap = 0, told = 0, taught = 0, fling = null; // fling: you have just been thrown. { push, t, a, back }
 
   const plane = new THREE.PlaneGeometry(2, 2), marks = Array.from({ length: 6 }, () => { const u = { k: { value: 0 }, seed: { value: 0 } }, m = new THREE.Mesh(plane, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, vertexShader: 'varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: CRACK })); m.visible = false; add(m); return { m, u, t: 0 }; }); let markN = 0;
@@ -43,12 +43,12 @@ export function createRebound({ me, pl, live, foes, world, plan, grade, off, aim
   // They hit a wall. n: away from it. True: it is looked after here.
   function wall(a, n) {
     if (heavy(a) || a.d.fixed || a.splat || a.hp <= 0 || a.st !== 'fly') return false; n = n.clone().setY(0).normalize(); const at = a.p.clone().addScaledVector(n, -a.r).setY(a.p.y + a.h * .55); if (can(a, WALL)) { bang(at, n.clone()); spring(a); return true; } cracks(at, n, 1.15 + a.r * .5);
-    begin(a, 'wall', { n, in: Math.max(0, a.r - .2) }); a.p.addScaledVector(n, -a.splat.in); a.face = Math.atan2(n.x, n.z); a.open = Math.max(a.open || 0, STUCK[0] + STUCK[1]); pop(tmp.copy(at).addScaledVector(n, .4), 1.3, '#ffe2a0', .24); snd.hit?.(.8); snd.boom?.(.5); shake(.14); freeze(.04, .16); say('Wall splat'); return true;
+    begin(a, 'wall', { n, in: Math.max(0, a.r - .2) }); a.p.addScaledVector(n, -a.splat.in); a.face = Math.atan2(n.x, n.z); a.open = Math.max(a.open || 0, STUCK[0] + STUCK[1]); crash.front(tmp.copy(at).addScaledVector(n, .2), n, 1.6 + a.r, '#ffe2a0', .4); crash.dust(at, 8, { speed: 3, d: n, size: .8 + a.r * .4 }); crash.punch(n.clone().multiplyScalar(-1), .12); pop(tmp.copy(at).addScaledVector(n, .4), 1.3, '#ffe2a0', .24); snd.hit?.(.8); snd.boom?.(.5); shake(.14); freeze(.04, .16); say('Wall splat'); return true;
   }
   // They come down on the ground at this speed. True: they stay flat, or are already on their way back.
   function ground(a, v) {
     if (heavy(a) || a.d.fixed || a.splat || a.hp <= 0) return false; if (can(a, 1)) { spring(a); return true; } if (v > -12.5 && !(pit() && (a.big || Math.random() < LAND))) return false;
-    begin(a, 'flat', {}); a.open = Math.max(a.open || 0, LIE); if (v > -18) { dent(a.p, 1.3); burst(a.p, 12, '#c9c2b4', 7, 4, 1.1); snd.boom?.(.45); } shake(.12); if (pit()) cheer(2); say('Ground splat'); return true;
+    crash.land(a.p, a.big ? 2 : 1.3); begin(a, 'flat', {}); a.open = Math.max(a.open || 0, LIE); if (v > -18) { dent(a.p, 1.3); burst(a.p, 12, '#c9c2b4', 7, 4, 1.1); snd.boom?.(.45); } shake(.12); if (pit()) cheer(2); say('Ground splat'); return true;
   }
   // A heavy blow on one of the big fighters of the Pit, who otherwise only takes a step back. dir: the way it pushes. True: off their feet.
   function topple(a, way, dir) {
@@ -99,7 +99,7 @@ export function createRebound({ me, pl, live, foes, world, plan, grade, off, aim
   function drive(dt, v) {
     const s = me.splat, hold = pl.fly ? 0 : 15 * dt; if (s) { if (s.k === 'drop') { v.x = me.knock.x * .45; v.z = me.knock.z * .45; v.y = -27; } else { v.set(0, s.k === 'wall' ? hold - (s.t > .3 ? 2.4 : 0) : pl.fly ? -4 : v.y, 0); } return true; }
     if (!(me.knockT > 0) || !fling) return false; const l = Math.hypot(me.knock.x, me.knock.z); if (l < FLUNG) return false; d.set(me.knock.x / l, 0, me.knock.z / l); const W = world(), x = pl.p.x + d.x * .66, z = pl.p.z + d.z * .66; if (!W.solid(x, pl.p.y + 1, z) || !W.solid(x, pl.p.y + 1.5, z)) return false;
-    me.splat = { k: 'wall', t: 0, n: d.clone().negate(), a: fling.a, back: chance(OFFWALL) }; me.knockT = me.reelT = 0; pl.face = Math.atan2(-d.x, -d.z); { let l = .3; while (l < .8 && !W.solid(pl.p.x + d.x * l, pl.p.y + 1, pl.p.z + d.z * l)) l += .02; cracks(pl.p.clone().addScaledVector(d, l - .02).setY(pl.p.y + 1), me.splat.n, 1.3); } me.hp = Math.max(1, me.hp - 4); snd.hit?.(.9); snd.boom?.(.6); shake(.25); say('Wall splat'); tell(); v.set(0, hold, 0); return true;
+    me.splat = { k: 'wall', t: 0, n: d.clone().negate(), a: fling.a, back: chance(OFFWALL) }; me.knockT = me.reelT = 0; pl.face = Math.atan2(-d.x, -d.z); { let l = .3; while (l < .8 && !W.solid(pl.p.x + d.x * l, pl.p.y + 1, pl.p.z + d.z * l)) l += .02; cracks(pl.p.clone().addScaledVector(d, l - .02).setY(pl.p.y + 1), me.splat.n, 1.3); } me.hp = Math.max(1, me.hp - 4); snd.hit?.(.9); snd.boom?.(.6); shake(.25); crash.front(pl.p.clone().addScaledVector(d, .2).setY(pl.p.y + 1), me.splat.n, 1.8, '#ffe2a0', .4); crash.dust(pl.p, 8, { speed: 3, size: 1 }); say('Wall splat'); tell(); v.set(0, hold, 0); return true;
   }
   function tick(dt) {
     gap -= dt; for (const a of foes) { if (a.dashT > 0) a.dashT -= dt; if (a.heavyT > 0) a.heavyT -= dt; } const s = me.splat; if (busy()) { me.splat = fling = null; return; }
