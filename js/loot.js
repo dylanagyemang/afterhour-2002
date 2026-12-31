@@ -3,6 +3,7 @@
 // Courier shifts: parcels against the clock, in any era. Both pay credits, and credits furnish the loft.
 import * as THREE from 'three';
 import { gear } from './shop.js';
+import { opened } from './deeds.js';
 import { btn, key } from './binds.js';
 import { Beams, GB, clamp, glows, lerp, mat } from './core.js';
 import { GOODS, buildLoft } from './loft.js';
@@ -76,7 +77,7 @@ export function createLoot(scene, world, pl, hero, store, { hint, snd, eras, tig
   }
   function deliver() {
     const r = relic; put(); mode = null; clear(); hud.hidden = true; const pay = r.era ? 250 : 150; save.got.push(r.id); save.credits += pay; save.heists++; keep(); snd.chime(); snd.cheer?.(.4);
-    hint(save.got.length === relics.length ? `${r.name} is home. That is all nine. The loft is complete.` : `${r.name} is home. ${pay} credits. ${relics.length - save.got.length} relics to go.`, 7);
+    hint(save.got.length === relics.length ? `${r.name} is home. That is all nine. The loft is complete.` : `${r.name} is home. ${pay} credits. ${relics.length - save.got.length} relics to go.${opened(store, 'heists')}`, 7);
   }
   /* ---- courier shifts ---- */
   function nextStop(from) { const list = STOPS.filter(s => { const d = Math.hypot(s[0] - from.x, s[1] - from.z); return d > 80 && d < 330; }), s = list[Math.random() * list.length | 0], q = settle({ near: [s[0], s[2], s[1]] }).clone(); return { at: q, name: s[3], far: q.distanceTo(from) }; }

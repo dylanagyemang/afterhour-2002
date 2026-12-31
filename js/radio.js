@@ -2,6 +2,7 @@
 // Fights, chases, races and the other games only get fast songs, and hard techno opens most of them.
 const hard = ['altar','benediction','consecrated','sacred','blessing'], HARD = .65;
 const fights = [...hard,'credits','jargon','activez','midnight','sunset','liquid','never','falling','knaliLevel','knaliMovement'];
+const underground = ['manifesto','lostPlot','mysterioh','offDome','discipline','convicted','uap','d3m0n3y3zd','hammurabi'];
 const past = ['gentle','ether','muted','celestia','neon','falling'];
 export const sets = {
   // The street has more than day and night: clear noon, then 1982 by day and by night. See lineup().
@@ -17,6 +18,7 @@ export const sets = {
   mall:   [['neon','ether','synth421','celestia','stride'], ['neon','nightcity','synth421','ether','stride']],
   sump:   [['tides','beyond','knaliZero','orbit','collapsing','quiet','gravity','divergent','fragments','waves','knaliStory','ai','activez','sunset'], ['quiet','collapsing','knaliZero','gravity','waves','tides','divergent','orbit','beyond','fragments','knaliStory','ai','midnight','jargon','nightdnb']],
   den:    [['gravity','activez','knaliRebirth','consecrated','midnight','collapsing','orbit','ai'], ['quiet','nightdnb','sacred','midnight','knaliSolid','divergent','knaliBaptism','jargon']],
+  underground: [underground, underground],
   race:   [fights, fights]
 };
 
@@ -43,7 +45,8 @@ export const stations = {
   trance:    { name:'Trance',       list:['lift','trance','nighttrance'] },
   garage:    { name:'UK garage',    list:['ukg','knaliSuddenly','nightukg','knaliRebirth','bassline','basswave','touch','knaliMovement','rinse'] },
   chill:     { name:'Chill-out',    list:['chill','muted','stride','nightcity','synth421','knaliRooftop','gentle','knaliBaptism','knaliClean'] },
-  hard:      { name:'Hard techno',  list:hard.slice() }
+  hard:      { name:'Hard techno',  list:hard.slice() },
+  underground: { name:'Underground', list:underground }
 };
 export const stationOf = track => Object.keys(stations).find(id => stations[id].list.includes(track));
 
@@ -56,7 +59,7 @@ export function rotation(id, sky, elapsed, live) {
   const list = lineup(id, sky);
   const index = Math.floor(elapsed / slot) % list.length;
   const current = list[index], next = list[(index+1)%list.length];
-  const fallback = live[id] ? id : list.find(key => live[key]) || (id === 'wheel' || id === 'mall' ? 'chill' : id === 'race' || id === 'sump' || id === 'den' || id === 'dnb' ? 'nightdnb' : id);
+  const fallback = id === 'underground' ? list.find(key => live[key]) || 'city' : live[id] ? id : list.find(key => live[key]) || (id === 'wheel' || id === 'mall' ? 'chill' : id === 'race' || id === 'sump' || id === 'den' || id === 'dnb' ? 'nightdnb' : id);
   const blend = Math.max(0, (elapsed % slot - slot + fade) / fade);
   return { current:live[current] ? current : fallback, next:live[next] ? next : fallback, blend };
 }

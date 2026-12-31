@@ -1,5 +1,19 @@
 # AFTERHOUR / 2002 music
 
+## Underground
+
+The Warren, B1 tunnels and the Pit share this rotation. The Underground station plays the full recordings. These are copies made for the game: all nine at about -13 LUFS, peaks held to -1 dB, 224 kbps MP3. The arrangements and lengths are as the artists made them.
+
+- [Manifesto](audio/manifesto.mp3) by H.R.$.
+- [UAP](audio/uap.mp3) by H.R.$.
+- [Lost the Plot](audio/lost-the-plot.mp3) by H.R.$.
+- [Off Ya Dome](audio/off-ya-dome.mp3) by H.R.$. feat. Carlos the Fifth
+- [Discipline](audio/discipline.mp3) by Raheem Lavin
+- [My.$te.Rio.H](audio/mysterioh.mp3) by H.R.$.
+- [D3M0N3Y3Z'D](audio/d3m0n3y3zd.mp3) by H.R.$.
+- [Convicted](audio/convicted.mp3) by H.R.$.
+- [Hammurabi](audio/hammurabi.mp3) by H.R.$.
+
 ## KNALI
 
 Twelve original recordings by KNALI play on existing stations and in the following locations. Only the filenames changed.

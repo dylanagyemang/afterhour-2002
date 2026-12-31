@@ -838,6 +838,7 @@ function callOut() { if (!roomToFight()) return hint('Go out into the open first
 // The Pit and the ranking lists, and flyers with somebody after them.
 let pit = null, bets = null, rivals = null, ideas = null, trouble = null, bounty = null, cores = null; const quest = () => cores?.now || cores?.asking ? cores : bounty, BUSY = 'Finish what you are doing first, and lose anyone who is after you.';
 function enterPit(what, n) {
+  const shut = pit.locked(what); if (shut) { closeSheets(); return hint(`Nobody lets you into that fight yet. ${shut}.`, 5); }
   closeSheets(); bets.leave(); if (race.active || tied()) return hint(BUSY, 3); if (mode !== 'play' || fadeFn) return; if (eras.on) return hint('The years are still going by.', 2); if (sunk) return hint('Come out of the water first.', 2);
   flash(() => { changeLevel(true); ready4it(); const c = basement.pit; pl.fly = false; $('t-fly').classList.remove('on'); pl.p.set(c.x - 9, B1, c.z); pl.v.set(0, 0, 0); pl.ground = true; pl.yaw = -Math.PI / 2; pl.pitch = -.06; pl.face = Math.PI / 2; if (what === 'bet') { outOfPit(); bets.begin(); } else { pit.begin(what, n); snapCam(); } });
 }
@@ -1167,11 +1168,18 @@ function skipLineup(id, d) {
   return false;
 }
 // What the player is listening to right now.
+function warrenRadio() {
+  const ear = mode === 'play' ? pl.p : cam.position;
+  return !ride && !club && ear.y < 180 && inWarren(ear, 3);
+}
+function eventRadio() {
+  return inTunnels() || warrenRadio() ? 'underground' : 'race';
+}
 function heard() {
   if (mode === 'wheel') return 'wheel';
-  if (chased()) return 'race';
+  if (chased()) return eventRadio();
   if (ride && mode === 'play') return station === 'auto' ? 'city' : 'station';
-  if (inTunnels()) return club?.id ?? (loud === 'sump' ? 'sump' : 'tunnel');
+  if (inTunnels()) return club?.id ?? (loud === 'sump' ? 'sump' : 'underground');
   return club?.id ?? (station !== 'auto' ? 'station' : loud || 'city');
 }
 function skip(d) {
@@ -1179,25 +1187,12 @@ function skip(d) {
   if (drifting('sewer')) return; // the sewer plays its own chosen track
   if (!snd.c) return hint('Sound is off', 2);
   let id = heard();
-  if (id === 'tunnel') return skipTunnel(d);
-  if (id !== 'sump' && id !== 'station' && (!club || ride) && !race.active && mode !== 'wheel') {
+  if (id !== 'underground' && id !== 'sump' && id !== 'station' && (!club || ride) && !race.active && mode !== 'wheel') {
     setStation(stationOf(activeTrack(id))); // stay with the genre that was playing
     id = 'station';
   }
   const moved = id === 'station' ? stepSong(d) : skipLineup(id, d), T = TRACKS[activeTrack(id)];
   hint(moved ? T.title + ' / ' + T.genre : 'No other song ready in this genre', 2.4);
-}
-// The tunnels share the sewer run's music. Skipping keeps to drum & bass or to techno and house.
-function tunnelTrack() { return snd.c ? snd.channelMusic(channelTrack.value) : channelTrack.value; }
-function skipTunnel(d) {
-  const fast = k => TRACKS[k].bpm > 150, all = [...channelTrack.options].map(o => o.value).filter(k => fast(k) === fast(channelTrack.value) && (k === 'channel' || snd.live[k]));
-  const next = all[(all.indexOf(channelTrack.value) + d + all.length) % all.length];
-  if (!next || next === channelTrack.value) return hint('No other song ready in this genre', 2.4);
-  channelTrack.value = next;
-  channelTrack.onchange();
-  restart(next);
-  cueSewer();
-  hint(TRACKS[next].title + ' / ' + TRACKS[next].genre, 2.4);
 }
 // Move on when a song ends. Synth loops have no end, so they get two slots.
 function playStation() {
@@ -1210,7 +1205,7 @@ function playStation() {
 function selectSky(i, announce=true) { skyI=i; store.set('mergedSky', i); document.body.dataset.sky=i===1?'night':i===0?'blue':'day'; document.querySelectorAll('[data-sky-choice]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.skyChoice===i))); $('b-sky').title=skyName(i)+'. Tap for the next one, hold to change the era.'; if(announce && mode!=='title') hint(skyName(i),2); }
 function nextSky() { skyBefore = null; selectSky((skyI+1)%4); }
 document.querySelectorAll('[data-sky-choice]').forEach(b=>b.onclick=()=>{selectSky(+b.dataset.skyChoice); if(mode==='play') canvas.focus();}); selectSky(skyI,false); function nextPic() { pic = (pic + 1) % PICS.length; scale = 1; frames = slow = fast = 0; store.set('quality', pic); size(); hint('Picture: ' + PICS[pic].name, 2); }
-const saves = createSaves(), menu = createMenu(); function sheet(id) { closeSheets(); saves.quiet(); document.exitPointerLock?.(); $(id).hidden = false; $(id).querySelector('[data-close]').focus(); if (id === 'mapS') drawMap(); if (id === 'loftS') loot.write(); if (id === 'shopS') shop.write(); if (id === 'lookS') myLook.write(); if (id === 'rankS') pit.write(); if (id === 'betS') bets.write(); if (id === 'modesS') { listGames(); $('modesBody').querySelector('button').focus(); } if (id === 'fightS') { $('fightS').querySelector('[data-pit=cup]').disabled = loot.save.credits < 30; $('siegeStart').querySelector('b').textContent = siege.on ? 'Leave the siege' : 'Siege of the Warren'; $('riftStart').querySelector('b').textContent = rifts.now ? 'Leave the rift siege' : 'Rift siege'; } } function closeSheets() { controls.close(); document.querySelectorAll('.sheet').forEach(s => s.hidden = true); canvas.focus(); }
+const saves = createSaves(), menu = createMenu(); function sheet(id) { closeSheets(); saves.quiet(); document.exitPointerLock?.(); $(id).hidden = false; $(id).querySelector('[data-close]').focus(); if (id === 'mapS') drawMap(); if (id === 'loftS') loot.write(); if (id === 'shopS') shop.write(); if (id === 'lookS') myLook.write(); if (id === 'rankS') pit.write(); if (id === 'betS') bets.write(); if (id === 'modesS') { listGames(); $('modesBody').querySelector('button').focus(); } if (id === 'fightS') { pit.brief(); $('siegeStart').querySelector('b').textContent = siege.on ? 'Leave the siege' : 'Siege of the Warren'; $('riftStart').querySelector('b').textContent = rifts.now ? 'Leave the rift siege' : 'Rift siege'; } } function closeSheets() { controls.close(); document.querySelectorAll('.sheet').forEach(s => s.hidden = true); canvas.focus(); }
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheets); document.querySelectorAll('.sheet').forEach(s => s.addEventListener('pointerdown', e => e.target === s && closeSheets()));
 $('b-map').onclick = $('mini').onclick = () => sheet('mapS'); $('keysStart').onclick = () => sheet('keysS'); $('b-menu').onclick = () => sheet('menuS'); $('b-sky').onclick = e => { if (!e.detail) nextSky(); }; $('b-sky').onpointerdown = e => { if (e.button) return; skyHold.on = true; skyHeld(); }; for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('b-sky').addEventListener(n, () => { skyHold.on = false; if (n !== 'pointerup' && skyHold.t >= 0) skyHold.t = -1; }); $('b-sky').oncontextmenu = e => e.preventDefault(); $('b-pic').onclick = nextPic; $('prev').onclick = () => skip(-1); $('next').onclick = () => skip(1); $('b-wheel').onclick = () => { closeSheets(); setMode('wheel'); }; $('b-drift').onclick = () => { closeSheets(); startDrift(); };
 $('vol').value = store.get('vol', 80); snd.vol = $('vol').value / 100; $('vol').oninput = e => { snd.setVol(e.target.value / 100); store.set('vol', +e.target.value); }; $('sens').value = sens * 100; $('sens').oninput = e => { sens = e.target.value / 100; store.set('sens', sens); }; $('inv').checked = inv; $('inv').onchange = e => { inv = e.target.checked; store.set('inv', inv); }; $('calm').checked = calm; $('calm').onchange = e => { calm = e.target.checked; store.set('calm', calm); };
@@ -1287,7 +1282,7 @@ function lineupTime(id) {
   return Math.max(0, (snd.c?.currentTime || 0) - (id === 'race' ? raceStart : id === 'wheel' ? wheelStart : 0) + (shift[id] || 0));
 }
 function schedule(id) {
-  if (id === 'station' || id === 'tunnel') { const song = id === 'tunnel' ? tunnelTrack() : stationTrack(); return { current: song, next: song, blend: 0 }; }
+  if (id === 'station') { const song = stationTrack(); return { current: song, next: song, blend: 0 }; }
   return rotation(id, skyList(), lineupTime(id), snd.live);
 }
 function activeTrack(id) {
@@ -1296,7 +1291,7 @@ function activeTrack(id) {
 }
 for (const [id, programs] of Object.entries(sets)) {
   const row = document.createElement('p');
-  const name = CLUBS.find(c => c.id === id)?.name || (id === 'den' ? 'Somewhere in the Warren' : id === 'race' ? 'Races, chases and fights (shuffled)' : id === 'sump' ? 'SUMP / B1' : id === 'wheel' ? 'Ferris wheel' : id === 'mall' ? 'PRISM' : 'City radio');
+  const name = CLUBS.find(c => c.id === id)?.name || (id === 'underground' ? 'Warren / B1 / The Pit' : id === 'den' ? 'Somewhere in the Warren' : id === 'race' ? 'Races, chases and fights (shuffled)' : id === 'sump' ? 'SUMP / B1' : id === 'wheel' ? 'Ferris wheel' : id === 'mall' ? 'PRISM' : 'City radio');
   const titles = list => [...new Set(list)].map(k => TRACKS[k].title).join(' / ');
   row.textContent = name + ' / Day: ' + titles(programs[0]) + ' / Night: ' + titles(programs[1]) + (programs[2] ? ' / Clear noon: ' + titles(programs[2]) + ' / 1982 day: ' + titles(programs[3]) + ' / 1982 night: ' + titles(programs[4]) : '');
   $('radioCredits').append(row);
@@ -1342,21 +1337,21 @@ function hear() { if (!snd.c) return;
   }
   if ((!club || ride) && (!inTunnels() || ride) && !race.active && !playlist && station !== 'auto') playStation();
   metroSound();
-  if (inTunnels() && chased() && snd.live[activeTrack('race')]) { // the Pit, and fights in the Warren
-    snd.update(playlist ? {} : radioMix({ race: [.84, 19000, 0] }, schedule)); snd.windG.gain.setTargetAtTime(.015, snd.c.currentTime, .25); return;
+  if (inTunnels() && chased()) { // The Pit and underground fights
+    snd.update(playlist ? {} : radioMix({ underground: [.84, 19000, 0] }, schedule)); snd.windG.gain.setTargetAtTime(.015, snd.c.currentTime, .25); return;
   }
   if (inTunnels() && !(ride && mode === 'play')) {
     const ear = mode === 'play' ? pl.p : cam.position;
-    if (warren.lower.inside(ear)) { // the street's radio fades out on the way down and the tunnels take over
-      const k = clamp((-ear.y - 3) / 15, 0, 1); loud = 'tunnel';
-      snd.update(playlist ? {} : radioMix({ tunnel: [.62 * Math.sin(k * Math.PI / 2), 1400 + 5000 * k, 0], city: [.5 * Math.cos(k * Math.PI / 2), 1500, 0] }, schedule));
+    if (warren.lower.inside(ear) || basement.pit.inside(ear)) {
+      loud = 'underground';
+      snd.update(playlist ? {} : radioMix({ underground: [.8, 18000, 0] }, schedule));
       snd.windG.gain.setTargetAtTime(.015, snd.c.currentTime, .25); return;
     }
-    // Sewer music out in the tunnels. SUMP bleeds in, muffled at first, over the last 28 metres.
+    // SUMP fades in over the last 28 metres.
     const proximity = club ? 1 : clamp(1-(Math.max(Math.abs(ear.x),Math.abs(ear.z))-17)/28,0,1), a = proximity*Math.PI/2;
-    loud = proximity > .5 ? 'sump' : 'tunnel';
+    loud = proximity > .5 ? 'sump' : 'underground';
     snd.update(playlist ? {} : radioMix({
-      tunnel:[.8*Math.cos(a),700+17300*(1-proximity)**2,0],
+      underground:[.8*Math.cos(a),700+17300*(1-proximity)**2,0],
       sump:[.96*Math.sin(a),250+16750*proximity**3,0]
     },schedule));
     snd.windG.gain.setTargetAtTime(.05*(1-proximity),snd.c.currentTime,.25);
@@ -1371,14 +1366,15 @@ function hear() { if (!snd.c) return;
   } else {
     // PRISM plays its own music. It takes over from the street within a few metres of the doors.
     const m = mall && life.sound > .4 && cp.y < 49 && inMall(cp, 4) ? clamp((MALL.r + 4 - Math.max(Math.abs(cp.x - MALL.x), Math.abs(cp.z - MALL.z))) / 12, 0, 1) : 0, a = m * Math.PI / 2;
-    mix.city = [.62 * (1 - clamp(near * 1.25, 0, .92)) * Math.cos(a) * lerp(.2, 1, life.sound), lerp(900, 16000, life.sound ** 2), 0]; // in the far future one station is left, a long way off
+    mix[warrenRadio() ? 'underground' : 'city'] = [.62 * (1 - clamp(near * 1.25, 0, .92)) * Math.cos(a) * lerp(.2, 1, life.sound), lerp(900, 16000, life.sound ** 2), 0]; // in the far future one station is left, a long way off
     if (m > 0) mix.mall = [.72 * Math.sin(a), 900 + 11000 * m * m, 0]; // muffled out on the pavement
     if (m > .5) loud = 'mall';
+    else if (!loud && warrenRadio()) loud = 'underground';
   }
   if (poss?.haunt > .01) { const m = mix[poss.club?.id], h = poss.haunt; if (poss.room) { for (const id in mix) delete mix[id]; mix[poss.room.id] = [.8 * h, 260 + 260 * h, 0]; } else if (m) { m[0] *= 1 - .45 * h; m[1] = lerp(m[1], 380, h); } } // the music drowns
-  if (chased() && snd.live[activeTrack('race')]) {
+  if (chased() && snd.live[activeTrack(eventRadio())]) {
     for (const id in mix) delete mix[id];
-    mix.race = [.84, 19000, 0];
+    mix[eventRadio()] = [.84, 19000, 0];
   }
   if (playlist) for (const id in mix) delete mix[id];
   snd.update(radioMix(mix, schedule)); const sp = pl.v.length(); snd.windG.gain.setTargetAtTime(ride ? .035 : club ? 0 : .02 + .05 * (1 - life.sound) + Math.min(.2, (pl.fly ? sp / 60 : 0) * .22 + pl.p.y * .0002), snd.c.currentTime, .3); snd.windF.frequency.setTargetAtTime(300 + sp * 22, snd.c.currentTime, .3); }
@@ -1970,7 +1966,7 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
   poss = createPossession(scene, city.world, pl, store, { clubs: CLUBS, hint, snd, xeno, ready: ready4it, soft: () => calm, fame: n => trouble.famed(n), snap: snapCam }); $('possessed').checked = poss.on; $('possessed').onchange = e => { poss.on = e.target.checked; };
   wastes = createWastes(scene, city.world, pl, store, { hint, snd, xeno, pay: n => loot.pay(n), purse: () => loot.save.credits, near3: say3, ready: ready4it, collapse: s => { const h = PLACES.find(p => p.n === 'The Warren'); go(h.p, h.y, h.n); hint(s, 7); } }); $('fightLevel').value = xeno.level; $('fightLevel').onchange = e => { xeno.level = +e.target.value; }; $('hazards').checked = wastes.on; $('hazards').onchange = e => { wastes.on = e.target.checked; };
   raids = createInvasion(scene, city.world, pl, store, { hint, snd, xeno, focus, heat: () => heat, wreck: () => wreck, pay: n => loot.pay(n), near3: say3, ready: ready4it, soft: () => calm }); $('raids').checked = raids.on; $('raids').onchange = e => { raids.on = e.target.checked; };
-  pit = createPit(store, pl, { hint, snd, xeno, pay: n => loot.pay(n), purse: () => loot.save.credits, fame: () => trouble.fame, room: () => { const c = basement.pit; return { world: basement.world, scene: basement.scene, env: c.env, at: v3(c.x, B1, c.z), shut: c.shut, cheer: c.cheer }; }, out: outOfPit, start: (g, n) => g === 'bet' ? sheet('betS') : enterPit(g, n), dance: cup => toggleBattle(cup) });
+  pit = createPit(store, pl, { hint, snd, xeno, pay: n => loot.pay(n), purse: () => loot.save.credits, fame: () => trouble?.fame ?? store.get('fame', 0), famed: n => trouble.famed(n), room: () => { const c = basement.pit; return { world: basement.world, scene: basement.scene, env: c.env, at: v3(c.x, B1, c.z), shut: c.shut, cheer: c.cheer }; }, out: outOfPit, start: (g, n) => g === 'bet' ? sheet('betS') : enterPit(g, n), dance: cup => toggleBattle(cup) });
   const answers = () => [say3('', key('use'), pad.label(2)), say3('', key('prevStation'), pad.label(1))];
   bets = createBets(pl, { hint, snd, xeno, pit, pay: n => loot.pay(n), purse: () => loot.save.credits, room: () => { const c = basement.pit; return { world: basement.world, scene: basement.scene, at: v3(c.x, B1, c.z), shut: c.shut, cheer: c.cheer }; }, go: () => enterPit('bet'), sheet: () => sheet('betS'), keys: answers });
   rivals = createRivals(pl, store, { hint, snd, xeno, pit, ready: ready4it, keys: answers, famed: n => trouble.famed(n) }); $('rivals').checked = rivals.on; $('rivals').onchange = e => { rivals.on = e.target.checked; };
@@ -1986,7 +1982,7 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
     const clubs = [...venues()].sort(() => Math.random() - .5).slice(0, 3).map(c => ({ t: `A night at ${c.name}`, s: `${c === den ? 'Dark techno and jungle, deep in the Warren' : `${TRACKS[resident(c.id)].genre}, ${TRACKS[resident(c.id)].bpm} BPM`}. See what the floor does to it.`, name: c.name, step: c === den ? inside(() => c.spawn, c.name) : street(c.spawn, c.name), net: c === den ? alley(() => c.spawn) : null, there: () => club === c || !below && close2(c.spawn, 7) }));
     const market = at(...PLACES.find(q => q.n === 'Lower Warren').p), r = pit.rank.fight, home = street(at(-34, 1.2, 40), 'HALO PLAZA'), ring = skyline[0].clone(), games = m => !below && close2(gateIn, 12 + m, 40);
     return [...clubs, { t: 'Down into the Underground', s: 'Food stalls and flats, eight floors under the Warren.', name: 'the lower Warren', step: () => below ? { p: market, name: 'MARKET' } : inside(stairs, 'STAIRS DOWN')(), net: alley(stairs), there: () => below && close2(market, 14, 6) },
-      pitAt(r === 1 ? 'Defend your title in the Pit' : 'Climb the list in the Pit', r > 10 ? 'Nobody down there knows your name yet.' : r === 1 ? 'Somebody wants it back.' : `You are ${pit.nth(r)}. The one above you is waiting.`, () => enterPit('duel')), pitAt('Bet on a cage fight', 'Two fighters, one cage, and your credits on one of them.', () => sheet('betS')), pitAt('Survival in the Pit', 'Waves of the possessed. How long do you last?', () => enterPit('survival')),
+      ...(pit.locked('duel') ? [] : [pitAt(r === 1 ? 'Defend your title in the Pit' : 'Climb the list in the Pit', r > 10 ? 'Nobody down there knows your name yet.' : r === 1 ? 'Somebody wants it back.' : `You are ${pit.nth(r)}. The one above you is waiting.`, () => enterPit('duel'))]), pitAt('Bet on a cage fight', 'Two fighters, one cage, and your credits on one of them.', () => sheet('betS')), ...(pit.locked('survival') ? [] : [pitAt('Survival in the Pit', 'Waves of the possessed. How long do you last?', () => enterPit('survival'))]),
       { t: 'A game of tag', s: 'Four flyers over Halo Plaza, one of them it.', name: 'Halo Plaza', step: home, there: m => !below && close2(at(-34, 1.2, 40), 14 + m, 60), start: () => toggleTag() },
       { t: 'Tag in the Warren', s: 'Four of you, and only the alleys.', name: 'the Warren', step: street(gateIn, 'THE WARREN'), there: games, start: () => startAlleys(false) }, { t: 'Manhunt in the Warren', s: 'They look for you. Run and hide.', name: 'the Warren', step: street(gateIn, 'THE WARREN'), there: games, start: () => startAlleys(true) },
       { t: 'Race the rings', s: 'Jetpacks, all over the city.', name: 'the start', step: street(ring, 'START'), there: m => !below && close2(ring, 14 + m, 40), start: () => toggleRace() },

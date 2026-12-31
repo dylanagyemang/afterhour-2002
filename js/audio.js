@@ -118,6 +118,24 @@ export const TRACKS = {
   midnight: jungle('Midnight Trial', 160, 'midnight-trial.ogg'),
   lift: { title: 'The Lift', artist: 'Kevin MacLeod', genre: 'Trance', bpm: 133,
     file: 'the-lift.mp3', stream: true, form: ['dbml'] },
+  mysterioh: { title: "My.$te.Rio.H", artist: 'H.R.$.', genre: 'Underground', bpm: 120,
+    file: 'mysterioh.mp3', stream: true, form: ['dbml'] },
+  d3m0n3y3zd: { title: "D3M0N3Y3Z'D", artist: 'H.R.$.', genre: 'Underground', bpm: 124,
+    file: 'd3m0n3y3zd.mp3', stream: true, form: ['dbml'] },
+  convicted: { title: "Convicted", artist: 'H.R.$.', genre: 'Underground', bpm: 137,
+    file: 'convicted.mp3', stream: true, form: ['dbml'] },
+  manifesto: { title: 'Manifesto', artist: 'H.R.$.', genre: 'Underground', bpm: 89,
+    file: 'manifesto.mp3', stream: true, form: ['dbml'] },
+  uap: { title: 'UAP', artist: 'H.R.$.', genre: 'Underground', bpm: 137,
+    file: 'uap.mp3', stream: true, form: ['dbml'] },
+  lostPlot: { title: 'Lost the Plot', artist: 'H.R.$.', genre: 'Underground', bpm: 80,
+    file: 'lost-the-plot.mp3', stream: true, form: ['dbml'] },
+  offDome: { title: 'Off Ya Dome', artist: 'H.R.$. feat. Carlos the Fifth', genre: 'Underground', bpm: 143,
+    file: 'off-ya-dome.mp3', stream: true, form: ['dbml'] },
+  discipline: { title: 'Discipline', artist: 'Raheem Lavin', genre: 'Underground', bpm: 140,
+    file: 'discipline.mp3', stream: true, form: ['dbml'] },
+  hammurabi: { title: 'Hammurabi', artist: 'H.R.$.', genre: 'Underground', bpm: 87,
+    file: 'hammurabi.mp3', stream: true, form: ['dbml'] },
   knaliBloom: { title: 'BLOOM', artist: 'KNALI', genre: 'Deep house', bpm: 102,
     file: 'knali-bloom.mp3', stream: true, form: ['dbml'] },
   knaliMovement: { title: 'MOVEMENT TECH', artist: 'KNALI', genre: 'Electronic', bpm: 154,
@@ -307,6 +325,8 @@ export class Sound {
   addStream(id, track) {
     const media = new Audio();
     const type = track.file.endsWith('.mp3') ? 'audio/mpeg'
+      : track.file.endsWith('.wav') ? 'audio/wav'
+      : track.file.endsWith('.flac') ? 'audio/flac'
       : track.file.endsWith('.m4a') ? 'audio/mp4; codecs="mp4a.40.2"'
       : 'audio/ogg; codecs="vorbis"';
     if (!media.canPlayType(type)) return;

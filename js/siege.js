@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GB, clamp, lerp, mat, rng } from './core.js';
 import { dressed, figure } from './people.js';
+import { opened } from './deeds.js';
 
 const V = THREE.Vector3, FULL = 240, BASE = [-318, .15, 121], SPOTS = [[-337, 131], [-318, 129], [-299, 127]], BOSS = [2, 5], TIME = 100;
 const WAVES = [{ skitter: 6, mite: 6 }, { spitter: 2, skitter: 6, drifter: 4 }, { skitter: 6, elder: 1 }, { ram: 2, stalker: 3, ray: 3, skitter: 4 }, { brood: 3, spitter: 3, drifter: 4, mite: 4 }, { skitter: 6, ray: 3, elder: 1, colossus: 1 }], WAGES = [20, 30, 60, 45, 50, 140];
@@ -78,7 +79,7 @@ export function createSiege(scene, world, pl, store, { hint, snd, xeno, crew, re
   }
   // From the fight: how it went.
   function ended(how) {
-    const o = now; if (!o) return; now = null; wait = 420 + Math.random() * 260; if (how === 'won') { store.set('sieges', ++wins); snd.cheer?.(1); snd.chime(); hint(`The Warren stands! ${xeno.earned} credits, and everyone in there knows your name.${fame(15)}${wins > 1 ? ` That is siege number ${wins}.` : ''}`, 8); }
+    const o = now; if (!o) return; now = null; wait = 420 + Math.random() * 260; if (how === 'won') { store.set('sieges', ++wins); snd.cheer?.(1); snd.chime(); hint(`The Warren stands! ${xeno.earned} credits, and everyone in there knows your name.${fame(15)}${wins > 1 ? ` That is siege number ${wins}.` : ''}${opened(store, 'sieges')}`, 8); }
     else hint(o.lost ? 'The generators are out. The people of the Warren get away through the tunnels, and come back when it is over.' : how === 'down' ? 'They run over you.' : 'You leave the street to them. The Warren shuts its doors and waits it out.', 6);
   }
 

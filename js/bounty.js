@@ -10,6 +10,7 @@ import { pose as onFoot } from './afoot.js';
 import { dressed, figure } from './people.js';
 import { possessed } from './possessed.js';
 import { sees } from './loot.js';
+import { opened } from './deeds.js';
 import { RANGE, TRIPPED, createFling, settle as ground, sprawl, stumble } from './fling.js';
 import { createSearch } from './search.js';
 import { AGAIN, DODGE, createSlipaway } from './slipaway.js';
@@ -207,7 +208,7 @@ export function createBounty(scene, pl, store, { hint, snd, xeno, knock = () => 
   const sign = document.getElementById('verdict'); let signT = 0; function verdict(how, head, line) { clearTimeout(signT); sign.hidden = true; sign.className = how; sign.children[0].textContent = head; sign.children[1].textContent = line; void sign.offsetWidth; sign.hidden = false; signT = setTimeout(() => { sign.hidden = true; }, 3800); }
   const title = () => now.name[0].toUpperCase() + now.name.slice(1);
   function caught() {
-    const quick2 = now.t < 75, n = PAY + (quick2 ? 60 : 0); now.mode = 'caught'; now.t = 0; now.legs = []; a.v.set(0, 0, 0); jet.scan(false); sight(false); box.hidden = true; document.body.classList.remove('bounty'); now.trip = null; now.stun = now.stumble = now.mach = 0; pay(n); const n0 = now, says = fame(6);
+    const quick2 = now.t < 75, n = PAY + (quick2 ? 60 : 0); now.mode = 'caught'; now.t = 0; now.legs = []; a.v.set(0, 0, 0); jet.scan(false); sight(false); box.hidden = true; document.body.classList.remove('bounty'); now.trip = null; now.stun = now.stumble = now.mach = 0; pay(n); store.set('bounties', (+store.get('bounties', 0) || 0) + 1); const n0 = now, says = fame(6) + opened(store, 'bounties');
     S.nab(a, now, world(), { down() { if (now !== n0) return; if (!now.under) { xeno.burst(tmp.copy(a.p).setY(a.p.y + .9), 40, '#a03cff', 3, 10, 1.6); xeno.ring(a.p, .4, 6, .9, '#a45cff', false); } snd.hit?.(1); snd.boom?.(.6); snd.cheer?.(.4); snd.chime(); verdict('won', 'Bounty caught', `${title()}  /  +${n} credits`); } }); hint(`Got them! The smoke leaves ${now.name}, and they come to. ${n} credits${quick2 ? ', with 60 of them for being quick' : ''}.${says}`, 8);
   }
   function touch() { // you have hold of them

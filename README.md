@@ -178,7 +178,7 @@ Look for cyan hatches around Halo Plaza and at four outer intersections. Press *
 
 Walk or fly through the tunnels 24 metres below the streets. The underground map shows eight cyan exits and the pink dance floor beneath Halo Plaza. The tunnels are dim and foggy, with failing ceiling lamps, turning red beacons, rust, rubble and spray paint. Follow the lasers and coloured strips into **SUMP**, where a DJ and crowd dance to a rotation of melodic techno, jungle and drum & bass under a full laser show and a strobe. Press **E** to dance.
 
-The tunnels play the sewer run's music, chosen in **Menu → Sound → Sewer music**. The song buttons switch between tracks of the same style. SUMP bleeds in, muffled at first, as you get close and takes over on the dance floor. A station you picked on the street returns when you go back up.
+The Warren, B1 tunnels and the Pit play Underground by H.R.$. and Raheem Lavin, with Carlos the Fifth featured on *Off Ya Dome*. Select Underground on the radio to hear full tracks. **Sewer music** controls the separate sewer run. The song buttons switch between tracks of the same style. SUMP bleeds in, muffled at first, as you get close and takes over on the dance floor. A station you picked on the street returns when you go back up.
 
 **Contains flashing lights.** The strobe stays below three flashes a second. **Menu → Settings → Softer light shows** turns off the strobe, lamp flicker and beacon flashing.
 
@@ -341,7 +341,17 @@ Spend credits under **Menu → Play → Outfitter**, or from the loft page. Heis
 - **Exhaust:** its colour is also that of your aura, your blasts and your beam. **Rainbow** runs through all of them, along the trail, the flame and the beam, slowly and without flashing.
 - **Guns:** they change what a quick tap on Blast does. The Spark pistol hits harder, Twin pistols fire two bolts, the Burst rifle four, the Scatter gun eight in a cone, and one shot from the Rail cannon goes through everyone in its way. Charged blasts still come from your bare hands and use no ammunition. Every gun runs empty: 12 taps for the Spark pistol, 10 for the Twins, 8 for the Burst rifle, 6 for the Scatter gun and 4 for the Rail cannon. The number stands on the Blast button. When it is empty, tap **B** twice to reload, which takes about one to one and a half seconds. Tap twice and keep holding, and you [power up](#powering-up-and-exploding) instead. In the Pit guns do 40% less damage, the Rail cannon 64% less. The list is `GUNS` in `js/guns.js`.
 - **On foot:** sprung soles, three levels: walk, run and climb faster and jump higher from a run.
-- **Abilities:** the warp and the power drain, see [Fighting](#fighting), the explosion, see [Powering up](#powering-up-and-exploding), and [mach running](#mach-running).
+- **Abilities:** the warp and the power drain, see [Fighting](#fighting), the explosion, see [Powering up](#powering-up-and-exploding), and [mach running](#mach-running). The first levels only cost credits. The best of them also take missions you have finished, and the card shows how far you are:
+
+  | Ability | Also takes |
+  | --- | --- |
+  | Warp III | 3 bounties caught |
+  | Power drain III | 1 siege of the Warren won |
+  | Power drain IV | 1 rift siege won |
+  | Explosion | 2 invasions beaten |
+  | Mach running | 3 heists done |
+
+  What you already own stays yours. Missions finished before there were locks count too, except bounties, which nobody counted then. The list is `LOCKS` in `js/deeds.js`.
 - **Clothes:** fourteen more outfits, from a skater's shorts to a dojo gi, arena armour and a halo.
 
 Prices, levels and what each thing does are in the lists at the top of `js/shop.js`; the other modules read the result from `gear`.
@@ -642,6 +652,18 @@ The styles are the list `STYLES` at the top of `js/xeno.js`. Holding and throwin
 ## The Pit and the rankings
 
 A cage in B1, north-east of SUMP. Pick a fight under **Fights** (in the top bar, or first in the menu) and you go straight there, or walk up to the gate.
+
+The bigger fights open as people get to know you:
+
+| Popularity | Opens |
+| --- | --- |
+| Always | Betting, and one against one for places 10 to 6 |
+| 10 | Free for all |
+| 20 | Survival, and one against one for the top five |
+| 35 | Tournament |
+| 50 | Brutal |
+
+A one against one you win gives 3 popularity, in the cage or in the street. Bounties, sieges, freed clubs and flyers you help give more. What is open stays open, even if people like you less later on. If you fought in the Pit before there were locks, you keep what you had. The list is `OPENS` in `js/pit.js`.
 
 - **One against one:** beat whoever stands one place above you and their place is yours. Ten named fighters, each with a style.
 - **Free for all:** four, five or six others, who fight each other as well. The last one standing gets 50, 70 or 95 credits.

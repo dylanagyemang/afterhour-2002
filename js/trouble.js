@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { Beams, clamp, rng } from './core.js';
 import { dressed, figure } from './people.js';
-import { FAME } from './pit.js';
+import { FAME, OPENS, renown } from './pit.js';
 
 const V = THREE.Vector3, NAMES = ['Wren', 'Comet', 'Jinx', 'Halcyon', 'Pip', 'Vesper', 'Dash', 'Oriole'], THANKS = ['I owe you one!', 'You came out of nowhere. Thank you!', 'Drinks are on me at SUMP!', 'I will tell everyone about this!'];
 
@@ -12,7 +12,7 @@ export function createTrouble(scene, pl, store, { hint, snd, xeno, pay, near3, r
   const panel = document.getElementById('plea'), beam = new Beams(1), amber = new THREE.Color('#ffc24a'), UP = new V(0, 1, 0), tmp = new V(), to = new V(), looks = []; let now = null, wait = 75 + Math.random() * 60, asking = false, W = null, fame = clamp(Math.round(+store.get('fame', 0)) || 0, -50, 100), on = store.get('trouble', true), lost = 0;
   beam.mesh.visible = false; scene.add(beam.mesh);
   const look = n => looks[n] ||= (() => { const d = dressed('street', rng(n * 91 + 17)); return figure({ ...d, visor: true, ink: { ...d.ink, glass: ['#ffd21a', '#7fe8ff', '#ff8ad0', '#c9f02e'][n % 4] } }); })();
-  function famed(n) { const was = FAME(fame); fame = clamp(fame + n, -50, 100); store.set('fame', fame); const is = FAME(fame); return ` Popularity ${n > 0 ? '+' : ''}${n}${is !== was ? `: you are ${is.toLowerCase()} now` : ''}.`; }
+  function famed(n) { const was = FAME(fame), top = renown(store, fame); fame = clamp(fame + n, -50, 100); store.set('fame', fame); const is = FAME(fame), now = renown(store, fame), got = Object.values(OPENS).filter(q => q[0] > top && q[0] <= now).map(q => q[1]); return ` Popularity ${n > 0 ? '+' : ''}${n}${is !== was ? `: you are ${is.toLowerCase()} now` : ''}.${got.length ? ` New in the Pit: ${got.join(' and ')}.` : ''}`; }
   // Open air some way off, with room to go round in circles.
   function spot() {
     for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, d = 36 + Math.random() * 26, x = clamp(pl.p.x + Math.sin(a) * d, -370, 370), z = clamp(pl.p.z + Math.cos(a) * d, -285, 285), f = W.floor(x, z, pl.p.y + 3), y = Math.max(f + 8, pl.p.y + 2 + Math.random() * 7); if (W.ceil(x, z, y) < 1e8) continue; let ok = true; for (let k = 0; k < 8 && ok; k++) for (const r of [5, 10]) if (W.solid(x + Math.sin(k * .785) * r, y, z + Math.cos(k * .785) * r)) ok = false; if (ok) return new V(x, y, z); }
@@ -48,7 +48,7 @@ export function createTrouble(scene, pl, store, { hint, snd, xeno, pay, near3, r
   function steer(a, goal, top, dt, k = 2.6) { to.copy(goal).sub(a.p); const l = to.length() || 1; to.multiplyScalar(Math.min(top, l * 2.2) / l); a.v.lerp(to, 1 - Math.exp(-dt * k)); a.p.addScaledVector(a.v, dt); W.push(a.p, a.r, a.h); const f = W.floor(a.p.x, a.p.z, a.p.y + .5) + .4; if (a.p.y < f) a.p.y = f; if (Math.hypot(a.v.x, a.v.z) > .6) { const w = Math.atan2(a.v.x, a.v.z); a.face += Math.atan2(Math.sin(w - a.face), Math.cos(w - a.face)) * Math.min(1, dt * 6); } }
   const circle = (o, dt, R = 12, speed = 13) => { o.w += dt * speed / R; return tmp.set(o.at.x + Math.sin(o.w) * R, o.at.y + Math.sin(o.w * 1.7) * 2.5, o.at.z + Math.cos(o.w) * R); };
   const api = {
-    look, get now() { return now; }, get asking() { return asking; }, get fame() { return fame; }, set fame(v) { fame = v; }, get on() { return on; }, set on(v) { on = v; store.set('trouble', v); if (!v && now && !xeno.active) gone(); }, begin(w, era, world) { W = world; return begin(w, era); }, choose, ended, famed, gone, set wait(v) { wait = v; },
+    look, get now() { return now; }, get asking() { return asking; }, get fame() { return fame; }, set fame(v) { fame = v; renown(store, v); }, get on() { return on; }, set on(v) { on = v; store.set('trouble', v); if (!v && now && !xeno.active) gone(); }, begin(w, era, world) { W = world; return begin(w, era); }, choose, ended, famed, gone, set wait(v) { wait = v; },
     // People you hide from ask for less if they like you, and for more if they do not.
     fair: () => 1 - fame / 200,
     dots: () => !now?.f || now.mode === 'bye' ? [] : [{ p: now.f.p, col: '#ffc24a' }, ...(xeno.active ? [] : now.gang.map(a => ({ p: a.p, col: now.what === 'police' ? '#2a6aff' : '#ff8a3c' })))],

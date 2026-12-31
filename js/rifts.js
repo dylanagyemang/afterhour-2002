@@ -4,6 +4,7 @@
 // Then, or when the time is up, the sky over the Halo opens and it ends there: three waves, and the one that made the rifts.
 import * as THREE from 'three';
 import { GB, clamp, lerp, mat } from './core.js';
+import { opened } from './deeds.js';
 
 const V = THREE.Vector3, TAU = Math.PI * 2, RIFTS = 5, TIME = 420, LAST = 180, SEEN = 130, WAKE = 34, HALO = [-32, 32];
 const SITES = [
@@ -95,7 +96,7 @@ export function createRifts(scene, world, pl, store, { hint, snd, xeno, crew, re
   function ended(how, kind) {
     if (!now) return; const r = now.cur; now.cur = null;
     if (kind === 'rift') { if (!r) return; if (how === 'won') { close(r); if (!open().length) return gather(false); const n = open().length; return hint(`The rift at ${r.name} shuts. ${n} ${n > 1 ? 'are' : 'is'} left, and ${clock(now.left)} on the clock.`, 5); } r.rest = how === 'down' ? 0 : 5; if (how === 'down') now.left = Math.max(20, now.left - 30); return; }
-    const more = now.miss; over(); boss = null; if (how === 'won') { store.set('riftsieges', ++wins); xeno.ring(heart, 2, 60, 1.6, '#e8d0ff', false); jolt(.7, heart); snd.boom?.(1); snd.cheer?.(1); snd.chime(); hint(`${TYRANT} is gone, and the sky over the Halo knits shut. ${xeno.earned} credits.${fame(more ? 15 : 25)}${wins > 1 ? ` That is rift siege number ${wins}.` : ''}`, 9); }
+    const more = now.miss; over(); boss = null; if (how === 'won') { store.set('riftsieges', ++wins); xeno.ring(heart, 2, 60, 1.6, '#e8d0ff', false); jolt(.7, heart); snd.boom?.(1); snd.cheer?.(1); snd.chime(); hint(`${TYRANT} is gone, and the sky over the Halo knits shut. ${xeno.earned} credits.${fame(more ? 15 : 25)}${wins > 1 ? ` That is rift siege number ${wins}.` : ''}${opened(store, 'rifts')}`, 9); }
     else hint(how === 'down' ? 'It walks over you. The people in the Warren drive it back in the end, at a price.' : 'You leave the Halo to it. It takes the rest of them all night to drive it back.', 6);
   }
 

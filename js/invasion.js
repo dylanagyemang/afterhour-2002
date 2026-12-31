@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { clamp, lerp } from './core.js';
 import { Jet, stride } from './jets.js';
+import { opened } from './deeds.js';
 import { dressed, figure } from './people.js';
 
 const V = THREE.Vector3, TAU = Math.PI * 2, FOLK = 4, HEALTH = 40, HIGH = 74;
@@ -110,7 +111,8 @@ export function createInvasion(scene, world, pl, store, { hint, snd, xeno, focus
   let level = 0;
 
   /* ---- the bill ---- */
-  function settle(how) {
+  function settle(how) { const b = bills(how); if (how === 'won') b.say += opened(store, 'invasions'); return b; }
+  function bills(how) {
     const p = plan, down = folk.filter(h => h.hp <= 0).length; plan = null; focus.drop(); for (const b of balls) b.on = false; zip = null; for (const h of folk) h.held = false; tear = 0; for (const h of folk) h.leave = 5; xeno.me.hp = 100; const { fronts, towers } = p.broke, some = fronts + towers + down; wait = (how === 'won' ? 200 : 150) + Math.random() * 130;
     if (how === 'won') { save.won++; if (!some) save.clean++; store.set('invasions', save); } const parts = [towers && (towers > 1 ? `${towers} towers down` : 'a tower down'), fronts && (fronts > 1 ? `${fronts} buildings hit` : 'a building hit'), down && (down > 1 ? `${down} people hurt` : 'somebody hurt')].filter(Boolean).join(', ');
     if (!some && how === 'won') { const bonus = 40 + p.saved * 8; pay(bonus); snd.cheer?.(.8); return bill = { t: 1, say: `Not a scratch on the city. People cheer, the police look the other way, and there are ${bonus} extra credits.`, stars: 0 }; }
