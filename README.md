@@ -518,7 +518,7 @@ The same list of combos is in the menu under **Fight combos**. The combos are th
 
 A blow starts in the hips and runs through the chest into the arm or leg. The fist or foot goes to the spot that is hit, your standing foot stays on the ground, and whoever is hit gives way at that spot: the head snaps round, the body folds, the knees buckle. Big ones barely move. Where people are hit, the reach, the giving way and the swing of hems and hair are in `js/impact.js`.
 
-- **Blast (B or the right mouse button):** tap for a bolt, or for whatever [your gun](#the-outfitter) does. Hold for up to a second and let go for a beam, which goes through everyone in its way and breaks holes in walls. You can steer it while it burns. You keep walking, strafing or flying through all of it: a little slower while you charge, slower still while the beam burns.
+- **Blast (B or the right mouse button):** tap for a bolt, or for whatever [your gun](#the-outfitter) does. Hold for up to a second and let go for a beam, which goes through everyone in its way and breaks holes in walls. You can steer it while it burns. You can walk, strafe and fly while you tap and while you reload, but charging and the beam hold you in place until it is over.
 - **Tower (Y):** landing blows fills your power. When it is full, you tear the top off a nearby tower. Keep holding to aim, let go to throw. It comes down on whoever is in front of you, or goes straight through flyers, and the shock never hurts you. The robots put it back afterwards. Indoors, or while another tower is down, you throw a boulder for about half the power.
 - **On a controller:** left bumper for the blast, right stick for the tower, D-pad down for the style. On a phone the three are buttons in the fight panel.
 
