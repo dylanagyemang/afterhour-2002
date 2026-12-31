@@ -7,9 +7,9 @@ import { Jet, flyPose } from './jets.js';
 const V = THREE.Vector3;
 // Corners of each loop: x, y, z and how wide to take it.
 export const RUNS = [
-  { id: 'city', name: 'City loop', laps: 2, wide: 5, cruise: 40, boost: 52, pace: 36.5, near: '#22d8ff', far: '#ff4fd0', pad: { x: 22, y: .15, z: -21, a: .8 },
+  { id: 'city', name: 'City loop', laps: 2, wide: 5, cruise: 40, boost: 52, pace: 47, near: '#22d8ff', far: '#ff4fd0', pad: { x: 22, y: .15, z: -21, a: .8 },
     at: [[42, 30, -10, 0], [42, 30, 210, 16], [-42, 14, 210, 16], [-210, 14, 210, 16], [-210, 66, 42, 16], [-42, 66, 42, 16], [-42, 26, -42, 12], [-42, 26, -210, 16], [126, 40, -210, 16], [126, 40, -42, 14], [42, 32, -42, 14]] },
-  { id: 'warren', name: 'Warren loop', laps: 2, wide: 1.75, cruise: 18, boost: 24, pace: 17, near: '#ff9a3a', far: '#6dff8a', pad: { x: -278, y: .15, z: 137.6, a: Math.PI },
+  { id: 'warren', name: 'Warren loop', laps: 2, wide: 1.75, cruise: 18, boost: 24, pace: 23, near: '#ff9a3a', far: '#6dff8a', pad: { x: -278, y: .15, z: 137.6, a: Math.PI },
     at: [[-278, 21.6, 135, 0], [-278, 21.6, 226, 3], [-210, 24, 226, 9], [-210, 57.6, 290, 12], [-310, 57.6, 290, 8], [-310, 57.6, 194, 3], [-372, 57.6, 194, 8], [-372, 32, 133, 9], [-278, 25, 133, 3]] }
 ];
 function loop(at) { // corners cut with a curve, one point about every metre
@@ -50,7 +50,7 @@ export function createRuns(scene, pl, store, hint) {
     r.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTime: G.uTime, at: { value: 0 }, len: { value: r.len }, view: { value: r.wide > 3 ? 230 : 75 }, inside: { value: 0 }, near: { value: new THREE.Color(r.near) }, far: { value: new THREE.Color(r.far) } } }));
     r.mesh.frustumCulled = false; r.mesh.visible = false; r.mesh.renderOrder = 6; r.mesh.layers.set(1); scene.add(r.mesh);
   }
-  let run = null, clock = 0, s = 0, done = 0, lost = 0, field = [], look = 9;
+  let run = null, draft = 0, clock = 0, s = 0, done = 0, lost = 0, field = [], look = 9;
   const point = (r, s, o) => { s = ((s % r.len) + r.len) % r.len; const i = Math.floor(s); return o.lerpVectors(r.path[i], r.path[(i + 1) % r.len], s - i); };
   const heading = (r, s, o) => { point(r, s + 3, o); point(r, s - 1, side); return o.sub(side).normalize(); };
   function locate(p) { // the nearest point of the path, a little behind or ahead of the last one
@@ -64,11 +64,11 @@ export function createRuns(scene, pl, store, hint) {
     get active() { return !!run; }, get waiting() { return !!run && clock < 0; }, get run() { return run; }, get field() { return field; }, get done() { return done; }, jets, stop, turned() { look = 0; },
     near: p => RUNS.find(r => Math.abs(p.y - r.pad.y) < 2.5 && Math.hypot(p.x - r.pad.x, p.z - r.pad.z) < 3.4),
     ahead(d, o) { return run ? point(run, s + d, o) || o : null; }, // further along the path
-    speed: fast => fast ? run.boost : run.cruise,
+    speed: fast => (fast ? run.boost : run.cruise) * (1 + .13 * draft), get draft() { return draft; }, // faster in somebody's slipstream
     launch(r) {
-      run = r; clock = -3.2; s = 0; done = 0; lost = 0; hud.hidden = false; r.mesh.visible = true; back(); pl.face = pl.yaw + Math.PI;
-      field = jets.map((j, i) => ({ j, d: 2 + i * 1.6, v: 0, w: [.98, 1.05, .93][i], ph: i * 2.1, end: 0 }));
-      hint('Hold forward and follow the light. Boost to pull ahead. Change the view to fly inside the path.', 5);
+      run = r; draft = 0; clock = -3.2; s = 0; done = 0; lost = 0; hud.hidden = false; r.mesh.visible = true; back(); pl.face = pl.yaw + Math.PI;
+      field = jets.map((j, i) => ({ j, d: 2 + i * 1.6, v: 0, w: [.99, 1.03, .95][i], ph: i * 2.1, end: 0 }));
+      hint('Hold forward and follow the light. Boost, and fly close behind somebody to use their slipstream. Change the view to fly inside the path.', 6);
     },
     // Bends the flight along the path. Looking around by hand always wins over the steering.
     guide(dt, forward) {
@@ -81,18 +81,19 @@ export function createRuns(scene, pl, store, hint) {
       clock += dt; run.mesh.material.uniforms.inside.value += ((inside ? 1 : 0) - run.mesh.material.uniforms.inside.value) * Math.min(1, dt * 5); run.mesh.material.uniforms.at.value = s;
       if (clock < 0) { hud.textContent = `${run.name.toUpperCase()}  /  ${Math.ceil(-clock)}`; return; }
       const off = locate(tmp.copy(pl.p).setY(pl.p.y + .9)); lost = off > run.wide * 7 ? lost + dt : 0; if (lost > 3.5) { lost = 0; back(); hint('Back on the path.', 2); return 'back'; }
+      const behind = field.some(f => !f.end && f.d - done > 1.5 && f.d - done < (run.wide > 3 ? 18 : 8) && f.j.p.distanceTo(pl.p) < (run.wide > 3 ? 19 : 8.5)); draft += ((behind ? 1 : 0) - draft) * (1 - Math.exp(-dt * (behind ? 3 : 1.1)));
       const total = run.len * run.laps, place = 1 + field.filter(f => f.end || f.d > done).length;
       if (done >= total) {
         const key = 'run-' + run.id, best = store.get(key, 0), record = !best || clock < best; if (record) store.set(key, clock);
         hint(`${ordinal(place)} of 4 in ${clockText(clock)}${record ? '. Your best yet!' : '. Best ' + clockText(best)}`, 8); stop(); return 'end';
       }
-      hud.textContent = `${ordinal(place)} of 4  ·  lap ${Math.min(run.laps, 1 + Math.floor(Math.max(0, done) / run.len))}/${run.laps}  ·  ${Math.max(0, Math.round(total - done))} m  ·  ${clockText(clock)}`;
+      hud.textContent = `${ordinal(place)} of 4  ·  lap ${Math.min(run.laps, 1 + Math.floor(Math.max(0, done) / run.len))}/${run.laps}  ·  ${Math.max(0, Math.round(total - done))} m  ·  ${clockText(clock)}${draft > .4 ? '  ·  slipstream' : ''}`;
     },
     // The others: racing, or hovering at the nearest pad until you turn up.
     others(dt, t, cam, parent, home, taken) {
       if (run) {
         for (const f of field) {
-          if (clock > 0 && !f.end) { const lead = f.d - done, target = run.pace * f.w * (1 + .07 * Math.sin(clock * .6 + f.ph)) * (1 + clamp(-lead / (run.wide > 3 ? 160 : 60), -.24, .2)); f.v += (target - f.v) * (1 - Math.exp(-dt * 1.4)); f.d += f.v * dt; if (f.d > run.len * run.laps) f.end = clock; }
+          if (clock > 0 && !f.end) { const lead = f.d - done, target = run.pace * f.w * (1 + .05 * Math.sin(clock * .6 + f.ph)) * (1 + clamp(-lead / (run.wide > 3 ? 260 : 90), -.1, .13)); f.v += (target - f.v) * (1 - Math.exp(-dt * 1.4)); f.d += f.v * dt; if (f.d > run.len * run.laps) f.end = clock; }
           const { j } = f, sway = run.wide * .5, a = clock * .7 + f.ph; point(run, f.d, j.p); heading(run, f.d, tan); const bend = Math.atan2(tan.x, tan.z), turn = Math.atan2(Math.sin(bend - j.face), Math.cos(bend - j.face)); j.face += turn * Math.min(1, dt * 8);
           j.p.x += Math.cos(bend) * Math.sin(a) * sway; j.p.z -= Math.sin(bend) * Math.sin(a) * sway; j.p.y += Math.sin(a * 1.3) * sway * .5 - .9; const moving = f.end ? 0 : f.v; j.tilt += (clamp(moving / 24, 0, 1) * 1.25 - j.tilt) * Math.min(1, dt * 4); flyPose(j.goal, moving, t + f.ph); if (f.end) j.hide(); else j.show(dt, parent, null, 0, clamp(-turn * 1.5, -.7, .7));
         }

@@ -85,10 +85,18 @@ export function createTag(scene, pl, { hint, chime, tight, alleys, slip, jump })
     // Hung up on a corner: a short hop in any open direction.
     if (a.p.distanceToSquared(a.was) > 2) { a.was.copy(a.p); a.held = t; }
     if (t - a.held > .9 && since > 2) { a.held = t; for (let k = 0; k < 30; k++) { dir.set(Math.random() - .5, Math.random() - .3, Math.random() - .5).normalize(); tmp.copy(a.p).addScaledVector(dir, 3); if (free(W, tmp) && free(W, tmp.addScaledVector(dir, -1.5))) { a.want.copy(dir).multiplyScalar(14); a.v.copy(a.want); a.think = .55; return; } } }
-    const slow = tight(a.p) ? .55 : 1, burst = (t + a.n * 2.3) % 7 < 2.2; let speed; a.aim = null;
+    // It wanders up and down on one spot because a building is in the way: out by the longest open line, best of all upwards, and on from there.
+    if (t < (a.outT || 0)) { a.want.copy(a.outD).multiplyScalar(since < 1.5 ? 0 : 24); if (open(W, a.p, tmp.copy(a.p).addScaledVector(a.outD, 3))) return; a.outT = 0; }
+    if (!a.post) { a.post = a.p.clone(); a.postT = t; } if (a.p.distanceToSquared(a.post) > 80) { a.post.copy(a.p); a.postT = t; }
+    if (a === it && since > 3 && t - a.postT > 2.2) {
+      a.post.copy(a.p); a.postT = t; let best = 0; for (let k = 0; k < 26; k++) { if (k < 5) dir.set(k % 2 * .3, 1, k > 2 ? .3 : 0); else dir.set(Math.sin(k * 2.4), k % 3 * .45, Math.cos(k * 2.4)); dir.normalize(); let l = 0; while (l < 45 && open(W, a.p, tmp.copy(a.p).addScaledVector(dir, l + 5))) l += 5; const v = l * (1 + .9 * dir.y); if (v > best) { best = v; (a.outD ||= new V()).copy(dir); a.outL = l; } }
+      if (best > 8) { a.outT = t + Math.min(1.7, a.outL / 24); a.want.copy(a.outD).multiplyScalar(24); return; }
+    }
+    const slow = tight(a.p) ? .55 : 1, burst = (t + a.n * 2.3) % 7 < 3; let speed; a.aim = null;
     if (a === it) {
-      const [prey] = all.filter(b => b !== a && b !== (since < 14 ? last : null)).sort((b, c) => b.p.distanceTo(a.p) - c.p.distanceTo(a.p)), d = prey.p.distanceTo(a.p);
-      const ahead = prey.p.clone().addScaledVector(prey.v, Math.min(.5, d / 45)); speed = burst ? 30 : 23.5;
+      const first = Math.min(...all.map(b => b.it)), worth = b => b.p.distanceTo(a.p) + Math.min(40, (b.it - first) * 1.2) - (b === you ? 22 : 0); // rather somebody who is winning, and you before the others
+      const [prey] = all.filter(b => b !== a && b !== (since < 9 ? last : null)).sort((b, c) => worth(b) - worth(c)), d = prey.p.distanceTo(a.p);
+      const ahead = prey.p.clone().addScaledVector(prey.v, Math.min(.8, d / 36)); speed = (burst ? 34 : 26) * (1 + clamp((since - 12) / 30, 0, .4)); // the longer nobody is caught, the faster
       a.aim = open(W, a.p, ahead) ? ahead : open(W, a.p, prey.p) ? prey.p.clone() : null;
       if (a.aim) { a.over = 0; a.want.subVectors(a.aim, a.p).normalize(); } // straight at them
       else {
@@ -96,9 +104,9 @@ export function createTag(scene, pl, { hint, chime, tight, alleys, slip, jump })
         if (!a.aim) a.aim = overTop(W, a.p, prey.p); // or up and over whatever is between them
         if (a.aim) a.want.subVectors(a.aim, a.p).normalize(); else { a.over = Math.min(6, a.over + .15); const top = Math.max(mid.y, prey.p.y) + 40; steer(W, a, (q, dd) => -q.distanceTo(prey.p) + (q.y < top ? dd.y * a.over * 8 : 0)); }
       }
-      if (since < 2) speed = 0; // counts to two first
+      if (since < 1.5) speed = 0; // counts first
     } else {
-      const d = a.p.distanceTo(it.p); speed = d > 65 ? 11 : burst && d < 30 ? 27 : 20;
+      const d = a.p.distanceTo(it.p); speed = d > 75 ? 12 : burst && d < 40 ? 31 : 22.5;
       steer(W, a, (q, dd) => Math.min(q.distanceTo(it.p), 80) * .8 + Math.random() * 5 - Math.max(0, q.distanceTo(mid) - WIDE * .75) * 1.6 - Math.max(0, q.y - mid.y - 45) * .8 - Math.max(0, 8 - q.y) * .8);
     }
     a.want.multiplyScalar(speed * slow);
@@ -124,13 +132,13 @@ export function createTag(scene, pl, { hint, chime, tight, alleys, slip, jump })
     dots: () => on ? others.map(a => ({ p: a.p, col: a === it ? IT : COLOURS[a.n] })) : [],
     stop() { if (!on) return; on = false; hud.hidden = true; bye = 0; hide(); if (maze) alleys.show(false); },
     // Shift gives a burst that runs dry, so nobody can simply outrun the rest.
-    speed(run, dt, slow) { if (foot) return 11; const go = run && !dry; fuel = clamp(fuel + (go ? -dt / 3.2 : dt / 5), 0, 1); if (fuel <= 0) dry = true; else if (fuel > .35) dry = false; return (go ? 36 : 23) * (slow ? .55 : 1); },
+    speed(run, dt, slow) { if (foot) return 11; const go = run && !dry; fuel = clamp(fuel + (go ? -dt / (maze ? 3.2 : 2.9) : dt / (maze ? 5 : 5.6)), 0, 1); if (fuel <= 0) dry = true; else if (fuel > .35) dry = false; return (go ? 36 : 23) * (slow ? .55 : 1); },
     // friend: whoever asked you, already here.
     launch(W, friend, inside) { // inside: { pay, foot } for the game in the Warren
       maze = !!inside; foot = !!inside?.foot; prize = inside?.pay; field = aid = null; fieldAt = -1; if (maze) { alleys.ready(W); net = foot ? alleys.foot : alleys; } on = true; clock = -3; mark = null; told = spoke = 0; for (const a of all) { moved(a); a.hot = a.idle = 0; a.prey = null; } bye = safe = trip = 0; out = 0; fuel = 1; dry = false; last = null; tail.length = 0; mid.copy(pl.p); hud.hidden = false; const names = [...NAMES].sort(() => Math.random() - .5), kinds = Object.keys(STYLES).sort(() => Math.random() - .5);
       you.it = 0; you.trail.length = 0;
       others.forEach((a, i) => {
-        a.name = names[i]; a.it = 0; a.jet.scan(false); a.trail.length = 0; a.v.set(0, 0, 0); a.want.set(0, 0, 0); a.think = i * .05; a.over = 0; a.held = 0; drop(a); a.was = new V(0, -99, 0);
+        a.name = names[i]; a.it = 0; a.jet.scan(false); a.trail.length = 0; a.v.set(0, 0, 0); a.want.set(0, 0, 0); a.think = i * .05; a.over = 0; a.post = null; a.postT = a.outT = 0; a.held = 0; drop(a); a.was = new V(0, -99, 0);
         if (i === 0 && friend) { a.jet.wear(friend.look); a.p.copy(friend.p); } else {
           a.jet.wear(outfit(kinds[i])); a.p.copy(pl.p); let found = false;
           for (const d of [17, 11, 6, 3]) for (let k = 0; k < 12 && !found; k++) { const w = pl.yaw + Math.PI + (i - 1) * .7 + k * 2.4, q = tmp.set(pl.p.x + Math.sin(w) * d, pl.p.y + (Math.random() - .3) * d * .3, pl.p.z + Math.cos(w) * d); if (q.y > 1 && open(W, pl.p, q)) { a.p.copy(q); found = true; } }
@@ -145,7 +153,7 @@ export function createTag(scene, pl, { hint, chime, tight, alleys, slip, jump })
       const start = clock < 0; clock += dt; if (clock < 0) { hud.textContent = `TAG  /  ${Math.ceil(-clock)}`; return; } if (start) pass(it, null);
       since += dt; it.it += dt; if (maze) for (const a of all) linger(a, dt);
       for (const a of all) if (!a.trail.length || a.trail[0].distanceToSquared(a.p) > 9) { a.trail.unshift(a.p.clone()); if (a.trail.length > 24) a.trail.pop(); }
-      for (const a of others) { if ((a.think -= dt) <= 0) { a.think = .14 + Math.random() * .06; think(W, a, t); } if (a === it && trip > 0) { trip -= dt; a.speed = 0; a.want.set(0, 0, 0); } fly(W, a, dt); }
+      for (const a of others) { if ((a.think -= dt) <= 0) { a.think = (maze ? .14 : .1) + Math.random() * .05; think(W, a, t); } if (a === it && trip > 0) { trip -= dt; a.speed = 0; a.want.set(0, 0, 0); } fly(W, a, dt); }
       safe -= dt; if (since > 2) for (const a of all) if (a !== it && !(a === last && since < 5) && a.p.distanceTo(it.p) < (it === you ? REACH + .6 : REACH)) { if (a === you && (safe > 0 || slip?.(it.p))) { if (safe <= 0) { safe = 1.6; trip = 1.1; } continue; } pass(a, it, W); break; }
       const away = indoors || !maze && pl.p.distanceTo(mid) > WIDE + 35; out = away ? out + dt : 0;
       if (away && it !== you) { if (out - dt === 0) hint(indoors ? 'No hiding indoors! Come back out.' : 'Too far out! Come back or you are it.', 3); if (out > 6) { pass(you, it, indoors ? null : W); hint('You left the game area. You are it!', 3); out = 0; } }

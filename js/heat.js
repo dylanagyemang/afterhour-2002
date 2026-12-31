@@ -16,14 +16,15 @@ import { Rig, Straight } from './pursuit.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), FAST = 47, LOW = 52;
 const FORCE = [null, { drone: 2, cop: 1, bike: 1, car: 0, cyber: 0 }, { drone: 3, cop: 2, bike: 2, car: 1, cyber: 1 }, { drone: 4, cop: 3, bike: 2, car: 2, cyber: 2 }];
+const RUSH = [2.5, 7]; // the same after an alarm: they are already on their way
 const REACH = 18, LEAP = .95, ESCAPE = [1.2, 1.05, .9]; // a dodge that failed: how far they still get you from, how long they try, and the seconds you have to break free, by stars
 const RADIO = [6, 11]; // seconds until the motorcycles and cars, and then the cyber cops, are called
 const HARM = { window: 1, front: 4, tower: 12 }, NAMES = { window: ['a window', 'windows'], front: ['a shop front', 'shop fronts'], tower: ['a tower', 'towers'] }, BROKE = 10; // with less than this they take something you bought
 const ASKS = ['I saw you on the news. %n credits and I never did.', 'They are looking for someone just like you. %n credits, and I say nothing.', 'You hide badly. %n credits and I hide it better.', 'My memory gets poor at about %n credits.', 'Nice pack. Shame if I shouted. %n credits?'], KIND = ['They went the other way. Good luck.', 'I saw nothing. I never do.', 'Keep your head down. They hate stairs.'];
 
-export function createHeat(scene, pl, store, { hint, snd, purse, pay, seize, go, near3, focus, special, puff = () => { }, halt = () => { }, fair = () => 1 }) {
+export function createHeat(scene, pl, store, { hint, snd, purse, pay, seize, go, near3, focus, special, puff = () => { }, halt = () => { }, fair = () => 1, heist = null }) {
   const hud = document.getElementById('race'), panel = document.getElementById('deal'), tmp = new V(), dir = new V(), eye = new V(), chest = new V(), skin = mat({ side: THREE.DoubleSide });
-  let on = store.get('police', true), mode = null, stars = 0, fast = 0, warned = 0, smashed = 0, swat = false, swatT = 1e9, unseen = 0, cold = 0, grab = 0, long = 0, fuel = 1, dry = false, slowed = 0, sirenT = 0, level = false, arrive = 0, deal = null, nosy = null, nosyT = 0, W = null, place = scene, env = null, hidden = false, soft = false, spin = 0, clock = 0, told = '', nearT = 0, found = 0, grace = 0, playing = false, under = false, cover = '', raid = null, snag = null; // snag: the one who has hold of you after a dodge that failed. raid: somebody gave you away and the special unit is coming: { t, p, told }
+  let on = store.get('police', true), mode = null, stars = 0, fast = 0, warned = 0, smashed = 0, swat = false, swatT = 1e9, unseen = 0, cold = 0, grab = 0, long = 0, fuel = 1, dry = false, slowed = 0, sirenT = 0, level = false, arrive = 0, deal = null, nosy = null, nosyT = 0, W = null, place = scene, env = null, hidden = false, soft = false, spin = 0, clock = 0, told = '', nearT = 0, found = 0, grace = 0, playing = false, under = false, cover = '', raid = null, snag = null, stolen = false; // stolen: you have a relic on your back, and they want that and not you (js/loot.js). snag: the one who has hold of you after a dodge that failed. raid: somebody gave you away and the special unit is coming: { t, p, told }
 
   /* ---- what you broke, and what that costs ---- */
   let bill = { window: 0, front: 0, tower: 0 }; const none = () => { bill = { window: 0, front: 0, tower: 0 }; }, add = (what, n = 1) => { bill[what] += n; }, harm = () => Object.keys(HARM).reduce((n, k) => n + HARM[k] * bill[k], 0);
@@ -68,7 +69,7 @@ export function createHeat(scene, pl, store, { hint, snd, purse, pay, seize, go,
     const fresh = !mode || mode === 'seek'; stars = clamp(Math.max(stars, n), 1, 3); mode = 'chase'; unseen = cold = grab = 0; if (fresh) { long = 0; sirenT = 0; } if (stars > 1 && swatT > 1e8) swatT = 26 + Math.random() * 18; level = under; if (fresh && !ready) radio = [...RADIO]; known = id; hud.hidden = false; fast = 0; send();
     if (why) hint(why, 6); if (nosy) nosy.leave = true;
   }
-  function off(quiet) { mode = null; snag = null; swat = squad = false; raid = null; swatT = 1e9; stars = 0; fast = grab = cold = unseen = 0; deal = null; panel.hidden = true; ready = 0; held = 0; line.clear(); for (const u of units) { u.see = false; if (u.on) level ? quit(u) : u.gone = .01; } if (quiet) clear(); hud.hidden = true; if (nosy) nosy.leave = true; grace = 12; told = ''; none(); }
+  function off(quiet) { mode = null; stolen = false; snag = null; swat = squad = false; raid = null; swatT = 1e9; stars = 0; fast = grab = cold = unseen = 0; deal = null; panel.hidden = true; ready = 0; held = 0; line.clear(); for (const u of units) { u.see = false; if (u.on) level ? quit(u) : u.gone = .01; } if (quiet) clear(); hud.hidden = true; if (nosy) nosy.leave = true; grace = 12; told = ''; none(); }
   function clear() { for (const u of units) quit(u); if (nosy) { nosy.jet.hide(); nosy = null; } beams.mesh.visible = false; }
 
   /* ---- being caught, and being asked for money ---- */
@@ -76,7 +77,13 @@ export function createHeat(scene, pl, store, { hint, snd, purse, pay, seize, go,
   function answer(yes) {
     const o = deal; if (!o) return; if (yes && !purse()) return; deal = null; panel.hidden = true; const enough = o.gives >= o.cost || Math.random() < o.gives / o.cost; if (yes) pay(-o.gives); o.done(yes, enough);
   }
+  // On a heist they pull at what you carry instead of booking you. Tear loose and they need a moment.
+  function wrench() {
+    grab = 0; snag = null; focus.drop?.(); const u = units.filter(u => u.on).sort((a, b) => a.p.distanceTo(pl.p) - b.p.distanceTo(pl.p))[0]; if (heist.pulled()) return off(); // that was the last of it
+    dir.copy(pl.p).sub(u ? u.p : pl.p).setY(0); if (dir.lengthSq() < .01) dir.set(Math.sin(pl.face), 0, Math.cos(pl.face)); dir.normalize(); focus.shove(dir.x, dir.z, pl.fly ? 34 : 14, .34); fuel = Math.min(1, fuel + .4); dry = false; slowed = 0; for (const e of units) if (e.on && e.p.distanceTo(pl.p) < 14) { e.stun = 2.6; e.lunge = 0; }
+  }
   function caught() {
+    if (stolen) return wrench();
     const poor = purse() < BROKE, cost = poor ? BROKE : price(share()), what = list(); for (const u of units) { u.v.set(0, 0, 0); u.want.set(0, 0, 0); } pl.v.set(0, 0, 0);
     ask({ who: 'Got you', text: ['That was quite a show. We can do this at the station, or right here.', 'Do you know how much paperwork you are?', 'Half the city is on the phone about you.'][stars - 1] + (what ? ` You broke ${what}.` : ''), cost, note: poor ? seize(harm() >= HARM.front, true) ? 'If you go with them they will take something you bought' : '' : `Going with them costs ${price(share(true))}, that is ${percent(share(true))}`, hold: true, no: 'Go with them', done(yes, enough) { if (yes && enough) { off(); return hint('They never saw you. Neither did their camera.', 5); } const end = book(); off(true); go(`${yes ? 'It was not enough. ' : ''}Booked, photographed and let go${end}.`); } });
   }
@@ -144,11 +151,13 @@ export function createHeat(scene, pl, store, { hint, snd, purse, pay, seize, go,
   const api = {
     get active() { return !!mode; }, get mode() { return mode; }, get stars() { return stars; }, get deal() { return deal; }, get cold() { return cold; }, get need() { return 20 + stars * 8; }, get hot() { return mode === 'chase'; }, get grab() { return grab; }, get seen() { return units.some(u => u.on && u.see); }, get frozen() { return !!deal?.hold; }, get fast() { return fast; }, get nosy() { return nosy; }, get level() { return level; }, units, answer, wanted, somebody, get trail() { return trail; }, get known() { return known; }, get on() { return on; }, set on(v) { on = v; store.set('police', v); if (!v) off(true); }, clear,
     stop() { if (mode || nosy) off(true); },
+    // The alarm of a relic. They have been waiting for that call.
+    alarm(n) { if (!on) return false; if (swat) return true; stolen = true; wanted(n); radio = [...RUSH]; swatT = 1e9; return true; }, get stolen() { return !!mode && stolen; },
     busy() { if (!mode) return false; hint('Not while the police are after you. Lose them first.', 3); return true; },
     limit(run, dt) { if (deal) return 0; if (!mode) return 1e9; const go = run && !dry; fuel = clamp(fuel + (go ? -dt / ((out() ? 6.5 : 4) * gear.tank) : dt / 4.5 * gear.refill), 0, 1); if (fuel <= 0) dry = true; else if (fuel > .3) dry = false; const fast = out(); return snag ? 1 : slowed > 0 ? 11 : go ? held > 0 ? 34 : fast ? 1e9 : 42 : fast ? 30 : 24; },
     // You broke something: 'window', 'front' (a dozen at once) or 'tower'.
     crime(what, era, n = 1) {
-      if (!on || era === 1 || era === null) return; if (swat) return add(what, n); if (!playing) return; add(what, n); const fine = () => ` The fine is up to ${percent(share(true))} of your credits.`; smashed += what === 'window' ? 1 : 2; if (what === 'tower') { swatT = Math.min(swatT, 9 + Math.random() * 6); return wanted(mode ? 3 : 2, `You brought down a tower! Every flyer in the city is on the way. ${mode ? fine().trim() : tipOff()}`); }
+      if (!on || era === 1 || era === null || stolen) return; if (swat) return add(what, n); if (!playing) return; add(what, n); const fine = () => ` The fine is up to ${percent(share(true))} of your credits.`; smashed += what === 'window' ? 1 : 2; if (what === 'tower') { swatT = Math.min(swatT, 9 + Math.random() * 6); return wanted(mode ? 3 : 2, `You brought down a tower! Every flyer in the city is on the way. ${mode ? fine().trim() : tipOff()}`); }
       if (mode) { if (stars < 3) wanted(stars + 1, (what === 'front' ? 'Half the front is gone. They are sending more.' : 'Another window. They are sending more.') + fine()); else hint(`That goes on the bill too.${fine()}`, 3.5); } else if (smashed > 1 && (warned > 0 || what === 'front')) { smashed = 0; wanted(1, `You are wanted for broken windows. ${tipOff()}`); } else { warned = 45; hint('That was somebody\u2019s window. Break another and the police will come.', 4.5); }
     },
     // Something heavy came down here. Whoever was under it needs a moment.
@@ -181,15 +190,15 @@ export function createHeat(scene, pl, store, { hint, snd, purse, pay, seize, go,
         }
         long += dt; if ((sirenT -= dt) <= 0) { sirenT = 4.2; snd.siren(); } unseen = seen ? 0 : unseen + dt; if (long > 45 && stars < 3) { long = 0; wanted(stars + 1, 'They have called for more.'); }
         if (snag) grab = 1; else grab = clamp(grab + (near < 2.1 && !hidden ? dt : -dt * 1.4), 0, 1.3); if (grab >= 1.25) return caught(); if (hidden || unseen > 4.5) return lose();
-        if (stars > 1 && !level && !hidden && seen && c.open && (swatT -= dt) <= 0) { // the ordinary police clear the air for them
+        if (!stolen && stars > 1 && !level && !hidden && seen && c.open && (swatT -= dt) <= 0) { // the ordinary police clear the air for them
           if (Math.random() < (stars > 2 ? .8 : .55)) return takeOver(); swatT = 16 + Math.random() * 14; }
       } else {
-        const k = hidden ? 1.15 : cover === 'crowd' ? 1.1 : cover ? 1 : .6; cold += dt * k; found = seen ? found + dt : Math.max(0, found - dt * .7); if (found > .85) { found = 0; const u = units.find(u => u.on && u.see); if (u?.kind === 'cop' && level && u.p.distanceTo(pl.p) < 14 && Math.random() < .5) { u.v.set(0, 0, 0); return bent(u); } return wanted(stars, 'They have seen you!'); }
+        const k = hidden ? 1.15 : cover === 'crowd' ? 1.1 : cover ? 1 : .6; cold += dt * k; found = seen ? found + dt : Math.max(0, found - dt * .7); if (found > .85) { found = 0; const u = units.find(u => u.on && u.see); if (!stolen && u?.kind === 'cop' && level && u.p.distanceTo(pl.p) < 14 && Math.random() < .5) { u.v.set(0, 0, 0); return bent(u); } return wanted(stars, 'They have seen you!'); }
         if (cold > api.need && !raid) { off(); snd.chime(); return hint('They have given up. You are clear.', 5); }
-        if ((nosyT -= dt) <= 0) { nosyT = 13 + Math.random() * 12; if (!c.riding && pl.ground && !swims(c) && Math.hypot(pl.v.x, pl.v.z) < 5.5) somebody(); else nosyT = 4; }
+        if (!stolen && (nosyT -= dt) <= 0) { nosyT = 13 + Math.random() * 12; if (!c.riding && pl.ground && !swims(c) && Math.hypot(pl.v.x, pl.v.z) < 5.5) somebody(); else nosyT = 4; }
       }
       if (nosy) neighbour(dt);
-      hud.hidden = false; const st = '\u2605'.repeat(stars) + '\u2606'.repeat(3 - stars); nearT = near; hud.textContent = mode === 'chase' ? grab > .1 ? `${st}  \u00b7  THEY HAVE HOLD OF YOU  ${bar(grab / 1.25, 5)}` : `${st}  \u00b7  ${seen ? 'they can see you' : 'out of sight'}  \u00b7  boost ${bar(fuel, 5)}` : `${st}  \u00b7  ${focus.cloaked ? 'they look straight past you' : found > .1 ? 'someone is looking this way ' + bar(found / .85, 3) : hidden ? 'well hidden' : cover ? 'hiding' : 'hiding in the open'}  \u00b7  search ends ${bar(1 - clamp(cold / api.need, 0, 1), 8)}`;
+      hud.hidden = false; const st = '\u2605'.repeat(stars) + '\u2606'.repeat(3 - stars); nearT = near; hud.textContent = (stolen ? heist.line() + '  \u00b7  ' : '') + (mode === 'chase' ? grab > .1 ? `${st}  \u00b7  THEY HAVE HOLD OF YOU  ${bar(grab / 1.25, 5)}` : `${st}  \u00b7  ${seen ? 'they can see you' : 'out of sight'}  \u00b7  boost ${bar(fuel, 5)}` : `${st}  \u00b7  ${focus.cloaked ? 'they look straight past you' : found > .1 ? 'someone is looking this way ' + bar(found / .85, 3) : hidden ? 'well hidden' : cover ? 'hiding' : 'hiding in the open'}  \u00b7  search ends ${bar(1 - clamp(cold / api.need, 0, 1), 8)}`);
     },
     draw(dt, t, cam, parent, envNow, outside) { // each frame
       place = parent; env = envNow;

@@ -208,7 +208,7 @@ The look is inspired by [HelloRun](https://helloenjoy.itch.io/hellorun) by Hello
 
 Press **J** or open **Menu → Play → Jetpack race** to start a 20-gate time trial. After the three-second countdown, aim with the mouse and hold **W** to fly. **Shift** boosts, **Space** climbs, and **C** dives. On touchscreens, steer with the stick and drag to look.
 
-Fly through each cyan ring in order. Orange shows the following gate. The arrow points toward your target and the height cue tells you when to climb or dive. Your best time stays in this browser. Opening the menu or map, or switching tabs, pauses the race. Press **J** during a run to quit or after finishing to race again.
+Fly through each cyan ring in order. Orange shows the following gate. Every ring has its own clock, about five seconds. Save up to two seconds for the next one by being early. Run out and the race is over. From the seventh on, every other ring drifts slowly up and down, so brake before the corners. The numbers are at the top of `js/race.js`. The arrow points toward your target and the height cue tells you when to climb or dive. Your best time stays in this browser. Opening the menu or map, or switching tabs, pauses the race. Press **J** during a run to quit or after finishing to race again.
 
 Every race, police chase, fight, siege and rescue opens with a random fast song, about two times out of three hard techno and otherwise drum & bass or jungle. The last four openers wait their turn. Tag, manhunts and roof runs do the same. The list is `fights`, and the share of hard techno is `HARD`, in `js/radio.js`. Your previous station returns afterwards.
 
@@ -219,15 +219,15 @@ Three others with jetpacks wait by a glowing pad, ready for two laps. Press **E*
 - **City loop:** 1.5 km between the towers, starting in Halo Plaza.
 - **Warren loop:** 630 metres through the alleys, over the roofs and back, starting at the Warren's north side.
 
-A see-through path of light shows the way. Hold forward and it does most of the steering. **Shift** boosts. Press **V** for first person and the path closes round you like the sewer run. The others ease off if you fall behind, and your best time stays in this browser.
+A see-through path of light shows the way. Hold forward and it does most of the steering. **Shift** boosts. Press **V** for first person and the path closes round you like the sewer run. The others are nearly as fast as your boost. Fly close behind one of them and their slipstream makes you up to 13% faster. They ease off only a little if you fall behind. Your best time stays in this browser.
 
 ## Tag
 
-Press **Y** or choose **Menu → Play → Tag** to play against three other flyers, right where you are if you are out in the open and over Halo Plaza if not. Whoever is it glows orange and has to touch someone else. After two minutes, the one who was it for the shortest time wins.
+Press **Y** or choose **Menu → Play → Tag** to play against three other flyers, right where you are if you are out in the open and over Halo Plaza if not. Whoever is it glows orange and has to touch someone else. After two minutes, the one who was it for the shortest time wins. Whoever is it likes to go for you and for whoever is winning, aims ahead of you, and gets faster the longer nobody is caught.
 
 Names float over the others, even behind buildings, and dots on the small map show where they are. **Shift** gives a short burst that needs time to recharge. Stay in the air, within about 150 metres of the start and out of the clubs, or you become it. Press **Y** again to stop.
 
-Whoever is tagged starts again in the middle of the area, well away from the others, so nobody can tag straight back. The other players also leave whoever has just tagged them alone for 14 seconds, or five if that player camps in the Warren. This goes for all three kinds of tag.
+Whoever is tagged starts again in the middle of the area, well away from the others, so nobody can tag straight back. The other players also leave whoever has just tagged them alone for 14 seconds in the Warren, or five if that player camps there, and for nine over the city.
 
 **Warren tag** (games menu, or **Menu → Play → Tag → Warren**) is the same game strictly inside the Warren, above ground. A net of light marks the edge when you come near it, and nobody gets out. Third place or better pays 50, 25 or 10 credits. In first person (**V**) your visor shows the others through the walls. The ways through the alleys are in `js/alleys.js`.
 
@@ -306,9 +306,13 @@ Two timed routes cross the rooftops without the float pack. Soles, long climbs, 
 
 The loft is your place on a roof north-east of Halo Plaza. **Enter** outside a club opens its page. To go there, pick it on the map or in the games list (hold **`** or LB on the ground).
 
-- **Heists:** nine relics stand on plinths around the city, three each in 1982, 2002 and 2602. Press **E** to take one. Drones chase you, and three hits lose it. Break their line of sight, or hide in a club, a tunnel or a train. Bring it to the loft to keep it.
-- **Era heists:** a relic from 1982 or 2602 has to come home through the years. Press **B** until you are back in 2002. The drones follow you through.
-- **Courier shifts:** pick up and drop off parcels against the clock, in any era. Every delivery adds time, and thieves turn up after the second.
+- **Heists:** nine relics stand on plinths around the city, three each in 1982, 2002 and 2602. Press **E** to take one. That sets off the alarm, and three hits lose it. Break their line of sight, or hide in a club or a train. Bring it to the loft to keep it.
+  - **1982 and 2002:** the police come at once, with everything from [their chases](#the-police): drones, officers, motorcycles, a flying patrol car and a cyber cop. They are after the relic, so nobody books or fines you. If they get hold of you, they pull at it. Shake them off and you have about 16 seconds before they find you again.
+  - **Once you have four relics or more**, and when they find you again, the 2002 police bring flying robots along.
+  - **2602:** three or four armed robots. A red line shows where one takes aim: change direction before it fires. A bolt costs you speed and boost, their claws cost you a grip.
+  - With **City police** off, robots answer the alarm in every year.
+- **Era heists:** a relic from 1982 or 2602 has to come home through the years. Press **B** until you are back in 2002. The police there have heard about it, too.
+- **Courier shifts:** pick up and drop off parcels against the clock, in any era. Every delivery adds time, but less with each parcel, so you have to keep getting faster. Thieves turn up from the second parcel on, one more each time up to four, and cost you six seconds a hit.
 - **Credits:** heists and shifts pay for furniture, plants, arcade machines and more for the loft.
 
 Boost runs dry while you carry something, and you cannot travel by map with a relic.
@@ -425,7 +429,7 @@ The weather, attacks and missions live in `js/wastes.js`, the creatures and move
 
 ## The police
 
-In 1982 and 2002, flying flat out between the buildings for about ten seconds, or going through two windows, makes you wanted. You get a warning first, unless you take out a whole front or a tower. Drones and officers with float packs come after you, and more of them the longer it lasts or the more you break. They never bother you during races, games, heists or shifts, and nobody is left to do the job in 2602. **City police** in the menu turns them off.
+In 1982 and 2002, flying flat out between the buildings for about ten seconds, or going through two windows, makes you wanted. You get a warning first, unless you take out a whole front or a tower. Drones and officers with float packs come after you, and more of them the longer it lasts or the more you break. They never bother you during races, games or shifts, on a heist they only want the relic, and nobody is left to do the job in 2602. **City police** in the menu turns them off.
 
 A few seconds into a chase they use the radio (`js/pursuit.js`):
 
@@ -436,8 +440,8 @@ A few seconds into a chase they use the radio (`js/pursuit.js`):
 While any of these are after you, your own boost is no longer held back and lasts longer. In the Warren and the mall the cars and motorcycles wait outside unless they can see you.
 
 - **Get out of sight.** Your boost runs dry during a chase, so turn corners. Once they lose you, stay hidden until the search ends. The Warren, the mall and the tunnels work best. Clubs, trains and the sea are safe, and so is dancing in a crowd.
-- **Slow time and quick dodges** work here too, and against the drones that chase you on a heist. A good dodge throws you clear and leaves them reeling.
-- **Missing the key costs you**, however fast you run. An officer dives after you and gets hold of your pack: press the next key to tear loose, or you are caught. A police drone shocks you, which slows you and empties your boost. A drone on a heist costs you one of your three grips, and a thief on a shift four seconds. Only a wall between you at that moment saves you, or being about 20 metres away.
+- **Slow time and quick dodges** work here too, and against whoever chases you on a heist. A good dodge throws you clear and leaves them reeling.
+- **Missing the key costs you**, however fast you run. An officer dives after you and gets hold of your pack: press the next key to tear loose, or you are caught. A police drone shocks you, which slows you and empties your boost. A robot on a heist costs you one of your three grips, and a thief on a shift six seconds. Only a wall between you at that moment saves you, or being about 20 metres away.
 - **Hide in sloth time.** Once they have lost you, stop and press **X**. You turn faint, they look straight past you, and the search runs by faster. Moving gives you away, and so does someone walking right into you. It lasts about eleven seconds on full focus.
 - **They search.** Officers walk the way you went, then look round with torches, underground too. Move on before they arrive.
 - **If they hold on to you**, pay a bribe or go with them. A bribe starts at 8% of your credits and goes up with everything you broke in that chase: 2% for a window, 8% for a front and 24% for a tower, up to 60%. Going with them costs half as much again, up to 90%, and puts you back in Halo Plaza. With fewer than 10 credits they take something you bought instead: one supply if you broke little, or else any supply, gun or level of an upgrade. Jetpacks, clothes, colours and abilities stay yours. Some officers who find you underground would rather have the money than the arrest.
