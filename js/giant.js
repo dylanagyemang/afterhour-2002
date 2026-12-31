@@ -24,7 +24,7 @@ export function createGiant({ me, pl, live, foes, world, films, real, snd, soft,
   // Where you have to be for it. w: from which side. A monster is hit on its own skin (js/impact.js), somebody big where people are.
   const find = (l, w) => { const { a, c } = l; l.v = touch(a, w, a.p.y + tall(a) * c.high, c.high > .84, c.over > 0); };
   function spot(l, w, o) { const { a, c } = l; if (l.v >= 0 && a.beast?.mesh.parent) skin(a, l.v, l.hit); else spotted(a, c.over ? 'head' : c.high > .72 ? 'chin' : c.high > .55 ? 'body' : 'belly', w, l.hit); if (c.over && !(l.v >= 0)) l.hit.y += .1 * a.d.size; o.set(l.hit.x + Math.sin(w) * l.tip.z, l.hit.y - l.tip.y, l.hit.z + Math.cos(w) * l.tip.z);
-    const x = o.x - a.p.x, z = o.z - a.p.z, r = x * Math.sin(w) + z * Math.cos(w), lo = o.y - a.p.y, g = girth(a, w, lo + .2, lo + 1.75) + .24; if (g > r) { const k = Math.min(g - r, 1.6); o.x += Math.sin(w) * k; o.z += Math.cos(w) * k; } return o; } // never inside it, however round it is
+    const x = o.x - a.p.x, z = o.z - a.p.z, r = x * Math.sin(w) + z * Math.cos(w), lo = o.y - a.p.y, g = girth(a, w, lo + .1, lo + 1.85) + .26; if (g > r) { const k = Math.min(g - r, 1.6); o.x += Math.sin(w) * k; o.z += Math.cos(w) * k; } return o; } // never inside it, however round it is
   // Sets off on it. k: the blow under way. False if there is no room up there: then it has to be an ordinary one.
   function leap(k) {
     const { a, c } = k, W = world(), w0 = Math.atan2(pl.p.x - a.p.x, pl.p.z - a.p.z), l = { a, c, tip: tip(c), hit: new V(), from: pl.p.clone(), w0, r0: Math.hypot(pl.p.x - a.p.x, pl.p.z - a.p.z), to: new V(), over: 0, w: w0, out: 0, v: -1 }, turns = [c.side, -c.side, 0, .5, -.5, 1, -1];
@@ -58,7 +58,7 @@ export function createGiant({ me, pl, live, foes, world, films, real, snd, soft,
       if (l.over) y = u < .62 ? lerp(l.from.y, l.to.y + l.over, 1 - (1 - u / .62) ** 2) : lerp(l.to.y + l.over, l.to.y, ((u - .62) / .38) ** 2); else y = lerp(l.from.y, l.to.y, 1 - (1 - u) ** 2);
       if (k.t <= c.at) p.set(a.p.x + Math.sin(w) * r, y, a.p.z + Math.cos(w) * r); else { const s = clamp((k.t - c.at) / Math.max(.05, c.long - c.at), 0, 1), b = (c.hits > 1 ? .1 : c.end ? .9 : .75) * s * (2 - s), q = tmp.set(l.to.x + Math.sin(l.w) * b, l.to.y + (c.end ? .55 * Math.sin(s * Math.PI * .5) : c.hits > 1 ? .1 * s : .2 * Math.sin(s * Math.PI) - .1 * s), l.to.z + Math.cos(l.w) * b);
         // It doubles over towards you: you give way as fast as it comes.
-        if (a.beast?.mesh.parent) { const lo = q.y - a.p.y, R = (q.x - a.p.x) * Math.sin(l.w) + (q.z - a.p.z) * Math.cos(l.w), need = girth(a, l.w, lo + .1, lo + 1.75) + .2 - R; l.give = Math.max(l.give || 0, Math.min(need, (l.give || 0) + Math.min(.05, real()) * 14)); q.x += Math.sin(l.w) * l.give; q.z += Math.cos(l.w) * l.give; } if (!solid(q)) p.copy(q); }
+        if (a.beast?.mesh.parent) { const lo = q.y - a.p.y, R = (q.x - a.p.x) * Math.sin(l.w) + (q.z - a.p.z) * Math.cos(l.w), need = girth(a, l.w, lo + .1, lo + 1.85) + .24 - R; l.give = Math.max(l.give || 0, Math.min(need, (l.give || 0) + Math.min(.05, real()) * 14)); q.x += Math.sin(l.w) * l.give; q.z += Math.cos(l.w) * l.give; } if (!solid(q)) p.copy(q); }
       pl.v.set(0, 0, 0); pl.ground = false; pl.face = Math.atan2(a.p.x - p.x, a.p.z - p.z);
     },
     // The string is over: off its head and away.

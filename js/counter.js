@@ -30,11 +30,12 @@ export const STYLE = {
   mind: { cam: 'over', slow: .07, col: '#c39aff', far: 3.3, P: { name: 'Still Point', force: 1.35, beats: [b('lift', .55, { lift: 1.1, hold: 'lift' }), b('crush', .5, { lift: 1.2, hold: 'crush' }), b('nova', .42, { lift: 1.2, hold: 'crush' })] }, K: { name: 'Second Gravity', way: 'down', beats: [b('raise', .55, { lift: 2, hold: 'lift' }), b('twist', .4, { lift: 2.3, hold: 'twist' }), b('slam', .55, { lift: 2.3, hold: 'twist' })] } }
 };
 
-// With the shockwave it is the same for every style: you never touch them. It has the colour of your exhaust.
-const HAND = { cam: 'side', slow: .06, far: 3.5, hand: true, S: { name: 'Open Hand', force: 1.5, beats: [b('clutch', .5, { lift: .45, hold: 'lift' }), b('openhand', .4, { lift: .5, hold: 'push' })] } }, HURT = { P: 38, K: 44, S: 42 };
+// With the shockwave it is the same for every style, and you never touch them: the city goes dark, the air is drawn in to you, and it all goes out
+// through your open palm. How it looks is js/hush.js.
+const HAND = { cam: 'side', slow: .05, far: 3.9, hand: true, S: { name: 'Open Hand', force: 1.5, beats: [b('gather', .78, { lift: 1, hold: 'lift' }), b('openhand', .42, { lift: 1.1, hold: 'lift' })] } }, HURT = { P: 38, K: 44, S: 42 };
 
 // real: seconds since the last picture, however slow the world is.
-export function createCounter({ me, pl, live, foes, world, films, real, snd, soft, burst, pop, ring, damage, say, freeze, aura, jolt, sparks, dent, stand, crash }) {
+export function createCounter({ me, pl, live, foes, world, films, real, snd, soft, burst, pop, ring, damage, say, freeze, aura, hush, jolt, sparks, dent, stand, crash }) {
   let now = null, rest = 0; const look = new V(), tmp = new V(), side = new V();
   const mine = () => '#' + aura.getHexString();
   const chest = a => tmp.copy(a.p).setY(a.p.y + Math.min(1.35, a.h * .62));
@@ -78,40 +79,40 @@ export function createCounter({ me, pl, live, foes, world, films, real, snd, sof
   // The next blow. It starts out of whatever the last one left you in.
   function begin(i) {
     const n = now, q = n.beats[i], a = n.a; n.i = i; n.start = i ? n.beats[i - 1].end : 0; n.w0 = i ? n.beats[i - 1].w : 0; n.lift0 = i ? n.beats[i - 1].lift : 0; n.far0 = Math.hypot(pl.p.x - a.p.x, pl.p.z - a.p.z); const k = me.atk, from = k ? Object.assign(Float32Array.from(n.pose || []), n.root) : null; n.reach = n.kit.far && n.eye ? n.kit.far : n.kit.far ? Math.max(a.r + .8, Math.min(n.far0, n.kit.far)) : stand(q.c, a, null, Math.atan2(-n.d.x, -n.d.z), a.p.y);
-    if (n.kit.far && world().solid(a.p.x - n.d.x * n.reach, a.p.y + .9, a.p.z - n.d.z * n.reach)) n.reach = Math.min(n.reach, a.r + 1); me.atk = { c: q.c, a, t: 0, hit: true, n: 9, way: '', to: n.kit.hand ? a : undefined, from: from?.length ? from : undefined }; if (i) snd.whoosh?.(!!(i === n.beats.length - 1));
+    if (n.kit.far && world().solid(a.p.x - n.d.x * n.reach, a.p.y + .9, a.p.z - n.d.z * n.reach)) n.reach = Math.min(n.reach, a.r + 1); me.atk = { c: q.c, a, t: 0, hit: true, n: 9, way: '', quiet: !!n.kit.hand, from: from?.length ? from : undefined }; if (i) snd.whoosh?.(!!(i === n.beats.length - 1));
   }
   // One of the blows before the last: it is felt, but the bill comes at the end.
   function touch(q) {
-    const n = now, a = n.a, big = n.kit.heavy ? 1.3 : n.beats.length > 4 ? .55 : .9, p = chest(a).addScaledVector(n.dir, -skinOf(a, n.dir)).clone(); jolt(a, pl.p, q.blow, big, q.left); if (!n.kit.far) crash.hit(p, n.dir, .8 * big, { col: n.kit.col, ground: false }); if (n.kit.far) { a.psiK = 1; if (q.blow === 'crush') ring(a.p, .4, 3, .6, n.kit.col, false); return snd.noise?.('bandpass', 500 + n.i * 160, 200, .4, .2, 2); }
+    const n = now, a = n.a, big = n.kit.heavy ? 1.3 : n.beats.length > 4 ? .55 : .9, p = chest(a).addScaledVector(n.dir, -skinOf(a, n.dir)).clone(); jolt(a, pl.p, q.blow, big, q.left); if (!n.kit.far) crash.hit(p, n.dir, .8 * big, { col: n.kit.col, ground: false }); if (n.kit.hand) return snd.noise?.('bandpass', 260, 1300, .3, .25, 1.6); if (n.kit.far) { a.psiK = 1; if (q.blow === 'crush') ring(a.p, .4, 3, .6, n.kit.col, false); return snd.noise?.('bandpass', 500 + n.i * 160, 200, .4, .2, 2); }
     if (BLOWS[q.blow].spot === 'head') p.y += .35; if (BLOWS[q.blow].spot === 'leg') p.y = a.p.y + .4; pop(p, n.beats.length > 4 ? .5 : .8, n.kit.col, .3); sparks(p, n.dir, n.beats.length > 4 ? 5 : 8, !!n.kit.heavy); snd.hit?.(n.kit.heavy ? .9 : .5); if (n.kit.cam === 'orbit') ring(a.p, .5, 2.6, .5, n.kit.col, false); if (n.kit.heavy) snd.boom?.(.4);
   }
   function land() {
-    const { a, key, eye, kit, plan, dir } = now, k = thrown(a) * (plan.force || 1), p = chest(a).addScaledVector(dir, -skinOf(a, dir)).clone(), way = eye && plan.way || 'away'; now.hit = true; a.hang = null; if (!live(a)) return; a.stagger = 0; a.open = Math.max(a.open || 0, .4); a.asked = true; if (kit.far) { a.psi = null; a.psiK = 1; }
-    if (kit.hand) blast(p, dir, a, eye); crash.hit(p, dir, eye ? 2.6 : 1.8, { col: kit.col }); if (way === 'down') crash.land(a.p, 1.6); pop(p, 1.5, kit.col, eye ? .6 : .3); pop(p, .8, '#ffffff', eye ? .4 : .2); burst(p, kit.heavy ? 34 : 26, kit.col, 10, 5, 1.2); ring(a.p, .4, kit.cam === 'orbit' ? 7 : 5, .5, kit.col, false); if (kit.cam === 'orbit') ring(a.p, .3, 4.4, .7, kit.col, false); snd.hit?.(1); snd.boom?.(kit.heavy ? 1.1 : .9); if (kit.heavy && eye && !pl.fly) { dent(a.p.clone(), 3.4); burst(a.p, 24, '#c9c2b4', 9, 7, 1.7); ring(a.p, .5, 6.5, .6, '#c9c2b4', false); }
+    const { a, key, eye, kit, plan, dir } = now, k = thrown(a) * (plan.force || 1), p = chest(a).addScaledVector(dir, -skinOf(a, dir)).clone(), way = eye && plan.way || 'away'; now.hit = true; a.hang = null; if (!live(a)) return; a.stagger = 0; a.open = Math.max(a.open || 0, .4); a.asked = true; if (kit.far) { a.psi = null; a.psiK = kit.hand ? 0 : 1; }
+    if (kit.hand) { blast(p, dir, a, eye); crash.punch(dir, .16); } else crash.hit(p, dir, eye ? 2.6 : 1.8, { col: kit.col }); if (way === 'down') crash.land(a.p, 1.6); if (!kit.hand) { pop(p, 1.5, kit.col, eye ? .6 : .3); pop(p, .8, '#ffffff', eye ? .4 : .2); } burst(p, kit.heavy ? 34 : 26, kit.col, 10, 5, 1.2); ring(a.p, .4, kit.cam === 'orbit' ? 7 : 5, .5, kit.col, false); if (kit.cam === 'orbit') ring(a.p, .3, 4.4, .7, kit.col, false); snd.hit?.(1); snd.boom?.(kit.heavy ? 1.1 : .9); if (kit.heavy && eye && !pl.fly) { dent(a.p.clone(), 3.4); burst(a.p, 24, '#c9c2b4', 9, 7, 1.7); ring(a.p, .5, 6.5, .6, '#c9c2b4', false); }
     a.p.y = Math.max(a.p.y, now.g); damage(a, HURT[key], pl.p, way, way === 'away' ? k : 1); if (a.st === 'fly' && eye && plan.beats.at(-1).tip) a.spin = 1.35; if (way === 'down' && live(a) && a.st === 'fly') { a.v.set(dir.x * 5 * k, -26, dir.z * 5 * k); a.open = Math.max(a.open, 1.4); } if (!eye) freeze(.13, .3); say(way === 'down' ? 'Into the ground!' : k > 1.6 && a.st === 'fly' ? 'Sent flying!' : 'Great counter'); if (live(a) && way !== 'down') me.chase = { a, n: 0, t: 1 }; if (a.big && live(a)) { a.stay = 1.1; a.open = 1.1; }
   }
   // Out of the open hand: fronts that grow on their way to them, air that is dragged along, and anybody else who stands in it goes too.
   function blast(p, dir, a, film) {
-    const o = pl.p.clone().addScaledVector(dir, .95); o.y += 1.28; const d = p.clone().sub(o), l = d.length() || 1; d.divideScalar(l); for (let i = 0; i < 4; i++) crash.front(o.clone().addScaledVector(d, l * i / 3.4), d, .4 + i * .34, now.kit.col, .34 + i * .07, 0, i * .02); crash.front(o.clone().addScaledVector(d, l * .5), d, .7 + l * .5, now.kit.col, .4, 1); crash.front(p, d, 3.4, now.kit.col, .55, 1, .04);
+    const o = pl.p.clone().addScaledVector(dir, .95); o.y += 1.28; const d = p.clone().sub(o), l = d.length() || 1; d.divideScalar(l); hush.fire(o, p, now.kit.col); crash.front(p, d, 3.2, '#fff0c8', .5, 1, .03);
     if (world().floor(pl.p.x, pl.p.z, pl.p.y + .5) > pl.p.y - .6) crash.dust(pl.p, 6, { speed: 2.4, size: .8 }); snd.noise?.('lowpass', 1500, 60, film ? .8 : .4, .5); snd.noise?.('bandpass', 300, 1800, .3, .2, 1.4);
     for (const b of [...foes]) if (b !== a && live(b)) { tmp.copy(b.p).sub(pl.p).setY(0); const r = tmp.length(); if (r < 8 && tmp.dot(dir) > r * .75) damage(b, 14, pl.p, 'away', 1.3); }
   }
   return {
     missed, reel, go, near, struck, shaken, get on() { return now; }, get film() { return !!now?.eye; },
     // How much of its speed the world keeps.
-    get pace() { if (!now?.eye) return 1; const t = now.t - now.meet - HANG; return t < 0 ? now.hit ? .035 : now.kit.slow : lerp(.05, 1, clamp(t / BACK, 0, 1) ** 2); },
+    get pace() { if (!now?.eye) return 1; const t = now.t - now.meet - HANG; return t < 0 ? now.hit ? .035 : now.kit.slow : now.chase ? lerp(.5, 1, clamp(t / BACK, 0, 1)) : lerp(.05, 1, clamp(t / BACK, 0, 1) ** 2); },
     // dt: the fight's own time, for those who reel
     tick(dt) { rest -= dt; for (const a of foes) { if (a.missT > 0 && (a.missT -= dt) <= 0) missed(a); if (a.firm > 0) a.firm -= dt; if (a.poiseT > 0 && (a.poiseT -= dt) <= 0) a.poise = 0; if (a.slipT > 0 && (a.slipT -= dt) <= 0) a.slips = 0; } },
     update() {
-      const n = now; if (!n) return; if (!live(n.a) && !n.hit) { n.a.hang = null; now = null; me.atk = null; return; } n.t += Math.min(.05, real()); me.safe = Math.max(me.safe, .35); me.buf = 0; const a = n.a, last = n.beats.length - 1;
+      const n = now; if (!n) return; if (!live(n.a) && !n.hit) { n.a.hang = null; now = null; me.atk = null; return; } n.t += Math.min(.05, real()); if (n.kit.hand && n.eye && !n.hit) hush.gather(n.t, pl.p, n.t < n.meet - .03); me.safe = Math.max(me.safe, .35); me.buf = 0; const a = n.a, last = n.beats.length - 1;
       while (!n.hit && n.t >= n.beats[n.i].end) { const q = n.beats[n.i]; place(1); if (me.atk) me.atk.t = q.c.at; if (n.i === last) { land(); if (!now) return; } else { touch(q); begin(n.i + 1); } } const q = n.beats[n.i], k = me.atk;
-      if (!n.hit) { const u = clamp((n.t - n.start) / q.d, 0, 1); a.t = 0; place(u); if (k) k.t = q.c.at * (n.eye && q.d > .2 ? u < .7 ? .6 * Math.sqrt(u / .7) : lerp(.6, 1, (u - .7) / .3) : u); }
-      else if (k) k.gust = n.kit.hand ? n.t - n.meet : 0, k.t = q.c.at + (n.eye ? Math.min(.03, (n.t - n.meet) * .1) + Math.max(0, n.t - n.meet - HANG) * .5 : n.t - n.meet);
+      if (!n.hit) { const u = clamp((n.t - n.start) / q.d, 0, 1); a.t = 0; place(u); if (k) k.t = q.c.at * (n.kit.hand && n.i === last ? Math.min(1, (u / .5) ** 1.5) : n.eye && q.d > .2 ? u < .7 ? .6 * Math.sqrt(u / .7) : lerp(.6, 1, (u - .7) / .3) : u); }
+      else if (k) k.t = q.c.at + (n.eye ? Math.min(.03, (n.t - n.meet) * .1) + Math.max(0, n.t - n.meet - HANG) * .5 : n.t - n.meet);
       if (n.t > (n.eye ? n.long : n.meet + .2)) { now = null; me.atk = null; me.buf = 0; me.chainT = .4; if (n.eye) { pl.yaw = pl.face + Math.PI; pl.pitch = -.05; } }
       // You at your place and them at theirs, so far (0 to 1) into this blow.
       function place(u) {
-        const e = u * u * (3 - 2 * u), w = lerp(n.w0, q0().w, e), r = lerp(n.far0, n.reach, clamp(u * 1.6, 0, 1) ** .7), c = Math.cos(w), s = Math.sin(w), d = n.d; (n.dir ||= new V()).set(d.x * c - d.z * s, 0, d.z * c + d.x * s); const x = a.p.x - n.dir.x * r, z = a.p.z - n.dir.z * r, W = world(); if (!W.solid(x, a.p.y + .9, z)) { pl.p.x = x; pl.p.z = z; }
-        pl.p.y = pl.fly ? lerp(n.y0, n.g, clamp(n.t / .3, 0, 1)) : Math.max(n.g, W.floor(pl.p.x, pl.p.z, n.g + .6)); pl.face = Math.atan2(n.dir.x, n.dir.z); if (a.big || a.d?.fixed || !n.eye) return; const o = q0(); a.p.y = n.g + lerp(n.lift0, o.lift, e); if (o.hold || o.tip) a.hang = { kind: o.hold || 'tip', turn: o.left ? 1 : -1, t: n.t - n.start, long: o.d, u: o.tip && !n.i ? e : 1 }; if (o.hold) a.psiK = 1;
+        const e = u * u * (3 - 2 * u), w = lerp(n.w0, q0().w, e), r = lerp(n.far0, n.reach, clamp(u * 1.6, 0, 1) ** .7), c = Math.cos(w), s = Math.sin(w), d = n.d; (n.dir ||= new V()).set(d.x * c - d.z * s, 0, d.z * c + d.x * s); const R = a.beast && !n.kit.far ? Math.max(r, girth(a, Math.atan2(-n.dir.x, -n.dir.z), .05, 1.7) + .22) : r, x = a.p.x - n.dir.x * R, z = a.p.z - n.dir.z * R, W = world(); if (!W.solid(x, a.p.y + .9, z)) { pl.p.x = x; pl.p.z = z; }
+        pl.p.y = pl.fly ? lerp(n.y0, n.g, clamp(n.t / .3, 0, 1)) : Math.max(n.g, W.floor(pl.p.x, pl.p.z, n.g + .6)); pl.face = Math.atan2(n.dir.x, n.dir.z); if (a.big || a.d?.fixed || !n.eye) return; const o = q0(); a.p.y = n.g + lerp(n.lift0, o.lift, e); if (o.hold || o.tip) a.hang = { kind: o.hold || 'tip', turn: o.left ? 1 : -1, t: n.t - n.start, long: o.d, u: o.tip && !n.i ? e : 1 }; if (o.hold) a.psiK = n.kit.hand ? 0 : 1;
       }
       function q0() { return n.beats[n.i]; }
     },
@@ -121,8 +122,13 @@ export function createCounter({ me, pl, live, foes, world, films, real, snd, sof
     // In towards the two of you until it lands, then after whoever goes flying. Every style is seen in its own way.
     frame(cam) {
       const n = now, W = world(), after = clamp((n.t - n.meet) / (HANG + BACK), 0, 1), u = clamp(n.t / n.meet, 0, 1), s = u * u * (3 - 2 * u), kind = n.kit.cam; let R = lerp(1, kind === 'low' ? .8 : .72, s) + .24 * after, turn = 0, up = 0, fov = lerp(56, 46, u) + after * 12;
-      if (kind === 'orbit') turn = (n.beats.at(-1).w > 0 ? -1 : 1) * lerp(.55, -.75, s); else if (n.kit.hand) { turn = lerp(.12, -.3, s); R = lerp(1.3, 1.08, s) + .3 * after; if (cam.aspect < .8) R *= 1.4; } else if (kind === 'slide') { turn = lerp(-.38, .38, u); R *= .92; } else if (kind === 'low') { up = lerp(-.55, -.85, s); R *= .74; fov += 4; } else if (kind === 'over') { up = lerp(.1, .75, s); R = lerp(1.25, 1.42, s) + .16 * after; if (cam.aspect < .8) R *= 1.45; }
+      if (kind === 'orbit') turn = (n.beats.at(-1).w > 0 ? -1 : 1) * lerp(.55, -.75, s); else if (n.kit.hand) { turn = lerp(.12, -.3, s); R = lerp(1.3, 1.08, s) + .3 * after; if (cam.aspect < .8) R *= 1.85; } else if (kind === 'slide') { turn = lerp(-.38, .38, u); R *= .92; } else if (kind === 'low') { up = lerp(-.55, -.85, s); R *= .74; fov += 4; } else if (kind === 'over') { up = lerp(.1, .75, s); R = lerp(1.25, 1.42, s) + .16 * after; if (cam.aspect < .8) R *= 1.45; }
       const at = r => { tmp.copy(n.eye).sub(n.mid); const c = Math.cos(turn), k = Math.sin(turn), x = tmp.x * c - tmp.z * k, z = tmp.z * c + tmp.x * k; return cam.position.set(n.mid.x + x * r, Math.max(n.mid.y + tmp.y * r + up, W.floor(n.mid.x + x * r, n.mid.z + z * r, n.mid.y) + .28), n.mid.z + z * r); }; at(R); for (let i = 0; i < 6 && blocked(cam.position, n.mid); i++) { if (i === 2) turn = 0; at(R *= .88); }
+      // Then you are right behind whoever flies.
+      if (n.kit.hand && n.hit && n.t > n.meet + HANG && n.a.st === 'fly' && n.chase !== 0) {
+        if (!n.chase) { const e = tmp.copy(n.a.p).addScaledVector(n.dir, -4.6).clone(); e.y += 1.9; n.chase = blocked(e, side.copy(n.a.p).setY(n.a.p.y + 1).clone()) ? 0 : { e, look: n.a.p.clone().setY(n.a.p.y + .9) }; if (n.chase) hush.cut(); }
+        if (n.chase) { const c = n.chase, v = clamp((n.t - n.meet - HANG) / BACK, 0, 1), e = tmp.copy(n.a.p).addScaledVector(n.dir, -4.6 - v * 2.4).clone(); e.y = Math.max(e.y + 1.7, W.floor(e.x, e.z, e.y + 1.5) + .5); if (!blocked(e, side.copy(n.a.p).setY(n.a.p.y + 1).clone())) c.e.lerp(e, .5); c.look.copy(n.a.p).y += .9; hush.lines(1 - v * v); cam.position.copy(c.e); cam.up.set(0, 1, 0); cam.lookAt(c.look); const f = (soft() ? 58 : 72 - 8 * v) + (cam.aspect < .8 ? 14 : 0); if (Math.abs(cam.fov - f) > .05) { cam.fov = f; cam.updateProjectionMatrix(); } return; }
+      }
       look.copy(n.a.p).setY(n.a.p.y + 1).sub(n.mid).clampLength(0, 9).multiplyScalar(after * .8).add(n.mid); if (n.a.hang || n.kit.far) look.y += (n.a.p.y - n.g) * .45 * (1 - after); cam.up.set(0, 1, 0); cam.lookAt(look); fov = (soft() ? 52 : fov) + (cam.aspect < .8 ? 16 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); }
     }
   };

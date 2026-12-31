@@ -29,12 +29,22 @@ export function touch(a, w, y, head, top) {
 }
 
 // How far its skin is from its middle on the side w, between these heights above its feet. Nobody stands nearer than that. The skin is looked at
-// again every few steps, tick() counts them. People: about their chest.
+// again every few steps, tick() counts them, and at every one while b.close says that you stand right beside it. People: about their chest.
 let steps = 0; export const tick = () => { steps++; };
-export function girth(a, w, lo = .2, hi = 1.7, wide = .28) {
+export function girth(a, w, lo = .2, hi = 1.7, wide = .36) {
   const b = a.beast, m = b?.mesh; if (!m?.isSkinnedMesh || !m.parent) return a.jet ? .16 * (a.d?.size || 1) : (a.r || .4) * .7; let H = b.hull;
-  if (!H || steps - H.at > 5) { const G = m.geometry.attributes, n = G.position.count; if (!H || H.n !== n) { const kind = b.places ||= b.names.map(s => /^(head|jaw|neck)$/i.test(s) ? 2 : ARMS.test(s) ? 0 : 1), all = kind.some(Boolean), l = []; for (let i = 0, step = Math.max(1, Math.floor(n / 700)); i < n; i += step) { let j = 0; for (let k = 1; k < 4; k++) if (G.skinWeight.getComponent(i, k) > G.skinWeight.getComponent(i, j)) j = k; if (!all || kind[G.skinIndex.getComponent(i, j)]) l.push(i); } H = b.hull = { n, l, p: new Float32Array(l.length * 3) }; } m.updateWorldMatrix(true, true); H.at = steps; H.face = a.face; const o = a.g?.position || a.p; H.l.forEach((i, j) => { skin(a, i, S0); H.p[j * 3] = S0.x - o.x; H.p[j * 3 + 1] = S0.y - o.y; H.p[j * 3 + 2] = S0.z - o.z; }); }
+  if (!H || steps - H.at > (b.close ? 0 : 3)) { const G = m.geometry.attributes, n = G.position.count; if (!H || H.n !== n) { const kind = b.places ||= b.names.map(s => /^(head|jaw|neck)$/i.test(s) ? 2 : ARMS.test(s) ? 0 : 1), all = kind.some(Boolean), l = [], fine = Math.max(1, Math.floor(n / 1500)); m.updateWorldMatrix(true, true); for (let i = 0; i < n; i += fine) { if ((i / fine) % 4 && skin(a, i, S0).y - a.p.y > 1.9) continue; /* what is as low as you are counts most: feet and knees stick out */ let j = 0; for (let k = 1; k < 4; k++) if (G.skinWeight.getComponent(i, k) > G.skinWeight.getComponent(i, j)) j = k; if (!all || kind[G.skinIndex.getComponent(i, j)]) l.push(i); } H = b.hull = { n, l, p: new Float32Array(l.length * 3) }; } m.updateWorldMatrix(true, true); H.at = steps; H.face = a.face; const o = a.drawn || a.p; /* where it stood when it was last drawn: leaning over, the model itself is somewhere else */ H.l.forEach((i, j) => { skin(a, i, S0); H.p[j * 3] = S0.x - o.x; H.p[j * 3 + 1] = S0.y - o.y; H.p[j * 3 + 2] = S0.z - o.z; }); }
   const t = w - a.face + H.face, s = Math.sin(t), c = Math.cos(t); let far = 0; for (let i = 0, p = H.p; i < p.length; i += 3) { if (p[i + 1] < lo || p[i + 1] > hi || Math.abs(p[i] * c - p[i + 2] * s) > wide) continue; const f = p[i] * s + p[i + 2] * c; if (f > far) far = f; } return Math.min(far, (a.r || 1) * 1.9 + .5);
+}
+
+// How far it would have to give way so that nothing of it is inside somebody who stands at p: a column as wide as they are. fists: its arms count too.
+const WIDE = .22, TALL = 1.8, DENSE = 2200;
+export function inside(a, p, fists) {
+  const b = a.beast, m = b?.mesh; if (!m?.isSkinnedMesh || !m.parent) return 0; const G = m.geometry.attributes, n = G.position.count; let l = b.every;
+  if (l?.n !== n) { l = b.every = { n, i: [], arm: [] }; const step = Math.max(1, Math.floor(n / DENSE)); for (let i = 0; i < n; i += step) { let j = 0; for (let k = 1; k < 4; k++) if (G.skinWeight.getComponent(i, k) > G.skinWeight.getComponent(i, j)) j = k; l.i.push(i); l.arm.push(ARMS.test(b.names[G.skinIndex.getComponent(i, j)])); } }
+  const x = p.x - a.p.x, z = p.z - a.p.z, d = Math.hypot(x, z); if (d < .05) return 0; const s = x / d, c = z / d; let most = 0; m.updateWorldMatrix(true, true);
+  for (let k = 0; k < l.i.length; k++) { if (l.arm[k] && !fists) continue; skin(a, l.i[k], S0); const y = S0.y - p.y; if (y < .05 || y > TALL) continue; const X = S0.x - a.p.x, Z = S0.z - a.p.z, t = X * c - Z * s; if (t > WIDE || t < -WIDE) continue; const f = X * s + Z * c + Math.sqrt(WIDE * WIDE - t * t) - d; if (f > most && !(l.arm[k] && f > .7)) most = f; }
+  return most;
 }
 
 /* ---------- reaching it ---------- */

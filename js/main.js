@@ -92,10 +92,10 @@ const refl = new THREE.WebGLRenderTarget(512, 288); G.uRefl.value = refl.texture
 const mirror = createMirror(rd, scene, hdr);
 const fsq = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), fsc = new THREE.Scene(), ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); fsq.frustumCulled = false; fsc.add(fsq);
 const pass = (u, fs) => new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 vUv;' + fs });
-const uBright = { t: { value: null } }, uBlur = { t: { value: null }, d: { value: new THREE.Vector2() } }, uFin = { flash: { value: new THREE.Vector4() }, was: { value: null }, warp: { value: new THREE.Vector2() }, warpC: { value: new THREE.Vector3() }, t: { value: null }, b: { value: null }, b2: { value: null }, drops: { value: 0 }, rush: { value: 0 }, lens: { value: 0 }, deep: { value: 0 }, cracked: { value: new THREE.Vector4() }, harm: { value: new THREE.Vector4() }, glass: { value: cracks() }, res: { value: new THREE.Vector2() }, detail: G.uDetail, mode: { value: 0 }, uTime: G.uTime, fade: { value: 0 }, dim: { value: 1 } };
+const uBright = { t: { value: null } }, uBlur = { t: { value: null }, d: { value: new THREE.Vector2() } }, uFin = { gale: { value: new THREE.Vector4() }, blow: { value: new THREE.Vector3() }, flash: { value: new THREE.Vector4() }, was: { value: null }, warp: { value: new THREE.Vector2() }, warpC: { value: new THREE.Vector3() }, t: { value: null }, b: { value: null }, b2: { value: null }, drops: { value: 0 }, rush: { value: 0 }, lens: { value: 0 }, deep: { value: 0 }, cracked: { value: new THREE.Vector4() }, harm: { value: new THREE.Vector4() }, glass: { value: cracks() }, res: { value: new THREE.Vector2() }, detail: G.uDetail, mode: { value: 0 }, uTime: G.uTime, fade: { value: 0 }, dim: { value: 1 } };
 const mBright = pass(uBright, 'uniform sampler2D t;void main(){vec3 c=texture2D(t,vUv).rgb;float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.62,1.,l),1.);}');
 const mBlur = pass(uBlur, 'uniform sampler2D t;uniform vec2 d;void main(){vec3 c=texture2D(t,vUv).rgb*.227;c+=(texture2D(t,vUv+d*1.38).rgb+texture2D(t,vUv-d*1.38).rgb)*.316;c+=(texture2D(t,vUv+d*3.23).rgb+texture2D(t,vUv-d*3.23).rgb)*.0703;gl_FragColor=vec4(c,1.);}');
-const mFin = pass(uFin, `uniform sampler2D t,b,b2;uniform vec2 res;uniform float mode,uTime,fade,dim,detail,drops,rush,lens,deep;uniform vec4 cracked,harm,flash;uniform sampler2D glass,was;uniform vec2 warp;uniform vec3 warpC;
+const mFin = pass(uFin, `uniform sampler2D t,b,b2;uniform vec2 res;uniform float mode,uTime,fade,dim,detail,drops,rush,lens,deep;uniform vec4 cracked,harm,flash;uniform sampler2D glass,was;uniform vec2 warp;uniform vec3 warpC,blow;uniform vec4 gale;
  float bay(vec2 p){p=mod(floor(p),4.);float x=p.x,y=p.y;return (mod(x*2.+y*3.,4.)*4.+mod(x*3.+y,4.))/16.-.47;}
  float h1(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
  vec3 bead(vec2 d,float r){float l=length(d)/r;return vec3(d/r,1.)*(1.-smoothstep(.82,1.,l));} // xy: where in the drop, z: how much of it is there
@@ -118,6 +118,9 @@ const mFin = pass(uFin, `uniform sampler2D t,b,b2;uniform vec2 res;uniform float
    vec2 bend=(u-.5)*(1.-.35*(1.-x)*smoothstep(R*.35,R,r));vec3 n2=texture2D(t,clamp(.5+bend,.002,.998)).rgb;float rim=exp(-abs(r-R)*mix(60.,16.,x))*(1.-x*x);return mix(o,n2,in_)+(warpC*.8+.35)*rim;}
  void main(){vec2 u=vUv;if(mode>1.5){float ln=floor(u.y*res.y);u.x+=(mod(ln+floor(uTime*30.),2.)-.5)*.0009;}
  if(deep>0.)u=clamp(u+vec2(sin(u.y*13.+uTime*1.7)+sin(u.y*29.-uTime*2.3)*.4,cos(u.x*11.+uTime*1.4))*.0016*deep,.001,.999);
+ if(blow.x>.002){ // the air between your hand and them bends (js/hush.js)
+   vec2 as=vec2(res.x/res.y,1.),o=gale.xy*as,e=gale.zw*as-o;float L=max(length(e),.05);e/=L;vec2 n=vec2(-e.y,e.x),q=u*as-o;float s=dot(q,e),x=dot(q,n),w=.07+max(s,0.)*.5,on=smoothstep(.05,.16,s)*(1.-.75*smoothstep(.2,.05,length(u*as-gale.zw*as)))*smoothstep(1.,.3,abs(x)/w)*smoothstep(L*2.6,L*1.1,s)*blow.x;
+   u=clamp(u+(e*(sin(s*30.-blow.y*20.+x*9.)*.6-.9)+n*(sin(s*19.-blow.y*13.)*.8-x*2.2))*on*.034/as,.001,.999);}
  float broken=0.,shine=0.;if(dot(cracked,vec4(1.))>.002){ // the glass splits light along its cracks
    vec2 e=vec2(1.6/512.,0.);broken=dot(texture2D(glass,u),cracked);vec2 slope=vec2(dot(texture2D(glass,u+e.xy)-texture2D(glass,u-e.xy),cracked),dot(texture2D(glass,u+e.yx)-texture2D(glass,u-e.yx),cracked));shine=slope.y-slope.x*.6;u=clamp(u+slope*.016,.001,.999);}
  vec3 wet=vec3(0.);if(drops>.01){wet=water(u);u=mix(u,clamp(u-wet.xy*vec2(.075,.12),.002,.998),wet.z);}
@@ -131,6 +134,7 @@ const mFin = pass(uFin, `uniform sampler2D t,b,b2;uniform vec2 res;uniform float
    c=c*(1.+c*.18)/(1.+c*.72);
  }else c+=g*.62;c=1.-(1.-min(c,1.4)/1.4)*(1.-min(c,1.4)/1.4);c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.08);
  if(lens>0.){vec2 d=vUv-.5;c*=1.-lens*.75*dot(d,d);c+=(h1(gl_FragCoord.xy+fract(uTime)*91.)-.5)*.018*lens;}
+ if(blow.z>.004){vec2 d=(vUv-.5)*vec2(res.x/res.y,1.);float r=length(d),w=atan(d.y,d.x)/6.2832*110.,i=floor(w),n=h1(vec2(i,5.)),l=smoothstep(.5,.1,abs(fract(w)-.5))*step(.45,n)*smoothstep(.2+.25*n,.75+.2*n,r)*(.55+.45*sin(r*7.-uTime*9.+n*40.));c=mix(c,vec3(.96,.98,1.),l*.6*blow.z);} // rushing after somebody
  if(harm.w>.003){float edge=smoothstep(.12,.62,length((vUv-.5)*vec2(1.,.86)))*harm.w;c=mix(c,c*harm.rgb+harm.rgb*.1,edge);} // sun or poison creeping in from the sides
  if(flash.w>.003){vec2 d=(vUv-.5)*vec2(1.,.8);float r=length(d),a=atan(d.y,d.x),e=smoothstep(.16,.62,r+.035*sin(a*9.+uTime*2.)+.02*sin(a*23.-uTime*3.));c=mix(c,c*mix(vec3(1.),flash.rgb,.45)+flash.rgb*(.03+.2*e),flash.w*(.3+.7*e));} // running flat out, you look through your aura
  if(broken>0.||shine!=0.)c=mix(c,vec3(.82,.93,.96),clamp(broken,0.,1.)*.34)+clamp(shine,-.5,.7)*.3;
@@ -195,6 +199,7 @@ let visor; const blitCopy = (from, to) => { uBlur.t.value = from.texture; uBlur.
 function finishFrame() {
   uBright.t.value = rt.texture; blit(mBright, b1); for (let i = 0; i < 2; i++) { uBlur.t.value = b1.texture; uBlur.d.value.set((1 + i) / b1.width, 0); blit(mBlur, b2); uBlur.t.value = b2.texture; uBlur.d.value.set(0, (1 + i) / b1.height); blit(mBlur, b1); }
   if (G.uDetail.value) { blitCopy(b1, w1); for (let i = 0; i < 2; i++) { uBlur.t.value = w1.texture; uBlur.d.value.set((1 + i) / w1.width, 0); blit(mBlur, w2); uBlur.t.value = w2.texture; uBlur.d.value.set(0, (1 + i) / w1.height); blit(mBlur, w1); } }
+  if (xeno?.active) xeno.hush.post(uFin.gale.value, uFin.blow.value, cam); else uFin.blow.value.set(0, 0, 0);
   uFin.b2.value = w1.texture; uFin.t.value = rt.texture; uFin.b.value = b1.texture; blit(mFin, null);
   visor?.draw(rd, uFin.fade.value); guide.draw(rd, uFin.fade.value);
 }
@@ -1527,7 +1532,7 @@ if (pl.ground) motion.foot(); if (!battle.active && !sitting && !pl.fly && ram =
 const flashC = new THREE.Color();
 function burning(real) {
   if (gear.light.rain) RAIN.turn(real * (calm ? .05 : .14));
-  const here = mode === 'play' && !sunk && !swimming && !sitting && !battle.active, own = here && gear.pack === 'aura', sp = pl.v.length(), me = xeno.me, fight = xeno.active, rush = fight && (me.dash > 0 || !!me.lunge || me.warpT > 1.2) || mach.on, sprint = dashing && !pl.fly ? clamp((Math.hypot(pl.v.x, pl.v.z) / footTop() - .8) / .16, 0, 1) * .55 : 0, k = here ? Math.max(sprint, xeno.surge.glow * (fight ? 1 : 0), own ? rush ? 1 : pl.fly ? .5 + clamp(sp / 60, 0, 1) * .45 : fight ? .3 : 0 : 0) : 0;
+  const here = mode === 'play' && !sunk && !swimming && !sitting && !battle.active, own = here && gear.pack === 'aura', sp = pl.v.length(), me = xeno.me, fight = xeno.active, rush = fight && (me.dash > 0 || !!me.lunge || me.warpT > 1.2) || mach.on, sprint = dashing && !pl.fly ? clamp((Math.hypot(pl.v.x, pl.v.z) / footTop() - .8) / .16, 0, 1) * .55 : 0, k = here ? Math.max(sprint, xeno.surge.glow * (fight ? 1 : 0), xeno.hush.k * 1.15, own ? rush ? 1 : pl.fly ? .5 + clamp(sp / 60, 0, 1) * .45 : fight ? .3 : 0 : 0) : 0;
   { const f = uFin.flash.value, to = first && here && !below ? Math.max(sprint / .55, mach.run ? 1 : 0) * (calm ? .5 : 1) : first && here ? sprint / .55 * .7 : 0; f.w += (to - f.w) * Math.min(1, real * 5); if (f.w < .003) f.w = 0; if (gear.light.rain) flashC.setHSL(t * .05 % 1, .9, .6); else flashC.setRGB(...gear.light[0]); const hi = Math.max(flashC.r, flashC.g, flashC.b, .05); f.x = flashC.r / hi; f.y = flashC.g / hi; f.z = flashC.b / hi; } // through your own aura
   for (const m of [flame.g, wake.m]) if (m.parent !== hero.parent) { hero.parent.add(m); wake.cut(); } flame.show(real, pl.p, 1.8, .5, heroVis ? k : 0, mach.on?.d ? wakeV.copy(mach.on.d).multiplyScalar(80) : pl.v, cam, calm, tmp.set(0, 1, 0).applyQuaternion(hero.quaternion)); if (!heroVis) flame.g.visible = false;
   wakeP.copy(pl.p); wakeP.y += .95; const leap = wakeP.distanceTo(wakeWas); wakeWas.copy(wakeP); if (sp > 8) wakeP.addScaledVector(flame.wind, .4); if (!own) wake.cut(); else wake.show(real, wakeP, rush || pl.fly && sp > 14 || fight && leap > 2.2 && leap < 90, pl.fly ? .85 : .65, cam, calm);
