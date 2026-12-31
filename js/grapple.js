@@ -48,7 +48,9 @@ export function bendArm(a, arms, n, F, to) {
   for (let n = 0; n < 9; n++) for (const b of n < 1 ? [sh] : [el, sh]) { b.getWorldPosition(pB); wr.getWorldPosition(pE); if (pE.distanceTo(to) < .02) return; dQ.setFromUnitVectors(pE.sub(pB).normalize(), pT.copy(to).sub(pB).normalize()); b.getWorldQuaternion(wQ).premultiply(dQ); b.parent.getWorldQuaternion(pQ).invert(); b.quaternion.copy(pQ.multiply(wQ)); b.updateWorldMatrix(false, true); }
 }
 const mix = (q, A, B, u) => { for (let i = 0; i < 26; i++) q[i] = lerp(A[i], B[i], u); };
-const keys = (q, l, t) => { let i = 1; while (i < l.length - 1 && t > l[i][0]) i++; mix(q, l[i - 1][1], l[i][1], flat(part(t, l[i - 1][0], l[i][0]))); };
+// From one pose through the next without stopping at any of them: only where a joint turns back or holds still does it come to rest.
+const slope = (l, i, j) => { if (i < 1 || i > l.length - 2) return 0; const a = (l[i][1][j] - l[i - 1][1][j]) / (l[i][0] - l[i - 1][0]), b = (l[i + 1][1][j] - l[i][1][j]) / (l[i + 1][0] - l[i][0]); return a * b > 0 ? 2 * a * b / (a + b) : 0; };
+const keys = (q, l, t) => { let i = 1; while (i < l.length - 1 && t > l[i][0]) i++; const A = l[i - 1], B = l[i], d = B[0] - A[0], u = part(t, A[0], B[0]), v = u * u, w = v * u; for (let j = 0; j < 26; j++) q[j] = (2 * w - 3 * v + 1) * A[1][j] + (w - 2 * v + u) * d * slope(l, i - 1, j) + (3 * v - 2 * w) * B[1][j] + (w - v) * d * slope(l, i, j); };
 
 export function createGrapple({ me, pl, live, foes, world, grade, hard, focus, snd, soft, films, near3, hint, say, freeze, burst, pop, ring, dent, damage, hurt, nearest, off, wish, add, busy, body, tint, cheer, crash, warped, moved, aim, flat: flatten }) {
   const flames = [new Flame(), new Flame()], storms = [new Storm(), new Storm()]; for (const f of flames) add(f.g); for (const s of storms) add(s.g);
@@ -79,7 +81,7 @@ export function createGrapple({ me, pl, live, foes, world, grade, hard, focus, s
     if (armed(a) && (a.big || up || !shaky && Math.random() < (hard(a) ? Math.max(.6, w.hands) : w.hands * k))) return clasp(a);
     if (a.big && !(me.lit > 0) && a.kind !== 'ram' && a.kind !== 'hulk') { now = null; return; }
     const reeling = a.stagger > 0 || a.open > .25 || a.st === 'down' ? CLUB : a.st === 'hurt' ? DAZED : 0; a.stagger = 0; h.club = !a.big && Math.random() < reeling;
-    take(a, q => { for (let i = 0; i < 26; i++) q[i] = h.st === 'hold' ? TAKEN[i] : LIMP[i]; if (h.H || h.st === 'swing') { q[0] = q[3] = -2.7; q[1] = .5; q[4] = -.5; q[6] = q[8] = -.05; q[7] = q[9] = .05; q[11] = -.1; } const s = Math.sin(h.t * 31) * .05; q[0] += s; q[3] -= s; });
+    take(a, q => { for (let i = 0; i < 26; i++) q[i] = h.st === 'hold' ? TAKEN[i] : LIMP[i]; if (h.H || h.st === 'swing') { q[0] = q[3] = -2.7; q[1] = .5; q[4] = -.5; q[6] = q[8] = -.05; q[7] = q[9] = .05; q[11] = -.1; } const s = Math.sin(h.t * 31) * .05; q[0] += s; q[3] -= s; a.grip.legs = !(h.H || h.st === 'swing'); });
     Object.assign(h, { st: 'hold', a, t: 0, f: turn(pl.p, a.p), long: a.big ? .34 : .2, y: pl.p.y, at: a.p.clone().setY(a.p.y + pivot(a)) }); weigh(a); const r = Math.random() / k / (shaky ? .25 : 1) / (a.hp < a.d.hp * .3 ? .6 : 1); h.fate = h.club ? '' : r < w.turn ? 'turn' : r < w.turn + w.loose ? 'loose' : '';
   }
   // Somebody big does not let you: they shake you off, and for a moment you stand there.

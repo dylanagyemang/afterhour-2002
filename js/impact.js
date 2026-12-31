@@ -65,7 +65,7 @@ export function reachFor(q, id, p, w) {
 
 /* ---------- giving way ---------- */
 // lean, side, turn, nod, look, dip, knees, arms, pain. Every one is a spring that a blow kicks and that swings back.
-const STIFF = [13, 13, 12, 17, 17, 15, 14, 10, 7], SOFT = [.5, .5, .55, .42, .42, .6, .6, .6, 1], MOST = [.7, .5, .7, .55, .9, .2, 1, 1, 1];
+const STIFF = [13, 13, 12, 17, 17, 15, 14, 10, 7], SOFT = [.42, .42, .45, .36, .36, .55, .55, .4, 1], MOST = [.8, .6, .85, .65, 1.05, .22, 1.1, 1.1, 1];
 export class Shock {
   constructor() { this.x = new Float32Array(9); this.v = new Float32Array(9); this.busy = false; }
   // spot: where. f and s: which way it pushes, forwards and to the left as the body sees it. k: how hard (1: a good punch)
@@ -77,6 +77,8 @@ export class Shock {
     else { kick(0, -f * .4 + .06); kick(3, .34); kick(5, -.08); kick(6, .34); kick(2, s * .28); kick(1, -s * .2); kick(7, -.55); } // round the fist
     kick(8, .9);
   }
+  // The other end of it: whoever strikes goes into the blow a little and comes back out of it. side: 1 left hand or foot, -1 right
+  give(side, k) { const v = this.v; this.busy = true; v[0] += 2.6 * k; v[2] -= side * 3.4 * k; v[1] += side * 1.2 * k; v[5] -= .55 * k; v[6] += 2.2 * k; }
   step(dt) { if (!this.busy || dt <= 0) return; const n = Math.ceil(dt / .008), h = dt / n; let any = 0; for (let i = 0; i < 9; i++) { let x = this.x[i], v = this.v[i]; const w = STIFF[i]; for (let j = 0; j < n; j++) { v += (-w * w * x - 2 * SOFT[i] * w * v) * h; x += v * h; } if (Math.abs(x) > MOST[i]) { x = Math.sign(x) * MOST[i]; v *= .3; } this.x[i] = x; this.v[i] = v; any += Math.abs(x) + Math.abs(v) * .02; } this.busy = any > .004; if (!this.busy) this.clear(); }
   clear() { this.x.fill(0); this.v.fill(0); this.busy = false; }
   apply(q) {
@@ -97,4 +99,33 @@ export class Loose {
     const d = yaw - this.w, turn = clamp(Math.atan2(Math.sin(d), Math.cos(d)) / dt, -14, 14), sx = (p.x - this.px) / dt, sz = (p.z - this.pz) / dt, ax = clamp((sx - this.sx) / dt, -90, 90), az = clamp((sz - this.sz) / dt, -90, 90), c = Math.cos(yaw), s = Math.sin(yaw); this.w = yaw; this.px = p.x; this.pz = p.z; this.sx = sx; this.sz = sz;
     const fx = -(ax * c - az * s) * .5 - turn * 1.5, fz = -(ax * s + az * c) * .5 - Math.abs(turn) * .5 - clamp(sx * s + sz * c, -8, 14) * .7; for (let n = Math.ceil(dt / .01), h = dt / n; n > 0; n--) { this.vx += (fx - 150 * this.x - 9 * this.vx) * h; this.vz += (fz - 150 * this.z - 9 * this.vz) * h; this.x = clamp(this.x + this.vx * h, -.16, .16); this.z = clamp(this.z + this.vz * h, -.16, .12); } q[28] = this.x; q[29] = this.z;
   }
+}
+
+/* ---------- limp ---------- */
+// Arms, legs and a head that hang from a body nobody is holding up: they swing by themselves from how it moves, spins and falls, and the muscles only
+// pull a little towards the pose. Thrown, held or hit, every body moves differently that way. k: how limp (0: only the pose, 1: hardly any pull).
+const PARTS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 16, 11, 13], LEAST = [-3.1, -.25, -2.3, -3.1, -1.6, -2.3, -1.9, .02, -1.9, .02, -.65, -.45, -.4], LARGEST = [.95, 1.6, -.04, .95, .25, -.04, .75, 2.1, .75, 2.1, .7, .75, .4], HEAVY = 9.8, PULLS = 46;
+const pitch = (z, y) => { let a = Math.atan2(-z, -y); if (a > 1.9) a -= Math.PI * 2; return a; }, wrapped = a => Math.atan2(Math.sin(a), Math.cos(a));
+export class Slack {
+  constructor() { this.x = new Float32Array(PARTS.length); this.v = new Float32Array(PARTS.length); this.to = new Float32Array(PARTS.length); this.clear(); }
+  clear() { this.v.fill(0); this.on = false; this.known = false; this.k = this.px = this.py = this.pz = this.sx = this.sy = this.sz = this.tilt = this.spin = 0; }
+  // A blow whips the arms and the head along. f, s: which way it pushes, forwards and to the left as the body sees it
+  whip(f, s, k) { const v = this.v; v[0] += f * 7 * k; v[3] += f * 6 * k; v[1] += (3 + s * 3) * k; v[4] -= (3 - s * 3) * k; v[2] += 5 * k; v[5] += 4 * k; v[12] -= s * 1.4 * k; }
+  // p: where the body is, yaw and tilt: how it is turned. legs: false while somebody has them by the ankles
+  apply(q, dt, p, yaw, tilt, k, legs = true) {
+    if (!(dt > 0)) { if (this.on) this.write(q, legs); return; }
+    let sx = (p.x - this.px) / dt, sy = (p.y - this.py) / dt, sz = (p.z - this.pz) / dt; const jump = !this.known || Math.abs(p.x - this.px) + Math.abs(p.y - this.py) + Math.abs(p.z - this.pz) > Math.max(1.6, 60 * dt); if (jump) { sx = this.sx; sy = this.sy; sz = this.sz; this.spin = 0; }
+    const w = jump ? 0 : clamp(wrapped(tilt - this.tilt) / dt, -16, 16), lim = (a, b) => clamp((a - b) / dt, -70, 70), ax = lim(sx, this.sx), ay = lim(sy, this.sy), az = lim(sz, this.sz); this.spin += (w - this.spin) * Math.min(1, dt * 20); this.px = p.x; this.py = p.y; this.pz = p.z; this.sx = sx; this.sy = sy; this.sz = sz; this.tilt = tilt; this.known = true;
+    this.k += (k - this.k) * Math.min(1, dt * (k > this.k ? 40 : 7)); if (this.k < .02) { this.on = false; this.v.fill(0); return; } if (!this.on) { this.on = true; PARTS.forEach((i, n) => { this.x[n] = q[i]; }); }
+    // What pulls at them, as the body feels it: weight, what is left behind when it speeds up, and the wind.
+    const X = -ax * .7 - sx * .7, Y = -HEAVY - ay * .7 - sy * .7, Z = -az * .7 - sz * .7, c = Math.cos(yaw), s = Math.sin(yaw), C = Math.cos(tilt), S = Math.sin(tilt), ex = X * c - Z * s, ez0 = X * s + Z * c, ey = Y * C + ez0 * S, ez = ez0 * C - Y * S, o = this.spin, out = Math.min(60, o * o * .5), t = this.to;
+    const ay2 = ey + out, az2 = ez - o * 2.2, ly = ey - out, lz = ez + o * 2.2, A = Math.hypot(ay2, az2, ex) + 1, L = Math.hypot(ly, lz) + 1, side = clamp(ex / A, -.95, .95), fan = .3 + Math.min(.5, Math.abs(o) * .05);
+    t[0] = pitch(az2, ay2); t[3] = pitch(az2, ay2); t[1] = Math.asin(side) * .9 + fan; t[4] = Math.asin(side) * .9 - fan; t[2] = -.35 - Math.abs(this.v[0]) * .05; t[5] = -.45 - Math.abs(this.v[3]) * .05; const leg = pitch(lz, ly); t[6] = leg - .12; t[8] = leg + .16; t[7] = clamp(leg - this.x[6], 0, 1.7) + .15; t[9] = clamp(leg - this.x[8], 0, 1.7) + .25; t[10] = clamp(ez / 26, -.6, .6); t[11] = clamp(ez / 60, -.3, .45); t[12] = clamp(-ex / 60, -.3, .3);
+    const n = Math.ceil(dt / .008), h = dt / n, hard = PULLS + (1 - this.k) * 420; for (let i = 0; i < PARTS.length; i++) {
+      const pull = (i < 6 ? A * (i === 2 || i === 5 ? 2.6 : 1.7) : i < 10 ? L * (i % 2 ? 2.2 : 1.3) : 60) * this.k, want = clamp(t[i], LEAST[i], LARGEST[i]), goal = q[PARTS[i]], drag = i < 10 ? 3.4 + (1 - this.k) * 16 : 9; let x = this.x[i], v = this.v[i];
+      for (let j = 0; j < n; j++) { v += (pull * clamp(want - x, -1.4, 1.4) + hard * (goal - x) - drag * v) * h; v = clamp(v, -26, 26); x += v * h; if (x < LEAST[i]) { x = LEAST[i]; v *= -.25; } else if (x > LARGEST[i]) { x = LARGEST[i]; v *= -.25; } } this.x[i] = x; this.v[i] = v;
+    }
+    this.write(q, legs);
+  }
+  write(q, legs) { const k = Math.min(1, this.k * 1.6); PARTS.forEach((i, n) => { if (legs || i < 6 || i > 9) q[i] = lerp(q[i], this.x[n], k); }); }
 }
