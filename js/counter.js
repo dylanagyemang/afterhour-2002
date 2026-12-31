@@ -35,7 +35,7 @@ export const STYLE = {
 const HAND = { cam: 'side', slow: .05, far: 3.9, hand: true, S: { name: 'Open Hand', force: 1.5, beats: [b('gather', .78, { lift: 1, hold: 'lift' }), b('openhand', .42, { lift: 1.1, hold: 'lift' })] } }, HURT = { P: 38, K: 44, S: 42 };
 
 // real: seconds since the last picture, however slow the world is.
-export function createCounter({ me, pl, live, foes, world, films, real, snd, soft, burst, pop, ring, damage, say, freeze, aura, hush, jolt, sparks, dent, stand, crash }) {
+export function createCounter({ me, pl, live, foes, world, films, real, snd, soft, burst, pop, ring, damage, say, freeze, aura, hush, jolt, sparks, dent, stand, crash, cover }) {
   let now = null, rest = 0; const look = new V(), tmp = new V(), side = new V();
   const mine = () => '#' + aura.getHexString();
   const chest = a => tmp.copy(a.p).setY(a.p.y + Math.min(1.35, a.h * .62));
@@ -79,6 +79,7 @@ export function createCounter({ me, pl, live, foes, world, films, real, snd, sof
   // The next blow. It starts out of whatever the last one left you in.
   function begin(i) {
     const n = now, q = n.beats[i], a = n.a; n.i = i; n.start = i ? n.beats[i - 1].end : 0; n.w0 = i ? n.beats[i - 1].w : 0; n.lift0 = i ? n.beats[i - 1].lift : 0; n.far0 = Math.hypot(pl.p.x - a.p.x, pl.p.z - a.p.z); const k = me.atk, from = k ? Object.assign(Float32Array.from(n.pose || []), n.root) : null; n.reach = n.kit.far && n.eye ? n.kit.far : n.kit.far ? Math.max(a.r + .8, Math.min(n.far0, n.kit.far)) : stand(q.c, a, null, Math.atan2(-n.d.x, -n.d.z), a.p.y);
+    if (i === n.beats.length - 1 && n.eye && !n.kit.hand) { const shy = cover.call(a, { u: () => (n.t - n.start) / q.d, end: true, ok: () => now === n && !n.hit, spot(p, d) { d.copy(n.dir || n.d); p.copy(a.p).addScaledVector(d, -skinOf(a, d)); p.y += Math.min(1.35, a.h * .62); } }); if (shy && !n.kit.far) n.reach += shy; }
     if (n.kit.far && world().solid(a.p.x - n.d.x * n.reach, a.p.y + .9, a.p.z - n.d.z * n.reach)) n.reach = Math.min(n.reach, a.r + 1); me.atk = { c: q.c, a, t: 0, hit: true, n: 9, way: '', quiet: !!n.kit.hand, from: from?.length ? from : undefined }; if (i) snd.whoosh?.(!!(i === n.beats.length - 1));
   }
   // One of the blows before the last: it is felt, but the bill comes at the end.
@@ -87,7 +88,7 @@ export function createCounter({ me, pl, live, foes, world, films, real, snd, sof
     if (BLOWS[q.blow].spot === 'head') p.y += .35; if (BLOWS[q.blow].spot === 'leg') p.y = a.p.y + .4; pop(p, n.beats.length > 4 ? .5 : .8, n.kit.col, .3); sparks(p, n.dir, n.beats.length > 4 ? 5 : 8, !!n.kit.heavy); snd.hit?.(n.kit.heavy ? .9 : .5); if (n.kit.cam === 'orbit') ring(a.p, .5, 2.6, .5, n.kit.col, false); if (n.kit.heavy) snd.boom?.(.4);
   }
   function land() {
-    const { a, key, eye, kit, plan, dir } = now, k = thrown(a) * (plan.force || 1), p = chest(a).addScaledVector(dir, -skinOf(a, dir)).clone(), way = eye && plan.way || 'away'; now.hit = true; a.hang = null; if (!live(a)) return; a.stagger = 0; a.open = Math.max(a.open || 0, .4); a.asked = true; if (kit.far) { a.psi = null; a.psiK = kit.hand ? 0 : 1; }
+    const { a, key, eye, kit, plan, dir } = now, k = thrown(a) * (plan.force || 1), p = chest(a).addScaledVector(dir, -skinOf(a, dir)).clone(), way = eye && plan.way || 'away'; now.hit = true; a.hang = null; if (!live(a)) return; if (cover.on) { a.stagger = 0; a.open = 0; a.psi = null; a.st = 'hurt'; a.t = 0; a.stay = .5; cover.meet(HURT[key]); me.knockT = 0; return; } a.stagger = 0; a.open = Math.max(a.open || 0, .4); a.asked = true; if (kit.far) { a.psi = null; a.psiK = kit.hand ? 0 : 1; }
     if (kit.hand) { blast(p, dir, a, eye); crash.punch(dir, .16); } else crash.hit(p, dir, eye ? 2.6 : 1.8, { col: kit.col }); if (way === 'down') crash.land(a.p, 1.6); if (!kit.hand) { pop(p, 1.5, kit.col, eye ? .6 : .3); pop(p, .8, '#ffffff', eye ? .4 : .2); } burst(p, kit.heavy ? 34 : 26, kit.col, 10, 5, 1.2); ring(a.p, .4, kit.cam === 'orbit' ? 7 : 5, .5, kit.col, false); if (kit.cam === 'orbit') ring(a.p, .3, 4.4, .7, kit.col, false); snd.hit?.(1); snd.boom?.(kit.heavy ? 1.1 : .9); if (kit.heavy && eye && !pl.fly) { dent(a.p.clone(), 3.4); burst(a.p, 24, '#c9c2b4', 9, 7, 1.7); ring(a.p, .5, 6.5, .6, '#c9c2b4', false); }
     a.p.y = Math.max(a.p.y, now.g); damage(a, HURT[key], pl.p, way, way === 'away' ? k : 1); if (a.st === 'fly' && eye && plan.beats.at(-1).tip) a.spin = 1.35; if (way === 'down' && live(a) && a.st === 'fly') { a.v.set(dir.x * 5 * k, -26, dir.z * 5 * k); a.open = Math.max(a.open, 1.4); } if (!eye) freeze(.13, .3); say(way === 'down' ? 'Into the ground!' : k > 1.6 && a.st === 'fly' ? 'Sent flying!' : 'Great counter'); if (live(a) && way !== 'down') me.chase = { a, n: 0, t: 1 }; if (a.big && live(a)) { a.stay = 1.1; a.open = 1.1; }
   }

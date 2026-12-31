@@ -1,12 +1,14 @@
 // The moment somebody you hunt gets away with it. Either they see your blast coming and go over, under or round it, or you have them by the arm and they
-// tear loose. Time drags, the camera cuts in close for a second, and often a key shows up: hit it and you catch them with a second blast, or get hold of
-// them again. In first person and with films off you see it from where you are. Used by js/bounty.js and js/cores.js.
+// tear loose. Time drags, the camera cuts in close for a second, and now and then keys show up: hit them and you catch them with a second blast, or get hold of
+// them again. The first time that is three quick keys, and every try after it asks for less. In first person and with films off you see it from where you are. Used by js/bounty.js and js/cores.js.
 import * as THREE from 'three';
 import { clamp, lerp } from './core.js';
 import { evade } from './motion.js';
 import { rest } from './fall.js';
 
-const V = THREE.Vector3, WAYS = ['flip', 'roll', 'whirl', 'slip'], LONG = { dodge: 1.15, grip: 1.3 }, MOVE = .78, HOLD = .42, ASK = { dodge: .5, grip: .56 }, ODDS = { dodge: .65, grip: .6 }, REST = 6;
+const V = THREE.Vector3, WAYS = ['flip', 'roll', 'whirl', 'slip'], LONG = { dodge: 1.15, grip: 1.3 }, MOVE = .78, HOLD = .42, ASK = { dodge: .5, grip: .56 }, ODDS = .4, REST = 6; // ODDS: how often there is a key to hit at all
+// The first try, the second, and so on: how many keys, seconds for each, and how slowly they move meanwhile.
+const HARD = [[3, .62, .34], [2, .72, .5], [1, .8, 1], [1, 1.05, 1]];
 export const DODGE = .34, AGAIN = 6; // how likely somebody is to dodge a blast, and seconds before they can do it once more
 const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 
@@ -20,16 +22,19 @@ export function createSlipaway({ pl, focus, films, first, soft, snd }) {
   }
   const api = {
     get on() { return !!now; }, get film() { return !!now?.seat; }, get now() { return now; }, holds: a => now?.a === a,
-    // kind: 'dodge' or 'grip'. a: who, n: what they are up to, w: the walls. win: what happens if you hit the key, lose: if not. sure: always ask.
-    begin(kind, a, n, w, { win, lose, sure }) {
+    // tame: no key this time, they get away. kind: 'dodge' or 'grip'. a: who, n: what they are up to, w: the walls. win: what happens if you hit the key, lose: if not. sure: always ask.
+    begin(kind, a, n, w, { win, lose, sure, tame }) {
       if (now) return false; const dir = new V().copy(a.p).sub(pl.p).setY(0); if (dir.lengthSq() < .01) dir.set(Math.sin(pl.face), 0, Math.cos(pl.face)); dir.normalize(); const room = s => { for (const d of [.8, 1.6, 2.4]) { const x = a.p.x + dir.z * s * d, z = a.p.z - dir.x * s * d; if (w.solid(x, a.p.y + .9, z) || Math.abs(w.floor(x, z, a.p.y + .6) - a.p.y) > .6) return d - .8; } return 2.4; }, one = Math.random() < .5 ? 1 : -1, side = room(one) >= room(-one) ? one : -one;
-      now = { kind, a, n, w, t: 0, dir, side, wide: Math.min(kind === 'dodge' ? 2 : .9, room(side)), way: kind === 'grip' ? 'whirl' : WAYS[Math.random() * WAYS.length | 0], from: a.p.clone(), win, lose, ask: sure || Math.random() < ODDS[kind] ? 1 : 0, over: LONG[kind], face: Math.atan2(dir.x, dir.z) }; now.seat = seat(now); if (now.seat) quiet = REST; n.legs = []; n.mach = 0; a.v.set(0, 0, 0); focus.glide(.3);
+      now = { kind, a, n, w, t: 0, dir, side, wide: Math.min(kind === 'dodge' ? 2 : .9, room(side)), way: kind === 'grip' ? 'whirl' : WAYS[Math.random() * WAYS.length | 0], from: a.p.clone(), win, lose, ask: !tame && (sure || Math.random() < ODDS) ? 1 : 0, hard: HARD[Math.min(n.tries || 0, HARD.length - 1)], m: 0, over: LONG[kind], face: Math.atan2(dir.x, dir.z) }; now.seat = seat(now); if (now.seat) quiet = REST; n.legs = []; n.mach = 0; a.v.set(0, 0, 0); focus.glide(.3);
       if (kind === 'grip') { pl.p.x = lerp(pl.p.x, a.p.x - dir.x * .72, .8); pl.p.z = lerp(pl.p.z, a.p.z - dir.z * .72, .8); if (Math.abs(pl.p.y - a.p.y) < 1.4) pl.p.y = a.p.y; pl.v.set(0, 0, 0); pl.face = now.face; snd.hit?.(.6); } else snd.whoosh?.(false); snd.noise?.('lowpass', 500, 120, .6, .3); return true;
     },
     // Real time, whatever the city does.
     update(real) {
-      quiet = Math.max(0, quiet - real); const o = now; if (!o) return; o.t += real; const g = o.kind === 'grip', from = g ? HOLD : 0, u = clamp((o.t - from) / MOVE, 0, 1), x = o.from.x + o.dir.z * o.side * o.wide * ease(u) + o.dir.x * ease(u) * (g ? 1.5 : .8), z = o.from.z - o.dir.x * o.side * o.wide * ease(u) + o.dir.z * ease(u) * (g ? 1.5 : .8); if (!o.w.solid(x, o.a.p.y + .9, z)) { o.a.p.x = x; o.a.p.z = z; const f = o.w.floor(x, z, o.a.p.y + .6); if (Math.abs(f - o.a.p.y) < .7) o.a.p.y = f; } if (g && !o.torn && o.t > HOLD) { o.torn = true; snd.whoosh?.(true); snd.hit?.(.8); }
-      if (o.ask === 1 && o.t > ASK[o.kind] && focus.offer(1, () => { o.got = true; o.over = o.t + .16; }, { save: g ? 'Grab them again!' : 'Blast them!', badge: g ? 'Grab' : 'Blast', done: g ? 'Got them!' : 'Caught out!', real: g ? .8 : .85, only: [g ? 'punch' : 'blast'], low: true, lose: () => { o.over = Math.min(o.over, o.t + .1); } })) { o.ask = 2; o.over = Math.max(o.over, o.t + 1.05); }
+      quiet = Math.max(0, quiet - real); const o = now; if (!o) return; o.t += real; o.m += real * (o.ask === 2 && focus.prompt ? o.hard[2] : 1); const g = o.kind === 'grip', from = g ? HOLD : 0, u = clamp((o.m - from) / MOVE, 0, 1), x = o.from.x + o.dir.z * o.side * o.wide * ease(u) + o.dir.x * ease(u) * (g ? 1.5 : .8), z = o.from.z - o.dir.x * o.side * o.wide * ease(u) + o.dir.z * ease(u) * (g ? 1.5 : .8); if (!o.w.solid(x, o.a.p.y + .9, z)) { o.a.p.x = x; o.a.p.z = z; const f = o.w.floor(x, z, o.a.p.y + .6); if (Math.abs(f - o.a.p.y) < .7) o.a.p.y = f; } if (g && !o.torn && o.t > HOLD) { o.torn = true; snd.whoosh?.(true); snd.hit?.(.8); }
+      if (o.ask === 1 && o.t > ASK[o.kind]) {
+        const [keys, each] = o.hard, more = { save: g ? 'Grab them again!' : 'Blast them!', badge: g ? 'Grab' : 'Blast', done: g ? 'Got them!' : 'Caught out!', fail: 'Too slow!', real: each, low: true, lose: () => { o.over = Math.min(o.over, o.t + .1); } }, long = () => { o.over = Math.max(o.over, o.t + each + .25); };
+        if (keys > 1) { more.combo = more.steps = keys; more.title = g ? 'Hold on!' : 'Blast them!'; more.step = long; more.badge = 'Hit'; } else more.only = [g ? 'punch' : 'blast']; if (focus.offer(1, () => { o.got = true; o.over = o.t + .16; }, more)) { o.ask = 2; o.n.tries = (o.n.tries || 0) + 1; long(); }
+      }
       if (o.t < o.over) { if (!focus.prompt) focus.glide(.14); return; } now = null; o.a.v.set(0, 0, 0); o.n.legs = []; focus.wake(); if (o.got) o.win?.(); else o.lose?.();
     },
     clear() { if (now) focus.drop(); now = null; },
@@ -37,7 +42,7 @@ export function createSlipaway({ pl, focus, films, first, soft, snd }) {
     theirs(a, q, t) {
       const o = now; if (o?.a !== a) return null; q.fill(0); q[1] = .2; q[4] = -.2; q[2] = q[5] = -1.1; q[0] = q[3] = -.4; q[6] = -.45; q[7] = .7; q[8] = .4; q[9] = .6; q[10] = -.08; const g = o.kind === 'grip'; let face = o.face;
       if (g && o.t < HOLD) { const s = Math.sin(o.t * 26) * .12; q[3] = .55; q[4] = -.35; q[5] = -.35; q[0] = -1.1 + s; q[2] = -1.3; q[11] = .38; q[12] = .35 + s; q[13] = s; q[16] = -.15; q[17] = -.7; out.tilt = .12; out.spin = 0; out.up = 0; out.face = face; return out; }
-      const u = clamp((o.t - (g ? HOLD : 0)) / MOVE, 0, 1), r = evade(q, o.way, u, o.side); if (u > .92) q[11] = .3; out.tilt = r.flip; out.spin = r.spin; out.up = r.up; out.face = face; return out;
+      const u = clamp((o.m - (g ? HOLD : 0)) / MOVE, 0, 1), r = evade(q, o.way, u, o.side); if (u > .92) q[11] = .3; out.tilt = r.flip; out.spin = r.spin; out.up = r.up; out.face = face; return out;
     },
     // After jet.show(): feet on the ground, or off it on the way over.
     stands(jet, r) { jet.group.position.y += r.up + (Math.abs(Math.sin(r.tilt / 2)) > .3 ? 0 : rest(jet.pose, 0, 0)); },
