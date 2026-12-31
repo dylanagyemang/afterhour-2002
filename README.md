@@ -262,6 +262,8 @@ Press **V**. You see your own arms pump as you run, your hand on the wall, your 
 
 It is `js/freerun.js`: the numbers for momentum and landings are at the top. Roof runs and fights keep their fixed speed, and in the Warren games without flying the momentum is smaller, because the others do not get faster.
 
+People in a crowd stay solid when you stand among them. **Solid crowds in first person** in the menu turns that off, and whoever is right in front of you fades again so you can see past.
+
 ### Mach running
 
 Buy **Mach running** from the outfitter (500 credits). On the ground, press **Shift** twice and hold it. You drop into a starting crouch, the shock wave goes off, and you run at 95 metres a second for up to 16 seconds. Steer with the mouse.
@@ -555,6 +557,8 @@ This is `js/backlash.js`. How likely each kind is, how far it reaches and what i
 #### Their blasts, and beam against beam
 
 Some of those you fight charge a blast too: wardens, elders, colossi, stalkers, riflemen, captains and super soldiers of the special unit, fighters in the Pit and, less often, the possessed. Only one does it at a time. A ball of light grows in front of them, then a thin line shows where it will go. From then on they no longer turn, so step or dash off the line. Any blow stops an ordinary one, and a big one needs a heavy blow.
+
+**You sense it coming.** The fight holds still for a second or so, you turn, and the view shows who it is. When it is over you face them and they are your target, marked in orange, until the blast is gone. That works with following switched off too, and turning the view by hand does not lose them. So in a crowd all you have to do is hold **B** and let go. A blast you were already holding stays charged, and the others hold back for a moment. If you did not answer, the target goes back to whoever it was before. Space skips the film. In first person, or with **Short films in fights** off, time slows for a moment and the view turns to them instead. Pick another target yourself and that one counts.
 
 - **From behind:** charge your own blast all the way, press punch to warp behind them and let go. Theirs goes off in their hands and yours hits much harder. About one time in four on Normal, one in three on Hard and nearly every other time on Brutal they notice and counter.
 - **Beam against beam:** let go of a beam (not a bolt) while you face them and the two meet. The view moves to the side and keys light up one after another: four, or five against the strong. You may miss once. Miss twice and you are hit. On a touch screen, tap the ring.

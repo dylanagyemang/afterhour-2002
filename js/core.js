@@ -23,14 +23,14 @@ export const G = {
   uTall: U(null), uEnvA: U(null), uEnvB: U(null), uEnvPA: U(v3()), uEnvPB: U(v3()), uEnvMix: U(1), uEnvOn: U(0),
   uRelief: U(null), uReal: U(0), uPour: U(0), // surfaces with depth and rain on them, see js/relief.js. uPour: how hard it rains
   uMist: U(0), uFlash: U(0), uBolt: U(v3(0, .3, 1)), // the storm of 1982: fog in the streets, the light of a strike and where it came from
-  uEra: U(0), uOld: U(0), uBio: U(0), uClose: U(0), // the super time lapse: -1 the clean past, 0 now, 1 the far future. uOld is the same for rooms, which only change if they ask to. uBio: how much the visor shows of the light in the overgrowth
+  uEra: U(0), uOld: U(0), uBio: U(0), uClose: U(0), uSolid: U(0), // the super time lapse: -1 the clean past, 0 now, 1 the far future. uOld is the same for rooms, which only change if they ask to. uBio: how much the visor shows of the light in the overgrowth
 };
 
 // Who is about in the streets, from 0 to 1. The time lapse changes these, and the city reads them every frame.
 export const life = { people: 1, cars: 1, air: 1, show: 1, sound: 1 }; // air: flying traffic, ferries and couriers. show, sound: club lights and music
 
 export const COMMON = /* glsl */`
-uniform float uDetail,uTime,uWorld,uLamp,uWin,uFog,uWet,uStars,uCloud,uBeat,uPulse,uNight,uEra,uMist,uFlash,uBio,uClose; uniform vec3 uBolt;
+uniform float uDetail,uTime,uWorld,uLamp,uWin,uFog,uWet,uStars,uCloud,uBeat,uPulse,uNight,uEra,uMist,uFlash,uBio,uClose,uSolid; uniform vec3 uBolt;
 uniform vec3 uSkyTop,uSkyMid,uSkyHor,uSunDir,uSunCol,uAmbSky,uAmbGnd,uKey;
 float hash(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -366,7 +366,7 @@ void main(){
  if(dist<uClose&&hash(floor(gl_FragCoord.xy))>smoothstep(uClose*.7,uClose,dist))discard;
  #endif
  #if defined(PERSON)&&!defined(AVATAR)
- if(dist<2.4&&hash(floor(gl_FragCoord.xy))>smoothstep(1.1,2.4,dist))discard;
+ if(dist<2.4&&hash(floor(gl_FragCoord.xy))>(uSolid>.5?smoothstep(.28,.5,dist):smoothstep(1.1,2.4,dist)))discard; // so a crowd does not block the view. uSolid: only whoever you stand in
  #endif
  #ifdef PERSON
  // Folds gather at the elbows, knees, waist and hems. Denim, knits and quilting each catch the light in their own way.
