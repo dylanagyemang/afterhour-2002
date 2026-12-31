@@ -22,6 +22,7 @@ import { RUNS, createRuns } from './runs.js';
 import { congaPose, createConga } from './jets.js';
 import { createFlyer } from './flyer.js';
 import { createTag } from './tag.js';
+import { createEcho } from './echo.js';
 import { createAlleys } from './alleys.js';
 import { createManhunt } from './manhunt.js';
 import { createLook } from './look.js';
@@ -93,10 +94,10 @@ const refl = new THREE.WebGLRenderTarget(512, 288); G.uRefl.value = refl.texture
 const mirror = createMirror(rd, scene, hdr);
 const fsq = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), fsc = new THREE.Scene(), ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); fsq.frustumCulled = false; fsc.add(fsq);
 const pass = (u, fs) => new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 vUv;' + fs });
-const uBright = { t: { value: null } }, uBlur = { t: { value: null }, d: { value: new THREE.Vector2() } }, uFin = { gale: { value: new THREE.Vector4() }, blow: { value: new THREE.Vector3() }, flash: { value: new THREE.Vector4() }, was: { value: null }, warp: { value: new THREE.Vector2() }, warpC: { value: new THREE.Vector3() }, t: { value: null }, b: { value: null }, b2: { value: null }, drops: { value: 0 }, rush: { value: 0 }, lens: { value: 0 }, deep: { value: 0 }, cracked: { value: new THREE.Vector4() }, harm: { value: new THREE.Vector4() }, glass: { value: cracks() }, res: { value: new THREE.Vector2() }, detail: G.uDetail, mode: { value: 0 }, uTime: G.uTime, fade: { value: 0 }, dim: { value: 1 } };
+const uBright = { t: { value: null } }, uBlur = { t: { value: null }, d: { value: new THREE.Vector2() } }, uFin = { gale: { value: new THREE.Vector4() }, blow: { value: new THREE.Vector3() }, flash: { value: new THREE.Vector4() }, was: { value: null }, echo: { value: null }, body: { value: null }, echoes: { value: 0 }, warp: { value: new THREE.Vector2() }, warpC: { value: new THREE.Vector3() }, t: { value: null }, b: { value: null }, b2: { value: null }, drops: { value: 0 }, rush: { value: 0 }, lens: { value: 0 }, deep: { value: 0 }, cracked: { value: new THREE.Vector4() }, harm: { value: new THREE.Vector4() }, glass: { value: cracks() }, res: { value: new THREE.Vector2() }, detail: G.uDetail, mode: { value: 0 }, uTime: G.uTime, fade: { value: 0 }, dim: { value: 1 } };
 const mBright = pass(uBright, 'uniform sampler2D t;void main(){vec3 c=texture2D(t,vUv).rgb;float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.62,1.,l),1.);}');
 const mBlur = pass(uBlur, 'uniform sampler2D t;uniform vec2 d;void main(){vec3 c=texture2D(t,vUv).rgb*.227;c+=(texture2D(t,vUv+d*1.38).rgb+texture2D(t,vUv-d*1.38).rgb)*.316;c+=(texture2D(t,vUv+d*3.23).rgb+texture2D(t,vUv-d*3.23).rgb)*.0703;gl_FragColor=vec4(c,1.);}');
-const mFin = pass(uFin, `uniform sampler2D t,b,b2;uniform vec2 res;uniform float mode,uTime,fade,dim,detail,drops,rush,lens,deep;uniform vec4 cracked,harm,flash;uniform sampler2D glass,was;uniform vec2 warp;uniform vec3 warpC,blow;uniform vec4 gale;
+const mFin = pass(uFin, `uniform sampler2D t,b,b2;uniform vec2 res;uniform float mode,uTime,fade,dim,detail,drops,rush,lens,deep;uniform vec4 cracked,harm,flash;uniform sampler2D glass,was,echo,body;uniform float echoes;uniform vec2 warp;uniform vec3 warpC,blow;uniform vec4 gale;
  float bay(vec2 p){p=mod(floor(p),4.);float x=p.x,y=p.y;return (mod(x*2.+y*3.,4.)*4.+mod(x*3.+y,4.))/16.-.47;}
  float h1(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
  vec3 bead(vec2 d,float r){float l=length(d)/r;return vec3(d/r,1.)*(1.-smoothstep(.82,1.,l));} // xy: where in the drop, z: how much of it is there
@@ -125,7 +126,9 @@ const mFin = pass(uFin, `uniform sampler2D t,b,b2;uniform vec2 res;uniform float
  float broken=0.,shine=0.;if(dot(cracked,vec4(1.))>.002){ // the glass splits light along its cracks
    vec2 e=vec2(1.6/512.,0.);broken=dot(texture2D(glass,u),cracked);vec2 slope=vec2(dot(texture2D(glass,u+e.xy)-texture2D(glass,u-e.xy),cracked),dot(texture2D(glass,u+e.yx)-texture2D(glass,u-e.yx),cracked));shine=slope.y-slope.x*.6;u=clamp(u+slope*.016,.001,.999);}
  vec3 wet=vec3(0.);if(drops>.01){wet=water(u);u=mix(u,clamp(u-wet.xy*vec2(.075,.12),.002,.998),wet.z);}
- vec3 c=through(u,view(u)),g=texture2D(b,u).rgb;if(detail>0.){
+ vec3 c=through(u,view(u)),g=texture2D(b,u).rgb;
+ if(echoes>.004){vec4 e=texture2D(echo,u);if(e.a>.004){float a=smoothstep(0.,.75,e.a)*(1.-clamp(texture2D(body,u).a,0.,1.))*echoes;c=mix(c,e.rgb/e.a*vec3(1.02,1.1,1.2)+vec3(.012,.02,.03),a);}} // what they leave behind in bullet time (js/echo.js)
+ if(detail>0.){
    vec2 px=1./res;
    if(wet.z<.01&&rush<.004){vec3 avg=(texture2D(t,u+vec2(px.x,0.)).rgb+texture2D(t,u-vec2(px.x,0.)).rgb+
              texture2D(t,u+vec2(0.,px.y)).rgb+texture2D(t,u-vec2(0.,px.y)).rgb)*.25;
@@ -151,7 +154,7 @@ function size() {
   rd.setSize(w, h, false);
   cam.aspect = w / h;
   cam.updateProjectionMatrix();
-  [rt, b1, b2, w1, w2, wasRt].forEach(r => r?.dispose()); wasRt = null; warpT = 9;
+  [rt, b1, b2, w1, w2, wasRt].forEach(r => r?.dispose()); wasRt = null; warpT = 9; echo.size();
   G.uDetail.value = pic === 1 || pic === 2 ? pic : 0; if (G.uDetail.value) carve();
   const type = hdr && G.uDetail.value ? THREE.HalfFloatType : THREE.UnsignedByteType;
   rt = new THREE.WebGLRenderTarget(W, H, { type, samples: Math.min(p.samples, rd.capabilities.maxSamples) });
@@ -167,6 +170,7 @@ function size() {
   $('b-pic').title = 'Picture quality: ' + p.name;
 }
 addEventListener('resize', size);
+const echo = createEcho({ rd, pass, blit: (m, to) => blit(m, to) }); let afterimages = store.get('afterimages', true), echoDt = 0, echoK = 0;
 const blit = (m, to) => { fsq.material = m; rd.setRenderTarget(to); rd.render(fsc, ocam); };
 const bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1), look = v3(), upv = v3(), cut = new THREE.Vector4(), cutP = new THREE.Plane();
 const shade = createShade(PEOPLE, touch ? { cols: 2, rows: 1, tile: 384 } : { cols: 4, rows: 2, tile: 512 }), shades = place => shade.render(rd, place, cam, W, pic > 2 ? 1 : touch ? 1 + pic : [3, 6, 8][pic]); // how many people cast one
@@ -200,9 +204,18 @@ let visor; const blitCopy = (from, to) => { uBlur.t.value = from.texture; uBlur.
 function finishFrame() {
   uBright.t.value = rt.texture; blit(mBright, b1); for (let i = 0; i < 2; i++) { uBlur.t.value = b1.texture; uBlur.d.value.set((1 + i) / b1.width, 0); blit(mBlur, b2); uBlur.t.value = b2.texture; uBlur.d.value.set(0, (1 + i) / b1.height); blit(mBlur, b1); }
   if (G.uDetail.value) { blitCopy(b1, w1); for (let i = 0; i < 2; i++) { uBlur.t.value = w1.texture; uBlur.d.value.set((1 + i) / w1.width, 0); blit(mBlur, w2); uBlur.t.value = w2.texture; uBlur.d.value.set(0, (1 + i) / w1.height); blit(mBlur, w1); } }
+  echoing();
   if (xeno?.active) xeno.hush.post(uFin.gale.value, uFin.blow.value, cam); else uFin.blow.value.set(0, 0, 0);
   uFin.b2.value = w1.texture; uFin.t.value = rt.texture; uFin.b.value = b1.texture; blit(mFin, null);
   visor?.draw(rd, uFin.fade.value); guide.draw(rd, uFin.fade.value);
+}
+
+// Who leaves an after-image while time drags: you, whoever you fight, whoever is after you, and whoever you are after.
+function echoing() {
+  const dt = Math.min(.1, echoDt), want = afterimages && mode === 'play' && !uFin.mode.value ? clamp((1 - pace) / .6, 0, 1) * (calm ? .4 : first ? .55 : .72) : 0; echoDt = 0; echoK += (want - echoK) * (1 - Math.exp(-dt * 9)); if (echoK < .01 && !want) echoK = 0; uFin.echoes.value = echoK; if (!echoK) return echo.rest();
+  const list = heroVis && !first ? [heroMesh] : []; const add = (a, g) => { const o = a.jet?.group || g; if (o) list.push(o); }; let d = first ? 7 : cam.position.distanceTo(pl.p);
+  if (xeno?.active) for (const f of xeno.foes) { add(f, f.g); if (first) d = Math.min(d, f.p.distanceTo(cam.position)); } if (tag.active) for (const a of tag.others) add(a); if (hunt?.active) for (const a of hunt.list) add(a); if (heat?.active) for (const c of heat.units) if (c.on) add(c, c.m); if (bounty?.now) add(bounty);
+  echo.draw(rt, cam, dt, list, d, (a, b) => { const n = Math.ceil(a.distanceTo(b)); for (let i = 1; i < n; i++) { const k = i / n; if (W.blocks(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k)) return true; } return false; }, first && heroVis ? heroMesh : null); uFin.echo.value = echo.trail; uFin.body.value = echo.figures;
 }
 
 /* ---------- skies ---------- */
@@ -956,6 +969,7 @@ const chased = () => (race.active && !battle.active) || !!((loot?.hot || heat?.h
 // What the visor points at in first person, and what it warns you of.
 const close = createNearMiss({ pl, focus, snd, hint }), after = () => tag.active ? tag.hunter ? [{ p: tag.hunter.p, reach: 2.6 }] : [] : hunt.active ? hunt.list.map(a => ({ p: a.p, reach: 3.1, off: a.out > 0 || a.mode !== 'chase' || hunt.clock < 0 })) : xeno.active ? null : heat.mode === 'chase' && !heat.deal ? heat.threats().map(p => ({ p, reach: 2.4 })) : loot.active && loot.hot ? loot.drones.filter(d => d.on).map(d => ({ p: d.p, reach: 2.6, off: d.stun > 0 })) : null; // after: who is trying to catch you
 const guide = createGuide(), route = createRoute(scene, pl, hint), theirs = createRoute(scene, pl, hint, '#ff8a3a'), NOWHERE = { goal: null, other: null, danger: [] }, wayOn = v3(); let guided = store.get('guide', true);
+$('afterimages').checked = afterimages; $('afterimages').onchange = e => { afterimages = e.target.checked; store.set('afterimages', afterimages); };
 $('guide').checked = guided; $('guide').onchange = e => { guided = e.target.checked; store.set('guide', guided); };
 function guidance() {
   let goal = null, other = null; const danger = [], to = (p, name) => p && (goal = { p, name }), beware = (list, reach) => { for (const p of list) danger.push({ p, reach }); };
@@ -1500,7 +1514,7 @@ function move(dt) {
   const sy = Math.sin(pl.yaw), cy = Math.cos(pl.yaw); rgt.set(cy, 0, -sy); const p = pl.p, v = pl.v, jumpHeld = !dazed && !!(K('Space') || g?.up), rush = poss.drive(dt) || mach.step(dt, !!run, ix, jumpHeld);
   if (pl.fly && !rush) { const cp = Math.cos(pl.pitch); fwd.set(-sy * cp, Math.sin(pl.pitch), -cy * cp); const s = Math.min(loot.limit(run && moving, dt), xeno.limit(run && moving), heat.limit(run && moving, dt), quest().limit(), runs.active ? runs.speed(run) : tag.active ? tag.speed(run && moving, dt, tag.maze || tight(p)) : hunt.active ? hunt.speed(run && moving, dt) : tight(p) ? (run ? 23 : 10) : swimming ? (run ? 30 : 11) : run ? race.active ? 62 : gear.top : club ? 7 : 21); want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s * .7); if (K('Space') || g?.up) want.y += s * .55; if (K('KeyC') || K('ControlLeft') || g?.dn) want.y -= s * .55; v.lerp(want, 1 - Math.exp(-dt * (moving ? race.active && !xeno.active ? 2.3 : gear.turn : race.active && !xeno.active ? 1.5 : gear.turn * .65))); runs.guide(dt, iz < -.3); }
   phase.step(dt); const fall = !pl.fly && !pl.ground && v.y <= 0 ? Math.min(1, pace) : 1; // bullet time slows a fall too, but not the jump before it
-  if (!pl.fly) { fwd.set(-sy, 0, -cy); const s = pacing(dt, run, moving) || (run ? 11 : 4.6) * (race.active && !xeno.active ? hunt.foot ? hunt.speed(run, dt) / 11 : 1 : run ? gear.foot : 1 + (gear.foot - 1) * .5) * (run && moving && legs() ? free.pace(steady(), afoot()) : 1), vy = v.y; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s); v.lerp(want, 1 - Math.exp(-dt * (pl.ground ? 12 : 3))); v.y = vy; }
+  if (!pl.fly) { fwd.set(-sy, 0, -cy); const s = pacing(dt, run, moving) || (run ? 11 : 4.6) * (race.active && !xeno.active ? hunt.foot ? hunt.speed(run, dt) / 11 : 1 : run ? gear.foot : 1 + (gear.foot - 1) * .5) * (run && moving && legs() ? free.pace(steady(), afoot()) : 1) * (heat ? heat.slow : 1) * (loot ? loot.slow : 1), vy = v.y; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s); v.lerp(want, 1 - Math.exp(-dt * (pl.ground ? 12 : 3))); v.y = vy; }
   if (!rush) focus.drive(dt, v);
   if (xeno.active && !rush) xeno.drive(dt, v, tmp.copy(fwd).multiplyScalar(-iz).addScaledVector(rgt, ix));
   const push = Math.min(1, l), doing = moves.step(dt, W, tmp.copy(fwd).multiplyScalar(-iz).addScaledVector(rgt, ix).setY(0).normalize(), push, run, K('KeyC') || K('ControlLeft') || g?.dn, !rush && !pl.fly && !ride && !club && !swimming && !sitting && !perch && !battle.active, roofs.active, fwd), held = doing === 'hold';
@@ -1813,11 +1827,11 @@ function step(dt) {
     }
     return;
   }
-  const real = tick = dt, sheeted = !!openSheet(); if (mode === 'play' && mach && !sheeted) { dt = mach.film(real); mach.spread(real); if (xeno?.active) dt *= xeno.pace; } $('hud').classList.toggle('film', (!!mach?.shot || !!poss?.film || !!xeno?.film) && !sheeted); holding(real);
+  const real = tick = dt, sheeted = !!openSheet(); if (mode === 'play' && mach && !sheeted) { dt = mach.film(real); mach.spread(real); if (xeno?.active) dt *= xeno.pace; } $('hud').classList.toggle('film', (bounty?.slip.now?.kind === 'nab' && bounty.film || !!mach?.shot || !!poss?.film || !!xeno?.film) && !sheeted); holding(real);
   passTime(dt);
   // Slow time slows everything you see. Fast time only speeds up the city, never the lights that flicker or turn.
   if (sitting && (mode !== 'play' || race.active)) stand();
-  pace += (PACE[focus.pace ? focus.pace : race.active ? 'normal' : eras.on && eras.part < .86 ? 'fast' : timing] - pace) * (1 - Math.exp(-dt * (focus.pace === 'slow' ? 9 : 2.6)));
+  echoDt += dt; pace += (PACE[focus.pace ? focus.pace : race.active ? 'normal' : eras.on && eras.part < .86 ? 'fast' : timing] - pace) * (1 - Math.exp(-dt * (focus.pace === 'slow' ? 9 : 2.6)));
   streak.k += (clamp((pace - 1.6) / (PACE.fast * .75), 0, 1) - streak.k) * (1 - Math.exp(-dt * 6)); if (streak.k < .004) streak.k = 0; streak.soft = calm ? 1 : 0;
   now2002 += dt * pace; G.uWorld.value = now2002;
   t += dt * Math.min(1, pace); G.uTime.value = t; G.uPour.value = rainV; applySky(eras.on ? 1 - Math.exp(-dt * 5) : Math.min(1, dt * 1.4)); rain.material.uniforms.a.value = rainV; storm.update(dt * Math.min(1, pace), eras.on || mode === 'title' ? 0 : stormV, cam.position, calm); if (mode === 'play') {
@@ -1880,7 +1894,7 @@ function step(dt) {
   if (conga.active && (mode !== 'play' || ride)) endConga();
   conga.update(dt, pl.p, pl.face, pl.fly, conga.active ? congaBeat() : 0, crew, lighting?.env || null);
   runs.others(dt, t, cam.position, scene, !inTunnels() && life.air > .5);
-  if ((tag.active || hunt.active) && (mode !== 'play' || below || ride)) race.stop(); { const eyes = first && mode === 'play' && !below; tag.draw(dt * focus.rate, t, CLUBS, eyes); hunt.draw(dt * focus.rate, t, eyes, calm); route.update(dt, t, guided && mode === 'play' && !below ? tag.help() || hunt.help() : null, eyes, calm); theirs.update(dt, t, guided && mode === 'play' && !below ? tag.trail() || hunt.trail() : null, eyes, calm); } battle.show(dt, club?.env || null); roofs.draw(dt, t); heat.draw(dt, t, cam, crew, lighting?.env || null, !inTunnels() && !sunk); if (wreck.busy && (eras.on || (race.active && !xeno.active && wreck.job))) wreck.reset(); wreck.draw(dt * ruin(), t, !inTunnels() && !sunk); raids.draw(dt, t, cam, !inTunnels() && !sunk); mach.draw(dt, t, cam); bounty.draw(dt, t, { eyes: first && mode === 'play', lighting, below: inTunnels(), city: mode === 'play' && !ride && !sunk }); cores.draw(dt, t, { eyes: first && mode === 'play', lighting, below: inTunnels(), out: mode === 'play' && !ride && !sunk }); loot.draw(dt, t, cam, !inTunnels() && !sunk); burning(real); if (xeno.active && (mode !== 'play' || below !== xeno.deep || ride)) xeno.stop(); xeno.draw(dt, t, cam); xeno.aim.draw(cam, xeno.active && mode === 'play' && !mach.shot && !mach.eye && !xeno.film && !xeno.duel); xeno.signs.draw(cam, xeno.active && mode === 'play' && !mach.shot && !mach.eye && !xeno.film && !xeno.duel, real, xeno.aim.at); poss.draw(dt, t, cam); trouble.draw(dt * focus.rate, t, cam); siege.draw(dt, t, cam); rifts.draw(dt, t, cam, first && mode === 'play'); crowd.draw(dt * focus.rate, t, cam); wastes.draw(dt * focus.rate, t, cam, crew, lighting?.env || null, below); harming(dt);
+  if ((tag.active || hunt.active) && (mode !== 'play' || below || ride)) race.stop(); { const eyes = first && mode === 'play' && !below; tag.draw(dt * focus.rate, t, CLUBS, eyes); hunt.draw(dt * focus.rate, t, eyes, calm); route.update(dt, t, guided && mode === 'play' && !below ? tag.help() || hunt.help() || bounty?.help() : null, eyes, calm); theirs.update(dt, t, guided && mode === 'play' && !below ? tag.trail() || hunt.trail() : null, eyes, calm); } battle.show(dt, club?.env || null); roofs.draw(dt, t); heat.draw(dt, t, cam, crew, lighting?.env || null, !inTunnels() && !sunk); if (wreck.busy && (eras.on || (race.active && !xeno.active && wreck.job))) wreck.reset(); wreck.draw(dt * ruin(), t, !inTunnels() && !sunk); raids.draw(dt, t, cam, !inTunnels() && !sunk); mach.draw(dt, t, cam); bounty.draw(dt, t, { eyes: first && mode === 'play', lighting, below: inTunnels(), city: mode === 'play' && !ride && !sunk }); cores.draw(dt, t, { eyes: first && mode === 'play', lighting, below: inTunnels(), out: mode === 'play' && !ride && !sunk }); loot.draw(dt, t, cam, !inTunnels() && !sunk); burning(real); if (xeno.active && (mode !== 'play' || below !== xeno.deep || ride)) xeno.stop(); xeno.draw(dt, t, cam); xeno.aim.draw(cam, xeno.active && mode === 'play' && !mach.shot && !mach.eye && !xeno.film && !xeno.duel); xeno.signs.draw(cam, xeno.active && mode === 'play' && !mach.shot && !mach.eye && !xeno.film && !xeno.duel, real, xeno.aim.at); poss.draw(dt, t, cam); trouble.draw(dt * focus.rate, t, cam); siege.draw(dt, t, cam); rifts.draw(dt, t, cam, first && mode === 'play'); crowd.draw(dt * focus.rate, t, cam); wastes.draw(dt * focus.rate, t, cam, crew, lighting?.env || null, below); harming(dt);
   { const here = mode === 'play' && !eras.to && !eras.on && !below && !ride && !race.active && !loot.active && !heat.active && !fadeFn, open = here && !!document.querySelector('.sheet:not([hidden])'); if (!open) flyer.update(dt, t, W, pl, club, here && pl.fly && !club && !conga.active && !swimming, here || (mode === 'play' && !!fadeFn)); }
   heroMesh.material = battle.active && lighting?.env ? (lighting.stageM ||= heroMat(battle.light(lighting.env), pose, ghost, eyes)) : lighting ? (lighting.heroM ||= heroMat(lighting.env, pose, ghost, eyes)) : matOut;
   if (fadeFn) { fadeT -= 0; uFin.fade.value = Math.max(0, uFin.fade.value - dt * 6); if (uFin.fade.value <= 0) { fadeFn(); fadeFn = null; } } else uFin.fade.value = Math.min(1, uFin.fade.value + dt * 1.8);
@@ -1936,7 +1950,7 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
     open.push(...roofPoints(), ...lootPoints(), ...nestPoints()); for (const [x, z] of shafts) open.push([x, 2, z, 4]); for (const p of PLACES) if (!p.down) open.push([p.p[0], p.p[1] + 2, p.p[2], 4]);
     noFall = open; dressing = furnishCity(scene, city, { open, home: [LOFT.x, LOFT.z] }); eras = createEras(scene, city, { clear: open, sinks: [float], prepare(root) { const at = rd.getRenderTarget(); rd.setRenderTarget(rt); const p = rd.compileAsync(root, cam, scene); rd.setRenderTarget(at); return p; } }); markEra(); }
   loot = createLoot(scene, city.world, pl, hero, store, { hint, snd, eras, open: () => sheet('loftS'), home: lootHome, near3: say3, focus });
-  heat = createHeat(scene, pl, store, { hint, snd, purse: () => loot.save.credits, pay: n => loot.pay(n), seize: (all, look) => shop.seize(all, look), near3: say3, focus, special: sendSwat, puff: (p, r) => mach.puff(p, r), fair: () => trouble ? trouble.fair() : 1, go: s => { const h = PLACES[1]; go(h.p, h.y, h.n); hint(s, 7); } });
+  heat = createHeat(scene, pl, store, { halt() { mach.cancel(); moves.stop(); leap.long = 0; }, hint, snd, purse: () => loot.save.credits, pay: n => loot.pay(n), seize: (all, look) => shop.seize(all, look), near3: say3, focus, special: sendSwat, puff: (p, r) => mach.puff(p, r), fair: () => trouble ? trouble.fair() : 1, go: s => { const h = PLACES[1]; go(h.p, h.y, h.n); hint(s, 7); } });
   $('police').checked = heat.on; $('police').onchange = e => { heat.on = e.target.checked; };
   mach = createMach(scene, city.world, pl, { hint, snd, soft: () => calm, xeno: () => xeno, wreck: () => wreck, near3: say3, era: eraNow, broke: () => { if (xeno.active) broken('front'); }, done: machDone, gear, fly: afloat, place: () => W, deep: () => below, off: () => setFly(true), cars: () => city.cars }); mach.films = $('films').checked;
   xeno = createXeno(scene, city.world, pl, { body: () => ({ pose, hero, mesh: heroMesh, first }), moved: from => slide.add(from.sub(pl.p)).clampLength(0, 9), lockShown: () => { $('lockOn').checked = xeno.aim.follow; }, era: () => eras.to, mach: () => mach.charge, rally: () => crowd.call(), crowdOf: () => crowd?.show ? crowd.power : null, hint, snd, pay: n => loot.pay(n), soft: () => calm, changed: fightLabels, near3: say3, focus, store, tower: { grab: (p, f) => !below && eraNow() !== null && wreck.grab(p, f, eraNow()), carry: (p, f, dt) => wreck.carry(p, f, dt * Math.max(0, 1 - ruin())), hurl: to => { broken('tower'); return wreck.hurl(to); }, get grip() { return wreck.grip; }, get aloft() { return wreck.aloft; } }, films: () => $('films').checked, power: { real: () => tick, warp: (l, c) => warpView(l, c), running: () => !!mach.on, halt: () => mach.cancel(), cars: () => city.cars, open: () => !below && !ride && eraNow() !== null, fill: n => { mach.charge = Math.min(1, mach.charge + n); }, shoot: (...q) => mach.shoot(...q), burst: (...q) => mach.burst(...q), fell: (p, v) => { if (!wreck.fell(p, v, eraNow())) return false; broken('tower'); return true; }, puff: p => wreck.smoke(p, 2, 6, 5, 2.2) }, over: (how, kind) => kind === 'spar' ? 0 : kind === 'pit' ? pit.ended(how) : kind === 'aid' || kind === 'catch' ? (trouble.ended(how, kind), eraNow() === 1 && how === 'down' && wastes.ended(how, kind)) : kind === 'call' && eraNow() !== 1 ? how === 'down' && hint('It loses interest once you stop moving.', 4) : kind === 'raid' ? raids.ended(how) : kind === 'horde' ? (poss.ended(how), eraNow() === 1 && how === 'down' && wastes.ended(how, kind)) : kind === 'cores' ? cores.ended(how) : kind === 'siege' ? (siege.ended(how), eraNow() === 1 && wastes.ended(how, kind)) : kind === 'rift' || kind === 'maw' ? (rifts.ended(how, kind), eraNow() === 1 && how === 'down' && wastes.ended(how, kind)) : kind === 'swat' ? heat.swatOver(how) : wastes.ended(how, kind), bang: (p, n, R = 1.3) => { broken('front', R < 2); if (!below) wreck.blast(p, n, R, eraNow() ?? 0) || wreck.smash(p, n, 0, 0); }, dent: (p, r) => { if (!below) wreck.crater(p, r, eraNow() ?? 0); } });

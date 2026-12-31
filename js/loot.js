@@ -47,7 +47,7 @@ export function createLoot(scene, world, pl, hero, store, { hint, snd, eras, tig
   /* ---- drones ---- */
   const drones = [0, 1, 2, 3].map(n => { const m = drone('hunter', fresh); m.visible = false; scene.add(m); return { n, m, p: new V(), v: new V(), want: new V(), on: false, stun: 0, think: 0, sees: false, face: 0, up: 0 }; }), beams = new Beams(6), hotC = new THREE.Color('#ff3a1c'), dimC = new THREE.Color('#ffb060'), mark = new THREE.Color('#4fe0ff'); beams.mesh.visible = false; scene.add(beams.mesh);
   const parcel = (() => { const g = new GB(); g.box(0, 0, 0, .56, .42, .44, [.76, .54, .32]).box(0, .425, 0, .57, .005, .1, [.95, .9, .8], .1).box(0, .1, .222, .22, .16, .004, WHITE, .2); const m = g.mesh(fresh); m.visible = false; scene.add(m); return m; })();
-  let mode = null, relic = null, grip = 3, hot = false, calmT = 0, wave = 0, soon = 0, crossed = false, hitT = 0, fuel = 1, dry = false, was = new V(), trail = [], ctx = {}, drop = null, shift = null, spin = 0, away = 0;
+  let mode = null, shock = 0, relic = null, grip = 3, hot = false, calmT = 0, wave = 0, soon = 0, crossed = false, hitT = 0, fuel = 1, dry = false, was = new V(), trail = [], ctx = {}, drop = null, shift = null, spin = 0, away = 0;
   const free = (W, p) => !W.solid(p.x, p.y, p.z) && !W.solid(p.x + .4, p.y, p.z) && !W.solid(p.x - .4, p.y, p.z) && !W.solid(p.x, p.y, p.z + .4) && !W.solid(p.x, p.y, p.z - .4) && p.y > W.floor(p.x, p.z, p.y) + .3;
   const inside = p => p.y > LY - .5 && p.y < LY + LH && Math.abs(p.x - LX) < LW / 2 && Math.abs(p.z - LZ) < LD / 2;
   const arrived = p => p.y > LY - .5 && p.y < LY + 8 && p.x > back - 1 && p.x < back + LW + 6 && Math.abs(p.z - LZ) < LD / 2 + 1; // the roof and the terrace count as home
@@ -58,7 +58,7 @@ export function createLoot(scene, world, pl, hero, store, { hint, snd, eras, tig
   function put() { if (relic) { relic.held = false; relic.m.scale.setScalar(1); scene.add(relic.m); } relic = null; }
   function stop(quiet) { if (!mode) return; put(); mode = null; shift = null; drop = null; recall(); hud.hidden = true; parcel.visible = false; scene.add(parcel); beams.mesh.visible = false; if (!quiet) hint('You let it go. It is back on its plinth.', 2.5); }
   function take(r) {
-    mode = 'carry'; relic = r; r.held = true; grip = 3; fuel = 1; dry = false; wave = 0; soon = 0; crossed = false; hitT = 0; was.copy(pl.p); hud.hidden = false; hero.add(r.m); r.m.position.set(0, .02, .46); r.m.rotation.set(0, 0, 0); r.m.scale.setScalar(.62); snd.alarm?.(); send(3, 30);
+    mode = 'carry'; relic = r; r.held = true; grip = 3; fuel = 1; dry = false; wave = 0; soon = 0; crossed = false; hitT = shock = 0; was.copy(pl.p); hud.hidden = false; hero.add(r.m); r.m.position.set(0, .02, .46); r.m.rotation.set(0, 0, 0); r.m.scale.setScalar(.62); snd.alarm?.(); send(3, 30);
     hint(`${r.name}! You set off the alarm. ${r.era ? near3(`Lose the drones, then tap Era until you are back in 2002.`, `Lose the drones, then press ${key('era')} until you are back in 2002.`, `Lose the drones, then ${btn('era') || btn('sky') ? `${btn('era') ? 'press ' + btn('era') : 'hold ' + btn('sky')} until you are back in 2002` : 'use Era in the menu to get back to 2002'}.`) : 'Get it home to the loft.'} They cannot follow you into clubs, tunnels or trains.`, 7);
   }
   function deliver() {
@@ -68,7 +68,7 @@ export function createLoot(scene, world, pl, hero, store, { hint, snd, eras, tig
   /* ---- courier shifts ---- */
   function nextStop(from) { const list = STOPS.filter(s => { const d = Math.hypot(s[0] - from.x, s[1] - from.z); return d > 80 && d < 330; }), s = list[Math.random() * list.length | 0], q = settle({ near: [s[0], s[2], s[1]] }).clone(); return { at: q, name: s[3], far: q.distanceTo(from) }; }
   function courier() {
-    stop(true); mode = 'shift'; fuel = 1; dry = false; was.copy(pl.p); hitT = 0; soon = 0; hud.hidden = false; drop = nextStop(pl.p); shift = { time: 22 + drop.far / 15, holding: false, n: 0, pay: 0 };
+    stop(true); mode = 'shift'; fuel = 1; dry = false; was.copy(pl.p); hitT = shock = 0; soon = 0; hud.hidden = false; drop = nextStop(pl.p); shift = { time: 22 + drop.far / 15, holding: false, n: 0, pay: 0 };
     hint('Courier shift. Pick up at the blue light, drop off at the next. Every delivery adds time.', 6);
   }
   function arrive() {
@@ -77,6 +77,13 @@ export function createLoot(scene, world, pl, hero, store, { hint, snd, eras, tig
   }
   function endShift(why = 'Time is up') { const { n, pay } = shift, best = n > save.best; save.credits += pay; if (best) save.best = n; keep(); stop(true); hint(`${why}. ${n} ${n === 1 ? 'parcel' : 'parcels'}, ${pay} credits.${best && n ? ' Your longest shift yet!' : ''}`, 7); }
 
+  // One of them has you. True if that was the end of it.
+  function struck(d) {
+    hitT = 2.4; dir.copy(pl.p).sub(d.p).setY(0).normalize(); pl.v.addScaledVector(dir, 7); if (pl.fly) pl.v.y -= 4; for (const e of drones) { e.stun = 2.3; e.v.copy(e.p).sub(pl.p).setLength(9); e.want.copy(e.v).multiplyScalar(.4); } snd.zap?.();
+        if (mode === 'carry') { grip--; if (grip <= 0) { const r = relic; stop(true); hint(`The drones have the ${r.name.toLowerCase()}. It is back on its plinth${eras.to === r.era ? '' : ' in ' + YEAR[r.era]}.`, 6); return true; } hint(grip === 2 ? 'Hit! Two more and they have it.' : 'Hit again! Hold on tight.', 2.5); } else { shift.time -= 4; hint('Thieves! That cost you four seconds.', 2); }
+  }
+  // Too late with the key: it shoots, and running does not help. Only a wall between you does.
+  function missed(d, W) { if (!hot || !mode || hitT > 0 || !d.on || ctx?.hidden || d.p.distanceTo(pl.p) > 22 || !sees(W, d.p, tmp.copy(pl.p).setY(pl.p.y + 1.1))) return; shock = 1.6; fuel = 0; dry = true; pl.v.multiplyScalar(.3); struck(d); }
   function hunt(dt, t, W, hidden) { // the drones
     if (focus.cloaked) hidden = true; dt *= focus.rate;
     if (!trail.length || trail[0].distanceToSquared(pl.p) > 9) { trail.unshift(pl.p.clone().setY(pl.p.y + 1)); if (trail.length > 40) trail.pop(); }
@@ -90,10 +97,9 @@ export function createLoot(scene, world, pl, hero, store, { hint, snd, eras, tig
         const sp = d.stun > 0 ? 0 : foot ? 8.6 + clamp(far * .12, 0, 9) : 19 + clamp((far - 20) * .25, 0, 13); if (to) d.want.copy(to).sub(d.p).normalize().multiplyScalar(d.sees ? sp : sp * .8); else d.want.multiplyScalar(.6);
       }
       if (d.stun > 0) d.stun -= dt; any = any || d.sees; d.v.lerp(d.want, 1 - Math.exp(-dt * 2.6)); let hit = false; for (const k of ['x', 'y', 'z']) { tmp.copy(d.p); tmp[k] += d.v[k] * dt; if (free(W, tmp)) d.p[k] = tmp[k]; else { d.v[k] = 0; hit = true; } } if (hit) { d.v.y += 14 * dt; tmp.copy(d.p); tmp.y += d.v.y * dt; if (free(W, tmp)) d.p.y = tmp.y; }
-      if (d.sees && far < 4.4 && hitT <= 0 && d.stun <= 0 && !d.asked) { d.asked = true; focus.offer(.33, best => { if (!hot) return; const s = Math.random() < .5 ? -1 : 1; dir.copy(pl.p).sub(d.p).setY(0).normalize(); focus.shove(dir.x * .7 + dir.z * s, dir.z * .7 - dir.x * s, pl.fly ? 34 : 14, .34); hitT = Math.max(hitT, 1); for (const e of drones) { e.stun = best ? 3.2 : 2.3; e.v.multiplyScalar(-.4); e.want.copy(e.v); } }); } else if (far > 9) d.asked = false;
-      if (!hidden && hitT <= 0 && d.stun <= 0 && d.p.distanceTo(tmp.copy(pl.p).setY(pl.p.y + 1)) < 1.5) {
-        hitT = 2.4; dir.copy(pl.p).sub(d.p).setY(0).normalize(); pl.v.addScaledVector(dir, 7); if (pl.fly) pl.v.y -= 4; for (const e of drones) { e.stun = 2.3; e.v.copy(e.p).sub(pl.p).setLength(9); e.want.copy(e.v).multiplyScalar(.4); } snd.zap?.();
-        if (mode === 'carry') { grip--; if (grip <= 0) { const r = relic; stop(true); hint(`The drones have the ${r.name.toLowerCase()}. It is back on its plinth${eras.to === r.era ? '' : ' in ' + YEAR[r.era]}.`, 6); return; } hint(grip === 2 ? 'Hit! Two more and they have it.' : 'Hit again! Hold on tight.', 2.5); } else { shift.time -= 4; hint('Thieves! That cost you four seconds.', 2); }
+      if (d.sees && far < 4.4 && hitT <= 0 && d.stun <= 0 && !d.asked) { d.asked = true; focus.offer(.33, best => { if (!hot) return; const s = Math.random() < .5 ? -1 : 1; dir.copy(pl.p).sub(d.p).setY(0).normalize(); focus.shove(dir.x * .7 + dir.z * s, dir.z * .7 - dir.x * s, pl.fly ? 34 : 14, .34); hitT = Math.max(hitT, 1); for (const e of drones) { e.stun = best ? 3.2 : 2.3; e.v.multiplyScalar(-.4); e.want.copy(e.v); } }, { calm: .2, lose: () => missed(d, W) }); } else if (far > 9) d.asked = false;
+      if (!hidden && !focus.prompt && hitT <= 0 && d.stun <= 0 && d.p.distanceTo(tmp.copy(pl.p).setY(pl.p.y + 1)) < 1.5) {
+        if (struck(d)) return;
       }
     }
     calmT = any || close < 14 && !hidden ? 0 : calmT + dt; if (calmT > (hidden ? 3.5 : 5.5) && mode === 'carry') { recall(); soon = wave < 1 ? 16 : 0; wave++; hint(relic.era && eras.to ? `You lost them. Now back to 2002.` : 'You lost them. Get it home.', 4); }
@@ -103,14 +109,14 @@ export function createLoot(scene, world, pl, hero, store, { hint, snd, eras, tig
     get active() { return !!mode; }, get mode() { return mode; }, get hot() { return hot; }, get seen() { return hot && drones.some(d => d.on && d.sees); }, get relic() { return relic; }, get holding() { return !!relic || !!shift?.holding; }, get grip() { return grip; }, get shift() { return shift; }, get drop() { return drop; }, relics, drones, save, goods, door, inside, room: place.room, stop, take, courier, arrive, settle, base,
     // Nothing else can start while your hands are full.
     busy() { if (!mode) return false; hint(mode === 'shift' ? 'Finish the shift first, or end it from the loft page in the menu.' : 'Your hands are full. Take it home first, or let go of it from the loft page in the menu.', 3.5); return true; },
-    limit(run, dt, low) { if (!mode) return 1e9; const go = run && !dry; fuel = clamp(fuel + (go ? -dt / (3.4 * gear.tank) : dt / 4.5 * gear.refill), 0, 1); if (fuel <= 0) dry = true; else if (fuel > .35) dry = false; return go ? 38 : 23; },
+    limit(run, dt, low) { if (!mode) return 1e9; const go = run && !dry; fuel = clamp(fuel + (go ? -dt / (3.4 * gear.tank) : dt / 4.5 * gear.refill), 0, 1); if (fuel <= 0) dry = true; else if (fuel > .35) dry = false; return shock > 0 ? 12 : go ? 38 : 23; }, get slow() { return mode && shock > 0 ? .5 : 1; },
     fill() { fuel = 1; dry = false; }, blind(s) { let n = 0; if (hot) for (const d of drones) if (d.on) { d.stun = Math.max(d.stun, s); d.sees = false; n++; } return n; },
     near(p) { if (mode || eras.on) return null; if (p.distanceTo(desk) < 2 && at() === 0) return { desk: true, label: 'Heists and deliveries' }; for (const r of relics) if (r.stand.visible && r.at && p.distanceTo(r.at) < 2.3) return { relic: r, label: 'Take the ' + r.name.toLowerCase() }; return null; },
     use(q) { q.desk ? open() : take(q.relic); },
     pay(n) { save.credits = Math.max(0, save.credits + n); keep(); }, // money from other places, or gone to them
     dots() { const o = []; if (relic) o.push({ p: eras.to === 0 ? door : pl.p, col: '#ffd21a' }); if (drop) o.push({ p: drop.at, col: '#4fe0ff' }); if (hot) for (const d of drones) if (d.on) o.push({ p: d.p, col: '#ff3a1c' }); if (!mode && !eras.on) for (const r of relics) if (r.stand.visible && r.at) o.push({ p: r.at, col: DOTS[r.era] }); return o; },
     update(dt, t, c) { // c: W, hidden (indoors, below or on a train), playing
-      ctx = c; if (!mode) return; const p = pl.p; if (Math.hypot(p.x - was.x, p.z - was.z) > 45 && Math.hypot(p.x, p.z) < 700 && Math.hypot(was.x, was.z) < 700) { was.copy(p); if (mode === 'shift') return endShift('No short cuts on a shift'); const r = relic; stop(true); return hint(`The ${r.name.toLowerCase()} stays behind when you travel by map. It is back on its plinth.`, 5); } was.copy(p);
+      ctx = c; if (shock > 0) shock -= dt; if (!mode) return; const p = pl.p; if (Math.hypot(p.x - was.x, p.z - was.z) > 45 && Math.hypot(p.x, p.z) < 700 && Math.hypot(was.x, was.z) < 700) { was.copy(p); if (mode === 'shift') return endShift('No short cuts on a shift'); const r = relic; stop(true); return hint(`The ${r.name.toLowerCase()} stays behind when you travel by map. It is back on its plinth.`, 5); } was.copy(p);
       if (eras.on) { if (hot) recall(); crossed = true; soon = 0; } else if (crossed && mode === 'carry') { crossed = false; if (eras.to !== relic.era) { soon = 3.2; wave = 0; } }
       if (soon > 0 && !hot && !c.hidden && !eras.on && (soon -= dt) <= 0) { soon = 0; send(eras.to === relic?.era ? 2 : 3, 42); snd.alarm?.(); hint(eras.to === relic?.era ? 'They found you again.' : 'They came through the years after you!', 3.5); }
       if (hot) hunt(dt, t, c.W, c.hidden); if (!mode) return;
