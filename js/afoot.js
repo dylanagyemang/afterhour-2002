@@ -32,6 +32,7 @@ export function step(a, W, dt, free) {
 export function pose(a, q, t) {
   const sp = Math.hypot(a.v.x, a.v.z), w = a.stepped || 0, run = sp > 6;
   if (a.way2 === 'climb') { const s = a.v.y > .2 ? Math.sin(a.p.y * 2.9) : 0; q.fill(0); q[0] = -2.45 - s * .5; q[3] = -2.45 + s * .5; q[1] = .24; q[4] = -.24; q[2] = -.75 + s * .55; q[5] = -.75 - s * .55; q[6] = -.95 + s * .55; q[8] = -.95 - s * .55; q[7] = 1.55 - s * .5; q[9] = 1.55 + s * .5; q[14] = .22; q[15] = -.22; q[13] = s * .1; q[16] = -.35; q[20] = q[21] = .65; const n = a.wall; return n ? Math.atan2(n.x, n.z) : null; }
+  if (a.way2 === 'side') { stride(q, w, t); const s = Math.sin(w), c = Math.cos(w); q[6] = -s * 1.05 - .15; q[8] = s * 1.05 - .15; q[7] = Math.max(0, c) * 1.5 + .1; q[9] = Math.max(0, -c) * 1.5 + .1; q[0] = s * .7; q[3] = -s * .7; q[1] = .55; q[4] = -.55; q[2] = q[5] = -1.1; q[11] = .16; q[20] = q[21] = .4; return sp > .8 ? Math.atan2(a.v.x, a.v.z) : null; }
   if (a.way2 === 'leap') { q.fill(0); q[6] = -1.15; q[7] = .5; q[8] = .6; q[9] = .9; q[0] = -.9; q[3] = .7; q[1] = .5; q[4] = -.5; q[2] = q[5] = -.6; q[11] = .25; q[20] = q[21] = .6; }
   else if (a.way2 === 'fall' || a.way2 === 'over') { q.fill(0); q[6] = -.7; q[7] = .9; q[8] = -.25; q[9] = .7; q[0] = q[3] = -1.1; q[1] = .7; q[4] = -.7; q[2] = q[5] = -.5; q[11] = .12; q[20] = q[21] = .4; }
   else if (sp < .5) stride(q, null, t);

@@ -10,7 +10,7 @@ import { sees } from './loot.js';
 const V = THREE.Vector3, UP = new V(0, 1, 0), SPEED = 95, SHOTS = 3, ROCKS = 2, WIND = .13, LIFT = .4;
 export const RELOAD = { blast: .5, rock: 4 }, CHARGES = 3, REFILL = 3.6, REACH = 3.3; // CHARGES: blasts in a row, REFILL: seconds until one of them is back. RELOAD: seconds between two of
 // them. REACH: how far from where the rock lands somebody still trips.
-export const RANGE = { blast: 28, rock: 22 }; // how far each of them carries, in metres
+export const RANGE = { blast: 50, rock: 40 }; // how far each of them carries, in metres
 const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, ARMS = [0, 1, 2, 3, 4, 5, 12, 16, 20, 21];
 // seconds, pose. Only the arms and the twist of the body: your legs go on running.
 const MOVES = {

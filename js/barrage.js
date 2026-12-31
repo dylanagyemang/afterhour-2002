@@ -27,7 +27,7 @@ export function createBarrage({ me, pl, live, foes, world, films, eyes, soft, fo
   }
   function go(to) { const from = pl.p.clone(); warped(null, from, to); pl.p.copy(to); pl.v.set(0, 0, 0); pl.ground = false; pl.face = Math.atan2(now.a.p.x - to.x, now.a.p.z - to.z); snd.noise?.('bandpass', 3200, 700, .11, .18, 2); moved(from); }
   function blow() {
-    if (now.st === 'go') land(); const h = now, a = h.a; if (!live(a) || a.hp <= 0) return finish(true); const [name, high] = RUN[h.n % RUN.length], c = { ...VANISH.P, blow: name, left: h.n % 2 === 0, long: .42, at: .12, end: false, hits: 1 }; h.n++; const q = h.to; let v = -1, ok = false;
+    if (now?.st === 'go') land(); const h = now; if (!h) return; const a = h.a; if (!live(a) || a.hp <= 0) return finish(true); const [name, high] = RUN[h.n % RUN.length], c = { ...VANISH.P, blow: name, left: h.n % 2 === 0, long: .42, at: .12, end: false, hits: 1 }; h.n++; const q = h.to; let v = -1, ok = false;
     for (const s of [2.2, -2.2, 1.4, -1.4, 2.9, .7, -.7, 0]) { const w = h.w + s * h.side; v = place(c, high, w, q); if (room(q) && clearShot({ p: q }, a.p)) { h.w = w; ok = true; break; } } h.side = -h.side; h.reach = REACH; const shy = h.n > 1 ? shield(h, () => h.st === 'go' ? h.t / h.reach : 0) : 0; if (shy) { h.reach = SLOWER; v = place(c, high, h.w, q, shy); if (!room(q)) v = place(c, high, h.w, q); } if (ok) go(q); else v = place(c, high, h.w, q, shy);
     me.atk = { c, a, t: 0, hit: true, n: 1, way: '', v }; h.k = me.atk; h.st = 'go'; h.t = 0; hold(1.5); if (h.film) seat(h.w); snd.whoosh?.(false);
   }
