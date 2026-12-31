@@ -851,6 +851,16 @@ Actual resolution depends on the display and window size. The first three preset
 
 **Frame limit** in the menu is 60 a second to start with. Without one, a fast screen keeps the graphics card flat out until it gets hot and slows itself down. Every picture stays up for the same number of refreshes, so 60 means 55 on a 165 Hz screen and 72 on a 144 Hz one. The title screen, the map and the menus run at about 30.
 
+## Your save
+
+The game saves by itself in the browser, under names that start with `ps2city-`. Nothing is sent anywhere. A save belongs to one browser on one device, and clearing the browser's data deletes it. At the bottom of the menu, under **Your save**:
+
+- **Export save** downloads everything in one small file
+- **Import save** loads such a file, on this device or another. It shows what is in the file and asks before it replaces your progress. Picture quality, the frame limit and the side of the touch stick stay as they are on that device
+- **Start over** asks first, then erases your progress: credits, relics, purchases, look, rankings, friends and best times. Settings and controls stay
+
+If the game is open in more than one tab, close the others first, because they would write their own progress back. Imported files are checked, and a damaged or foreign one changes nothing. See `js/save.js`. A new setting must be added to `SETTINGS` there, or starting over clears it.
+
 ## Run locally
 
 The project includes Three.js, procedural textures, and audio. No npm install or build step is required.
