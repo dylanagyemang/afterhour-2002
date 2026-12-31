@@ -1,5 +1,5 @@
-// Something to do. When you start out in the loft a small card has one idea for the night: a club to go to, a game, the Pit. Take it and the visor shows
-// you the way, ask for another one, or leave it: it goes away by itself, or when you walk out. Nobody is put down anywhere: you go there yourself.
+// Something to do. When you start out at the loft a small card has one idea for the night: a club to go to, a game, the Pit. Take it and the visor shows
+// you the way, ask for another one, or leave it: it goes away by itself, or when you leave the roof. Nobody is put down anywhere: you go there yourself.
 const STAY = 40;
 
 // list: () => [{ t: title, s: one line, name: what the visor calls it, step(): where to go next { p, name }, there(): have you arrived, start(): what begins there, if
@@ -20,7 +20,7 @@ export function createIdeas({ list, keys, near3, snd, hint, eyes, look, view, fa
   return {
     get on() { return st === 'offer' || st === 'here'; }, get here() { return st === 'here'; }, get now() { return now; }, get way() { return st === 'way' ? now : null; }, show: next, choose, close, set pick(q) { now = q; st = 'offer'; left = STAY; write(); }, list,
     goal: () => st === 'way' ? now.step() : null, help: () => st === 'way' ? now.net?.() || null : null,
-    // home: still in the loft. free: on your way with nothing else going on. off: a game has begun or the years go by, so forget about it.
+    // home: still at the loft. free: on your way with nothing else going on. off: a game has begun or the years go by, so forget about it.
     update(dt, { home, free, off }) {
       if (!now) return; if (off) return close(); if (st === 'offer') { if (!home || (left -= dt) <= 0) close(); return; } if (!free) return;
       if (st === 'here') { if ((left -= dt) <= 0 || !now.there(6)) close(); return; }

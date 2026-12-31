@@ -12,7 +12,7 @@ New visitors start in **Midnight Rain**. The game remembers your last sky choice
 
 ## Where you start
 
-You wake up in [the loft](#the-loft-heists-and-courier-shifts), looking out over the roof. A small card has an idea for the night: one of the clubs, the Underground, the Pit, a bet, tag, a manhunt, a race or the sewers. **E** has your visor show you the way and **Q** asks for another one (**X** and **B** on a controller). It goes away by itself after 40 seconds, or when you walk out.
+You start on the roof just outside [the loft](#the-loft-heists-and-courier-shifts), in first person, looking up between the towers at the planet. **V** switches to third person, and the game remembers which one you chose. A small card has an idea for the night: one of the clubs, the Underground, the Pit, a bet, tag, a manhunt, a race or the sewers. **E** has your visor show you the way and **Q** asks for another one (**X** and **B** on a controller). It goes away by itself after 40 seconds, or when you leave the roof.
 
 You see the way only in first person (**V**); in third person the card says so and has a button for it. The visor leads you step by step: to a hatch before the tunnels, or to the Warren and then along arrows through its alleys. It does so with the display or the visor guide switched off, too. At the Pit, the sewer runner or where a game begins, **E** starts it. **Stop** on the card forgets about it, and so does starting something else. The ideas are `ideas` in `js/main.js`, the card is `js/ideas.js`.
 
