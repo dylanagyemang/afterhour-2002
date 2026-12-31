@@ -1,6 +1,7 @@
 // The Rust Line: the old elevated railway. It climbs out of the ground on the east shore, follows the edge of the
 // island past both bridges, runs straight through the sixth floor of the Warren, curls back along the shore into the ground
 // and crosses under everything through B1.
+import { paintMark } from './goonmark.js';
 import * as THREE from 'three';
 import { G, GB, mat, rgb, rng, v3 } from './core.js';
 import { boxes } from './horizon.js';
@@ -139,12 +140,14 @@ export function oldSkin() {
     const y = k * 200; box('#6f7f6c', 0, y, 1024, 200); box('#a59a78', 0, y, 1024, 104); box('#5b2f22', 0, y + 100, 1024, 7); box('#3a332c', 0, y + 186, 1024, 14);
     for (let i = 0; i <= 12; i++) { box('rgba(20,16,12,.55)', i * 85, y, 3, 200); for (let j = 0; j < 9; j++) box('rgba(20,16,12,.6)', i * 85 + 6, y + 8 + j * 21, 3, 3); }
     for (const [d, w] of k ? [[23, 130], [480, 70], [840, 70]] : [[120, 70], [480, 70], [871, 130]]) { box('#4d574c', d, y + 26, w, 164); box('#15181a', d + w * .13, y + 40, w * .32, 62); box('#15181a', d + w * .55, y + 40, w * .32, 62); box('#1d1a16', d + w / 2 - 1, y + 26, 2, 164); if (w > 99) { box('#c9741f', d - 5, y + 20, w + 10, 6); box('#c9741f', d - 5, y + 20, 5, 170); box('#c9741f', d + w, y + 20, 5, 170); } }
-    [['九龍', '#d6402c', 250], ['REKT', '#58c7d8', 640], ['2002', '#e0b43a', 905], ['SUMP', '#d85aa0', 330]].forEach(([s, col, X0], i) => {
+    [['九龍', '#d6402c', 250], ['2002', '#e0b43a', 905], ['SUMP', '#d85aa0', 330]].forEach(([s, col, X0], i) => {
       if ((i + k) % 2) return; x.save(); x.translate(X0, y + 146); x.rotate((r() - .5) * .16); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.font = `italic 900 74px ${FONTS.F2},"Noto Sans TC","Microsoft JhengHei"`; x.lineWidth = 13; x.strokeStyle = '#16120f'; x.strokeText(s, 0, 0, 200); x.fillStyle = col; x.fillText(s, 0, 0, 200); x.restore();
     });
     for (let i = 0; i < 70; i++) { // rust blooms and the streaks below them
       const a = r() * 1024, b = y + r() * 180, q = 4 + r() * 20, g = x.createRadialGradient(a, b, 0, a, b, q); g.addColorStop(0, `rgba(${110 + r() * 40 | 0},52,20,.9)`); g.addColorStop(1, 'rgba(90,40,16,0)'); x.fillStyle = g; x.fillRect(a - q, Math.max(y, b - q), 2 * q, Math.min(q * 2, y + 200 - b + q)); box(`rgba(84,38,16,${.15 + r() * .35})`, a - 2, b, 2 + r() * 4, Math.min(20 + r() * 80, y + 200 - b));
     }
+    paintMark(x, k ? 636 : 652, y + 12, k ? 172 : 172, 172); paintMark(x, k ? 128 : 226, y + 102, 190, 80, true); // the Goons ride for free
+    for (let i = 0; i < 26; i++) box(`rgba(84,38,16,${.12 + r() * .25})`, 120 + r() * 700, y + 20 + r() * 120, 1 + r() * 3, 10 + r() * 40);
   }
   box('#6a6250', 200, 400, 160, 112); box('#3c2a20', 200, 484, 160, 28); box('#121518', 222, 416, 44, 40); box('#121518', 294, 416, 44, 40); box('#4a4438', 270, 408, 20, 100);
   for (let i = 0; i < 1500; i++) box(`rgba(12,10,8,${r() * .3})`, r() * 1024, r() * 400, 1 + r() * 4, 1 + r() * 9);

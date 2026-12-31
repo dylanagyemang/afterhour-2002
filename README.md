@@ -160,6 +160,30 @@ There is a seventh club somewhere in the Warren. It isn't on the map, and nothin
 
 Inside: a low ceiling, bare bulbs, dancers in cages, red and green light, and a mix of dark techno and jungle. Skipping a song keeps to whichever side is playing. Once you have walked in, the club stays on your map and in the travel menu.
 
+### CA$H ONLY
+
+The eighth club is a brick cellar in the lower Warren, and it belongs to the Goons. It plays the Underground songs. Kids in hoodies, baggy jeans, puffers and starter caps stand round a ring painted on the floor and take turns in it, between a wall of boomboxes behind chain link, shelves of records and a wall with the crew's logo. **M → CA$H ONLY** takes you to its door, and **Enter** starts a dance battle inside. The room is in `js/cash.js`.
+
+### The Goons
+
+A crew holds the Warren, above and below ground, and the tunnels. Their mark, **H R $**, is on the alley walls, the tunnel blocks, the walls of the Pit and the side of the old train.
+
+Now and then three or four of them step out in front of you and ask for a toll:
+
+- **Pay** with **Q**, and they leave you alone for a good while. It costs a little popularity.
+- **Fight** with **E**. More of them come round the corner after the first lot. A win pays credits and popularity.
+- **Walk away**, and they come after you anyway. Sometimes they do not ask at all.
+
+| Who | What to watch for |
+| --- | --- |
+| Lookout | Quick and light, in a mask and a hood |
+| Bruiser | Slow, big and hard to move |
+| Bottler | Throws bottles: get off the red ring |
+| Trigger | A revolver: step off the thin red line before it fires |
+| The Collector | Comes himself every third time you beat them |
+
+They also take the third wave of Pit survival and every fourth one after it. Start a fight from the games menu or **Menu → Play → The Goons**. Switch them off with **Goons in the Warren** in the menu. There are none in 1982. The crew is in `js/goons.js`, their clothes in `js/goonwear.js` and the logo in `js/goonmark.js`, from `art/goons.webp`.
+
 ## PRISM
 
 A mega mall fills four blocks by the north-east shore: eight floors round an open atrium, with a roof garden on top. Inside it is dark on purpose, so the light comes from the shops, neon edges, a ticker that runs round every balcony and hundreds of adverts for things that don't exist. The outside is one big screen covered in billboards.
@@ -178,7 +202,7 @@ Look for cyan hatches around Halo Plaza and at four outer intersections. Press *
 
 Walk or fly through the tunnels 24 metres below the streets. The underground map shows eight cyan exits and the pink dance floor beneath Halo Plaza. The tunnels are dim and foggy, with failing ceiling lamps, turning red beacons, rust, rubble and spray paint. Follow the lasers and coloured strips into **SUMP**, where a DJ and crowd dance to a rotation of melodic techno, jungle and drum & bass under a full laser show and a strobe. Press **E** to dance.
 
-The Warren, B1 tunnels and the Pit play Underground by H.R.$. and Raheem Lavin, with Carlos the Fifth featured on *Off Ya Dome*. Select Underground on the radio to hear full tracks. **Sewer music** controls the separate sewer run. The song buttons switch between tracks of the same style. SUMP bleeds in, muffled at first, as you get close and takes over on the dance floor. A station you picked on the street returns when you go back up.
+The Warren, CA$H ONLY, B1 tunnels and the Pit play Underground by H.R.$. and Raheem Lavin, with Carlos the Fifth featured on *Off Ya Dome*. Select Underground on the radio to hear full tracks. **Sewer music** controls the separate sewer run. The song buttons switch between tracks of the same style. SUMP bleeds in, muffled at first, as you get close and takes over on the dance floor. A station you picked on the street returns when you go back up.
 
 **Contains flashing lights.** The strobe stays below three flashes a second. **Menu → Settings → Softer light shows** turns off the strobe, lamp flicker and beacon flashing.
 

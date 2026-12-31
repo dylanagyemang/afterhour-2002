@@ -6,15 +6,16 @@ import { GB, mat, rgb, rng, G } from './core.js';
 import { drawn, shadeOf, uFist, uFace } from './shade.js';
 import { SEWN, SHOE, layer } from './stitch.js';
 import { CUTS, comb, measure } from './hair.js';
+import { GOONWEAR, goonwear } from './goonwear.js';
 
 /* ---------- the wardrobe ---------- */
 const list = s => Object.fromEntries(s.split(' ').map((n, i) => [n, i + 1]));
 export const HEADS = list('crop afro pony long buns spikes cap bucket beanie bob locs back straw hood halo helmet blaze swept shag mane twins flatcap headwrap veil mohawk puffs braids'); // bald is 0. No more than 31 in a list
 export const TOPS = list('tee hoodie puffer crop track open coat harness suit gi plate guard wrap');
 export const BOTS = list('baggy cargo track skirt shorts fluffy tech gi boot');
-export const EXTRAS = list('shades phones pack chain bag bangles beard apron mask beads band guard cape rig glasses scarf hoops watch pouch tie umbrella lanyard skate camera');
+export const EXTRAS = list('shades phones pack chain bag bangles beard apron mask beads band guard cape rig glasses scarf hoops watch pouch tie umbrella lanyard skate camera ' + GOONWEAR);
 // Where each thing goes. One at a time in every place.
-const PLACE = Object.fromEntries(Object.entries({ eyes: 'shades glasses', ears: 'phones hoops', neck: 'chain beads scarf tie lanyard camera apron', back: 'pack umbrella skate', face: 'beard mask', hip: 'bag pouch rig' }).flatMap(([k, s]) => s.split(' ').map(n => [n, k])));
+const PLACE = Object.fromEntries(Object.entries({ eyes: 'shades glasses', ears: 'phones hoops', neck: 'chain beads scarf tie lanyard camera apron', back: 'pack umbrella skate', face: 'beard mask marks1 marks2 marks3 skull gas', hip: 'bag pouch rig' }).flatMap(([k, s]) => s.split(' ').map(n => [n, k])));
 export const together = (a, b) => a !== b && (!PLACE[a] || PLACE[a] !== PLACE[b]);
 const SLOT = { top: 1, bot: 2, skin: 3, hair: 4, shoe: 5, trim: 6 }, M = { plain: 0, cloth: 1, denim: 2, shiny: 3, skin: 4, hair: 5, fluff: 6, hard: 7, eye: 8, brow: 9 };
 export const SKIN = ['#6b432c', '#8a5a3c', '#c58f6b', '#e6b795', '#4c2f20', '#a9714b', '#3a2318', '#d9a581', '#f0cbae', '#9a6644'], HAIR = ['#15110f', '#15110f', '#15110f', '#1c1512', '#1c1512', '#3a2416', '#3a2416', '#6b4a2c', '#c9a463', '#a8481e', '#8f9498', '#d6d6d0'], DYED = ['#ff4fa0', '#2fd0ff', '#b6ff3a', '#a06bff', '#ff5a2a'];
@@ -43,6 +44,8 @@ for (const k of ['trance', 'techno', 'house', 'dnb', 'ukg', 'chill', 'rust']) WA
 for (const [k, h] of Object.entries({ street: 'braids puffs flatcap headwrap veil mohawk bucket spikes back', ukg: 'braids puffs flatcap', dnb: 'braids mohawk', trance: 'puffs braids mohawk', techno: 'mohawk mohawk braids', house: 'puffs puffs headwrap', chill: 'headwrap braids', warren: 'flatcap flatcap headwrap veil braids buns', mall: 'puffs braids veil mohawk', rust: 'flatcap headwrap', past: 'flatcap braids', future: 'headwrap headwrap mohawk braids' })) WARDROBE[k].head.push(...w(h));
 WARDROBE.rave = { ...WARDROBE.dnb, head: w('hood beanie buns spikes locs cap pony crop'), top: w('hoodie crop tee harness puffer'), bot: w('baggy cargo fluffy skirt'), extra: w('bangles phones shades none mask'), dye: .3 };
 WARDROBE.den = { ...WARDROBE.techno, head: w('hood crop bald locs beanie bob'), top: w('harness hoodie tee coat'), trims: ['#ff2a1a', '#3aff7a', '#c8ccd0'] };
+// The cellar of the Goons and the people round them: the early nineties, two sizes too big.
+WARDROBE.hiphop = { head: w('hood hood beanie beanie cap back back bucket flatcap crop braids locs afro headwrap'), top: w('hoodie hoodie hoodie puffer puffer track tee tee open'), bot: w('baggy baggy baggy baggy cargo'), extra: w('chain chain chain none none phones pack shades'), more: w('hoops hoops watch chain pouch glasses'), tops: ['#17181b', '#8a1612', '#1f3f2c', '#c98a1f', '#22335c', '#8d8f92', '#e9e5da', '#5b2440', '#4a3524'], bots: ['#1c2026', '#31486a', '#4a6488', '#6b5a3c', '#2a2a2c', '#8b8474'], shoes: ['#c58a4a', '#c58a4a', '#f2efe6', '#17181b', '#b3221a'], trims: ['#e9e5da', '#c4231a', '#d9a43a', '#17181b', '#2f6b46'] };
 WARDROBE.synth = { ...WARDROBE.mall, extra: w('shades shades phones none') };
 
 /* ---------- making a body ---------- */
@@ -331,6 +334,8 @@ function build({ fine = true, wear, ink, pack = false, visor = false, sculpt = f
   Ex('mask', () => { K.part = 1; const e = face === 'moss' ? 1.7 : cast?.own ? 1 : 0; loft([[1.508 - e * .014, .04 + e * .014, .058 + e * .01, .03, .044], [1.53 - e * .006, .062 + e * .014, .09 + e * .013, .04, .022], [1.57, .087 + e * .01, .116 + e * .014, .04, .003], [1.61, .1 + e * .003, .124 + e * .005, .04, 0], [1.625, .099 + e * .002, .108 + e * .003, .04, 0]], 'trim', M.cloth, { seg: 14, a: [-1.55, 1.55] }); both(s => loft([[0, .02, .02], [.02, .022, .022], [.024, .014, .014], [.024, 0, 0]], '#2a2e30', M.hard, { seg: 10, mtx: M4(s * (.058 + e * .008), 1.56, .088 + e * .009, Math.PI / 2, 0, -s * .6) })); K.part = 0; });
   Ex('band', () => { K.part = 1; loft([[1.69, .1, .106, .118, -.004], [1.693, .109, .117, .129, -.004], [1.722, .11, .118, .13, -.004], [1.725, .1, .108, .12, -.004]], 'trim', M.cloth, { seg: 20, sq: 2.25 }); slab(.012, 1.695, -.142, .032, .026, .024, 'trim', M.cloth); K.part = 0; both(s => loft([[1.36 + (s > 0 ? .06 : 0), .016, .005, .005, -.205, .012 + s * .035, .85], [1.5, .018, .005, .005, -.185, .012 + s * .026], [1.62, .015, .006, .006, -.165, .012 + s * .014], [1.71, .009, .008, .008, -.146, .012]], 'trim', M.cloth, { seg: 8, sq: 4, part: 1.15 })); });
   Ex('beads', () => { const n = fine ? 18 : 8; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, c = Math.cos(a); egg(Math.sin(a) * .115, 1.465 - Math.max(0, c) * .13, c > 0 ? .07 + c * .088 : c * .11, .017, .017, .017, i % 3 === 1 ? '#fff4e0' : 'trim', M.hard, { seg: 6, n: 4 }); } });
+
+  goonwear({ Ex, K, M, M4, loft, egg, slab, hose, tube, both, lie, at, cast });
 
   /* the float pack */
   if (visor && !wear.head.includes('helmet')) { K.part = 1; const e = face === 'moss' ? .005 : 0; loft([[1.622, .1, .104 + e, .02, .004], [1.628, .107, .118 + e, .02, .004], [1.65, .11, .124 + e, .02, .004], [1.672, .109, .121 + e, .02, .004], [1.679, .102, .108 + e, .02, .004]], ink.trim === ink.top && !ink.own ? '#ff8a2a' : ink.glass || '#ff8a2a', M.hard, { seg: 18, a: [-1.3, 1.3], glow: .55 }); both(s => slab(s * .108, 1.632, -.002, .008, .036, .07, '#dfe7ea', M.hard)); K.part = 0; }

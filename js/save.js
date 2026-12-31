@@ -8,7 +8,7 @@ export const store = {
 };
 // Choices about how the game looks, sounds and plays. Starting over keeps them. Anything not listed here counts as progress and is cleared.
 const DEVICE = ['quality', 'pic', 'fps', 'lefty'], // these suit one computer or phone, so they stay out of the file as well
-  SETTINGS = new Set([...DEVICE, 'afterimages', 'barSeen', 'binds', 'bounty', 'calm', 'channelEndless', 'channelTrack', 'display', 'drift', 'fightBar', 'fightLevel', 'films', 'firstPerson', 'guide', 'hazards', 'inv', 'lockOn', 'mergedSky', 'pitLevel', 'police', 'possessed', 'quick', 'raids', 'rivals', 'sens', 'solid', 'sway', 'trouble', 'vol']);
+  SETTINGS = new Set([...DEVICE, 'afterimages', 'barSeen', 'binds', 'bounty', 'calm', 'channelEndless', 'channelTrack', 'display', 'drift', 'fightBar', 'fightLevel', 'films', 'firstPerson', 'goons', 'guide', 'hazards', 'inv', 'lockOn', 'mergedSky', 'pitLevel', 'police', 'possessed', 'quick', 'raids', 'rivals', 'sens', 'solid', 'sway', 'trouble', 'vol']);
 
 /* ---------- is a file safe to load? ---------- */
 // Names go straight onto the page and a wrong kind of value could stop the game from starting, so a file is checked before any of it is used.
@@ -19,8 +19,8 @@ const SHAPE = {
   look: isO, binds: isO, battles: counts, cups: counts, invasions: has({ won: count, clean: count }), scavengers: has({ runs: count, crates: count }),
   friends: v => Array.isArray(v) && v.every(isO), mergedSky: count, outfit: word, style: word, drift: word, channelTrack: word, fightBar: word
 };
-for (const k of ['fame', 'renown', 'bounties', 'cores', 'sieges', 'riftsieges', 'manhunt', 'pitBest', 'pitRank', 'danceRank', 'pitLevel', 'battleBest', 'skylineBest', 'channelBest3D', 'channelStreak', 'barSeen', 'fightLevel', 'sens', 'sway', 'vol']) SHAPE[k] = num;
-for (const k of ['afterimages', 'bounty', 'calm', 'channelEndless', 'crewTip', 'den', 'display', 'films', 'firstPerson', 'guide', 'hazards', 'inv', 'lockOn', 'police', 'possessed', 'quick', 'raids', 'rivals', 'solid', 'trouble']) SHAPE[k] = bool;
+for (const k of ['fame', 'renown', 'bounties', 'cores', 'goonWins', 'sieges', 'riftsieges', 'manhunt', 'pitBest', 'pitRank', 'danceRank', 'pitLevel', 'battleBest', 'skylineBest', 'channelBest3D', 'channelStreak', 'barSeen', 'fightLevel', 'sens', 'sway', 'vol']) SHAPE[k] = num;
+for (const k of ['afterimages', 'bounty', 'calm', 'channelEndless', 'crewTip', 'den', 'display', 'films', 'firstPerson', 'goons', 'guide', 'hazards', 'inv', 'lockOn', 'police', 'possessed', 'quick', 'raids', 'rivals', 'solid', 'trouble']) SHAPE[k] = bool;
 const shape = k => Object.hasOwn(SHAPE, k) ? SHAPE[k] : k.startsWith('run-') ? num : k.startsWith('roof-') ? has({ t: num, log: Array.isArray }) : () => true;
 const name = k => /^[\w -]{1,60}$/.test(k) && k !== '__proto__', plain = (v, deep = 0) => v === null || bool(v) || num(v) || (word(v) ? v.length <= 80 && !/[<>"`&]/.test(v) : deep < 6 && (Array.isArray(v) ? v.every(q => plain(q, deep + 1)) : isO(v) && Object.keys(v).every(k => name(k) && plain(v[k], deep + 1))));
 // The save inside a file's text, or null if it is not one of ours or is damaged.

@@ -26,7 +26,7 @@ const UV = (x, y, w, h) => { const a = x / 1024, b = 1 - (y + h) / 512, c = (x +
 const NEON = UV(0, 0, 1024, 256), MARK = UV(0, 256, 256, 256), TAG = UV(256, 256, 384, 256), FLYERS = UV(640, 256, 384, 256);
 
 // Smoke that hangs under the lamps. Colour comes from the red and green sides of the room.
-function smoke(env) {
+export function smoke(env) {
   const n = 110, r = rng(7), p = [], g = new THREE.BufferGeometry(); for (let i = 0; i < n; i++) p.push(r(), r(), r());
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
   const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...env, uH: glows.h, time: { value: 0 } },

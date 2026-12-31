@@ -1,3 +1,4 @@
+import { markQuad, markSheet } from './goonmark.js';
 import * as THREE from 'three';
 import { DECAL, paste, pieces, scraps } from './aerials.js';
 import { World, P, scatter } from './city.js';
@@ -430,6 +431,9 @@ export function buildBasement(lower) {
       const along=(r()-.5)*590,lane=((r()*7|0)-3.5)*P,off=(r()<.5?-1:1)*(3.4+r()*1.1),ew=n%2,[x,z]=ew?[along,(((r()*5|0)-2.5)*P)+off]:[lane+off,along*.7];
       if(!free(x,z)||Math.abs(z-METRO.z)<3.3||Math.abs(z-OLD.lane)<2.6||(x<-215&&z>125)) continue; lists.dangle.push([x,8.98,z,ew?0:Math.PI/2,.8+r()*.7]);
     }
+    { // and the Goons: their mark on the blocks between the tunnels, thickest near the Warren and the Pit
+      const m=new GB(),q=rng(1314); for(let i=-4;i<=4;i++) for(let j=-3;j<=3;j++) if((i||j)&&!(i<-2&&j>1)) for(let f=0;f<4;f++) for(const s of [-12,0,12]){ /* between the posts */ const a=f*Math.PI/2,sx=Math.round(Math.sin(a)),sz=Math.round(Math.cos(a)),x=i*P+sx*37+sz*s,z=j*P+sz*37-sx*s,near=i<0&&j>0||Math.hypot(x-PIT.x,z-PIT.z)<90; if(q()>(near?.44:.17)||!free(x,z)) continue; const k=['logo','tag','poster','logo','masks'][q()*5|0],w={logo:3,tag:3.9,poster:1.5,masks:3.2}[k],h={logo:3,tag:1.61,poster:2,masks:1.6}[k]; markQuad(m,x+sx*.215,1.95+q()*.2,z+sz*.215,a,w,h,k,.8+q()*.3); }
+      root.add(m.mesh(grime('#ffffff',0,'PAPER',markSheet()))); }
     const loose=grime('#ffffff',0,'FIT'); for(const n in lists) if(lists[n].length) for(const m of scatter(kit[n].geo(),loose,lists[n],84)){m.computeBoundingSphere();root.add(m);}
     const pasted=stuck.mesh(grime('#ffffff',0,'PAPER',scraps())); root.add(pasted);
   }

@@ -1,5 +1,6 @@
 // Inside a Rust Line carriage: patched panels, dying tubes and a boombox that plays whatever station you pick.
 // It has the same shape as partycar.js, so main.js can ride either.
+import { paintMark } from './goonmark.js';
 import * as THREE from 'three';
 import { GB, col, mat, rgb, rng, v3 } from './core.js';
 import { FONTS, cv, tex } from './textures.js';
@@ -19,7 +20,7 @@ function lining() { // one wall, 13 m by 2.65 m, plus a floor strip below it
     const a = 60 + i * 340; box(f, a, 14, 210, 78); box('rgba(255,250,230,.35)', a + 8, 22, 60, 62); x.fillStyle = '#1c1712'; x.font = `900 30px ${FONTS.F2},"Noto Sans TC","Microsoft JhengHei"`; x.fillText(['牙科', '夜總會', 'NOODLES', 'NIGHT BUS', '當舖', 'LOANS'][i], a + 78, 62, 126);
     x.fillStyle = '#6a6552'; x.beginPath(); x.moveTo(a + 210, 92); x.lineTo(a + 210 - 30 - r() * 60, 92); x.lineTo(a + 210, 92 - 20 - r() * 40); x.fill();
   });
-  [['STAY LOW', '#d8482f'], ['九龍', '#e2b83c'], ['174', '#53c2d4'], ['NO EXIT', '#e9e2cf'], ['REKT', '#d75d9f'], ['2002', '#8bd05a']].forEach(([s, f], i) => { x.save(); x.translate(190 + i * 340, 400); x.rotate((r() - .5) * .22); x.textAlign = 'center'; x.lineJoin = 'round'; x.font = `italic 900 ${70 + r() * 40 | 0}px ${FONTS.F2},"Noto Sans TC","Microsoft JhengHei"`; x.lineWidth = 12; x.strokeStyle = '#15110d'; x.strokeText(s, 0, 30, 280); x.fillStyle = f; x.fillText(s, 0, 30, 280); x.restore(); });
+  [['STAY LOW', '#d8482f'], ['九龍', '#e2b83c'], ['174', '#53c2d4'], ['NO EXIT', '#e9e2cf'], ['', ''], ['2002', '#8bd05a']].forEach(([s, f], i) => { x.save(); x.translate(190 + i * 340, 400); x.rotate((r() - .5) * .22); x.textAlign = 'center'; x.lineJoin = 'round'; x.font = `italic 900 ${70 + r() * 40 | 0}px ${FONTS.F2},"Noto Sans TC","Microsoft JhengHei"`; x.lineWidth = 12; x.strokeStyle = '#15110d'; x.strokeText(s, 0, 30, 280); x.fillStyle = f; x.fillText(s, 0, 30, 280); x.restore(); }); paintMark(x, 1392, 276, 232, 232); paintMark(x, 24, 312, 250, 104, true); paintMark(x, 706, 330, 210, 88, true);
   for (let i = 0; i < 120; i++) { const a = r() * 2048, b = r() * 500, q = 6 + r() * 34, g = x.createRadialGradient(a, b, 0, a, b, q); g.addColorStop(0, 'rgba(104,50,20,.85)'); g.addColorStop(1, 'rgba(90,42,16,0)'); x.fillStyle = g; x.fillRect(a - q, b - q, 2 * q, 2 * q); box(`rgba(74,34,14,${.1 + r() * .35})`, a - 2, b, 3 + r() * 5, 30 + r() * 120); }
   box('#4b463c', 0, 512, 2048, 256); for (let i = 0; i < 24; i++) box('rgba(10,9,7,.6)', 0, 512 + i * 11, 2048, 3);
   for (let i = 0; i < 260; i++) box(`rgba(${r() < .3 ? '110,62,30' : '14,12,9'},${r() * .55})`, r() * 2048, 512 + r() * 256, 5 + r() * 80, 3 + r() * 26);

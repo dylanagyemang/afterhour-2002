@@ -1,0 +1,100 @@
+// The Goons hold the Warren, from the alleys down to the tunnels of B1. A few of them come round a corner and want money for letting you walk there.
+// Pay, or fight them, or turn your back on them, which some of them take badly. Now and then they do not ask at all. Five kinds: Lookouts are quick,
+// Bruisers hit hard, Bottlers throw from the back, Triggers draw a revolver, and the Boss comes himself every third time. The fight is in js/xeno.js.
+import * as THREE from 'three';
+import { clamp, rng } from './core.js';
+import { figure } from './people.js';
+
+const V = THREE.Vector3, C = 4, X0 = -364, Z0 = 140, REACH = 9, WIDE = REACH * 2 + 1, DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]], EVERY = 75, STAY = 22;
+const INK = { top: '#141416', bot: '#1c1d21', shoe: '#c08a4e', trim: '#c4180f' }, SKINS = ['#6b432c', '#8a5a3c', '#c58f6b', '#4c2f20', '#a9714b', '#3a2318'];
+// Hoodies, jerseys, puffers and baggy trousers in black, grey and red. Three sets for each kind.
+const KINDS = {
+  lookout: { name: 'Lookout', style: 'flurry', hp: 74, hit: .5, speed: 7.4, pace: 1.02, wait: 1, wind: .46, len: 3, guard: .08, size: .98,
+    wear: [{ head: 'hood', top: 'hoodie', bot: 'baggy', extra: ['marks2', 'colours'] }, { head: 'hood', top: 'hoodie', bot: 'baggy', extra: ['marks1', 'chain'], ink: { top: '#7f8286', bot: '#17181b', shoe: '#f0ede4' } }, { head: 'hood', top: 'track', bot: 'track', extra: ['marks3'], ink: { top: '#1a1a1d', bot: '#1a1a1d', trim: '#e9e5da', shoe: '#f0ede4' } }] },
+  bruiser: { name: 'Bruiser', style: 'street', hp: 128, hit: .72, speed: 5.9, pace: .95, wait: 1.1, wind: .5, len: 4, guard: .14, size: 1.06, form: { build: .5, muscle: .7, shoulders: .5 },
+    wear: [{ head: 'back', top: 'tee', bot: 'baggy', extra: ['skull', 'piping', 'chain', 'watch'] }, { head: 'braids', top: 'tee', bot: 'baggy', extra: ['skull', 'piping', 'colours'], ink: { top: '#7e130d', bot: '#17181b' } }, { head: 'bald', top: 'tee', bot: 'cargo', extra: ['marks1', 'piping', 'chain'], ink: { shoe: '#17181b' } }] },
+  bottler: { name: 'Bottler', style: 'street', hp: 82, hit: .5, speed: 6.2, pace: .95, wait: 1.2, wind: .5, len: 3, guard: .06, size: 1, arms: 'bottle',
+    wear: [{ head: 'beanie', top: 'puffer', bot: 'baggy', extra: ['marks3'], ink: { top: '#8c140e', bot: '#1c1d21' } }, { head: 'bucket', top: 'puffer', bot: 'cargo', extra: ['skull', 'chain'], ink: { bot: '#5a5344' } }, { head: 'back', top: 'open', bot: 'baggy', extra: ['marks2', 'chain'], ink: { top: '#2a2b2f', bot: '#2c3f5a' } }] },
+  trigger: { name: 'Trigger', style: 'flurry', hp: 92, hit: .5, speed: 5.8, pace: .95, wait: 1.2, wind: .5, len: 3, guard: .1, size: 1.02, arms: 'gun',
+    wear: [{ head: 'hood', top: 'coat', bot: 'baggy', extra: ['marks1', 'colours'] }, { head: 'locs', top: 'coat', bot: 'baggy', extra: ['marks2'], ink: { top: '#2b2a2c' } }, { head: 'beanie', top: 'coat', bot: 'cargo', extra: ['skull', 'scarf'], ink: { top: '#3a1512' } }] },
+  boss: { name: 'The Collector', style: 'titan', hp: 400, hit: .95, speed: 4.6, pace: .88, wait: 1, wind: .6, len: 4, guard: .2, size: 1.22, big: true, hard: true, form: { build: .9, muscle: .9, shoulders: .8 },
+    wear: [{ head: 'bald', top: 'hoodie', bot: 'cargo', extra: ['gas', 'vest'], ink: { shoe: '#141416' } }] }
+};
+const looks = new Map();
+function body(kind, n) { const k = KINDS[kind], i = n % 6, key = kind + i; if (!looks.has(key)) { const w = k.wear[i % k.wear.length]; looks.set(key, figure({ head: w.head, top: w.top, bot: w.bot, extra: w.extra, face: i % 2 ? 'orin' : 'vale', pack: false, form: k.form || null, tall: 1, ink: { ...INK, hair: '#15110f', skin: SKINS[(i * 5 + kind.length) % 6], ...w.ink } })); } return looks.get(key); }
+// One of them, for js/xeno.js. tough: how much harder than the first time.
+export const goon = (kind, n = 0, tough = 1) => { const { wear, form, ...k } = KINDS[kind]; return { ...k, kind, hp: Math.round(k.hp * tough), hit: k.hit * (1 + (tough - 1) * .6), wait: k.wait / (1 + (tough - 1) * .7), dress: () => body(kind, n) }; };
+export const GOONS = Object.keys(KINDS);
+const SAYS = ['This alley is ours. Walking costs.', 'You see the paint on the wall? Then you know the price.', 'Nice shoes. Shame about the toll.', 'H, R, dollar. Read it, then pay it.', 'Nobody walks through here for free.'], AGAIN = ['You again. The price went up.', 'We remember you. So do the ones you put down.', 'The Collector sent us. He counts.'];
+const r0 = rng(77), some = l => l[Math.random() * l.length | 0]; r0();
+
+export function createGoons(pl, store, { hint, snd, xeno, ready, keys, famed, pay, purse, below }) {
+  const panel = document.getElementById('callout'), tmp = new V(), to = new V(); let on = store.get('goons', true), wins = Math.max(0, Math.round(+store.get('goonWins', 0)) || 0), wait = 35 + Math.random() * 30, now = null, asking = false, W = null, serial = 0, fight = null;
+
+  /* ---- how to get from corner to corner: how many cells it is to you from every cell nearby ---- */
+  const far = new Int16Array(WIDE * WIDE), line = new Int32Array(WIDE * WIDE), field = { i: 1e9, k: 0, y: 0, age: 9, W: null }, mid = (i, k, o) => o.set(X0 + (i + .5) * C, field.y, Z0 + (k + .5) * C), cell = p => [Math.floor((p.x - X0) / C), Math.floor((p.z - Z0) / C)];
+  const clear = (ax, az, bx, bz, y) => { const l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(l / .8)), sx = (bz - az) / (l || 1) * .42, sz = (ax - bx) / (l || 1) * .42; for (let q = 0; q <= n; q++) { const u = q / n, x = ax + (bx - ax) * u, z = az + (bz - az) * u; if (W.solid(x + sx, y + .9, z + sz) || W.solid(x - sx, y + .9, z - sz) || Math.abs(W.floor(x, z, y + .9) - y) > .75) return false; } return true; };
+  function survey(dt = 0) {
+    const [i, k] = cell(pl.p), y = W.floor(pl.p.x, pl.p.z, pl.p.y + .6); field.age += dt; if (pl.p.y - y > 1.5 && field.W === W && field.i < 1e8) return; if (i === field.i && k === field.k && Math.abs(y - field.y) < .8 && field.W === W && field.age < 4) return;
+    Object.assign(field, { i, k, y, W, age: 0 }); far.fill(-1); const at = (a, b) => (b - k + REACH) * WIDE + a - i + REACH; far[at(i, k)] = 0; line[0] = at(i, k); const from = new V();
+    for (let h = 0, e = 1; h < e; h++) { const n = line[h], a = n % WIDE - REACH + i, b = (n / WIDE | 0) - REACH + k; mid(a, b, from); if (!h) from.copy(pl.p); for (const [dx, dz] of DIRS) { const p = a + dx, q = b + dz; if (Math.abs(p - i) > REACH || Math.abs(q - k) > REACH) continue; const m = at(p, q); if (far[m] >= 0) continue; mid(p, q, tmp); if (!clear(from.x, from.z, tmp.x, tmp.z, y)) continue; far[m] = far[n] + 1; line[e++] = m; } }
+  }
+  const steps = (i, k) => Math.abs(i - field.i) > REACH || Math.abs(k - field.k) > REACH ? -1 : far[(k - field.k + REACH) * WIDE + i - field.i + REACH];
+  // The next corner on the way to you, or nothing if the way is clear or there is none.
+  function trek(a, T) { survey(); if (T && T !== pl || Math.abs(a.p.y - field.y) > 1.5) return null; if (clear(a.p.x, a.p.z, pl.p.x, pl.p.z, field.y)) return null; const [i, k] = cell(a.p), n = steps(i, k); if (n < 1) return null; for (const [dx, dz] of DIRS) if (steps(i + dx, k + dz) === n - 1) { mid(i + dx, k + dz, to); if (clear(a.p.x, a.p.z, to.x, to.z, field.y)) return to; } return mid(i, k, to); }
+  // Somewhere round a corner, so many cells away.
+  function corner(lo, hi) { survey(); let best = null, s = -1; for (let n = 0; n < far.length; n++) { if (far[n] < lo || far[n] > hi) continue; const p = mid(n % WIDE - REACH + field.i, (n / WIDE | 0) - REACH + field.k, new V()), hid = !clear(p.x, p.z, pl.p.x, pl.p.z, field.y), v = (hid ? 2 : 0) + Math.random(); if (v > s) { s = v; best = p; } } return best; }
+
+  /* ---- who comes ---- */
+  function party() { const n = clamp(3 + (Math.random() * (1.5 + wins * .2) | 0), 3, 5), l = ['bruiser', 'lookout']; while (l.length < n) l.push(some(['lookout', 'bruiser', 'bottler', 'bottler', 'trigger'])); return l; }
+  const tough = () => 1 + Math.min(.8, wins * .06), toll = n => 8 + 4 * n + Math.min(20, wins * 2);
+  function come(sneak = false, lo = 3, hi = 7) {
+    const at = corner(lo, hi); if (!at) return false; const l = party(), gang = l.map((k, i) => { const a = xeno.actor('man', goon(k, serial++, tough())); a.p.copy(at).add(tmp.set((i % 2 - .5) * 1.3 * Math.min(1, i), 0, (i >> 1) * .9 - .6)); if (W.solid(a.p.x, a.p.y + .9, a.p.z)) a.p.copy(at); a.name = KINDS[k].name; a.face = Math.atan2(pl.p.x - at.x, pl.p.z - at.z); a.env = null; return a; });
+    now = { gang, st: 'come', t: 0, sneak, cost: toll(l.length), says: some(wins > 2 && Math.random() < .5 ? AGAIN : SAYS) }; return true;
+  }
+  function ask(v) {
+    asking = v; panel.hidden = !v; if (!v) return; const [a, b] = panel.querySelectorAll('button'), [y, n] = keys(), k = s => s ? `<kbd>${s}</kbd>` : '', poor = purse() < now.cost; panel.querySelector('b').textContent = `Goons, ${now.gang.length} of them`; panel.querySelector('p').textContent = `\u201c${now.says}\u201d`;
+    a.innerHTML = `${k(y)}Fight them`; b.innerHTML = `${k(n)}${poor ? 'Turn out your pockets' : `Pay ${now.cost} credits`}`; snd.warn?.();
+  }
+  function choose(yes) {
+    if (!asking || !now) return; ask(false); if (yes) return begin(); const poor = purse() < now.cost, got = poor ? Math.floor(purse()) : now.cost; if (got > 0) pay(-got); now.st = 'go'; now.t = 0; now.paid = true; wait = EVERY * 2.4; hint(poor ? `They take the ${got} credits you have and shake their heads.${famed(-1)}` : `They count it, twice, and let you through. For now.${famed(-1)}`, 4.5); snd.chime?.();
+  }
+  function gone() { if (!now) return; ask(false); for (const a of now.gang) xeno.dismiss(a); now = null; }
+
+  /* ---- and the fight ---- */
+  const tier = (n, boss) => 14 + n * 4 + (boss ? 34 : 0);
+  function begin(sneak) {
+    const o = now; if (!o) return false; now = null; ask(false); ready(); const boss = wins % 3 === 2, more = boss ? ['boss', some(['lookout', 'bottler'])] : [some(['lookout', 'bruiser']), some(['trigger', 'bottler']), ...(wins > 3 ? ['lookout'] : [])], room = below(); for (const a of o.gang) { a.show = null; a.trek = true; } fight = { boss, t: 0, stuck: new Map() };
+    xeno.launch('goons', 2, { mute: true, at: pl.p.clone(), start: o.gang, cast: more.map(k => goon(k, serial++, tough())), waves: [{}, { man: more.length }], wages: [tier(o.gang.length), tier(more.length, boss)], gang: wins > 5 ? 1 : 0, reach: 54, lead: .7, trek, door: null, ...(room || {}), label: () => xeno.wave > 0 && boss ? 'The Collector' : 'The Goons', stay: 'A little further and they let you go.', left: 'You lose them in the alleys. They will know you next time.',
+      begin(n) { if (n !== 1) return; this.door = corner(3, 6) || pl.p.clone(); hint(boss ? 'The street shakes. The Collector has come for it himself.' : 'A whistle. More of them come round the corner.', 3.5); snd.warn?.(); if (boss) snd.boom?.(.8); },
+      hatched(a) { if (!a.man) return; a.trek = true; a.name = a.who.name; if (a.who.big) a.bar.visible = true; } });
+    hint(sneak ? 'Goons! They are not asking this time.' : 'They spread out. Watch for the bottles and the red line.', 3.5); return true;
+  }
+  function ended(how) {
+    const boss = fight?.boss; fight = null; wait = EVERY + Math.random() * 60; if (how === 'won') { wins++; store.set('goonWins', wins); snd.cheer?.(.6); snd.chime(); hint(`${boss ? 'The Collector goes down, and the alley is very quiet.' : 'They pick each other up and limp away.'} ${xeno.earned} credits.${famed(boss ? 10 : 5)}`, 6); }
+    else if (how === 'down') { const got = Math.min(Math.floor(purse()), 15); if (got) pay(-got); hint(got ? `They go through your pockets: ${got} credits. Then they walk off laughing.` : 'They go through your pockets, find nothing, and walk off.', 5); }
+  }
+  // Nobody stays behind a wall: whoever cannot get to you comes round the nearest corner instead.
+  function chase(dt) { fight.t += dt; survey(dt); for (const a of xeno.foes) { if (!a.man || !xeno.live(a) || a.st !== 'chase') { fight.stuck.delete(a); continue; } const d = a.p.distanceTo(pl.p), [i, k] = cell(a.p), lost = d > 5 && steps(i, k) < 0 && !clear(a.p.x, a.p.z, pl.p.x, pl.p.z, field.y); const s = lost ? (fight.stuck.get(a) || 0) + dt : 0; fight.stuck.set(a, s); if (s < 4 || pl.p.y - field.y > 2.5) continue; const q = corner(3, 6); if (q) { a.p.copy(q); a.v.set(0, 0, 0); } fight.stuck.set(a, 0); } }
+
+  /* ---- walking about ---- */
+  function turn(a, x, z, dt) { const w = Math.atan2(x, z) - a.face; a.face += Math.atan2(Math.sin(w), Math.cos(w)) * Math.min(1, dt * 7); }
+  function walk(a, goal, top, dt, gap = 0) { const dx = goal.x - a.p.x, dz = goal.z - a.p.z, l = Math.hypot(dx, dz) || 1, s = l > gap ? top : 0; a.v.x += (dx / l * s - a.v.x) * Math.min(1, dt * 6); a.v.z += (dz / l * s - a.v.z) * Math.min(1, dt * 6); for (const b of now.gang) if (b !== a) { const x = a.p.x - b.p.x, z = a.p.z - b.p.z, d = Math.hypot(x, z) || .1; if (d < .95) { a.p.x += x / d * (.95 - d) * .5; a.p.z += z / d * (.95 - d) * .5; } } a.p.x += a.v.x * dt; a.p.z += a.v.z * dt; W.push(a.p, a.r, a.h); const f = W.floor(a.p.x, a.p.z, a.p.y + .6); a.p.y = a.p.y > f ? Math.max(f, a.p.y - dt * 8) : f; if (Math.hypot(a.v.x, a.v.z) > .7) turn(a, a.v.x, a.v.z, dt); else turn(a, pl.p.x - a.p.x, pl.p.z - a.p.z, dt); }
+  return {
+    get now() { return now; }, get asking() { return asking; }, get wins() { return wins; }, set wins(v) { wins = v; }, get fight() { return fight; }, get on() { return on; }, set on(v) { on = v; store.set('goons', v); if (!v) gone(); }, set wait(v) { wait = v; }, choose, gone, ended, trek,
+    // From the menu, once you are somewhere they could be.
+    call(world) { W = world; gone(); field.i = 1e9; if (!come(false, 2, 6) && !come(false, 1, 8)) return false; return true; },
+    dots: () => now && now.st !== 'go' ? [{ p: now.gang[0].p, col: '#ff2a1a' }] : [],
+    // open: in the Warren or below it with nothing else going on. still: on the ground.
+    update(dt, { W: w, open, still }) {
+      W = w; if (xeno.active && xeno.kind === 'goons' && fight) return chase(dt); if (fight && !xeno.active) fight = null;
+      if (!now) { if (on && open && still && (wait -= dt) <= 0) { wait = EVERY + Math.random() * 50; if (!come(Math.random() < .28)) wait = 7; } return; }
+      const o = now, a = o.gang[0], d = Math.hypot(a.p.x - pl.p.x, a.p.z - pl.p.z), high = Math.abs(a.p.y - pl.p.y); o.t += dt; survey(dt); if (!open) { o.shut = (o.shut || 0) + dt; if (o.shut > .6) return gone(); } else o.shut = 0; if (d > 52 || high > 14) return gone();
+      if (o.st === 'go') { let near = 1e9; o.gang.forEach(b => { const [i, k] = cell(b.p), n = steps(i, k); let g = null; if (n >= 0) for (const [dx, dz] of DIRS) if (steps(i + dx, k + dz) > n) { g = mid(i + dx, k + dz, to); break; } walk(b, g || tmp.copy(b.p).sub(pl.p).setY(0).normalize().multiplyScalar(9).add(b.p), 3, dt); near = Math.min(near, b.p.distanceTo(pl.p)); }); if (near > 20 || o.t > 12 || o.t > 5 && !clear(a.p.x, a.p.z, pl.p.x, pl.p.z, field.y)) gone(); return; }
+      o.gang.forEach((b, i) => { const g = trek(b) || pl.p, l = b.p.distanceTo(pl.p); walk(b, g, o.sneak ? 6.4 : l > 9 ? 4.6 : 2.8, dt, g === pl.p ? 2.5 + (i ? .6 + i * .35 : 0) : 0); });
+      if (o.st === 'come') { if (d < (o.sneak ? 6 : 3.6) && high < 1.5 && still && trek(a) === null) { if (o.sneak) return begin(true); o.st = 'ask'; o.t = 0; a.show = 'call'; ask(true); } else if (o.t > 26) { o.st = 'go'; o.t = 0; } }
+      else if (d > 9 || high > 4 || o.t > STAY) { ask(false); a.show = null; if (Math.random() < .55 || o.t > STAY) begin(true); else { o.st = 'go'; o.t = 0; hint('\u201cRun, then.\u201d They let you go. This time.', 3); } }
+    },
+    draw(dt, t, cam) { if (now) for (const a of now.gang) { a.st = 'chase'; xeno.play(a, dt, t, cam); } }
+  };
+}

@@ -9,6 +9,7 @@ import { scatter } from './city.js';
 import { cv, tex } from './textures.js';
 import { DECAL, paste } from './aerials.js';
 import { post, signStuff } from './waysigns.js';
+import { markMat, tagAlleys } from './goonmark.js';
 
 const DEEP = 8, NI = 38, K0 = -3, NK = 40; // storeys, columns, first row and rows of the grid
 export const HALL = { x0: -289, x1: -215, z0: 131, z1: 205 }; // the block of B1 it replaces
@@ -23,7 +24,7 @@ export function buildLower(scene, city, ctx) {
   const { stairs, lifts, X0, Z0, G0, C, F, hits, hit, flights, wire, wideUV, tallUV, NEON, wallMat, signMat, solidMat, fittings, bands, relics } = ctx;
   const r = rng(2047), pick = a => a[r() * a.length | 0], level = j => G0 + j * F, cx = i => X0 + (i + .5) * C, cz = k => Z0 + (k + .5) * C;
   const cells = new Map(), id = (i, k, j) => (i + 1) + (k - K0) * 50 + (j + DEEP) * 5000;
-  const STREET = 1, VOID = 2, SHAFT = 3, SHOP = 4;
+  const STREET = 1, VOID = 2, SHAFT = 3, SHOP = 4, ROOM = 5; // ROOM: empty here, js/cash.js fills it
   const kind = (i, k, j) => cells.get(id(i, k, j)) || 0;
   const carve = (i0, i1, k0, k1, j0, j1, what = STREET) => { for (let i = i0; i <= i1; i++) for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) cells.set(id(i, k, j), what); };
 
@@ -54,6 +55,9 @@ export function buildLower(scene, city, ctx) {
       cells.set(id(p, q, j), SHOP); shops.push({ i: p, k: q, j, a: (a + 2) % 4, dx: -dx, dz: -dz });
     });
   }
+  // The club of the Goons, in the solid ground south of the lowest street: six by six cells and a way in.
+  carve(16, 21, 23, 28, -8, -7, ROOM); carve(18, 18, 22, 22, -8, -8, ROOM); for (let n = shops.length; n--;) if (shops[n].j === -8 && shops[n].k === 22 && Math.abs(shops[n].i - 18) < 2) { cells.delete(id(shops[n].i, 22, -8)); shops.splice(n, 1); }
+  const club = { x: X0 + 19 * C, y: level(-8), z: Z0 + 26 * C, dx: cx(18) - X0 - 19 * C, out: 16, gap: 2.4, high: 2.6 };
   // The tunnels of B1 take up everything else north and east of its outer walls, up to its ceiling.
   function tunnel(i, k, j) { const x = cx(i), z = cz(k); return j < -4 && x > -300 && z < 216 && !(x > HALL.x0 && x < HALL.x1 && z > HALL.z0 && z < HALL.z1); }
 
@@ -96,6 +100,7 @@ export function buildLower(scene, city, ctx) {
   const old = rng(7331), any = a => a[old() * a.length | 0], stuck = new GB(), papers = [], junk = { dish: [], yagi: [], meters: [], loom: [], weeds: [], bags: [], heap: [], dangle: [] };
   const hall = (i, k) => i > 22 && i < 33 && k > 1 && k < 12;
   for (const [key, what] of cells) {
+    if (what === ROOM) continue;
     const n = key, j = Math.floor(n / 5000) - DEEP, k = Math.floor(n % 5000 / 50) + K0, i = n % 5000 % 50 - 1, x = cx(i), z = cz(k), y = level(j), base = j % 2 === 0;
     DIRS.forEach(([dx, dz], a) => {
       if (kind(i + dx, k + dz, j) || exits.has([i, k, j, a].join())) return;
@@ -210,6 +215,14 @@ export function buildLower(scene, city, ctx) {
     posts.push(...post(notices, { cells: list, open, wall, xz: (i, k) => [cx(i), cz(k)], y: level(j), busy: taken, papers, r: luck, goals: [lifts.map(l => [l.i + l.dx, l.k + l.dz]), stairs.map(s => [s.i, s.k])] }));
   }
 
+  /* ---------- and the mark of the Goons: see js/goonmark.js ---------- */
+  const marks = new GB(), paint = rng(1312), tagged = []; lamp(club.x + club.dx, club.y, club.z - club.out - 1.5, 9, '#ff7a3c', 1);
+  for (const j of [-8, -6, -4, -2]) {
+    const list = []; for (const [n, what] of cells) if (Math.floor(n / 5000) - DEEP === j && what === STREET) list.push([n % 5000 % 50 - 1, Math.floor(n % 5000 / 50) + K0]);
+    const taken = [...junk.meters, ...junk.bags, ...junk.heap].filter(m => Math.abs(m[1] - level(j)) < 1).map(m => [m[0], m[1], m[2], .45]); for (const p of posts) taken.push([p.x, level(j), p.z, Math.abs(p.y - level(j)) < 3 ? .5 : -9]); if (j === -8) { for (const d of DOORS) taken.push([d.x, level(j), d.z, d.w + .3]); taken.push([club.x + club.dx, club.y, club.z - club.out, 3]); }
+    tagged.push(...tagAlleys(marks, { cells: list, wall: (i, k, dx, dz) => !kind(i + dx, k + dz, j) && !exits.has([i, k, j, DIRS.findIndex(q => q[0] === dx && q[1] === dz)].join()), xz: (i, k) => [cx(i), cz(k)], y: level(j), busy: taken, papers, r: paint, often: j === -8 ? .5 : .24, apart: j === -8 ? 8 : 11 }));
+  }
+
   /* ---------- people ---------- */
   const lanes = []; for (const j of [-8, -4, -2, -6]) { const y = level(j), a = (x, z, dx, dz, len) => lanes.push({ x, y, z, dx, dz, len });
     a(cx(0), cz(13), 1, 0, (j === -8 ? 15 : j === -6 ? 13 : 20) * C); a(cx(13), cz(14), 0, 1, 20 * C); a(cx(14), cz(21), 1, 0, 20 * C); a(cx(23), cz(2), 1, 0, 9 * C); a(cx(23), cz(11), 1, 0, 9 * C); a(cx(23), cz(2), 0, 1, 9 * C); a(cx(32), cz(2), 0, 1, 9 * C); if (j > -5) a(cx(21), cz(0), 0, 1, 20 * C); }
@@ -236,7 +249,7 @@ export function buildLower(scene, city, ctx) {
     cars = lifts; lightmap();
     const { cage, ac, wash, tube, plain, cloth } = fittings;
     for (const [geo, m, list] of [[cage, plain, cages], [ac, plain, acs], [wash, cloth, dry], [tube, plain, tubes], ...Object.keys(junk).map(n => [relics.kit[n], n === 'meters' || n === 'heap' ? plain : cloth, junk[n]])]) for (const band of bands(list)) for (const q of scatter(geo.geo(), m, band, 40)) { q.computeBoundingSphere(); detail.push(q); group.add(q); }
-    group.add(stuck.mesh(relics.scrapMat), W.mesh(wallMat), K.mesh(solidMat), S.mesh(signMat), notices.mesh(signStuff()), folk, glows(glow));
+    group.add(stuck.mesh(relics.scrapMat), W.mesh(wallMat), K.mesh(solidMat), S.mesh(signMat), notices.mesh(signStuff()), marks.mesh(markMat()), folk, glows(glow));
     for (const l of lifts) group.add(l.group);
     group.traverse(q => q.layers.set(1)); // never in the street's reflections
     for (const c of hits) if (c.y1 > -9) city.world.add(c); // the shafts, as far as the city needs them
@@ -265,8 +278,8 @@ export function buildLower(scene, city, ctx) {
   function fit(world, map) {
     for (const c of hits) world.add(c); for (const s of seats) world.seat(...s);
     map.fillStyle = '#5b3a35'; map.fillRect(HALL.x0, HALL.z0, 74, 74); map.fillStyle = '#d98a5a';
-    for (const [n, what] of cells) { const j = Math.floor(n / 5000) - DEEP, k = Math.floor(n % 5000 / 50) + K0, i = n % 5000 % 50 - 1; if (j === -8 && what !== SHOP) { map.fillStyle = what === SHAFT ? '#5ffff4' : what === VOID ? '#f0b070' : '#d98a5a'; map.fillRect(X0 + i * C, Z0 + k * C, C + .2, C + .2); } }
+    for (const [n, what] of cells) { const j = Math.floor(n / 5000) - DEEP, k = Math.floor(n % 5000 / 50) + K0, i = n % 5000 % 50 - 1; if (j === -8 && what !== SHOP) { map.fillStyle = what === SHAFT ? '#5ffff4' : what === VOID ? '#f0b070' : what === ROOM ? '#ff5a2a' : '#d98a5a'; map.fillRect(X0 + i * C, Z0 + k * C, C + .2, C + .2); } }
   }
   const stops = l => [-8, -6, -4, -2].filter(j => kind(l.i + l.dx, l.k + l.dz, j) === STREET);
-  return { G: K, S, W, posts, lamp, glow, stops, finish, stub, inside, shaftAt, mouths: stairs.map(({ i, k }) => [X0 + (i + .5) * C, .15, Z0 + (k + .5) * C]), update, fit, floor, group, shops, lanes, kind, seats };
+  return { G: K, S, W, posts, club, tagged, lamp, glow, stops, finish, stub, inside, shaftAt, mouths: stairs.map(({ i, k }) => [X0 + (i + .5) * C, .15, Z0 + (k + .5) * C]), update, fit, floor, group, shops, lanes, kind, seats };
 }

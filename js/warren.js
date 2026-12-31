@@ -1,6 +1,7 @@
 // The Warren: a walled city of fused towers on the south-west corner. No roads, only alleys, stairs, shafts and roofs.
 // Everything comes from one grid of 4 m cells and 3 m storeys, so walls, collisions and routes always agree.
 import * as THREE from 'three';
+import { markMat, tagAlleys } from './goonmark.js';
 import { GB, WARREN, mat, rgb, rng, v3 } from './core.js';
 import { crowd } from './people.js';
 import { scatter } from './city.js';
@@ -341,7 +342,7 @@ export function buildWarren(scene, city) {
     }
   }
   /* notices that know the way to the lifts and the stairs: on the ground, and on the walkways that lead to them */
-  const notices = new GB(), posts = [];
+  const notices = new GB(), posts = [], marks = new GB(), paint = rng(1313), tagged = []; // marks: the Goons were here, js/goonmark.js
   { const luck = rng(5309), hut = (i, k) => i > 15 && i < 19 && k > 15 && k < 19, taken = [...relics.meters, ...relics.duct, ...pipes.map(p => [p[0], G0, p[2], .3]), ...trail.map(t => [t[0], G0, t[2], .5])].map(b => [b[0], G0, b[2], b.length === 4 ? b[3] : .45]);
     if (den) taken.push([den.door.x, G0, den.door.z, 1.6]);
     for (const j of [0, ...WALKS]) {
@@ -349,6 +350,7 @@ export function buildWarren(scene, city) {
       for (let i = 0; i < N; i++) for (let k = 0; k < N; k++) if (open(i, k)) cells.push([i, k]);
       const wall = (i, k, dx, dz) => has(i + dx, j, k + dz) && !(j && railCell(i, k) && j >= railFloor(k) && j < RAILTOP);
       posts.push(...post(notices, { cells, open, wall, xz: (i, k) => [cx(i), cz(k)], y: level(j), busy: j ? [] : taken, papers, r: luck, goals: [LIFTS.filter(l => j < l.lot.h).map(l => [l.i + l.dx, l.k + l.dz]), j < STAIR ? stairs.map(s => [s.i, s.k]) : []] }));
+      const busy = [...(j ? [] : taken), ...posts.filter(p => Math.abs(p.y - level(j)) < 3).map(p => [p.x, level(j), p.z, .5]), ...shops.filter(s => !j).map(s => [cx(s.i), G0, cz(s.k), 1.2])]; tagged.push(...tagAlleys(marks, { cells, wall, xz: (i, k) => [cx(i), cz(k)], y: level(j), busy, papers, r: paint, often: j ? .12 : .3, apart: j ? 14 : 10 }));
     } }
   /* big signs on the outer walls, facing the streets */
   for (let n = 0; n < 130; n++) { const a = n % 4, [dx, dz] = DIRS[a], t = 1 + (r() * (N - 2) | 0), i = dx ? (dx > 0 ? N - 1 : 0) : t, k = dz ? (dz > 0 ? N - 1 : 0) : t, j = 1 + (r() ** 2 * 30 | 0); if (!has(i, j, k) || !has(i, j + 1, k) || (i > 14 && i < 20 && j > 1 && j < 9)) continue;
@@ -403,7 +405,7 @@ export function buildWarren(scene, city) {
   fit3(cage, plain, cages); fit3(ac, plain, acs); fit3(pipe, plain, pipes, far); fit3(wash, cloth, dry); fit3(tube, mat({}), tubes);
 
   const kit = pieces(), small = []; for (const n in relics) fit3(kit[n], n === 'meters' || n === 'heap' || n === 'duct' ? plain : cloth, relics[n], n === 'mast' || n === 'roofDish' ? far : n === 'dish' || n === 'duct' ? near : small);
-  const scrapMat = mat({ defs: ['MAP', 'CUT'], map: scraps() }), scrapMesh = stuck.mesh(scrapMat); scrapMesh.layers.set(1); scene.add(scrapMesh); far.push(scrapMesh);
+  const scrapMat = mat({ defs: ['MAP', 'CUT'], map: scraps() }), scrapMesh = stuck.mesh(scrapMat); scrapMesh.layers.set(1); scene.add(scrapMesh); far.push(scrapMesh); { const m = marks.mesh(markMat()); m.layers.set(1); scene.add(m); far.push(m); }
 
   /* ---- meshes ---- */
   const noticeMesh = notices.mesh(signStuff()); noticeMesh.layers.set(1); scene.add(noticeMesh);
@@ -443,5 +445,5 @@ export function buildWarren(scene, city) {
   }
   // Ground plan for the map: x, z, width, depth.
   const layout = lots.map(l => [X0 + l.x0 * C, Z0 + l.z0 * C, (l.x1 - l.x0 + 1) * C, (l.z1 - l.z0 + 1) * C]);
-  return { wallMat, posts, den: den && { ...den, trail }, update, layout, lots, has, own, stairs, main, lower, lifts, size: { N, C, F, TOP, X0, Z0 } };
+  return { wallMat, posts, tagged, den: den && { ...den, trail }, update, layout, lots, has, own, stairs, main, lower, lifts, size: { N, C, F, TOP, X0, Z0 } };
 }

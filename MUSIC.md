@@ -2,7 +2,7 @@
 
 ## Underground
 
-The Warren, B1 tunnels and the Pit share this rotation. The Underground station plays the full recordings. These are copies made for the game: all nine at about -13 LUFS, peaks held to -1 dB, 224 kbps MP3. The arrangements and lengths are as the artists made them.
+The Warren, the club CA$H ONLY, the B1 tunnels and the Pit share this rotation. The Underground station plays the full recordings. These are copies made for the game: all nine at about -13 LUFS, peaks held to -1 dB, 224 kbps MP3. The arrangements and lengths are as the artists made them.
 
 - [Manifesto](audio/manifesto.mp3) by H.R.$.
 - [UAP](audio/uap.mp3) by H.R.$.

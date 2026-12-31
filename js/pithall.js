@@ -1,5 +1,6 @@
 // What fills the hall round the Pit: trusses and lamps over the ring, banners, a scoreboard, a corner to train in and a small bar.
 // The ring, the cage and the steps are in js/basement.js. Positions are from the middle of the ring, y from the floor.
+import { markMat, markQuad } from './goonmark.js';
 import * as THREE from 'three';
 import { Beams, G, GB, glows, mat, rgb, rng, v3 } from './core.js';
 import { FONTS, cv, fit, tex } from './textures.js';
@@ -50,6 +51,8 @@ export function furnishPit(root, world, PIT, Y, env) {
   g.box(-26.6, 7.18, -27, 13, .16, .16, amber);
   { const x = -31.5, z = -14.5; g.box(x, .42, z, .5, .1, 1.9, dark).box(x, .52, z, .44, .06, 1.8, red); for (const e of [-.75, .75]) g.box(x, 0, z + e, .44, .42, .08, steel); for (const e of [-.6, .6]) g.box(x + e, 0, z - .8, .07, 1.25, .07, steel); rod([x - 1.1, 1.22, z - .8], [x + 1.1, 1.22, z - .8], .022, rgb('#b9c2c6'), 8); for (const e of [-1, -.88, .88, 1]) { g.mtx(new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(x + e, 1.22, z - .8)).cyl(0, -.035, .035, 0, .26, .26, 20, Math.abs(e) > .9 ? dark : red).home(); } solid(x, z, 1.3, 2, 1);
     for (let i = 0; i < 8; i++) { const a = -33.9, b = -20.2 + (i % 4) * .7, y = i < 4 ? .42 : .92; g.box(a, y - .09, b, .5, .05, .7, iron); rod([a - .16, y + .05, b], [a + .16, y + .05, b], .03, steel); for (const e of [-.15, .15]) g.mtx(new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(a + e, y + .05, b)).cyl(0, -.05, .05, 0, .1, .1, 8, dark).home(); } for (const b of [-20.6, -17.7]) g.box(-33.9, 0, b, .5, 1.1, .06, steel); solid(-33.9, -19.1, .6, 3, 1); }
+  // The Goons own a piece of this too: their mark between the banners.
+  { const m = new GB(); for (const [a, d, side] of wallsAt) for (const u of [-19.5, 19.5]) { const x = side ? d : u, z = side ? u : d; markQuad(m, x + Math.sin(a) * .1, u > 0 ? 3.2 : 3, z + Math.cos(a) * .1, a, u > 0 ? 3.4 : 4.2, u > 0 ? 3.4 : 1.74, u > 0 ? 'logo' : 'tag', .95, .1); } all.add(m.mesh(markMat({ env }))); }
   for (let i = 0; i < 7; i++) { const z = -33.2, x = -14 + i * .92; g.box(x, .08, z, .88, 1.95, .55, i === 4 ? red : blue); g.box(x, .1, z + .285, .8, 1.88, .02, i === 4 ? rgb('#b8382c') : rgb('#346593')); for (let q = 0; q < 4; q++) g.box(x, 1.55 + q * .07, z + .3, .44, .02, .01, dark); g.box(x + .28, 1, z + .31, .05, .16, .04, steel); if (i % 3 === 0) hang(x, 1.1, z + .31, .22, .17, 0, BILL); } solid(-11.2, -33.2, 6.6, .7, 2.1);
   g.box(-11.2, .4, -31.7, 5.6, .07, .42, plank); for (const e of [-2.4, 0, 2.4]) g.box(-11.2 + e, 0, -31.7, .08, .4, .36, iron); solid(-11.2, -31.7, 5.6, .45, .47);
   /* ---- south-west: the bar ---- */
