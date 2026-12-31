@@ -66,7 +66,7 @@ export function createFreerun({ pl, moves, snd, hint, tip, level, said, bumped }
     // Puts the body under the eyes: shoulders below them, feet on the ground.
     wear(hero, cam, q, o) { // o: dt, fixed (somebody else turns the body), hs
       if (!o.fixed) { const to = pl.yaw + PI, d0 = wrap(hero.rotation.y - to), d = Math.abs(d0) > 1.9 ? wrap(d0 - PI) : d0; if (body === null) body = to; const aim = to + clamp(o.hs > .6 || moves.state ? d : wrap(body - to), -.8, .8); body += wrap(aim - body) * (1 - Math.exp(-o.dt * 16)); if (Math.abs(wrap(body - to)) > .95) body = to + Math.sign(wrap(body - to)) * .95; hero.rotation.y = body; } else body = hero.rotation.y;
-      const y0 = hero.position.y, a = q[11], c = Math.cos(a), s = Math.sin(a), u = .66, z = .09 + .1 * ease((-pl.pitch - .35) / .8); eye.set(0, .92 + u * c - z * s + q[10], u * s + z * c); { const b = q[13], x = -(eye.y - .92) * Math.sin(b); eye.x += x; } eye.multiplyScalar(1.042); eye.y -= .95; eye.multiplyScalar(hero.scale.y); E.copy(hero.rotation); Q.setFromEuler(E); eye.applyQuaternion(Q);
+      const y0 = hero.position.y, a = q[11], c = Math.cos(a), s = Math.sin(a), u = .66, z = .09 + .23 * ease((-pl.pitch - .35) / .9); eye.set(0, .92 + u * c - z * s + q[10], u * s + z * c); { const b = q[13], x = -(eye.y - .92) * Math.sin(b); eye.x += x; } eye.multiplyScalar(1.042); eye.y -= .95; eye.multiplyScalar(hero.scale.y); E.copy(hero.rotation); Q.setFromEuler(E); eye.applyQuaternion(Q);
       at.copy(cam.position).sub(eye); const free = pl.ground && !moves.rolling && Math.abs(hero.rotation.x) < .3 ? 0 : 1; hero.position.set(at.x, lerp(y0, at.y, free), at.z); hero.updateMatrixWorld();
     }
   };

@@ -1057,6 +1057,8 @@ export class GB { // geometry builder: position, normal, uv, colour, glow
   mesh(m) { return new THREE.Mesh(this.geo(), m); }
 }
 export const rgb = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+// The side of a many-cornered collider (js/city.js, World.poly) nearest to a spot: how far off it, below nought inside, and which way it faces.
+export function facing(c, x, z) { let b = c.sides[0], d = -1e9; for (const e of c.sides) { const k = (x - c.x) * e[0] + (z - c.z) * e[1] - e[2]; if (k > d) { d = k; b = e; } } return { d, nx: b[0], nz: b[1] }; }
 export const rectPts = (x, z, w, d) => [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]];
 export const roundPts = (x, z, w, d, r, s = 5) => { const o = []; r = Math.min(r, w / 2 - .01, d / 2 - .01); [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]].forEach(([sx, sz, q]) => { for (let i = 0; i <= s; i++) { const a = (q + i / s) * Math.PI / 2; o.push([x + sx * (w / 2 - r) + Math.cos(a) * r, z + sz * (d / 2 - r) + Math.sin(a) * r]); } }); return o; };
 export const circPts = (x, z, r, s = 24) => Array.from({ length: s }, (_, i) => [x + Math.cos(i / s * 6.28318) * r, z + Math.sin(i / s * 6.28318) * r]);

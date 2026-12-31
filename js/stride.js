@@ -1,7 +1,7 @@
 // Mach running. Feet that hold on to whatever they touch: the street, a front, a roof and down the other side, and in the Warren the
 // underside of a floor as well. It only reads the colliders. js/mach.js starts it, ends it and does everything you hear and see.
 import * as THREE from 'three';
-import { clamp, lerp } from './core.js';
+import { clamp, facing, lerp } from './core.js';
 import { inWarren } from './warren.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), STEP = .25, WAIST = .95, WADE = -.45; // WADE: how deep your feet go on open water
@@ -16,7 +16,7 @@ export function createStride(W, pl, deep) {
   // What a point is in. Posts, bars and thin trunks do not count: you are past them before anybody sees it.
   function at(p) {
     if (p.y < base(p)) return GROUND;
-    for (const c of W().near(p.x, p.z)) { if (c.thin || p.y <= c.y0 || p.y >= c.y1) continue; if (c.r) { if (c.r >= 2 && Math.hypot(p.x - c.x, p.z - c.z) < c.r) return c; } else if (Math.abs(p.x - c.x) < c.hx && Math.abs(p.z - c.z) < c.hz && (c.hx > .4 || c.hz > .4)) return c; }
+    for (const c of W().near(p.x, p.z)) { if (c.thin || p.y <= c.y0 || p.y >= c.y1) continue; if (c.r) { if (c.r >= 2 && Math.hypot(p.x - c.x, p.z - c.z) < c.r) return c; } else if (Math.abs(p.x - c.x) < c.hx && Math.abs(p.z - c.z) < c.hz && (c.hx > .4 || c.hz > .4) && (!c.sides || facing(c, p.x, p.z).d < 0)) return c; }
     return null;
   }
   // Through which side the way from f (outside) to g (inside) goes into c. Puts it in m.
@@ -24,6 +24,7 @@ export function createStride(W, pl, deep) {
     if (c.ground) return m.copy(UP); let best = -1; const take = (k, x, y, z) => { if (k > best) { best = k; m.set(x, y, z); } };
     if (f.y >= c.y1) take((f.y - c.y1) / (f.y - g.y || 1), 0, 1, 0); if (f.y <= c.y0) take((c.y0 - f.y) / (g.y - f.y || 1), 0, -1, 0);
     if (c.r) { const dx = f.x - c.x, dz = f.z - c.z, l = Math.hypot(dx, dz) || 1; if (l >= c.r) take(.5, dx / l, 0, dz / l); if (best < 0) m.set(dx / l, 0, dz / l); return m; }
+    if (c.sides) { const s = facing(c, f.x, f.z); if (s.d >= 0) take(.5, s.nx, 0, s.nz); if (best < 0) m.set(s.nx, 0, s.nz); return m; }
     const u = c.buried || {}; for (const [k, h, plus, minus] of [['x', c.hx, 'e', 'w'], ['z', c.hz, 's', 'n']]) { const o = f[k] - c[k], v = Math.abs(o) - h; if (v >= 0 && !u[o > 0 ? plus : minus]) take(v / (Math.abs(f[k] - g[k]) || 1), k === 'x' ? Math.sign(o) : 0, 0, k === 'z' ? Math.sign(o) : 0); }
     if (best < 0) { const o = [[c.hx - Math.abs(f.x - c.x), Math.sign(f.x - c.x) || 1, 0, 0], [c.hz - Math.abs(f.z - c.z), 0, 0, Math.sign(f.z - c.z) || 1], [c.y1 - f.y, 0, 1, 0]].sort((x, y) => x[0] - y[0])[0]; m.set(o[1], o[2], o[3]); }
     return m;
@@ -59,8 +60,8 @@ export function createStride(W, pl, deep) {
       for (let l = 1; l < 17; l += .5) { a.copy(o.c).addScaledVector(d, l); if (at(q.copy(a).addScaledVector(UP, -1.2))) break; for (let y = -1; y <= 3.5; y += .3) if (!at(q.copy(a).setY(a.y + y - .3)) && at(q.setY(a.y + y))) { o.span = l + .4; o.climb = (y - .1) / l; o.c.addScaledVector(d, .02); return; } }
     }
     // Down the other side, or from an underside up the outside.
-    if (!S || S.ground) return loose(o, t.copy(d).multiplyScalar(o.sp)); if (S.r) m.set(o.c.x - S.x, 0, o.c.z - S.z).normalize(); else { const x = Math.abs(o.c.x - S.x) - S.hx, z = Math.abs(o.c.z - S.z) - S.hz; x > z ? m.set(Math.sign(o.c.x - S.x), 0, 0) : m.set(0, 0, Math.sign(o.c.z - S.z)); }
-    const out = d.dot(m), way = -Math.sign(n.y); if (out < .05) return loose(o, t.copy(d).multiplyScalar(o.sp)); shift(o, () => { if (S.r) { o.c.x = S.x + m.x * (S.r + .05); o.c.z = S.z + m.z * (S.r + .05); } else if (m.x) o.c.x = S.x + m.x * (S.hx + .05); else o.c.z = S.z + m.z * (S.hz + .05); o.c.y += way * .5; o.n.copy(m); d.addScaledVector(m, -out).addScaledVector(UP, way * out).normalize(); });
+    if (!S || S.ground) return loose(o, t.copy(d).multiplyScalar(o.sp)); const face = S.sides && facing(S, o.c.x, o.c.z); if (face) m.set(face.nx, 0, face.nz); else if (S.r) m.set(o.c.x - S.x, 0, o.c.z - S.z).normalize(); else { const x = Math.abs(o.c.x - S.x) - S.hx, z = Math.abs(o.c.z - S.z) - S.hz; x > z ? m.set(Math.sign(o.c.x - S.x), 0, 0) : m.set(0, 0, Math.sign(o.c.z - S.z)); }
+    const out = d.dot(m), way = -Math.sign(n.y); if (out < .05) return loose(o, t.copy(d).multiplyScalar(o.sp)); shift(o, () => { if (face) o.c.addScaledVector(m, .05 - face.d); else if (S.r) { o.c.x = S.x + m.x * (S.r + .05); o.c.z = S.z + m.z * (S.r + .05); } else if (m.x) o.c.x = S.x + m.x * (S.hx + .05); else o.c.z = S.z + m.z * (S.hz + .05); o.c.y += way * .5; o.n.copy(m); d.addScaledVector(m, -out).addScaledVector(UP, way * out).normalize(); });
     if (!settle(o, 1.5)) return loose(o, t.copy(d).multiplyScalar(Math.min(o.sp, 40)).addScaledVector(o.n, 3)); ev('edge', o);
   }
   function onward(o, h, ev) {

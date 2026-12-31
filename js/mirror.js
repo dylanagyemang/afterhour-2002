@@ -1,7 +1,7 @@
 // What the glass, cars and chrome reflect. The city round the camera is drawn into a small cube map, one side a frame. Two of
 // them take turns and fade into each other. A height map of the city tells each window how far away the thing it faces is.
 import * as THREE from 'three';
-import { G, TALL, glows } from './core.js';
+import { G, TALL, facing, glows } from './core.js';
 
 export function tallMap(world) { // top of whatever stands at each spot, as long as it stands on something
   const N = 1024, S = TALL.size, top = new Float32Array(N * N), list = new Set(); for (const a of world.g.values()) for (const c of a) list.add(c);
@@ -9,7 +9,7 @@ export function tallMap(world) { // top of whatever stands at each spot, as long
   for (const c of [...list].sort((a, b) => a.y0 - b.y0)) {
     if (c.y1 < 2.5 || c.y1 > 400) continue; const hx = c.r || c.hx, hz = c.r || c.hz; if (Math.min(hx, hz) < .5) continue;
     for (let j = Math.max(0, Math.round(at(c.z - hz))); j < Math.min(N, Math.round(at(c.z + hz))); j++) for (let i = Math.max(0, Math.round(at(c.x - hx))); i < Math.min(N, Math.round(at(c.x + hx))); i++) {
-      if (c.r && Math.hypot((i + .5 - at(c.x)) / k, (j + .5 - at(c.z)) / k) > c.r) continue; const o = j * N + i; if (c.y0 <= Math.max(top[o], .2) + 1.5 && c.y1 > top[o]) top[o] = c.y1;
+      if (c.r && Math.hypot((i + .5 - at(c.x)) / k, (j + .5 - at(c.z)) / k) > c.r || c.sides && facing(c, ((i + .5) / N - .5) * S, ((j + .5) / N - .5) * S).d > 0) continue; const o = j * N + i; if (c.y0 <= Math.max(top[o], .2) + 1.5 && c.y1 > top[o]) top[o] = c.y1;
     }
   }
   const d = new Uint8Array(N * N); for (let i = 0; i < d.length; i++) d[i] = Math.min(255, top[i] / TALL.high * 255);

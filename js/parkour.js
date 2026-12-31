@@ -1,11 +1,12 @@
 // Moving on foot without the float pack: vaults, ledge grabs, wall runs, climbing, wall jumps and slides. It starts by itself when you
 // run at something: along a wall you run on it, straight at it you go up, hand over hand once the swing is gone, until your arms give out. It only reads the colliders, so it works on whatever stands there in each era.
-import { clamp, lerp, v3 } from './core.js';
+import { clamp, facing, lerp, v3 } from './core.js';
 
 const R = .36, smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 // The side of a collider you are standing at: how far, and which way it faces.
 function side(c, p) {
   if (c.r) { const dx = p.x - c.x, dz = p.z - c.z, l = Math.hypot(dx, dz) || 1; return { d: l - c.r, nx: dx / l, nz: dz / l, c }; }
+  if (c.sides) return { ...facing(c, p.x, p.z), c };
   const dx = p.x - c.x, dz = p.z - c.z, ex = Math.abs(dx) - c.hx, ez = Math.abs(dz) - c.hz; if (ex > .12 && ez > .12) return null;
   const o = ex > ez ? { d: ex, nx: Math.sign(dx) || 1, nz: 0, c } : { d: ez, nx: 0, nz: Math.sign(dz) || 1, c }, b = c.buried; if (b && (o.nx > 0 && b.e || o.nx < 0 && b.w || o.nz > 0 && b.s || o.nz < 0 && b.n)) return null;
   return o;
@@ -15,9 +16,10 @@ export function createParkour(pl, foot = () => 1) {
   let state = null, T = 0, long = 1, n = null, along = v3(), from = v3(), to = v3(), hump = 0, keep = v3(), cool = 0, lastN = null, used = false, air = 0, soon = 0, roll = 0, hand = 1, hang = 0, dropped = 0, grip = 1, press = 0, reach = 0, free = true, sag = 0, latch = false, able = false, caught = false; // caught: you fell into this wall and run on it for as long as you sprint, pushing or not. latch: you took hold yourself and hang on without pushing. free: not in a roof run, where everything stays as it was
   let held = false, since = 9, rolled = 0, brisk = false, aimed = 0, lost = 0; const view = v3(); // since: seconds since you pressed the key for a roll. aimed: you turned away from the wall and are about to jump
   const p = pl.p, v = pl.v;
-  // Walls beside you, tall enough to run along.
+  // Walls beside you, tall enough to run along. peak: how high it goes on, for a tower that is a stack of slabs
+  const crest = c => c.peak || c.y1;
   function wall(W, reach, facing) {
-    let best = null; for (const c of W.near(p.x, p.z)) { if (c.y1 < p.y + 1.5 || c.y0 > p.y + .5) continue; const s = side(c, p); if (!s || s.d > R + reach || s.d < -.1 || (facing && s.nx * facing.x + s.nz * facing.z < .85)) continue; if (!best || s.d < best.d) best = s; }
+    let best = null; for (const c of W.near(p.x, p.z)) { if (crest(c) < p.y + 1.5 || c.y0 > p.y + .5 || c.y1 < p.y + .4) continue; const s = side(c, p); if (!s || s.d > R + reach || s.d < -.1 || (facing && s.nx * facing.x + s.nz * facing.z < .85)) continue; if (!best || s.d < best.d) best = s; }
     return best;
   }
   const room = (W, x, y, z) => !W.solid(x, y + .3, z) && !W.solid(x, y + 1, z) && !W.solid(x, y + 1.65, z);
@@ -78,7 +80,7 @@ export function createParkour(pl, foot = () => 1) {
       if (!state && cool <= 0 && push > .3) {
         if (pl.ground) {
           if (run) { const l = ledge(W, w, .5, 2.35, speed > 6 ? .3 + speed * .03 : .12); if (l) over(W, l, w, speed); }
-          press = free && run && !crouch && !state && reach > 0 ? press : 0; { const s = free && run && !crouch && !state ? wall(W, .16) : null; if (s && s.nx * w.x + s.nz * w.z < -.8 && s.c.y1 > p.y + 2.4) { if ((press += dt) > .1 && grip > .25 && W.ceil(p.x, p.z, p.y + 1) > p.y + 3.4) { v.y = 6.8; pl.ground = false; used = true; start('up', .5); n = s; press = 0; } } else press = 0; reach = s ? 1 : 0; }
+          press = free && run && !crouch && !state && reach > 0 ? press : 0; { const s = free && run && !crouch && !state ? wall(W, .16) : null; if (s && s.nx * w.x + s.nz * w.z < -.8 && crest(s.c) > p.y + 2.4) { if ((press += dt) > .1 && grip > .25 && W.ceil(p.x, p.z, p.y + 1) > p.y + 3.4) { v.y = 6.8; pl.ground = false; used = true; start('up', .5); n = s; press = 0; } } else press = 0; reach = s ? 1 : 0; }
           if (!state && crouch && speed > 6) { start('slide', .75); keep.set(v.x / speed, 0, v.z / speed); }
         } else {
           const l = v.y < 4.5 && ledge(W, w, .3, free ? 2.45 : 2.3, free ? .62 : .4); if (l) over(W, l, w, speed);
@@ -102,7 +104,7 @@ export function createParkour(pl, foot = () => 1) {
         let s = wall(W, .55, { x: n.nx, z: n.nz }); if (free && !s && lost < GAP) { lost += dt; s = n; } else lost = 0; // a door or a window: on across it
         const front = free && push > .3 && aimed <= 0 ? wall(W, .3) : null; if (front && front.nx * along.x + front.nz * along.z < -.85 && grip > .1) { n = front; start('up', .5); v.y = Math.max(v.y, 5); lean = 0; } // into a corner: up it
         else if (!s || T > long || !run || !(caught && push < .2) && (push < .2 || w.x * along.x + w.z * along.z < -.2) || pl.ground && T > .1) { lastN = { x: n.nx, z: n.nz }; state = null; dropped = .16; T = 0; }
-        else { n = s; const pull = lost > 0 ? 0 : n.d > R + .04 ? 2.5 : .3, go = lerp(speed, free ? Math.max(12.1 * quick, Math.min(speed, 34)) : 10.8, Math.min(1, dt * 5)); v.x = along.x * go - n.nx * pull; v.z = along.z * go - n.nz * pull; if (caught && T < .55) v.y += (2 - v.y) * Math.min(1, dt * 8); else v.y -= (free ? T < 1.6 ? 2.4 : 3.4 : 4.6) * dt; lean = -hand * .42; }
+        else { if (free && s !== n) { const k = Math.sign(along.x * -s.nz + along.z * s.nx) || 1; along.set(-s.nz * k, 0, s.nx * k); } n = s; const pull = lost > 0 ? 0 : n.d > R + .04 ? 2.5 : .3, go = lerp(speed, free ? Math.max(12.1 * quick, Math.min(speed, 34)) : 10.8, Math.min(1, dt * 5)); v.x = along.x * go - n.nx * pull; v.z = along.z * go - n.nz * pull; if (caught && T < .55) v.y += (2 - v.y) * Math.min(1, dt * 8); else v.y -= (free ? T < 1.6 ? 2.4 : 3.4 : 4.6) * dt; lean = -hand * .42; }
       } else if (state === 'up' && free) { // up it, first on what is left of the run-up, then by hand. Sideways you shift along
         const s = wall(W, latch ? .8 : .5, { x: n.nx, z: n.nz }); if (!s || (latch ? crouch : !run || push < .2 || s.nx * w.x + s.nz * w.z > .3)) { state = null; cool = .12; lastN = { x: n.nx, z: n.nz }; }
         else { n = s; const by = w.x * -s.nz + w.z * s.nx, tired = grip <= 0, into = -(w.x * s.nx + w.z * s.nz), still = latch && (push < .2 || Math.abs(into) < .3 || aimed > 0), to = tired ? -3.4 : still ? 0 : latch && into < 0 ? -5 : (T < SWING ? 9.5 : 5.6) * quick; grip -= dt / GRIP * (still ? .25 : 1); sag = tired ? 1 : 0; v.y += (to - v.y) * Math.min(1, dt * (T < SWING ? 5 : v.y < -6 ? 14 : 9)); v.x = -s.nz * by * push * 4.8 * quick - s.nx * (s.d > R + .04 ? 2.5 : .3); v.z = s.nx * by * push * 4.8 * quick - s.nz * (s.d > R + .04 ? 2.5 : .3); if (W.ceil(p.x, p.z, p.y + 1) < p.y + 2.05 && v.y > 0) v.y = 0; if (pl.ground && T > .3) state = null; }
