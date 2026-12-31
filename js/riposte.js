@@ -7,9 +7,13 @@ import { girth } from './impact.js';
 import { VANISH } from './kata.js';
 import { NAMES } from './aim.js';
 import { gear } from './shop.js';
+import { might } from './mettle.js';
 
-export const READ = .4, ANSWER = .35, FILM = .35; // chances: that they see it coming, that a key lights up so that you may answer, that the answer becomes a film
+export const READ = [.22, .54], ANSWER = .35, FILM = .35; /* READ: the last on the list of the Pit, and the first */ // chances: that they see it coming, that a key lights up so that you may answer, that the answer becomes a film
 const SLACK = .1; // seconds more to dash away when no key lights up
+// The other film: they go round your blow or out of your hands, and are at your side with their own. FOX: how often, for the weakest and the strongest. FOXREST: seconds until it can
+// happen again. ROUND: seconds they take to get there, TURNED: when the key lights up. Too late, and either you stagger or their blow throws you back.
+const FOX = [.05, .5], FOXREST = [14, 7], ROUND = .5, TURNED = .3, FOXKIND = ['blade', 'stalker', 'captain', 'soldier', 'shield'], STUNNED = .95, QUICKEST = [1.15, .75];
 const BEAT = .36, BEATS = 7, PART = .6, REST = 12, V = THREE.Vector3;
 // Outside the Pit: how often each kind sees a blow coming. Those in SLIP only get out of the way, those in FAR also when it comes from far off.
 // What their own blow does, and how long the others leave you alone after one of them did it (Normal, Hard, Brutal).
@@ -24,7 +28,7 @@ export function weave(q, back) { if (back) { q[0] = q[3] = -.9; q[1] = .5; q[4] 
 
 // world, base, plan and grade (0, 1 or 2: how hard it is) are functions, as they change from fight to fight. wits: this is the Pit.
 export function createRiposte({ me, pl, live, world, base, plan, grade, focus, snd, films, burst, pop, ring, damage, hurt, moved, say, freeze, reel, told = () => { }, warped = () => { }, eyes = () => false, stays = () => { }, turns = () => { } }) {
-  let now = null, rest = 0, gap = 0, shoved = 0; const wits = () => !!plan().wits, pits = () => wits() && !plan().many; /* many: a crowd in the ring, and they read you no better than outside */ const p2 = new V(), look = new V();
+  let now = null, rest = 0, foxed = 0, gap = 0, shoved = 0; const wits = () => !!plan().wits, pits = () => wits() && !plan().many; /* many: a crowd in the ring, and they read you no better than outside */ const p2 = new V(), look = new V();
   const gone = p => { burst(p2.copy(p).setY(p.y + 1), 8, '#dffaff', 4, 3, .8); pop(p2.copy(p).setY(p.y + 1), .8, '#bff4ff', .2); };
   const free = p => { const W = world(), b = base(); return (!wits() || Math.max(Math.abs(p.x - b.x), Math.abs(p.z - b.z)) < 13) && !W.solid(p.x, p.y + .9, p.z) && !W.solid(p.x, p.y + .2, p.z) && Math.abs(W.floor(p.x, p.z, p.y + .6) - p.y) < .6; };
   const turn = (a, to) => Math.atan2(to.x - a.x, to.z - a.z);
@@ -34,7 +38,7 @@ export function createRiposte({ me, pl, live, world, base, plan, grade, focus, s
   function beside(p, R, w0, turns, q, air) { const W = world(); for (const w of turns) { q.set(p.x + Math.sin(w0 + w) * R, p.y, p.z + Math.cos(w0 + w) * R); const f = W.floor(q.x, q.z, p.y + .6); if (air) { q.y = Math.max(p.y, f); if (q.y - p.y < 1.6 && !W.solid(q.x, q.y + .9, q.z) && !W.solid(q.x, q.y + .2, q.z)) return true; } else { q.y = f; if (Math.abs(f - p.y) < 1.6 && free(q)) return true; } } return false; }
   function halt(a, st, stay = 0) { a.st = st; a.t = 0; a.stay = stay; a.v.set(0, 0, 0); a.move = ''; a.blockT = 0; a.rip = a.mark = null; a.fade = 0; if (a.ring) { a.ring.life = 0; a.ring = null; } }
   function wind(a, stay, c) { halt(a, 'wind', stay); a.seq = [c]; a.i = a.ct = a.miss = 0; a.hitT = false; a.move = 'hit'; }
-  const sense = a => pits() ? READ : (SENSE[a.kind] || 0) ? Math.min(.45, (SENSE[a.kind] + (a.d.hard ? .12 : 0)) * [.85, 1.05, 1.3][grade()]) : 0;
+  const sense = a => pits() ? lerp(...READ, might(a)) * [.9, 1, 1.12][grade()] : (SENSE[a.kind] || 0) ? Math.min(.5, (SENSE[a.kind] + .12 * might(a) + (a.d.hard ? .12 : 0)) * [.85, 1.05, 1.3][grade()]) : 0;
 
   // Out of the way so that you can see it: to q in one move, if nothing stands between. Those with two legs whirl or roll there, the rest hop.
   function step(a, q) { const W = world(); for (const u of [.35, .7]) { p2.copy(a.p).lerp(q, u); if (W.solid(p2.x, p2.y + .9, p2.z) || W.solid(p2.x, p2.y + .3, p2.z)) return null; } const s = (q.x - a.p.x) * Math.cos(a.face) - (q.z - a.p.z) * Math.sin(a.face) > 0 ? 1 : -1, back = (q.x - a.p.x) * Math.sin(a.face) + (q.z - a.p.z) * Math.cos(a.face) < -1.6; return { from: a.p.clone(), to: q.clone(), t: 0, long: .36, s, k: a.jet ? back ? 'flip' : Math.random() < .5 ? 'whirl' : 'roll' : 'hop' }; }
@@ -47,6 +51,7 @@ export function createRiposte({ me, pl, live, world, base, plan, grade, focus, s
     if (a.slipped === me.go) return true; if (now || a.rise || a.rolled === me.go || a.wary > 0 || focus.prompt || a.open > 0 && !sure || a.air || me.tower || !['chase', 'wind', 'strike', 'hurt'].includes(a.st)) return false;
     a.rolled = me.go; const pit = pits(), level = grade(), man = a.man, slips = SLIP.includes(a.kind); if (!pit && gap > 0 && !sure || Math.random() >= (sure || sense(a))) return false; const q = new V(), back = pl.face + Math.PI, near = !far || FAR.includes(a.kind), hit = !slips && near && (sure || Math.random() < (far ? .5 : .7));
     if (a.big) { if (far || !hit) return false; q.copy(a.p); } else if (!near || slips) { if (!beside(a.p, 2.6, turn(a.p, pl.p), [1.5, -1.5, 2.1, -2.1, 2.8], q, a.swat)) return false; } else if (!beside(pl.p, hit ? front(a) : a.r + 2.4, back, hit ? [0, .5, -.5, 1, -1, 1.5, -1.5] : [1.5, -1.5, 1, -1, 2.2, -2.2, 0], q, a.swat)) return false; if (!pit) gap = GAP[level] * (hit ? 1 : .6);
+    if (hit && !far && Math.random() < lerp(...FOX, might(a)) && outfox(a)) { a.slipped = me.go; told(); return true; }
     a.slipped = me.go; a.wary = 2.4; a.prey = null; const seen = !hit && !a.big && !a.fade && step(a, q); if (!a.big && !seen) { warped(a, a.p, q); a.p.copy(q); if (hit) stays(a); } a.face = turn(a.p, pl.p); snd.noise?.('bandpass', 3000, 700, .13, .2, 2); if (!far) { me.atk = me.chase = null; me.str = ''; me.chainT = me.buf = 0; }
     if (!hit) { halt(a, 'chase'); a.cd = .45; if (seen) a.dodge = seen; else sway(a, .34); say(`${nameOf(a)} ${seen ? 'dodges' : 'slips away'}`); told(); return true; }
     const key = Math.random() < ANSWER * gear.read, stay = [.5, .43, .37][level] + (key ? 0 : SLACK); if (man) wind(a, stay, { ...blow('straight', .44, .13, pit ? 17 : 22), end: true, way: 'away' }); else { halt(a, 'wind', stay + (a.big ? .16 : .06)); a.rip = { n: BACK[a.kind] || 12 }; ring(a.p, .3, a.r + 1.9, a.stay, '#ff3a1c', true); snd.warn?.(); } a.asked = true; say(`${nameOf(a)} counters!`);
@@ -73,6 +78,30 @@ export function createRiposte({ me, pl, live, world, base, plan, grade, focus, s
     snd.whoosh?.(true); const d = a.p.distanceTo(pl.p); if (d < a.r + 2.1 && hurt(n, a.p, 13)) { pop(p2.copy(pl.p).setY(pl.p.y + 1.2), 1, '#ffd9b0', .18); if (a.big) snd.boom?.(.6); }
   }
 
+  /* ---- they slip you ---- */
+  // Your blow or your grab goes past them. grab: it was one. False: no room for it, or it is not their kind of thing.
+  function outfox(a, grab) {
+    if (now || foxed > 0 || a.big && !a.man || !(a.man || FOXKIND.includes(a.kind)) || focus.prompt || me.hp <= 0 || Math.abs(a.p.y - pl.p.y) > 1.4) return false; const W = world(), air = !!a.swat, w0 = turn(pl.p, a.p), R0 = Math.max(.8, Math.hypot(a.p.x - pl.p.x, a.p.z - pl.p.z)), R1 = front(a), ok = p => air ? !W.solid(p.x, p.y + .9, p.z) && !W.solid(p.x, p.y + .2, p.z) : free(p); let side = 0;
+    for (const s of Math.random() < .5 ? [1, -1] : [-1, 1]) { let clear = true; for (const u of [.3, .65, 1]) { const w = w0 + s * 2.3 * u, r = lerp(R0, R1, u); if (!ok(p2.set(pl.p.x + Math.sin(w) * r, pl.p.y, pl.p.z + Math.cos(w) * r))) clear = false; } if (clear) { side = s; break; } } if (!side) return false;
+    let eye = null; if (films() && !eyes()) for (const s of [side * 1.5, -side * 1.5, side * .9, -side * .9, side * 2.2]) { p2.set(pl.p.x + Math.sin(w0 + s) * 3.6, pl.p.y + .2, pl.p.z + Math.cos(w0 + s) * 3.6); if (air ? ok(p2) : !W.solid(p2.x, p2.y + 1.2, p2.z)) { eye = w0 + s; break; } }
+    const m = might(a); foxed = lerp(...FOXREST, m); Object.assign(me, { atk: null, chase: null, lunge: null, str: '', buf: 0, chainT: 0, charge: 0, cast: 0, dash: 0, stun: 0, knockT: 0, duck: 0 }); halt(a, 'chase'); a.duck = 0; a.open = a.stagger = 0; a.air = false; a.prey = null; a.wary = 1.6; a.dodge = { k: ['whirl', 'roll', 'slip'][Math.random() * 3 | 0], t: 0, long: ROUND + .1, s: side, from: a.p.clone(), to: a.p.clone() };
+    now = { a, fox: true, film: eye !== null, t: 0, st: 'round', w0, side, R0, R1, eye, at: pl.p.clone().lerp(a.p, .5), m, y: pl.p.y, heavy: Math.random() < .5 }; pl.v.set(0, 0, 0); pl.face = w0; me.atk = { c: blow(grab ? 'straight' : 'cross', .62, .15), a: null, t: 0, hit: true, n: 9, way: '' }; focus.glide(.25); snd.whoosh?.(true); snd.noise?.('lowpass', 500, 120, .6, .3); say(`${nameOf(a)} ${grab ? 'slips your grab' : 'reads you'}`); return true;
+  }
+  function foxing(dt) {
+    const f = now, a = f.a; if (!live(a) || a.hp <= 0) return unfox(); f.t += dt; me.safe = 1; me.buf = 0; pl.v.set(0, 0, 0); if (me.atk) me.atk.t += dt;
+    if (f.st === 'round') {
+      const u = clamp(f.t / ROUND, 0, 1), e = u * u * (3 - 2 * u), w = f.w0 + f.side * 2.3 * e, r = lerp(f.R0, f.R1, e), y = a.p.y; a.p.set(pl.p.x + Math.sin(w) * r, y, pl.p.z + Math.cos(w) * r); if (!a.swat) a.p.y = world().floor(a.p.x, a.p.z, pl.p.y + .6); else a.p.y += (pl.p.y - y) * Math.min(1, dt * 8); a.face = turn(a.p, pl.p); a.v.set(0, 0, 0); if (a.dodge) a.dodge.t = f.t;
+      if (!f.asked && f.t > TURNED) { f.asked = true; snd.warn?.(); f.can = focus.offer(1, () => { if (now === f) { a.dodge = null; now = null; answer(a); } }, { save: 'Behind you!', done: 'Countered!', fail: 'Too slow!', badge: 'Counter', real: lerp(...QUICKEST, f.m) * [1.1, 1, .88][grade()] * (.8 + .2 * gear.read), lose() { if (now === f) land(f); } }); if (!f.can) f.luck = Math.random() < ANSWER * gear.read; }
+      if (now !== f || f.st !== 'round') return; if (f.asked && f.t > ROUND && !focus.prompt) { if (f.luck) { a.dodge = null; now = null; return answer(a); } land(f); } return;
+    }
+    a.ct = Math.min((a.ct || 0) + dt, .44); a.t += dt; a.face = turn(a.p, pl.p);
+    if (!f.met && f.t > .14) { f.met = true; const n = f.heavy ? 13 + 7 * f.m : 7 + 4 * f.m; me.safe = 0; me.atk = null; hurt(n, a.p, f.heavy ? 15 : 8); if (me.hp > 0 && !f.heavy) { me.stun = STUNNED; me.knockT = .12; me.reelT = Math.max(me.reelT || 0, .8); me.reelWay = (pl.p.x - a.p.x) * Math.sin(pl.face) + (pl.p.z - a.p.z) * Math.cos(pl.face); } pop(p2.copy(pl.p).setY(pl.p.y + 1.2), 1.2, '#ffd9b0', .22); snd.hit?.(1); snd.boom?.(.4); freeze(.07, .18); say(f.heavy ? 'Countered' : 'Staggered'); plan().cheer?.(2); if (me.hp <= 0) return unfox(); }
+    if (f.met && f.t > .3) unfox();
+  }
+  // You were too late.
+  function land(f) { const a = f.a; f.st = 'hit'; f.t = 0; a.dodge = null; halt(a, 'strike', .5); a.done = true; if (a.jet) { a.seq = [{ ...blow('straight', .44, .13), end: true }]; a.i = a.ct = 0; a.hitT = true; a.from = Float32Array.from(a.jet.pose); a.from.spin = 0; } if (a.swat) a.move = 'charge'; else if (!a.man) a.move = 'cut'; snd.whoosh?.(true); }
+  function unfox() { const f = now, a = f.a; now = null; focus.drop(); a.dodge = null; me.atk = null; if (live(a)) { const go = f.met && !f.heavy; halt(a, 'chase'); a.cd = go ? .15 : .7; a.wary = 1; } if (me.safe > .5) me.safe = f.met ? .35 : .2; }
+
   /* ---- the film ---- */
   function begin(a) {
     if (!a.man || pl.fly || Math.abs(a.p.y - pl.p.y) > 1.2) return false; const b = base(), mid = pl.p.clone().add(a.p).multiplyScalar(.5); if (wits()) { mid.x = clamp(mid.x, b.x - 7, b.x + 7); mid.z = clamp(mid.z, b.z - 7, b.z + 7); } mid.y = world().floor(mid.x, mid.z, pl.p.y + .6); const w = turn(mid, pl.p); let eye = null;
@@ -94,22 +123,22 @@ export function createRiposte({ me, pl, live, world, base, plan, grade, focus, s
   function finish() { const f = now; now = null; if (!f?.film) return; const a = f.a; me.atk = null; me.duck = a.duck = 0; me.buf = 0; me.safe = Math.max(me.safe, .5); if (live(a)) { halt(a, 'chase'); a.cd = 1; a.wary = 1.5; } pl.yaw = pl.face + Math.PI; pl.pitch = -.05; }
 
   return { told, behind, pounce,
-    read, lash, sway, get now() { return now; }, get film() { return !!now?.film; }, get holds() { return !!now; }, set rest(v) { rest = v; gap = 0; }, begin,
+    read, lash, sway, outfox, get foxed() { return !!now?.fox; }, set foxRest(v) { foxed = v; }, get now() { return now; }, get film() { return !!now?.film; }, get holds() { return !!now; }, set rest(v) { rest = v; gap = 0; }, begin,
     // A second time over the same string and they know it. And after a block, a quick one back.
     guard: a => (a.who.guard || 0) + Math.min(pits() ? .42 : .3, (me.rep || 0) * (pits() ? .14 : .1)),
     blocked(a) { if (now || a.wary > 0 || Math.random() < .5) return; wind(a, .3, { ...blow('jab', .28, .09, 8) }); a.blockT = 0; me.str = ''; me.chainT = me.buf = 0; me.atk = null; me.stun = Math.max(me.stun, .14); },
     // Beaten for too long without a turn of their own: they shove you off and come at you, and light blows do not stop them for a moment.
     shake(a) {
-      if (!wits() && (shoved > 0 || MEEK.includes(a.kind))) return; a.held = 0; if (now || focus.prompt || a.p.distanceTo(pl.p) > 4) return; shoved = 2.2; a.prey = null; a.wary = 1.2; a.tough = 1.3; halt(a, 'chase'); a.cd = 0; ring(a.p, .3, 3, .35, '#ffb27a', false); burst(p2.copy(a.p).setY(a.p.y + 1), 12, '#ffcf9a', 6, 4); snd.boom?.(.35); say(`${nameOf(a)} breaks free`);
+      if (!wits() && (shoved > 0 || MEEK.includes(a.kind))) return; a.held = 0; if (Math.random() < .15 + .6 * might(a)) a.sore = Math.max(a.sore || 0, 1.8); if (now || focus.prompt || a.p.distanceTo(pl.p) > 4) return; shoved = 2.2; a.prey = null; a.wary = 1.2; a.tough = 1.3; halt(a, 'chase'); a.cd = 0; ring(a.p, .3, 3, .35, '#ffb27a', false); burst(p2.copy(a.p).setY(a.p.y + 1), 12, '#ffcf9a', 6, 4); snd.boom?.(.35); say(`${nameOf(a)} breaks free`);
       if (me.safe < .3) { me.atk = me.chase = null; me.str = ''; me.chainT = me.buf = 0; me.stun = Math.max(me.stun, .2); me.knock.copy(pl.p).sub(a.p).setY(0).normalize().multiplyScalar(8); me.knockT = .16; }
     },
     // True while nothing else in the fight should move.
     update(dt) {
-      rest -= dt; gap -= dt; shoved -= dt; me.duck = Math.max(0, (me.duck || 0) - dt); if (!now) return false; if (now.film) { play(dt); return true; }
+      rest -= dt; foxed -= dt; gap -= dt; shoved -= dt; me.duck = Math.max(0, (me.duck || 0) - dt); if (!now) return false; if (now.fox) { foxing(dt); return true; } if (now.film) { play(dt); return true; }
       const a = now.a; me.buf = 0; me.atk = null; me.charge = 0; if (!live(a) || a.st !== 'wind') { now = null; focus.drop(); } else if (!focus.prompt) { now = null; a.t = a.stay; me.safe = 0; me.stun = .3; } return false;
     },
-    skip() { if (now?.film && now.t > .5) { now.mid.y = pl.p.y; stand(2.2); finish(); } },
-    clear() { now = null; me.duck = 0; gap = shoved = 0; },
-    frame(cam) { const f = now, w = f.eye + (f.t - 1.5) * .16, R = cam.aspect < .8 ? 6 : 5; cam.position.set(f.at.x + Math.sin(w) * R, f.at.y + 1.55, f.at.z + Math.cos(w) * R); cam.up.set(0, 1, 0); cam.lookAt(look.copy(f.at).setY(f.at.y + 1.05)); const fov = cam.aspect < .8 ? 66 : 50; if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); } }
+    skip() { if (now?.film && !now.fox && now.t > .5) { now.mid.y = pl.p.y; stand(2.2); finish(); } },
+    clear() { if (now?.fox) now.a.dodge = null; now = null; me.duck = 0; gap = shoved = 0; foxed = 3; },
+    frame(cam) { const f = now; if (f.fox) f.at.lerp(p2.copy(pl.p).lerp(f.a.p, .5), .2); const w = f.eye + (f.fox ? f.side * f.t * .35 : (f.t - 1.5) * .16), R = (cam.aspect < .8 ? 6 : 5) * (f.fox ? .68 : 1); cam.position.set(f.at.x + Math.sin(w) * R, f.at.y + 1.55, f.at.z + Math.cos(w) * R); cam.up.set(0, 1, 0); cam.lookAt(look.copy(f.at).setY(f.at.y + 1.05)); const fov = cam.aspect < .8 ? 66 : 50; if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); } }
   };
 }

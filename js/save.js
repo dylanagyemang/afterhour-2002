@@ -15,7 +15,7 @@ const DEVICE = ['quality', 'pic', 'fps', 'lefty'], // these suit one computer or
 const isO = v => !!v && typeof v === 'object' && !Array.isArray(v), num = v => typeof v === 'number' && Number.isFinite(v), count = v => Number.isInteger(v) && v >= 0, words = v => Array.isArray(v) && v.every(s => typeof s === 'string'), counts = v => isO(v) && Object.values(v).every(count), bool = v => typeof v === 'boolean', word = v => typeof v === 'string';
 const has = (all, some = {}) => v => isO(v) && Object.keys(all).every(k => all[k](v[k])) && Object.keys(some).every(k => !(k in v) || some[k](v[k]));
 const SHAPE = {
-  loft: has({ credits: num, got: words, own: words, hide: words, best: num, heists: count }), shop: has({}, { up: counts, bag: counts, packs: words, clothes: words, trails: words, arts: words, guns: words, forms: words, pack: word, trail: word, gun: word }),
+  loft: has({ credits: num, got: words, own: words, hide: words, best: num, heists: count }), shop: has({}, { up: counts, bag: counts, packs: words, clothes: words, trails: words, arts: words, guns: words, forms: words, pack: word, trail: word, gun: word, paint: v => isO(v) && Object.values(v).every(word) }),
   look: isO, binds: isO, battles: counts, cups: counts, invasions: has({ won: count, clean: count }), scavengers: has({ runs: count, crates: count }),
   friends: v => Array.isArray(v) && v.every(isO), mergedSky: count, outfit: word, style: word, drift: word, channelTrack: word, fightBar: word
 };

@@ -7,6 +7,7 @@ import { BLOWS, VANISH } from './kata.js';
 import { girth } from './impact.js';
 import { reach } from './signs.js';
 import { gear } from './shop.js';
+import { might } from './mettle.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0);
 export const STAGGER = 1.35, MORE = .3, REST = 5; // how long they reel, how much likelier each miss in a row makes it, seconds between two short films
@@ -47,12 +48,12 @@ export function createCounter({ me, pl, live, foes, world, films, real, snd, sof
     if (a.man) { a.miss = 0; a.tough = Math.max(a.tough || 0, .3); if (a.st === 'strike' && a.i + 1 >= a.seq.length) a.seq = [...a.seq, a.seq[0]]; } else { a.st = 'wind'; a.t = 0; a.stay = .34; a.done = false; a.mark = null; a.fired = 0; a.asked = true; if (a.swat) a.move = 'charge'; }
   }
   function reel(a) {
-    a.st = 'hurt'; a.t = 0; a.stay = a.open = a.stagger = STAGGER; a.move = ''; a.rip = a.mark = null; a.miss = a.slips = a.tough = a.poise = a.reeled = 0; a.dodged = false; a.firm = FIRM; a.prey = null; a.wary = 0; a.v.multiplyScalar(.15); if (a.ring) { a.ring.life = 0; a.ring = null; } burst(chest(a), 10, '#ffe27a', 4, 4, .9); ring(a.p, .3, a.r + 1.3, .4, '#ffe27a', false); snd.tick?.(true);
+    const m = might(a); a.reels = Math.min(4, (a.reels || 0) + 1); /* again and again they are back on their feet sooner, the strong soonest */ a.st = 'hurt'; a.t = 0; a.stay = a.open = a.stagger = STAGGER * Math.max(.5, 1 - Math.max(0, a.reels - 1) * (.08 + .2 * m)); a.move = ''; a.rip = a.mark = null; a.miss = a.slips = a.tough = a.poise = a.reeled = 0; a.dodged = false; a.firm = FIRM * (1 + .8 * m); a.prey = null; a.wary = 0; a.v.multiplyScalar(.15); if (a.ring) { a.ring.life = 0; a.ring = null; } burst(chest(a), 10, '#ffe27a', 4, 4, .9); ring(a.p, .3, a.r + 1.3, .4, '#ffe27a', false); snd.tick?.(true);
   }
   const can = a => live(a) && !a.beam && !a.nova && !a.rise && !(a.stagger > 0) && (!a.air || a.swat) && ['chase', 'wind', 'strike', 'hurt'].includes(a.st);
   // One of your blows has landed close up. Enough of them and they may lose their footing: four or so for the weak, eight for the strongest.
   function struck(a) {
-    if (a.stagger > 0) { if ((a.reeled = (a.reeled || 0) + LONGER) <= MOST) a.stagger += LONGER; a.st = 'hurt'; a.t = 0; a.stay = a.stagger; a.open = Math.max(a.open || 0, a.stagger); return; }
+    if (a.stagger > 0) { if ((a.reeled = (a.reeled || 0) + LONGER) <= MOST * (1 - .5 * might(a))) a.stagger += LONGER; a.st = 'hurt'; a.t = 0; a.stay = a.stagger; a.open = Math.max(a.open || 0, a.stagger); return; }
     a.poise = (a.poise || 0) + 1; a.poiseT = POISE; const s = clamp(steady(a), 0, 1); if (a.firm > 0 || a.poise < lerp(8, 4, s) || !can(a) || Math.random() > lerp(.18, .4, s)) return; reel(a);
   }
   // The shockwave: does this one stagger where it stands instead of being thrown?

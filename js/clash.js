@@ -6,11 +6,12 @@ import * as THREE from 'three';
 import { clamp, lerp } from './core.js';
 import { key, btn } from './binds.js';
 import { nameOf } from './riposte.js';
+import { gear } from './shop.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0);
 // Who can do it. odds: how often they do when they could strike from far off, hit: what it takes from you, wide: how thick it is, col: its light.
 const WHO = { man: { odds: .24, hit: 17, wide: .36, col: '#ff7a1c' }, stalker: { odds: .26, hit: 16, wide: .34, col: '#5a5cff' }, rifle: { odds: .17, hit: 13, wide: .3, col: '#ffa01c' }, captain: { odds: .3, hit: 20, wide: .42, col: '#ffb81c' }, soldier: { odds: .5, hit: 23, wide: .5, col: '#ff2434' }, warden: { odds: .36, hit: 19, wide: .55, col: '#ff3a14' }, elder: { odds: .44, hit: 23, wide: .7, col: '#ff3a14' }, colossus: { odds: .46, hit: 26, wide: 1, col: '#ff3a14' } };
-const MORE = [.85, 1, 1.25], LONG = [1.7, 1.45, 1.25], GAP = [9, 7, 5.5], NOTICE = [.25, .35, .45], BURN = .85, CALM = .8, NEAR = 6, CLOSE = 4.2, FAR = 36, LOCK = .78, AFTER = 2.3; // the first four: Normal, Hard, Brutal
+const MORE = [.85, 1, 1.25], LONG = [1.7, 1.45, 1.25], GAP = [9, 7, 5.5], NOTICE = [.25, .35, .45], BURN = .85, CALM = .8, NEAR = 6, CLOSE = 4.2, FAR = 36, LOCK = .78, AFTER = 2.3, FAST = [.16, .24, .32], RUSH = .75, SNAP = .36; // the first four and FAST: Normal, Hard, Brutal. FAST: how often one does not take its time, RUSH: how long that takes, SNAP: what is left of it when you have sensed it
 
 export function createClash({ eyes = () => false, me, pl, foes, live, hard, ray, world, base, wits, inside, grade, focus, snd, soft, near3, hint, say, freeze, burst, pop, ring, damage, hurt, films, bang, dent, slip, clearShot, busy, lamp, ballG, tubeG, glow, tower, toss, rock, aim, light = '#8fe0ff', settled = () => { }, full = () => false, stoneG, skin, add, ruin = () => { }, tear = () => { }, front = () => { }, sense = () => false, swats = () => false, shots = [], warped = () => { }, blasted = () => { } }) {
   const m = glow(), g = lamp(tubeG, m, .5), seed = lamp(ballG, m, .6), knot = lamp(ballG, m, .7), tmp = new V(), to = new V(), e = new V(), o = new V(); let now = null, held = null, tail = null, gap = 4, told = 0, taught = 0;
@@ -26,10 +27,11 @@ export function createClash({ eyes = () => false, me, pl, foes, live, hard, ray,
   function begin(a, far) {
     const w = WHO[a.kind]; if (!w) return false; if (a.cd > 0) return a.beamed = false; if (a.beamed || now || held || gap > 0 || a.air && !a.swat || a.t < .3 || a.open > 0 || busy() || focus.prompt || far > FAR) return false; const hops = a.man || a.kind === 'stalker'; if (!hops && far < (a.big ? CLOSE * a.d.size : NEAR)) return false;
     a.beamed = true; if (Math.random() > w.odds * MORE[grade()] * (a.who?.wild && !(a.lit > 0) ? .5 : 1) * (a.lit > 0 ? me.lit > 0 ? 2.2 : 1.5 : 1) || !clearShot(a) || hops && far < NEAR && !hop(a)) return false;
-    now = a; a.st = 'wind'; a.t = 0; a.move = 'beam'; a.mark = null; a.stay = LONG[grade()] + (a.big ? .25 : 0); a.beam = { st: 'charge', w, d: new V(Math.sin(a.face), 0, Math.cos(a.face)), len: 0, t: 0 }; snd.warn?.(); snd.notes?.([[70, 330, 0, a.stay]], 'sawtooth', .06); say(`${nameOf(a)} charges a blast`);
-    const way = near3('Hold Blast', `Hold ${key('blast')}`, `Hold ${btn('blast')}`); a.beam.word = `${nameOf(a)} is charging a blast! ${way} and let go to meet it${told++ < 3 ? ', or step off the line' : ''}.`;
-    aim.keep(a); for (const b of foes) if (b !== a && live(b) && b.st === 'chase') b.cd = Math.max(b.cd || 0, a.stay * CALM); // the others hold back a little, so that there is time to answer
-    if (!(a.beam.felt = sense(a))) { hint(a.beam.word, 3.5); focus.glide(.4); } return true;
+    const fast = told > 0 && Math.random() < FAST[grade()], feels = Math.random() < gear.sense; now = a; a.st = 'wind'; a.t = 0; a.move = 'beam'; a.mark = null; a.stay = (fast ? RUSH : LONG[grade()]) + (a.big ? fast ? .12 : .25 : 0); a.beam = { st: 'charge', w, d: new V(Math.sin(a.face), 0, Math.cos(a.face)), len: 0, t: 0, fast, feels }; snd.notes?.([[70, 330, 0, a.stay]], 'sawtooth', .06);
+    const way = near3('Hold Blast', `Hold ${key('blast')}`, `Hold ${btn('blast')}`); told++; a.beam.word = fast ? `${nameOf(a)} does not wait! Get off the line!` : `${nameOf(a)} is charging a blast! ${way} and let go to meet it${told < 4 ? ', or step off the line' : ''}.`;
+    for (const b of foes) if (b !== a && live(b) && b.st === 'chase') b.cd = Math.max(b.cd || 0, a.stay * CALM); // the others hold back a little, so that there is time to answer
+    if (!feels) return true; // you did not feel it coming: there is only the light, the sound and the thin line
+    aim.keep(a); snd.warn?.(); say(`${nameOf(a)} charges a blast`); if (a.beam.felt = sense(a)) { if (fast) a.stay = SNAP + (a.big ? .1 : 0); } else { hint(a.beam.word, 3.5); if (!fast) focus.glide(.4); } return true;
   }
   // Out of reach first: gone, and back where there is room and a clear shot.
   function hop(a) { const W = world(), b = base(), w0 = Math.atan2(a.p.x - pl.p.x, a.p.z - pl.p.z); for (const R of [10, 8.5, 7]) for (const w of [0, .6, -.6, 1.3, -1.3, 2.1, -2.1, 3.1]) { to.set(pl.p.x + Math.sin(w0 + w) * R, pl.p.y, pl.p.z + Math.cos(w0 + w) * R); to.y = W.floor(to.x, to.z, pl.p.y + .8); if (Math.abs(to.y - pl.p.y) > 1.2 || wits() && Math.max(Math.abs(to.x - b.x), Math.abs(to.z - b.z)) > 12 || W.solid(to.x, to.y + .9, to.z) || W.solid(to.x, to.y + .2, to.z) || !clearShot({ p: to })) continue; warped(a, a.p, to); a.p.copy(to); a.v.set(0, 0, 0); a.face = Math.atan2(pl.p.x - to.x, pl.p.z - to.z); snd.noise?.('bandpass', 3000, 700, .13, .2, 2); return true; } return false; }
@@ -41,7 +43,7 @@ export function createClash({ eyes = () => false, me, pl, foes, live, hard, ray,
     const b = a.beam; if (!b) return false; if (held?.a === a) { a.v.multiplyScalar(1 - Math.min(1, dt * 9)); return true; } if (a.st !== 'wind' && a.st !== 'strike' || a.move !== 'beam') { burst(from(a, e), 10, b.w.col, 5, 4); end(a); return false; }
     a.v.multiplyScalar(1 - Math.min(1, dt * 8));
     if (b.st === 'charge') {
-      if (!b.felt && a.t < a.stay * .4 && (b.felt = sense(a))) return true; // you were in the middle of something
+      if (b.feels && !b.fast && !b.felt && a.t < a.stay * .4 && (b.felt = sense(a))) return true; // you were in the middle of something
       const u = a.t / a.stay, left = a.stay - a.t; if (u < LOCK || !b.set) { const w = Math.atan2(pl.p.x - a.p.x, pl.p.z - a.p.z) - a.face, t = Math.atan2(Math.sin(w), Math.cos(w)), k = 2.4 * dt; a.face += clamp(t, -k, k); from(a, e); chest(); const l = Math.max(2, Math.hypot(o.x - e.x, o.z - e.z)); b.d.set(Math.sin(a.face) * l, clamp(o.y - e.y, -l * 1.2, l * 1.2), Math.cos(a.face) * l).normalize(); b.set = u >= LOCK; }
       from(a, e); b.len = reach(e, b.d, 0, 70)[0]; if (left < .34 && me.charge < .2 && ray.t <= 0 && off(e, b.d, b.len, chest()) < 2) { slip(a, left + .08); if (a.st !== 'wind') return true; }
       if (a.t >= a.stay) loose(a);

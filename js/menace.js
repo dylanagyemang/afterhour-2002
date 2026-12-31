@@ -10,6 +10,7 @@ import { girth, into, reachFor } from './impact.js';
 import { Storm } from './aura.js';
 import { armsOf, bendArm } from './grapple.js';
 import { nameOf } from './riposte.js';
+import { gear } from './shop.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), PI = Math.PI, flat = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 // Who can do it. odds: how likely each time there is a chance, level: what it takes to stop them (see HEAVY), need: how much of it.
@@ -17,7 +18,7 @@ const WHO = { man: { odds: .3, level: 1, need: 55 }, stalker: { odds: .28, level
 const HEAVY = [1, 1, .3, 0]; // by level: how much a light blow counts. A heavy one always counts in full.
 const LONG = [4.6, 4, 3.5], GAP = [24, 19, 15], FIRST = 9, LAST = [13, 15, 17], EVERY = .5; // seconds, on Normal, Hard and Brutal: to fill up, until the next one, and how long it lasts
 export const TAKES = .62, DEALS = 1.35, FASTER = 1.2; // at full power: what is left of your blows, what theirs are worth, and their speed
-const HOP = [4.4, 3.4, 2.6], AGAIN = 9, SENSE = 1.75, SHORT = 1.15, BRIEF = .95, CATCH = .4; // CATCH: how likely you catch one of them at full power as it comes out behind you. between two times that one comes out behind you, between two catches, and how long the first and the later warnings are (the last one: of a blast)
+const HOP = [4.4, 3.4, 2.6], AGAIN = 9, SENSE = 1.75, SHORT = 1.15, BRIEF = .95, QUICK = .6, CATCH = .4; // CATCH: how likely you catch one of them at full power as it comes out behind you. between two times that one comes out behind you, between two catches, and how long the first and the later warnings are (the last two: of a blast, and of one that comes at once)
 const MEET = .24, HELD = 1.3, DONE = 1.95; // the catch: when the blow arrives, how long you hold it, when it is over
 const TURN = pose({ aL: -.4, sL: .5, eL: -1.1, aR: -1.35, sR: -.5, eR: -.5, tL: -.5, kL: .75, tR: .35, kR: .5, bob: -.14, lean: .08, turn: 0, nod: -.05, fR: .4, gL: 1, gR: 0 });
 
@@ -33,16 +34,17 @@ export function createMenace({ me, pl, live, foes, world, plan, grade, tier, har
     chance = false; if (Math.random() > w.odds * (a.boss ? 2 : 1) * (a.hp < a.d.hp * .7 ? 1.5 : .8)) return false; return start(a);
   }
   function start(a) {
-    const w = WHO[a.kind] || WHO.man, g = grade(), name = nameOf(a); a.st = 'wind'; a.t = 0; a.move = 'rise'; a.mark = a.rip = null; a.v.multiplyScalar(.2); a.asked = true; a.stay = LONG[g] + (a.big ? .4 : 0); a.fade = 0; a.rise = { took: 0, level: levelOf(a), need: w.need * (tier()?.hp || 1) * (a.boss ? 1.5 : 1), beat: 0, real: 0 }; gap = GAP[g] * (.8 + Math.random() * .5); aim.set(a, true);
+    const w = WHO[a.kind] || WHO.man, g = grade(), name = nameOf(a); a.st = 'wind'; a.t = 0; a.move = 'rise'; a.mark = a.rip = null; a.v.multiplyScalar(.2); a.asked = true; a.stay = LONG[g] + (a.big ? .4 : 0); a.fade = 0; a.rise = { took: 0, level: levelOf(a), need: w.need * (tier()?.hp || 1) * (a.boss ? 1.5 : 1), beat: 0, real: 0 }; gap = GAP[g] * (.8 + Math.random() * .5);
     surge.free(a.stay + 1.5); const p = near3('tap Blast twice and hold to power up too', `press ${key('blast')} twice and hold to power up too`, `press ${btn('blast')} twice and hold to power up too`), way = ['', 'Any blow stops it', 'Heavy blows stop it: finishers, blasts, throws', 'Only finishers, blasts and throws can stop it'][a.rise.level]; a.rise.word = `${name} is powering up! ${way}, or ${p}.`;
-    snd.warn?.(); snd.notes?.([[52, 44, 0, 1.2], [620, 590, .05, .5]], 'sine', .1); snd.noise?.('lowpass', 420, 60, 1.3, .4); say('You sense danger'); ring(a.p, .3, a.r + 3, .8, hue(a)[0], false);
+    snd.noise?.('lowpass', 420, 60, 1.3, .4); if (Math.random() >= gear.sense) return true; // you did not feel it: see for yourself
+    aim.set(a, true); snd.warn?.(); snd.notes?.([[52, 44, 0, 1.2], [620, 590, .05, .5]], 'sine', .1); say('You sense danger'); ring(a.p, .3, a.r + 3, .8, hue(a)[0], false);
     const eye = films() && !body().first && view(a); if (eye) { me.atk = me.chase = me.lunge = null; me.str = ''; me.buf = me.dash = me.duck = me.charge = me.holdP = 0; me.want.blast = false; scene = { kind: 'sense', a, t: 0, long: seenN++ ? SHORT : SENSE, eye, face: pl.face }; hint('You sense danger.', 1.4); } else hint(a.rise.word, 4);
     return true;
   }
   // The same moment for somebody who charges a blast (js/clash.js), so that you know who it is and can answer with yours. A blast of your own that
   // you are already holding stays with you, and so does your combo. False: no room for it, or no films.
   function sense(a) {
-    const eye = !scene && films() && !body().first && view(a); if (!eye) return false; me.atk = me.chase = null; me.buf = me.dash = me.duck = me.holdP = 0; scene = { kind: 'sense', a, t: 0, long: felt++ < 2 ? SENSE : BRIEF, eye, face: pl.face };
+    const eye = !scene && films() && !body().first && view(a); if (!eye) return false; me.atk = me.chase = null; me.buf = me.dash = me.duck = me.holdP = 0; scene = { kind: 'sense', a, t: 0, long: a.beam?.fast ? QUICK : felt++ < 2 ? SENSE : BRIEF, eye, face: pl.face };
     snd.notes?.([[52, 44, 0, 1], [620, 590, .05, .4]], 'sine', .08); ring(a.p, .3, a.r + 3, .8, glare(a)[0], false); say('You sense a blast'); hint(`${nameOf(a)} is charging a blast!`, 1.4); return true;
   }
   const glare = a => a.beam ? [a.beam.w.col, '#fff0d8'] : hue(a);
@@ -93,14 +95,14 @@ export function createMenace({ me, pl, live, foes, world, plan, grade, tier, har
   }
   function play(dt, real) {
     const s = scene, a = s.a; if (!foes.includes(a) || a.hp <= 0 || !['wind', 'led'].includes(a.st)) { let_(); return; } s.t += real; me.safe = Math.max(me.safe, .5); me.buf = 0; pl.v.set(0, 0, 0);
-    if (s.kind === 'sense') { if (!a.rise && !a.beam) return let_(); if (a.rise) a.rise.real = s.t; else a.beam.swell = .45 * flat(s.t / s.long); pl.face = s.eye.w + lerp(1.1, 0, flat(s.t / .28)); grit(real * 40, a.p, a.r + 2.6); if (!s.cut && s.t > s.long * .42) { s.cut = true; if (a.beam) a.face = Math.atan2(pl.p.x - a.p.x, pl.p.z - a.p.z); snd.boom?.(a.beam ? .4 : .7); ring(a.p, .4, a.r + 5, .5, glare(a)[1], false); burst(tmp.copy(a.p).setY(a.p.y + .4), 16, glare(a)[0], 6, 9, 1.2); if (!soft()) freeze(0, .16); } if (s.t >= s.long) let_(); return; }
+    if (s.kind === 'sense') { if (!a.rise && !a.beam) return let_(); if (a.rise) a.rise.real = s.t; else a.beam.swell = (a.beam.fast ? .9 : .45) * flat(s.t / s.long); pl.face = s.eye.w + lerp(1.1, 0, flat(s.t / .28)); grit(real * 40, a.p, a.r + 2.6); if (!s.cut && s.t > s.long * .42) { s.cut = true; if (a.beam) a.face = Math.atan2(pl.p.x - a.p.x, pl.p.z - a.p.z); snd.boom?.(a.beam ? .4 : .7); ring(a.p, .4, a.r + 5, .5, glare(a)[1], false); burst(tmp.copy(a.p).setY(a.p.y + .4), 16, glare(a)[0], 6, 9, 1.2); if (!soft()) freeze(0, .16); } if (s.t >= s.long) let_(); return; }
     set(); if (!s.hit && s.t >= MEET) { s.hit = true; crash.hit(C, tmp.copy(F).multiplyScalar(-1).clone(), 1.8, { col: tint()[1] }); crash.land(pl.p, 1.1); pop(C, 1.6, '#ffffff', .3); pop(C, 2.6, tint()[1], .5); burst(C, 26, tint()[1], 9, 5, 1.1); burst(C, 14, hue(a)[0], 7, 5); ring(tmp.copy(pl.p).setY(pl.p.y + .1), .4, 7, .55, '#ffe9c0', false); front(C.clone(), 18, '#ffffff'); if (!s.high) dent(pl.p, 2.6); snd.hit?.(1); snd.boom?.(1); freeze(.06, .34); say('Caught it'); if (caught++ < 2) hint(`At full power you catch ${s.kick ? 'the kick' : 'the punch'} before it lands.`, 2.6); cheer?.(4); }
     if (s.hit && !s.sent) { grit(real * 60, pl.p, 3); if (Math.random() < real * (soft() ? 5 : 16)) burst(C, 1, Math.random() < .5 ? tint()[1] : hue(a)[0], 4, 4, .6); }
     if (!s.sent && s.t >= HELD) { s.sent = true; const p = a.p.clone(); free(a); me.atk = { c: { ...VANISH.P, blow: 'round', long: .5, at: .12, hurt: 0, hits: 1, end: true, name: '' }, a, t: .06, hit: true, n: 9, way: '' }; a.open = .3; damage(a, 52, pl.p, 'away', 1.6); if (live(a)) { if (a.big) { a.st = 'hurt'; a.t = 0; a.stay = a.open = 1.3; } else me.chase = { a, n: 0, t: 1.2 }; } p.y += Math.min(1.5, a.h * .6); crash.hit(p, F, 2.4); if (live(a)) crash.launch(p, a.v, 1.2); pop(p, 2.2, '#ffe2a0', .35); burst(p, 22, '#ffe2a0', 9, 6); snd.hit?.(1); snd.boom?.(.8); say('Sent back'); let_(); me.safe = Math.max(me.safe, .5); }
   }
   function free(a) { if (scene?.kit && a.jet) [a.jet.gun.visible, a.jet.wall.visible, a.jet.plate.visible] = scene.kit; a.lead = a.grip = null; if (a.st === 'led') { a.st = 'chase'; a.t = 0; } a.air = false; a.tip = 0; if (a.jet) a.jet.tilt = 0; a.cd = Math.max(a.cd, .8); }
   // Back to the fight, whatever was on.
-  function let_() { const s = scene; scene = null; if (!s) return; const a = s.a; if (s.kind === 'sense') { pl.yaw = s.eye.w + PI; pl.pitch = -.04; if (a.rise) hint(a.rise.word, 4.5); if (a.beam) { pl.pitch = clamp(Math.atan2(a.p.y + a.h * .5 - pl.p.y - 1.25, Math.max(3, Math.hypot(a.p.x - pl.p.x, a.p.z - pl.p.z))) - .07, -.95, .8); hint(a.beam.word, 3.5); } focus.glide(.35); } else { if (a.grip) free(a); if (s.high) pl.p.y = Math.max(s.base, world().floor(pl.p.x, pl.p.z, pl.p.y + .5)); pl.yaw = pl.face + PI; pl.pitch = -.05; } }
+  function let_() { const s = scene; scene = null; if (!s) return; const a = s.a; if (s.kind === 'sense') { pl.yaw = s.eye.w + PI; pl.pitch = -.04; if (a.rise) hint(a.rise.word, 4.5); if (a.beam) { pl.pitch = clamp(Math.atan2(a.p.y + a.h * .5 - pl.p.y - 1.25, Math.max(3, Math.hypot(a.p.x - pl.p.x, a.p.z - pl.p.z))) - .07, -.95, .8); hint(a.beam.word, 3.5); } if (!a.beam?.fast) focus.glide(.35); } else { if (a.grip) free(a); if (s.high) pl.p.y = Math.max(s.base, world().floor(pl.p.x, pl.p.z, pl.p.y + .5)); pl.yaw = pl.face + PI; pl.pitch = -.05; } }
 
   return {
     starts, run, sense, took, stop, start, comes, hue, stance, get on() { return !!scene; }, get scene() { return scene; }, get seen() { return !!scene; }, set gap(v) { gap = v; }, get gap() { return gap; }, set hop(v) { hop = v; }, set rest(v) { rest = v; },
