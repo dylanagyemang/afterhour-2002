@@ -27,15 +27,17 @@ export class Jet {
     if (dt > 0) this.loose.move(this.pose, dt, this.p, this.face + spin + this.pose[12]); this.group.visible = true; this.group.position.copy(this.p); this.group.position.y += .95; this.group.rotation.set(this.tilt, this.face + spin, roll);
   }
   hide() { this.group.visible = false; }
-  // Seen through walls: the same body as a glowing outline, only where something is in front of it.
-  scan(on, tint) {
-    if (!on) { if (this.ray) this.ray.visible = false; return; }
-    if (!this.ray) { const m = this.material(null), o = this.ray = new THREE.Mesh(this.mesh.geometry, new THREE.ShaderMaterial({ vertexShader: m.vertexShader, uniforms: { ...m.uniforms, tint: { value: new THREE.Color() } }, defines: m.defines, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, blending: THREE.AdditiveBlending,
-      fragmentShader: 'uniform vec3 tint;varying vec3 vN,vW;void main(){float r=1.-abs(dot(normalize(vN),normalize(cameraPosition-vW)));gl_FragColor=vec4(tint*(.22+1.1*r*r)*(.8+.2*step(.5,fract(vW.y*9.))),1.);}' })); o.position.copy(this.mesh.position); o.scale.copy(this.mesh.scale); o.frustumCulled = false; o.renderOrder = 8; o.layers.set(1); this.group.add(o); }
-    this.ray.geometry = this.mesh.geometry; this.ray.visible = true; this.ray.material.uniforms.tint.value.copy(tint);
+  // Seen through walls: the same body as a glowing outline, only where something is in front of it. glow is the other way round: only where nothing is.
+  scan(on, tint) { this.outline('ray', on, tint, THREE.GreaterDepth); }
+  glow(on, tint) { this.outline('halo', on, tint, THREE.LessEqualDepth); }
+  outline(which, on, tint, depthFunc) {
+    if (!on) { if (this[which]) this[which].visible = false; return; }
+    if (!this[which]) { const m = this.material(null), o = this[which] = new THREE.Mesh(this.mesh.geometry, new THREE.ShaderMaterial({ vertexShader: m.vertexShader, uniforms: { ...m.uniforms, tint: { value: new THREE.Color() } }, defines: m.defines, transparent: true, depthWrite: false, depthFunc, polygonOffset: true, polygonOffsetFactor: which === 'halo' ? -1 : 0, polygonOffsetUnits: which === 'halo' ? -2 : 0, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, // seen against a bright shop as well as in the dark
+      fragmentShader: 'uniform vec3 tint;varying vec3 vN,vW;void main(){float r=1.-abs(dot(normalize(vN),normalize(cameraPosition-vW)));float k=(.22+1.1*r*r)*(.8+.2*step(.5,fract(vW.y*9.)));gl_FragColor=vec4(tint*k,min(.8,.25+k*.6));}' })); o.position.copy(this.mesh.position); o.scale.copy(this.mesh.scale); o.frustumCulled = false; o.renderOrder = 8; o.layers.set(1); this.group.add(o); }
+    const o = this[which]; o.geometry = this.mesh.geometry; o.visible = true; o.material.uniforms.tint.value.copy(tint);
   }
   // Other clothes. They belong to this one until lent to someone else.
-  wear(geometry) { if (this.own) this.mesh.geometry.dispose(); this.mesh.geometry = geometry; this.mesh.scale.setScalar(geometry.userData.tall || 1); this.ray?.scale.copy(this.mesh.scale); this.own = true; }
+  wear(geometry) { if (this.own) this.mesh.geometry.dispose(); this.mesh.geometry = geometry; this.mesh.scale.setScalar(geometry.userData.tall || 1); this.ray?.scale.copy(this.mesh.scale); this.halo?.scale.copy(this.mesh.scale); this.own = true; }
   lend() { this.own = false; }
 }
 export { flyPose } from './motion.js';

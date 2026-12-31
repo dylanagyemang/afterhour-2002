@@ -9,6 +9,7 @@ import { HINGE, runnerBody, runnerCanopy, runnerPad } from './runner.js';
 import { SPAN, Trails, blurred, streak } from './trails.js';
 import { OLD, oldDoor, oldTrails, oldCarriage, oldShell, oldSkin, placeOld } from './oldline.js';
 import { DOORS, HALL } from './lower.js';
+import { furnishPit } from './pithall.js';
 import { PIPE, pipeIndoors } from './ocean.js';
 import { METRO, PARTY, SPACING, drawn, metro, railLanes, shell } from './train.js';
 
@@ -60,10 +61,12 @@ vec3 lightAt(vec3 p,vec3 n){ // p.y is height above the floor
   }
   c+=vec3(.62,.95,.12)*exp(-abs(298.-abs(p.x))*.13)*(1.-smoothstep(3.,12.,abs(p.z-42.)))*.75; // loop gates
   vec2 inPit=p.xz-PITAT;
-  if(max(abs(inPit.x),abs(inPit.y))<36.){ // a rig of work lamps over the ring, and little else
+  if(max(abs(inPit.x),abs(inPit.y))<36.){ // a rig of work lamps over the ring, lamps along the walls, and red ones over the bar
     vec2 q=inPit-clamp(inPit,-7.,7.);vec3 d=vec3(-q.x,7.7-p.y,-q.y);float r2=dot(d,d);
     c+=vec3(1.5,1.12,.66)*(.22+.78*max(dot(n,d/sqrt(r2+.01)),0.))/(1.+r2*.035);
     c+=vec3(.5,.07,.035)*exp(-length(vec2(35.-max(abs(inPit.x),abs(inPit.y)),p.y-6.))*.3);
+    float out1=max(abs(inPit.x),abs(inPit.y));c+=vec3(.82,.5,.25)*smoothstep(15.,23.,out1)*(.22+.3*max(n.y,0.)+.5*exp(-abs(p.y-4.)*.35)*exp(-(35.-out1)*.22));
+    vec2 bar=inPit-vec2(-29.5,clamp(inPit.y,21.,29.));c+=vec3(1.25,.72,.34)*exp(-dot(bar,bar)*.05)*(.35+.65*max(n.y,0.));
   }
   if(p.x<-190.&&p.z>110.){ // warm light spills out of the lower Warren's doorways
     float spill=0.;
@@ -561,11 +564,11 @@ export function buildBasement(lower) {
   }
   root.add(people);
   // The people round the Pit, on the steps and along the cage. They watch, and dance about when somebody goes down.
-  const pitEnv={...env,uCA:{value:col('#3a2a1c')},uCF:{value:col('#14100c')},uPL:{value:[[-7,-7],[7,-7],[-7,7],[7,7]].map(([a,b])=>v3(PIT.x+a,Y+7.6,PIT.z+b))},uPC:{value:['#ffd9a0','#ffcf8c','#ffd9a0','#ff9a5a'].map(col)}};
+  const pitEnv={...env,uCA:{value:col('#4c3a28')},uCF:{value:col('#14100c')},uPL:{value:[[-7,-7],[7,-7],[-7,7],[7,7]].map(([a,b])=>v3(PIT.x+a,Y+7.6,PIT.z+b))},uPC:{value:['#ffd9a0','#ffcf8c','#ffd9a0','#ff9a5a'].map(col)}};
   const fans=crowd(64,{env:pitEnv,beat,seed:77,style:'street'}),seatsOf=rng(4711);
   for(let i=0;i<64;i++){const row=i%2,s=i%3,u=(Math.floor(i/6)+.5)/11*27-13.5+(seatsOf()-.5)*1.4,o=PIT.r+5+row*3.4+(seatsOf()-.5)*1.2,[a,b]=s===0?[u+2,-o]:s===1?[u+2,o]:[o,u];
     obj.position.set(PIT.x+a,.85*(row+1),PIT.z+b);obj.rotation.set(0,Math.atan2(-a,-b)+(seatsOf()-.5)*.3,0);obj.scale.setScalar(.93+seatsOf()*.14);obj.updateMatrix();fans.setMatrixAt(i,obj.matrix);fans.userData.iA.setY(i,i%4?4:1);}
-  root.add(fans);let cheering=0;
+  root.add(fans);let cheering=0;const hall=furnishPit(root,world,PIT,Y,pitEnv);
   const pit={...PIT,y:Y,env:pitEnv,inside:p=>p.y<Y+8.9&&Math.max(Math.abs(p.x-PIT.x),Math.abs(p.z-PIT.z))<36,near:p=>p.y<Y+3&&Math.hypot(p.x-PIT.gate[0]+3.4,p.z-PIT.gate[1])<3.4,cheer(s){cheering=Math.max(cheering,s);},
     gate:{x:PIT.x-PIT.r-.75,z:PIT.z,hx:.75,hz:2,y0:Y-2,y1:Y-1},bars:new THREE.Group(),shut(on){pit.gate.y0=on?Y:Y-2;pit.gate.y1=on?Y+9:Y-1;pit.closing=on;}};
   world.add(pit.gate);{const m=grime('#c9862e');for(let u=-1.8;u<=1.81;u+=.6){const b=new THREE.Mesh(new THREE.BoxGeometry(.09,4,.09),m);b.position.set(0,2,u);pit.bars.add(b);}for(const h of [.5,2.2,3.9]){const b=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,3.9),m);b.position.set(0,h,0);pit.bars.add(b);}pit.bars.position.set(PIT.x-PIT.r-.1,4.2,PIT.z);root.add(pit.bars);}
@@ -587,7 +590,7 @@ export function buildBasement(lower) {
       craft.position.y=.1+.05*Math.sin(t*1.5);craft.rotation.z=.012*Math.sin(t*1.1);
       glow.value=calm?.85:.72+.28*Math.sin(t*2.6);
     }
-    if(eye){const at=pit.inside(eye)||Math.hypot(eye.x-PIT.x,eye.z-PIT.z)<60;fans.visible=at;pit.bars.position.y+=((pit.closing?.05:4.3)-pit.bars.position.y)*(1-Math.exp(-5*dt));
+    if(eye){const at=pit.inside(eye)||Math.hypot(eye.x-PIT.x,eye.z-PIT.z)<60;fans.visible=at;hall.show(at);pit.bars.position.y+=((pit.closing?.05:4.3)-pit.bars.position.y)*(1-Math.exp(-5*dt));
       if(cheering>0||pit.up){cheering-=dt;const up=cheering>0;if(up!==pit.up){pit.up=up;for(let i=0;i<64;i++)fans.userData.iA.setY(i,up?1+i%3:i%4?4:1);fans.userData.iA.needsUpdate=true;}}}
     beat.value=b;clock.value=t;lit.soft.value=calm||streak.k>.05?1:0; // passing trains would strobe at speed
     const bar=Math.floor(b/4),f=b%1;

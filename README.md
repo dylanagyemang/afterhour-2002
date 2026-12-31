@@ -121,6 +121,8 @@ The monorail stands on concrete piers, the old line on riveted iron trestles, an
 
 The pavements have lamp posts with banners and a second small lantern, traffic lights, benches, bins, phone boxes, hydrants, meters, newspaper boxes and about fifty news stands. The small ones are in `js/clutter.js`, the rest in `js/city.js`. The letters on the stands and the police vehicles are built from bars in `js/lettering.js`.
 
+The roofs carry stair huts, water tanks, air conditioning, skylights, washing lines and gardens. The pier has stalls, a ticket booth and bunting, and the parks have ponds, flower beds and a bandstand. All of that is in `js/dressing.js`, and what fills the hall round the Pit is in `js/pithall.js`.
+
 Board at an orange **RUST LINE** ring with **E**: **East Shore** and **North Quay** on the street, **The Warren** on the sixth floor (take a lift), and **B1** in the tunnel south of SUMP. On the street, **E** takes you up to the platform and a train follows; in the Warren and B1, where the ring is on the platform, it puts you straight on board. You can also walk on: the back door of the middle carriage, framed in orange, opens at every stop. **Menu → Ride the Rust Line** boards at the nearest stop. The map shows the line as an orange dashed trail above ground and an orange line below.
 
 There is no club on board, just graffiti, boarded windows, failing lamps and a few passengers. Your station plays through a boombox. **F** gets you off anywhere, and so does **E** at the back doors. In B1 the train runs at floor level and pushes you aside if you stand on the track. **Softer light shows** keeps the lamps steady.
@@ -293,6 +295,8 @@ The loft is your place on a roof north-east of Halo Plaza. **Enter** outside a c
 - **Credits:** heists and shifts pay for furniture, plants, arcade machines and more for the loft.
 
 Boost runs dry while you carry something, and you cannot travel by map with a relic.
+
+It is an old workshop with brick walls, tall windows on to the real city, a kitchen, a bed, a desk, shelves for your relics and a terrace with string lights. What it looks like is in `js/loft.js`, what it is for in `js/loot.js`.
 
 ## The outfitter
 
@@ -640,6 +644,18 @@ The fighters, prizes, levels and lists are at the top of `js/pit.js`, the counte
 ## Flyers in trouble
 
 Every few minutes somebody flies past with the police or monsters after them, below an amber light. Get close and choose. Helping the flyer pays 20 credits and makes you more popular. Helping the police pays 60 and makes you less popular. You can also let them sort it out. The more popular you are, the less people ask to keep quiet about you. Switch it off with **Flyers in trouble** in the menu. It lives in `js/trouble.js`.
+
+## Bounties
+
+In 1982 and 2002, somebody with something in them sometimes runs through the city. The police ask you to bring them in, or you see them go by. You can also start one with **Bounty pursuit** in the games list. It pays 140 credits, and 60 more if you need less than 75 seconds.
+
+- **The chase:** they run along the streets, climb walls and leap from roof to roof, a little faster than you can go. Now and then they go at mach speed. They leave a faint purple trail, and in first person (**V**) you see them through walls.
+- **Slow them down:** **Blast** (B, LB or the button on screen) fires a bolt. A hit halves their speed for a moment and knocks them off a wall. They shake it off, and the next few hits do little until that has passed.
+- **Catch them:** touch them. They twist free while they have energy left. Touch them while they are slowed and it takes more.
+- **When they hide:** they dive through a hatch into B1 and press themselves against a wall, or put on ordinary clothes and dance in a club. The view through walls stops there, and the trail fades. Turn on **visor vision** (T, RB or the button) and look round: it lights them up, but only if nothing stands between you. Keep them in view for a moment and they run again. Now and then you hear how far away they are.
+- **Losing them:** they get away if you fall too far behind, do not follow them underground, or do not find them within 85 seconds.
+
+A race, a fight or a heist ends the chase. Switch it off with **Bounties on the run** in the menu. It lives in `js/bounty.js`.
 
 ### Friends who come when you call
 
