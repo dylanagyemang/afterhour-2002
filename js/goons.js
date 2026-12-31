@@ -21,10 +21,12 @@ const KINDS = {
     wear: [{ head: 'bald', top: 'hoodie', bot: 'cargo', extra: ['gas', 'vest'], ink: { shoe: '#141416' } }] }
 };
 const looks = new Map();
-function body(kind, n) { const k = KINDS[kind], i = n % 6, key = kind + i; if (!looks.has(key)) { const w = k.wear[i % k.wear.length]; looks.set(key, figure({ head: w.head, top: w.top, bot: w.bot, extra: w.extra, face: i % 2 ? 'orin' : 'vale', pack: false, form: k.form || null, tall: 1, ink: { ...INK, hair: '#15110f', skin: SKINS[(i * 5 + kind.length) % 6], ...w.ink } })); } return looks.get(key); }
+function body(kind, n, also = '') { const k = KINDS[kind], i = n % 6, key = kind + i + also; if (!looks.has(key)) { const w = k.wear[i % k.wear.length]; looks.set(key, figure({ head: w.head, top: w.top, bot: w.bot, extra: also ? [...w.extra, also] : w.extra, face: i % 2 ? 'orin' : 'vale', pack: false, form: k.form || null, tall: 1, ink: { ...INK, hair: '#15110f', skin: SKINS[(i * 5 + kind.length) % 6], ...w.ink } })); } return looks.get(key); }
 // One of them, for js/xeno.js. tough: how much harder than the first time.
 export const goon = (kind, n = 0, tough = 1) => { const { wear, form, ...k } = KINDS[kind]; return { ...k, kind, hp: Math.round(k.hp * tough), hit: k.hit * (1 + (tough - 1) * .6), wait: k.wait / (1 + (tough - 1) * .7), dress: () => body(kind, n) }; };
 export const GOONS = Object.keys(KINDS);
+// One with somebody's money over the shoulder, for js/bounty.js.
+export const robber = (kind, n) => body(kind, n, 'bag');
 const SAYS = ['This alley is ours. Walking costs.', 'You see the paint on the wall? Then you know the price.', 'Nice shoes. Shame about the toll.', 'H, R, dollar. Read it, then pay it.', 'Nobody walks through here for free.'], AGAIN = ['You again. The price went up.', 'We remember you. So do the ones you put down.', 'The Collector sent us. He counts.'];
 const r0 = rng(77), some = l => l[Math.random() * l.length | 0]; r0();
 
@@ -84,12 +86,14 @@ export function createGoons(pl, store, { hint, snd, xeno, ready, keys, famed, pa
     get now() { return now; }, get asking() { return asking; }, get wins() { return wins; }, set wins(v) { wins = v; }, get fight() { return fight; }, get on() { return on; }, set on(v) { on = v; store.set('goons', v); if (!v) gone(); }, set wait(v) { wait = v; }, choose, gone, ended, trek,
     // From the menu, once you are somewhere they could be.
     call(world) { W = world; gone(); field.i = 1e9; if (!come(false, 2, 6) && !come(false, 1, 8)) return false; return true; },
+    // For one of their own, wherever you caught them. False if there is nowhere to come from.
+    avenge(world, name) { if (!on || now || xeno.active) return false; W = world; field.i = 1e9; if (!come(true, 3, 7) && !come(true, 2, 8)) return false; now.loose = true; hint(`\u201cLet go of ${name}!\u201d The crew has come for them.`, 4); snd.warn?.(); return true; },
     dots: () => now && now.st !== 'go' ? [{ p: now.gang[0].p, col: '#ff2a1a' }] : [],
     // open: in the Warren or below it with nothing else going on. still: on the ground.
-    update(dt, { W: w, open, still }) {
+    update(dt, { W: w, open, still, street }) { // street: anywhere on foot with nothing else going on
       W = w; if (xeno.active && xeno.kind === 'goons' && fight) return chase(dt); if (fight && !xeno.active) fight = null;
       if (!now) { if (on && open && still && (wait -= dt) <= 0) { wait = EVERY + Math.random() * 50; if (!come(Math.random() < .28)) wait = 7; } return; }
-      const o = now, a = o.gang[0], d = Math.hypot(a.p.x - pl.p.x, a.p.z - pl.p.z), high = Math.abs(a.p.y - pl.p.y); o.t += dt; survey(dt); if (!open) { o.shut = (o.shut || 0) + dt; if (o.shut > .6) return gone(); } else o.shut = 0; if (d > 52 || high > 14) return gone();
+      const o = now, a = o.gang[0], d = Math.hypot(a.p.x - pl.p.x, a.p.z - pl.p.z), high = Math.abs(a.p.y - pl.p.y); o.t += dt; survey(dt); if (!(o.loose ? street : open)) { o.shut = (o.shut || 0) + dt; if (o.shut > .6) return gone(); } else o.shut = 0; if (d > 52 || high > 14) return gone();
       if (o.st === 'go') { let near = 1e9; o.gang.forEach(b => { const [i, k] = cell(b.p), n = steps(i, k); let g = null; if (n >= 0) for (const [dx, dz] of DIRS) if (steps(i + dx, k + dz) > n) { g = mid(i + dx, k + dz, to); break; } walk(b, g || tmp.copy(b.p).sub(pl.p).setY(0).normalize().multiplyScalar(9).add(b.p), 3, dt); near = Math.min(near, b.p.distanceTo(pl.p)); }); if (near > 20 || o.t > 12 || o.t > 5 && !clear(a.p.x, a.p.z, pl.p.x, pl.p.z, field.y)) gone(); return; }
       o.gang.forEach((b, i) => { const g = trek(b) || pl.p, l = b.p.distanceTo(pl.p); walk(b, g, o.sneak ? 6.4 : l > 9 ? 4.6 : 2.8, dt, g === pl.p ? 2.5 + (i ? .6 + i * .35 : 0) : 0); });
       if (o.st === 'come') { if (d < (o.sneak ? 6 : 3.6) && high < 1.5 && still && trek(a) === null) { if (o.sneak) return begin(true); o.st = 'ask'; o.t = 0; a.show = 'call'; ask(true); } else if (o.t > 26) { o.st = 'go'; o.t = 0; } }

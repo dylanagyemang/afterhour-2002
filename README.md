@@ -182,7 +182,7 @@ Now and then three or four of them step out in front of you and ask for a toll:
 | Trigger | A revolver: step off the thin red line before it fires |
 | The Collector | Comes himself every third time you beat them |
 
-They also take the third wave of Pit survival and every fourth one after it. Start a fight from the games menu or **Menu → Play → The Goons**. Switch them off with **Goons in the Warren** in the menu. There are none in 1982. The crew is in `js/goons.js`, their clothes in `js/goonwear.js` and the logo in `js/goonmark.js`, from `art/goons.webp`.
+They also take the third wave of Pit survival and every fourth one after it. Start a fight from the games menu or **Menu → Play → The Goons**. Switch them off with **Goons in the Warren** in the menu. They are there in 1982, 2002 and 2602. The crew is in `js/goons.js`, their clothes in `js/goonwear.js` and the logo in `js/goonmark.js`, from `art/goons.webp`.
 
 ## PRISM
 
@@ -743,6 +743,8 @@ Every few minutes somebody flies past with the police or monsters after them, be
 ## Bounties
 
 In 1982 and 2002, somebody with something in them sometimes runs through the city. The police ask you to bring them in, or you see them go by. You can also start one with **Bounty pursuit** in the games list. It pays 140 credits, and 60 more if you need less than 75 seconds.
+
+Nearly half of the runners are **Goons** who robbed somebody. They leave a red trail instead of a purple one and usually make for the Warren. When you catch one, their crew often turns up a few seconds later and wants them back: a fight with its own pay. With **Goons in the Warren** switched off, no Goons run.
 
 - **The chase:** they run along the streets, climb walls and leap from roof to roof, a little faster than you can go. In alleys and other tight places they run along the walls, switch sides and kick themselves up between two of them. Once up, they cross a few roofs before they come down. Now and then they go at mach speed. They leave a faint purple trail.
 - **In first person** (**V**) you see them through walls, and further off they glow. A marker stays on them. Out of sight it says **Trail** and catches up every two seconds. Once they hide it shows where they were last. The map in the corner does the same. With the display off (**O**) the map goes, but the marker stays for as long as you hunt, in **Stolen cores** too.
