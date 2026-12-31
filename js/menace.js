@@ -17,7 +17,7 @@ const WHO = { man: { odds: .3, level: 1, need: 55 }, stalker: { odds: .28, level
 const HEAVY = [1, 1, .3, 0]; // by level: how much a light blow counts. A heavy one always counts in full.
 const LONG = [4.6, 4, 3.5], GAP = [24, 19, 15], FIRST = 9, LAST = [13, 15, 17], EVERY = .5; // seconds, on Normal, Hard and Brutal: to fill up, until the next one, and how long it lasts
 export const TAKES = .62, DEALS = 1.35, FASTER = 1.2; // at full power: what is left of your blows, what theirs are worth, and their speed
-const HOP = [4.4, 3.4, 2.6], AGAIN = 9, SENSE = 1.75, SHORT = 1.15, BRIEF = .95; // between two times that one comes out behind you, between two catches, and how long the first and the later warnings are (the last one: of a blast)
+const HOP = [4.4, 3.4, 2.6], AGAIN = 9, SENSE = 1.75, SHORT = 1.15, BRIEF = .95, CATCH = .4; // CATCH: how likely you catch one of them at full power as it comes out behind you. between two times that one comes out behind you, between two catches, and how long the first and the later warnings are (the last one: of a blast)
 const MEET = .24, HELD = 1.3, DONE = 1.95; // the catch: when the blow arrives, how long you hold it, when it is over
 const TURN = pose({ aL: -.4, sL: .5, eL: -1.1, aR: -1.35, sR: -.5, eR: -.5, tL: -.5, kL: .75, tR: .35, kR: .5, bob: -.14, lean: .08, turn: 0, nod: -.05, fR: .4, gL: 1, gR: 0 });
 
@@ -73,7 +73,7 @@ export function createMenace({ me, pl, live, foes, world, plan, grade, tier, har
   /* ---- gone, and then behind you ---- */
   function comes(a, far) {
     if (!(a.lit > 0) || hop > 0 || a.st !== 'chase' || a.t < .25 || a.cd > .5 || a.air && !a.swat || a.d.fixed || a.r > 2 && !(me.lit > 0) || a.prey?.hp > 0 || far > 32 || busy() || focus.prompt || me.safe > .3 || foes.some(b => b !== a && b.st === 'strike' && b.p.distanceTo(pl.p) < 4)) return false; hop = HOP[grade()] * (.8 + Math.random() * .7);
-    if (!behind(a)) return false; const eye = me.lit > 0 && rest <= 0 && a.hp > 0 && armsOf(a) && films() && !body().first && side(a); if (eye) { grab(a, eye); return true; } pounce(a, a.big ? 19 : 15); return true;
+    if (!behind(a)) return false; const eye = me.lit > 0 && Math.random() < CATCH && rest <= 0 && a.hp > 0 && armsOf(a) && films() && !body().first && side(a); if (eye) { grab(a, eye); return true; } pounce(a, a.big ? 19 : 15); return true;
   }
   // Somewhere at the side from where both of you can be seen.
   function side(a) { const W = world(), w = Math.atan2(a.p.x - pl.p.x, a.p.z - pl.p.z), R = (2.5 + a.r + (a.big ? tall(a) * .5 : 0)) * (innerWidth < innerHeight ? 1.5 : 1); for (const o of [1.5, -1.5, 1.1, -1.1, 1.9, -1.9]) { const e = new V(pl.p.x + Math.sin(w + o) * R, pl.p.y + 1.25, pl.p.z + Math.cos(w + o) * R); let ok = true; for (let i = 0; i <= 12 && ok; i++) { tmp.copy(pl.p).setY(pl.p.y + 1.35).lerp(e, i / 12); ok = !W.solid(tmp.x, tmp.y, tmp.z); } if (ok) return { o, R }; } return null; }

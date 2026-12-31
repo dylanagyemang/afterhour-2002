@@ -13,11 +13,12 @@ const V = THREE.Vector3, PI = Math.PI, flat = x => { x = clamp(x, 0, 1); return 
 const WHO = { blade: { odds: .06, R: 4, hit: 9 }, stalker: { odds: .07, R: 4.2, hit: 10 }, shield: { odds: .06, R: 4, hit: 9 }, rifle: { odds: .03, R: 3.8, hit: 8 }, outlaw: { odds: .03, R: 3.8, hit: 8 }, brood: { odds: .04, R: 4, hit: 9 }, ram: { odds: .1, R: 5, hit: 12 }, hulk: { odds: .14, R: 5.5, hit: 13 }, warden: { odds: .14, R: 5.5, hit: 13 }, captain: { odds: .18, R: 5.5, hit: 13 }, elder: { odds: .2, R: 6.5, hit: 15 }, soldier: { odds: .23, R: 6, hit: 15 }, colossus: { odds: .26, R: 8, hit: 18 } };
 const FROM = 3, MORE = .15, MOST = .45, PAUSE = 4; // the first blow that may do it, how much likelier each one after it makes it, the most it can be, and seconds without a blow until they start again
 const WARN = [.62, .54, .46], GAP = [7, 5.5, 4], OWN = 9, ASK = [1.15, 1, .85]; // on Normal, Hard and Brutal: from the sign to the wave, between two of them, seconds to answer. OWN: until the same one can again
+const DUEL = .3, REST = 22; // how likely such a wave can become a struggle of shockwaves at all, and seconds between two struggles. The rest you dash away from, or your own wave cancels it
 const TAIL = 1.15, BRACE = pose({ aL: -1.42, sL: .52, eL: -.32, aR: -1.42, sR: -.52, eR: -.32, tL: -.86, kL: .95, tR: .66, kR: .12, oL: .16, oR: -.16, bob: -.2, lean: .3, turn: 0, side: 0, nod: -.16, look: 0, fR: .55, gL: 0, gR: 0, shout: .6 });
 
 export function createBacklash({ me, pl, live, foes, world, plan, grade, hard, focus, surge, snd, soft, films, near3, hint, say, freeze, burst, pop, ring, dent, damage, hurt, body, front, inside, busy, add, clearShot, tint, hue, cheer, spend }) {
   const domes = [new Dome(), new Dome()]; for (const d of domes) add(d.g); const F = new V(), S = new V(), M = new V(), tmp = new V(), look = new V(), at = new V(), lens = new V();
-  let now = null, gap = 3, told = 0, taught = 0, tail = null, wins = 0; const tall = a => a.h * (a.jet ? a.d.size : 1), turn = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
+  let now = null, rest = 0, gap = 3, told = 0, taught = 0, tail = null, wins = 0; const tall = a => a.h * (a.jet ? a.d.size : 1), turn = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
   function who(a) { if (!a.man) return WHO[a.kind]; const k = clamp((a.d.hp - 90) / 650, 0, 1); return { odds: lerp(.05, .2, k), R: a.big ? 5.5 : 4.4, hit: lerp(8, 14, k) }; }
   const odds = a => { const w = who(a); return w ? Math.min(MOST, w.odds * [.85, 1, 1.2][grade()] * (a.lit > 0 ? 1.5 : 1) * (a.boss ? 1.3 : 1) * (a.hp < a.d.hp * .4 ? 1.25 : 1) * (a.stagger > 0 ? .5 : 1) * (1 + MORE * Math.max(0, (a.beat || 0) - FROM))) : 0; };
 
@@ -28,23 +29,29 @@ export function createBacklash({ me, pl, live, foes, world, plan, grade, hard, f
   }
   // It counts as an explosion about to happen, so everything that leaves those alone leaves this alone too.
   function start(a) {
-    const w = who(a) || WHO.warden, g = grade(); a.st = 'wind'; a.t = 0; a.move = 'nova'; a.mark = a.rip = null; a.v.multiplyScalar(.2); a.asked = true; a.stagger = a.open = a.held = a.beat = 0; a.prey = null; a.stay = WARN[g] + (a.big ? .1 : 0); a.nova = { wave: true, w, took: 0, need: 1e9, tries: 0, asked: false }; a.ring = ring(a.p, .3, w.R, a.stay, hue(a)[0], true); a.backT = OWN; gap = GAP[g];
+    const w = who(a) || WHO.warden, g = grade(); a.st = 'wind'; a.t = 0; a.move = 'nova'; a.mark = a.rip = null; a.v.multiplyScalar(.2); a.asked = true; a.stagger = a.open = a.held = a.beat = 0; a.prey = null; a.stay = WARN[g] + (a.big ? .1 : 0); a.nova = { wave: true, w, took: 0, need: 1e9, tries: 0, asked: false, duel: rest <= 0 && Math.random() < DUEL }; a.ring = ring(a.p, .3, w.R, a.stay, hue(a)[0], true); a.backT = OWN; gap = GAP[g];
     say('Pushing back!'); snd.warn?.(); snd.notes?.([[70, 260, 0, a.stay]], 'sawtooth', .06); burst(tmp.copy(a.p).setY(a.p.y + a.h * .5), 12, hue(a)[1], 5, 5); return true;
   }
   const open = () => foes.find(a => a.nova?.wave && live(a) && a.p.distanceTo(pl.p) < a.nova.w.R + 1.5) || null;
   // One of them, from the sign to the wave. False: something else happened to them.
   function run(a, dt) {
     const n = a.nova; if (!n?.wave) return false; if (a.st !== 'wind' || a.move !== 'nova' || a.hp <= 0) { off(a); return false; } a.v.multiplyScalar(1 - Math.min(1, dt * 7)); a.face = turn(a.p, pl.p); const d = a.p.distanceTo(pl.p);
-    if (!n.asked && n.tries++ < 20 && d < n.w.R + .5 && me.stun <= 0 && !busy()) { n.asked = focus.offer(1, () => { if (a.nova === n) meet(a); }, { save: 'Push back!', done: 'Shock on shock!', badge: 'Shock', real: ASK[grade()], skip: ['dash', 'fly', 'style', 'rubble'] }); if (n.asked && told++ < 3) hint(near3(`${nameOf(a)} lets go of a shockwave! Tap the ring to meet it with yours, or dash away.`, `${nameOf(a)} lets go of a shockwave! ${key('shock')} meets it with yours, ${key('dash')} gets you away.`, `${nameOf(a)} lets go of a shockwave! Meet it with yours, or dash away.`), 3.5); }
+    if (!n.duel && !n.told && told < 3) { n.told = true; told++; hint(near3(`${nameOf(a)} lets go of a shockwave to throw you off! Dash away.`, `${nameOf(a)} lets go of a shockwave to throw you off! ${key('dash')} gets you away, and ${key('shock')} at the right moment cancels it.`, `${nameOf(a)} lets go of a shockwave to throw you off! ${btn('dash')} gets you away.`), 3.5); }
+    if (n.duel && !n.asked && n.tries++ < 20 && d < n.w.R + .5 && me.stun <= 0 && !busy()) { n.asked = focus.offer(1, () => { if (a.nova === n) meet(a); }, { save: 'Push back!', done: 'Shock on shock!', badge: 'Shock', real: ASK[grade()], skip: ['dash', 'fly', 'style', 'rubble'] }); if (n.asked && told++ < 3) hint(near3(`${nameOf(a)} lets go of a shockwave! Tap the ring to meet it with yours, or dash away.`, `${nameOf(a)} lets go of a shockwave! ${key('shock')} meets it with yours, ${key('dash')} gets you away.`, `${nameOf(a)} lets go of a shockwave! Meet it with yours, or dash away.`), 3.5); }
     if (me.dashed > 0 && !n.fled && d < n.w.R + 1.5) { n.fled = true; if (n.asked && focus.prompt?.save) focus.drop(); n.asked = true; a.stay = Math.min(a.stay, a.t + .16); me.safe = Math.max(me.safe, .5); } if (n.asked && focus.prompt?.save && d > n.w.R + 1.5) focus.drop(); if (a.t < a.stay) return true;
     if (n.asked && focus.prompt?.save) focus.drop(); off(a); a.st = 'chase'; a.t = 0; a.cd = .6; a.wary = 1; a.tough = .8; wave(a, n.w.R); if (d < n.w.R + .4 && clearShot(a) && !hurt(n.w.hit, a.p, 17) && n.fled) say('Got clear'); return true;
   }
   function off(a) { a.nova = null; if (a.ring) { a.ring.life = 0; a.ring = null; } }
   function wave(a, R) { const p = a.p.clone().setY(a.p.y + Math.min(a.h * .5, 2)); surge.pulse(R, p, hue(a), a.p); snd.boom?.(.8); if (a.p.y - world().floor(a.p.x, a.p.z, a.p.y + .4) < 1) dent(a.p, 2 + a.r * .5); freeze(.03, .22); }
 
+  // Your wave and theirs, and no struggle: both are gone, and so is a step of ground between you.
+  function cancel(a) {
+    off(a); spend(); a.st = 'hurt'; a.t = 0; a.stay = .5; a.move = ''; a.wary = 1; tmp.copy(a.p).sub(pl.p).setY(0).normalize(); a.v.copy(tmp).multiplyScalar(a.big ? 2 : 6); me.knock.copy(tmp).multiplyScalar(-5); me.knockT = .12; me.safe = Math.max(me.safe, .4); M.copy(pl.p).lerp(a.p, .5).setY(pl.p.y + 1.1); surge.pulse(3.4); pop(M, 1.7, '#ffffff', .25); burst(M, 16, tint()[1], 8, 5); snd.boom?.(.7); freeze(.04, .16); say('Waves cancel out'); return true;
+  }
+
   /* ---- wave against wave ---- */
   function meet(a) {
-    if (!a || now) return false; off(a); focus.drop(); spend(); const h = tall(a), Ry = 2, Rh = clamp(h * .8, 2, 5.2), f = turn(pl.p, a.p), W = world(), c = tint(), both = me.lit > 0 && a.lit > 0; me.atk = me.chase = me.lunge = null; me.str = ''; me.buf = me.dash = me.duck = me.charge = me.holdP = me.stun = me.knockT = me.reelT = me.cast = 0; me.want.blast = false; pl.v.set(0, 0, 0); tail = null;
+    if (!a || now) return false; off(a); focus.drop(); spend(); rest = REST; const h = tall(a), Ry = 2, Rh = clamp(h * .8, 2, 5.2), f = turn(pl.p, a.p), W = world(), c = tint(), both = me.lit > 0 && a.lit > 0; me.atk = me.chase = me.lunge = null; me.str = ''; me.buf = me.dash = me.duck = me.charge = me.holdP = me.stun = me.knockT = me.reelT = me.cast = 0; me.want.blast = false; pl.v.set(0, 0, 0); tail = null;
     let D = Math.max(.82 * (Ry + Rh), a.r + 2.2); const best = D, floor = W.floor(a.p.x, a.p.z, a.p.y + .6), base = a.p.y - floor < .7 ? floor : a.p.y; F.set(Math.sin(f), 0, Math.cos(f)); const far = Math.max(1.2, a.p.distanceTo(pl.p)); for (let l = far; l <= best; l += .2) { const x = a.p.x - F.x * l, z = a.p.z - F.z * l; if (W.solid(x, base + 1, z) || base === floor && Math.abs(W.floor(x, z, base + .6) - base) > .5) { D = Math.max(far, l - .4); break; } } // as far apart as there is room for
     now = { a, t: 0, u: 0, want: 0, step: 'meet', next: 1.05, done: 0, miss: 0, tries: 0, f, D, Ry, Rh, base, floor, up: clamp(h * .5 - .95, 0, 2), at: pl.p.clone(), both, all: clamp((a.kind === 'colossus' || a.kind === 'soldier' || a.boss ? 5 : hard(a) ? 4 : 3) + (a.lit > 0) - (me.lit > 0), 3, 6), from: Float32Array.from(body().pose), arms: armsOf(a), view: 0, viewT: 0, eyes: null, push: 0, c: [c[0], c[1]] };
     a.lead = () => now?.a === a; a.st = 'led'; a.t = 0; a.move = ''; a.mark = a.rip = a.grab = a.beam = null; a.dodge = null; a.duck = a.blockT = a.open = a.stagger = 0; a.air = true; a.thrown = false; a.v.set(0, 0, 0); a.grip = { tilt: 0, fast: 20, pose: q => stands(q, true), arms: now.arms?.bones ? reaches : null }; if (a.jet?.gun) { const j = a.jet; now.kit = [j.gun.visible, j.wall.visible, j.plate.visible]; j.gun.visible = j.wall.visible = j.plate.visible = false; }
@@ -104,16 +111,16 @@ export function createBacklash({ me, pl, live, foes, world, plan, grade, hard, f
     if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); }
   }
   return {
-    fed, start, run, meet, open, aided, shoved, odds, stance, frame, get on() { return !!now; }, get now() { return now; }, get seen() { return !!now?.eyes || !!tail; }, set gap(v) { gap = v; }, get gap() { return gap; }, get wins() { return wins; },
+    fed, start, run, meet, open, aided, shoved, odds, stance, frame, get on() { return !!now; }, get now() { return now; }, get seen() { return !!now?.eyes || !!tail; }, set gap(v) { gap = v; }, set rest(v) { rest = v; }, get gap() { return gap; }, get wins() { return wins; },
     // Which way a dash goes if you do not steer: away from it.
     flee(o) { const a = open(); if (!a) return false; o.copy(pl.p).sub(a.p).setY(0); if (o.lengthSq() < .01) return false; o.normalize(); return true; },
     // Your own shockwave, just as theirs is about to go off. True: they meet.
-    answer() { const a = !now && me.stun <= 0 && !me.tower && open(); return !!a && a.t > .04 && meet(a); },
+    answer() { const a = !now && me.stun <= 0 && !me.tower && open(); return !!a && a.t > .04 && (a.nova.duel ? meet(a) : cancel(a)); },
     // True while nothing else in the fight should move. real: seconds on your own clock.
-    update(dt, real) { gap -= dt; if (tail && (tail.t += real) > TAIL) tail = null; for (const a of foes) { if (a.backT > 0) a.backT -= dt; if (a.beatT > 0 && (a.beatT -= dt) <= 0) a.beat = 0; } if (!now) return false; play(real); return !!now; },
+    update(dt, real) { gap -= dt; rest -= dt; if (tail && (tail.t += real) > TAIL) tail = null; for (const a of foes) { if (a.backT > 0) a.backT -= dt; if (a.beatT > 0 && (a.beatT -= dt) <= 0) a.beat = 0; } if (!now) return false; play(real); return !!now; },
     draw(dt) {
       const h = now, s = soft(), on = h ? flat(h.t / .45) : 0; for (let i = 0; i < 2; i++) { const d = domes[i]; if (!h) { d.fade(dt); continue; } const p = i ? h.a.p : pl.p, reach = i ? h.D - h.seam : h.seam, R = Math.max((i ? h.Rh : h.Ry) * (1 + (i ? -.22 : .22) * h.u), reach * 1.22) * lerp(.55, 1, on); d.show(dt, tmp.copy(p).setY(p.y + (i ? 1.1 + h.up * .5 : 1.1)), R, i ? -1 : 1, F, M, on * (.8 + .35 * h.push + .25 * (i ? -h.u : h.u)), s); }
     },
-    clear() { if (now?.a.grip) free(now.a); now = tail = null; gap = 3; for (const a of foes) { if (a.nova?.wave) a.nova = null; a.beat = a.backT = 0; } for (const d of domes) d.hide(); }
+    clear() { if (now?.a.grip) free(now.a); now = tail = null; gap = 3; rest = 0; for (const a of foes) { if (a.nova?.wave) a.nova = null; a.beat = a.backT = 0; } for (const d of domes) d.hide(); }
   };
 }

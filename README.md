@@ -355,7 +355,7 @@ Scavengers wait by the entrance of the Warren and in the tunnels under Halo Plaz
 - **Weave:** press **Q** just as a punch, a kick, a claw or a light shot is about to land and you slip it on the spot instead. You can weave three times in a row before Dash has to charge. Steer away from them and you dash clear as usual. Weaving does not work against monsters as big as a warden, beams, acid, rams or explosions: get out of their way.
 - **Signs:** **Dodged** lights up beside you when a blow has missed, with how many weaves you have left in a row. **Staggered** (amber) stands over whoever is off balance, and **Counter!** (green, with the keys) over the one you are close enough to counter. The bar under it runs out as they recover. They live in `js/signs.js`.
 - **Stagger and counter:** whoever misses you may lose their balance. Weak ones do at once. Strong ones often keep coming, but each miss in a row makes it likelier. A quick-time dodge or counter staggers whoever attacked. So can landing several blows in a row (about four on weak ones, eight on the strongest) or the shockwave: anyone it does not stagger is thrown back as before. **Punch** while they stagger and they stay open for a whole combo, which ends in a great blow. **Kick** for the great blow at once: slow motion, seen from the side; light ones fly right across the street, the heaviest are only pushed back. The odds and distances are at the top of `js/counter.js`.
-- **Wall and ground splats:** throw somebody hard into a wall and they crack it and stick to it for a moment, open to anything. Throw them down hard and they lie flat in a crater. Both can happen to you.
+- **Wall and ground splats:** throw somebody hard into a wall and they crack it and stick to it for a moment, open to anything. Throw them down hard and they lie flat in a crater. Both can happen to you. In the Pit it happens all the time: everybody is thrown further, so the cage is within reach from most of the ring, about half of all hard throws end flat on the boards, and big fighters and bosses can be taken off their feet too, best close to the cage. Only the colossus stands firm.
 - **Revenge rebound:** whoever is knocked away may push off again and dash straight back at whoever did it, if their Dash is ready. For you that is about three times in ten, more at full power, when you are badly hurt or off a wall. Steer away and you stay where you are. Or press **Q** yourself while you are stuck to the wall or on the ground. When they do it, slip aside with **Q** as they arrive. The odds are at the top of `js/rebound.js`.
 - **T** throws rubble at the nearest one.
 - Skitters lunge, two or three at a time. The others are in the table below. Wardens raise both arms first: get off the red circle, or jump. If you stay far away or in the air, they throw shards.
@@ -546,7 +546,7 @@ The strong ones power up as well: elders, wardens, colossi, hybrids, stalkers, c
 | Wardens, captains, elders, hybrid walkers, the hardest fighters | Finishers, blasts and throws. Light blows hardly count |
 | Colossi, super soldiers and bosses | Only finishers, blasts and throws |
 
-If they get there, they are at **full power** for 13 to 17 seconds. Their blows do 35% more, yours do 38% less, and they are 20% faster. Now and then they vanish and come out behind you with a blow: dash, or press the key that lights up. If you are at full power too, you may catch the fist or the foot in your hand without looking, and send them back.
+If they get there, they are at **full power** for 13 to 17 seconds. Their blows do 35% more, yours do 38% less, and they are 20% faster. Now and then they vanish and come out behind you with a blow: dash, or, about one time in three, press the key that lights up. If you are at full power too, you may now and then catch the fist or the foot in your hand without looking, and send them back.
 
 This is `js/menace.js`: who can do it and what it takes is the list `WHO` at the top. With **Short films in fights** off, or in first person, there are no films, only the warning and the lock.
 
@@ -554,11 +554,11 @@ This is `js/menace.js`: who can do it and what it takes is the list `WHO` at the
 
 Keep a combo going on somebody and they may let go of a **shockwave** to throw you off. From the third blow on, every one makes it likelier, and so does their strength: ordinary people rarely do it, elders, captains, super soldiers and colossi often. Being at full power, being a boss or being badly hurt adds to it. Skitters and other small ones never do.
 
-A ring on the ground shows how far it reaches, and time drags for a moment. Press **Shockwave** (**R**, or the key that lights up) to answer with your own, dash away, or take the hit.
+A ring on the ground shows how far it reaches, and time drags for a moment. Dash away, press **Shockwave** (**R**) at the right moment, or take the hit. Mostly the two waves simply cancel out and push you both a step apart. About three times in ten a key lights up, and answering then starts a struggle of shock against shock. After a struggle the next one is at least 22 seconds away.
 
 **Shock against shock:** your two waves stand against each other like two bubbles, seen from several sides. Press the keys as they light up to push yours forward: three to six, more against the strong. You may miss once. Win and yours breaks through and throws them and everybody near them. Lose and you are the one who flies. If you are both at full power, the fronts around you go as well. Without quick keys the fresher of you wins. With fight films off, or in first person, it plays in the normal view.
 
-This is `js/backlash.js`. How likely each kind is, how far it reaches and what it takes from you is the list `WHO` at the top.
+This is `js/backlash.js`. How likely each kind is, how far it reaches and what it takes from you is the list `WHO` at the top, and `DUEL` and `REST` say how often it becomes a struggle.
 
 #### Their blasts, and beam against beam
 
@@ -612,7 +612,7 @@ A cage in B1, north-east of SUMP. Pick a fight under **Fights** (in the top bar,
 | At you at once in a free for all | 2 | 3 | 3 |
 
 - **They read you.** Each time you start an attack there is a 40% chance that they see it coming and vanish. Mostly they come out behind you with a blow of their own.
-- **Counter their counter.** Seven times in ten a key lights up then. Press it in time and you hit them first. Now and then that becomes a short film instead: the two of you dodge, vanish and strike until you stand apart again. **Space** or **Enter** skips it, and **Short films in fights and at mach boost** in the menu turns it off. If no key lights up, dash.
+- **Counter their counter.** About one time in three a key lights up then. Press it in time and you hit them first. Now and then that becomes a short film instead: the two of you dodge, vanish and strike until you stand apart again. **Space** or **Enter** skips it, and **Short films in fights and at mach boost** in the menu turns it off. If no key lights up, dash.
 - **In first person** there is no film. Somebody who warps behind you leaves your view where it is. Press the key in time and you turn round and hit them. Miss it and you go on facing the way you were, until you strike or turn yourself.
 - **Same combo again?** They block it more often each time, and may hit back after a block.
 - **They break free:** beat on one for too long and they shove you off and swing. On Normal that takes about three seconds, on Brutal one.

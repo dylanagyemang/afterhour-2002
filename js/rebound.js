@@ -18,32 +18,42 @@ const WHO = { stalker: .3, blade: .26, soldier: .4, captain: .34, shield: .14, r
 const HARDER = [.8, 1, 1.25], AGAIN = 7, GAP = 2.5, WALL = 1.6; // on Normal, Hard and Brutal. Seconds until the same one can again, and between any two. How much likelier it is off a wall
 const YOU = .3, LIT = .2, HURT = .12, OFFWALL = .22; // you: always, more at full power, more when badly hurt, more off a wall
 const FLUNG = 11.5, FLOORED = 19, STUCK = [.42, .5], LIE = .95, MINE = .62, SPEED = 27, TELL = .2; // how hard a push has to be to throw you, and to lay you flat. Seconds: on the wall and sliding down it, in the crater, both of them for you. Their dash
+// In the Pit everybody is thrown further and lies down sooner. LAND: how likely a throw ends flat on the boards, YOURS: the same for you, HEAVY: big fighters, down on the boards or, close enough to it, into the cage, HEAVYAGAIN: seconds until the same one can again
+const LAND = .5, YOURS = .45, HEAVY = .4, REACH = 4.5, HEAVYAGAIN = 6;
 const WALLED = pose({ aL: -.35, sL: 1.5, eL: -.55, aR: -.2, sR: -1.35, eR: -.75, tL: -.3, kL: .55, tR: .1, kR: .35, oL: .3, oR: -.34, lean: -.06, nod: .3, look: .35, bob: 0, turn: 0, fL: .4, fR: .5, gL: .1, gR: .15, shout: .7 });
 const SPREAD = pose({ aL: -.12, sL: 1.35, eL: -.3, aR: -.05, sR: -1.15, eR: -.55, tL: -.22, kL: .42, tR: -.04, kR: .12, oL: .3, oR: -.36, lean: 0, nod: -.1, look: .4, bob: 0, turn: 0, fL: .3, fR: .3, gL: .1, gR: .1, shout: .5 });
 const CROUCH = pose({ aL: .4, sL: .4, eL: -1.2, aR: .5, sR: -.4, eR: -1.4, tL: -1.3, kL: 1.9, tR: -.7, kR: 1.7, lean: .55, nod: -.4, bob: -.34, turn: 0, gL: 1, gR: 1 });
 const RUSH = pose({ aL: .55, sL: .35, eL: -.9, aR: -1.7, sR: -.05, eR: -.1, tL: -.5, kL: 1.1, tR: .45, kR: .5, lean: .35, nod: -.55, bob: 0, turn: .45, fL: .6, fR: .7, gL: 1, gR: 1, shout: .5 });
 
-export function createRebound({ me, pl, live, foes, world, plan, grade, off, aim, focus, snd, soft, near3, hint, say, freeze, burst, pop, ring, bang, dent, shake, hurt, slip, clearShot, busy, lunge, wish, add, calmly = () => false }) {
+export function createRebound({ me, pl, live, foes, world, plan, grade, off, aim, focus, snd, soft, near3, hint, say, freeze, burst, pop, ring, bang, dent, shake, hurt, slip, clearShot, busy, lunge, wish, add, calmly = () => false, pit = () => false, cheer = () => { } }) {
   const tmp = new V(), d = new V(); let gap = 0, told = 0, taught = 0, fling = null; // fling: you have just been thrown. { push, t, a, back }
 
   const plane = new THREE.PlaneGeometry(2, 2), marks = Array.from({ length: 6 }, () => { const u = { k: { value: 0 }, seed: { value: 0 } }, m = new THREE.Mesh(plane, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, vertexShader: 'varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: CRACK })); m.visible = false; add(m); return { m, u, t: 0 }; }); let markN = 0;
   // p: on the wall, n: away from it.
-  function cracks(p, n, size) { const c = marks[markN++ % marks.length]; c.t = 9; c.u.seed.value = Math.random() * 9; c.m.scale.setScalar(size); c.m.position.copy(p).addScaledVector(n, .03); c.m.lookAt(d.copy(c.m.position).add(n)); burst(tmp.copy(p).addScaledVector(n, .15), 18, '#c9c2b4', 7, 4, 1.3); }
+  function cracks(p, n, size) { if (pit()) { burst(tmp.copy(p).addScaledVector(n, .15), 22, '#ffd08a', 8, 5, .8); snd.notes?.([[310, 290, 0, .35], [467, 440, .01, .3], [742, 700, .02, .22]], 'triangle', .07); cheer(2); return; } // the cage rings, it does not crack
+    const c = marks[markN++ % marks.length]; c.t = 9; c.u.seed.value = Math.random() * 9; c.m.scale.setScalar(size); c.m.position.copy(p).addScaledVector(n, .03); c.m.lookAt(d.copy(c.m.position).add(n)); burst(tmp.copy(p).addScaledVector(n, .15), 18, '#c9c2b4', 7, 4, 1.3); }
 
   /* ---- them ---- */
   const free = a => { a.hitBy = 0; for (const b of foes) if (b.hitBy === a) b.hitBy = 0; };
   const odds = a => (a.man ? lerp(.12, .34, clamp((a.who.hp - 100) / 700, 0, 1)) : WHO[a.kind] || 0) * HARDER[grade()] * (a.lit > 0 ? 1.6 : 1) * (a.hp < a.d.hp * .4 ? 1.3 : 1);
   const can = (a, k) => gap <= 0 && !(a.dashT > 0) && !plan().quiet && !(a.prey?.hp > 0) && !(a.guard > 0) && !busy() && !focus.prompt && me.hp > 0 && a.p.distanceTo(pl.p) < 32 && clearShot(a) && Math.random() < odds(a) * k;
   function begin(a, k, more) { a.splat = { k, t: 0, ...more }; a.st = 'hurt'; a.t = 0; a.stay = 9; a.move = ''; a.mark = a.rip = a.psi = a.dodge = null; a.air = a.thrown = false; a.float = a.spin = 0; a.v.set(0, 0, 0); free(a); }
+  // Too heavy to be thrown. In the Pit only the colossus is, and whatever goes on four legs.
+  const heavy = a => a.big && !(pit() && (a.man || a.d.walks && a.kind !== 'colossus'));
   // They hit a wall. n: away from it. True: it is looked after here.
   function wall(a, n) {
-    if (a.big || a.d.fixed || a.splat || a.hp <= 0 || a.st !== 'fly') return false; n = n.clone().setY(0).normalize(); const at = a.p.clone().addScaledVector(n, -a.r).setY(a.p.y + a.h * .55); if (can(a, WALL)) { bang(at, n.clone()); spring(a); return true; } cracks(at, n, 1.15 + a.r * .5);
+    if (heavy(a) || a.d.fixed || a.splat || a.hp <= 0 || a.st !== 'fly') return false; n = n.clone().setY(0).normalize(); const at = a.p.clone().addScaledVector(n, -a.r).setY(a.p.y + a.h * .55); if (can(a, WALL)) { bang(at, n.clone()); spring(a); return true; } cracks(at, n, 1.15 + a.r * .5);
     begin(a, 'wall', { n, in: Math.max(0, a.r - .2) }); a.p.addScaledVector(n, -a.splat.in); a.face = Math.atan2(n.x, n.z); a.open = Math.max(a.open || 0, STUCK[0] + STUCK[1]); pop(tmp.copy(at).addScaledVector(n, .4), 1.3, '#ffe2a0', .24); snd.hit?.(.8); snd.boom?.(.5); shake(.14); freeze(.04, .16); say('Wall splat'); return true;
   }
   // They come down on the ground at this speed. True: they stay flat, or are already on their way back.
   function ground(a, v) {
-    if (a.big || a.d.fixed || a.splat || a.hp <= 0) return false; if (can(a, 1)) { spring(a); return true; } if (v > -12.5) return false;
-    begin(a, 'flat', {}); a.open = Math.max(a.open || 0, LIE); if (v > -18) { dent(a.p, 1.3); burst(a.p, 12, '#c9c2b4', 7, 4, 1.1); snd.boom?.(.45); } shake(.12); say('Ground splat'); return true;
+    if (heavy(a) || a.d.fixed || a.splat || a.hp <= 0) return false; if (can(a, 1)) { spring(a); return true; } if (v > -12.5 && !(pit() && (a.big || Math.random() < LAND))) return false;
+    begin(a, 'flat', {}); a.open = Math.max(a.open || 0, LIE); if (v > -18) { dent(a.p, 1.3); burst(a.p, 12, '#c9c2b4', 7, 4, 1.1); snd.boom?.(.45); } shake(.12); if (pit()) cheer(2); say('Ground splat'); return true;
+  }
+  // A heavy blow on one of the big fighters of the Pit, who otherwise only takes a step back. dir: the way it pushes. True: off their feet.
+  function topple(a, way, dir) {
+    if (!a.big || heavy(a) || a.splat || a.air || a.heavyT > 0 || a.hp <= 0 || a.nova || a.rise || a.beam || a.grab) return false; const W = world(); let near = false; if (way !== 'down') for (let l = a.r; l < REACH + a.r && !near; l += .4) near = W.solid(a.p.x + dir.x * l, a.p.y + 1, a.p.z + dir.z * l);
+    if (Math.random() > (near || way === 'down' ? HEAVY * 1.8 : HEAVY)) return false; a.heavyT = HEAVYAGAIN; a.st = 'fly'; a.t = 0; a.move = ''; a.air = a.thrown = true; a.float = 0; a.v.copy(dir).multiplyScalar(near ? 14 : 7).setY(near ? 3.5 : 4.5); if (a.ring) { a.ring.life = 0; a.ring = null; } return true;
   }
   function spring(a) {
     begin(a, 'dash', { asked: false }); a.st = 'strike'; a.done = false; a.dashT = AGAIN; a.open = a.stagger = a.missT = 0; gap = GAP; if (me.chase?.a === a) me.chase = null; tmp.copy(a.p).setY(a.p.y + a.h * .5); ring(a.p, .3, a.r + 2.4, .35, '#ff9a5c', false); burst(tmp, 12, '#ffc79a', 6, 5); snd.warn?.(); say(`${nameOf(a)} rebounds`);
@@ -80,7 +90,7 @@ export function createRebound({ me, pl, live, foes, world, plan, grade, off, aim
   }
   // You have been hit this hard, from there.
   function thrown(push, from) {
-    if (push < FLUNG || me.hp <= 0) return; let a = null, s = 9; for (const b of foes) { const l = live(b) ? b.p.distanceTo(from) - b.r : 9; if (l < Math.min(s, 3)) { s = l; a = b; } } a ||= aim.at; fling = { push, t: 0, a, back: chance(0) }; const h = off(), W = world();
+    if (push < FLUNG || me.hp <= 0) return; let a = null, s = 9; for (const b of foes) { const l = live(b) ? b.p.distanceTo(from) - b.r : 9; if (l < Math.min(s, 3)) { s = l; a = b; } } a ||= aim.at; fling = { push, t: 0, a, back: chance(0), floor: push >= FLOORED || pit() && Math.random() < YOURS, long: .23 }; if (pit()) { me.knockT = Math.max(me.knockT, .32); fling.long = .33; } const h = off(), W = world();
     if (push >= 15 && h > 1.5 && h < 14 && Math.random() < .6 && W.floor(pl.p.x, pl.p.z, pl.p.y + .3) > -.8) { me.splat = { k: 'drop', t: 0 }; fling.back = false; }
   }
   function flatten() { me.splat = { k: 'flat', t: 0, a: fling?.a, back: chance(0) }; me.reelT = me.knockT = 0; dent(pl.p.clone(), 1.9); burst(pl.p, 16, '#c9c2b4', 8, 5, 1.2); ring(pl.p, .4, 3.2, .4, '#ffd9a0', false); snd.boom?.(.6); shake(.2); say('Ground splat'); tell(); }
@@ -92,9 +102,9 @@ export function createRebound({ me, pl, live, foes, world, plan, grade, off, aim
     me.splat = { k: 'wall', t: 0, n: d.clone().negate(), a: fling.a, back: chance(OFFWALL) }; me.knockT = me.reelT = 0; pl.face = Math.atan2(-d.x, -d.z); { let l = .3; while (l < .8 && !W.solid(pl.p.x + d.x * l, pl.p.y + 1, pl.p.z + d.z * l)) l += .02; cracks(pl.p.clone().addScaledVector(d, l - .02).setY(pl.p.y + 1), me.splat.n, 1.3); } me.hp = Math.max(1, me.hp - 4); snd.hit?.(.9); snd.boom?.(.6); shake(.25); say('Wall splat'); tell(); v.set(0, hold, 0); return true;
   }
   function tick(dt) {
-    gap -= dt; for (const a of foes) if (a.dashT > 0) a.dashT -= dt; const s = me.splat; if (busy()) { me.splat = fling = null; return; }
+    gap -= dt; for (const a of foes) { if (a.dashT > 0) a.dashT -= dt; if (a.heavyT > 0) a.heavyT -= dt; } const s = me.splat; if (busy()) { me.splat = fling = null; return; }
     if (s) { s.t += dt; me.stun = Math.max(me.stun, .06); me.safe = Math.max(me.safe, .12); me.buf = 0; if (s.k === 'drop') { if (off() < .25) flatten(); else if (s.t > 1) me.splat = null; } else { if (s.back && s.t > .24) { s.back = false; if (ready(s.a)) return back(s.a); } if (s.t > MINE) { me.splat = null; me.stun = 0; me.safe = Math.max(me.safe, .3); } } fling = null; return; }
-    if (!fling) return; fling.t += dt; if (fling.back && fling.t > .16) { fling.back = false; if (ready(fling.a)) return back(fling.a); } if (fling.t > .23) { const f = fling; if (f.push >= FLOORED && off() < .6 && !pl.fly) flatten(); fling = null; }
+    if (!fling) return; fling.t += dt; if (fling.back && fling.t > .16) { fling.back = false; if (ready(fling.a)) return back(fling.a); } if (fling.t > fling.long) { const f = fling; if (f.floor && off() < .6 && !pl.fly) flatten(); fling = null; }
   }
   // How you look. False: nothing to do with this.
   function stance(q) {
@@ -102,7 +112,7 @@ export function createRebound({ me, pl, live, foes, world, plan, grade, off, aim
     if (s.k === 'wall') { pl.face = Math.atan2(s.n.x, s.n.z); me.flip = -.06 * (1 - home); } else { const u = s.k === 'drop' ? flat(s.t / .2) : 1 - home; me.flip = -1.5 * u; if (s.k === 'flat') me.rise = touchdown(q, me.flip, 0) + .22 * Math.sin(clamp(s.t / .24, 0, 1) * Math.PI); } return true;
   }
   return {
-    wall, ground, run, shows, spring, thrown, drive, tick, stance, get fling() { return fling; }, set gap(v) { gap = v; }, draw(dt) { for (const c of marks) { c.m.visible = (c.t -= dt) > 0; if (c.m.visible) c.u.k.value = Math.min(1, c.t / 2); } },
+    wall, ground, topple, run, shows, spring, thrown, drive, tick, stance, get fling() { return fling; }, set gap(v) { gap = v; }, draw(dt) { for (const c of marks) { c.m.visible = (c.t -= dt) > 0; if (c.m.visible) c.u.k.value = Math.min(1, c.t / 2); } },
     // Dash while you are stuck: off you go, if you have one. True: that is what the key was for.
     kick() { const s = me.splat; if (!s) return false; const a = s.a && live(s.a) ? s.a : aim.at; if (s.k !== 'drop' && s.t > .1 && ready(a)) back(a); return true; },
     // Seconds until one of them is back at you.
