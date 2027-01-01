@@ -255,6 +255,16 @@ Fly through each cyan ring in order. Orange shows the following gate. Every ring
 
 Every race, police chase, fight, siege and rescue opens with a random fast song, about two times out of three hard techno and otherwise drum & bass or jungle. The last four openers wait their turn. Tag, manhunts and roof runs do the same. The list is `fights`, and the share of hard techno is `HARD`, in `js/radio.js`. Your previous station returns afterwards.
 
+## With friends
+
+**Menu → Play → With friends** opens a room for up to four. **Open a room**, then send the link or the six-letter code; friends open the link, or type the code and choose **Join**. You see each other, with names, anywhere in the city, its clubs and the underground, as long as you are in the same year. **Go there** takes you to a friend.
+
+While somebody is in the room with you, **City tag** and both **casual races** start for everybody. Computer players fill the empty places, take over when somebody drops out, and play on for whoever was busy when it began. The menu does not pause a game with friends, and the short scene with the police is left out.
+
+Everything else stays your own: fights, enemies, police, missions, broken windows, trains, weather and credits are not shared, so a friend in a fight seems to box the air. Keep the game's window in view while you play: a hidden tab stands still, and the host's tab also moves the computer players.
+
+There is no server. Everybody is connected straight to whoever opened the room (WebRTC), and the room closes when they leave. Two free public services help them find each other: PeerJS passes on the first greeting, and STUN servers of Google and Cloudflare tell each browser its own address. Friends in a room can therefore see each other's internet address. Some networks, mostly at schools, offices and on mobile data, block direct connections; then it says so. See `js/link.js` for the connection and `js/room.js` for the room.
+
 ## Casual races
 
 Three others with jetpacks wait by a glowing pad, ready for two laps. Press **E** on the pad, or choose a race in the menu:

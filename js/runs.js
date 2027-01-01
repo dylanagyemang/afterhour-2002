@@ -54,7 +54,7 @@ void main(){
   gl_FragColor=vec4(mix(c*1.15,neon,inside),fade*mix(path,min(tunnel,.94),inside));
 }`;
 export function createRuns(scene, pl, store, hint, more) {
-  const hud = document.getElementById('race'), jets = [0, 1, 2].map(n => new Jet(n)), tmp = new V(), tan = new V(), side = new V();
+  const hud = document.getElementById('race'), jets = [0, 1, 2].map(n => new Jet(n)), tmp = new V(), tmp2 = new V(), tan = new V(), side = new V();
   for (const r of RUNS) {
     loop(r); plan(r);
     const pos = [], along = [], ring = [], ix = [], M = 20, step = 1, N = Math.floor(r.len / step);
@@ -74,8 +74,11 @@ export function createRuns(scene, pl, store, hint, more) {
   const law = createRaceLaw(scene, pl, { hint, ...more }), at = { point: (r, s, o) => point(r, s, o), heading: (r, s, o) => heading(r, s, o), get run() { return run; }, get s() { return s; }, get done() { return done; }, get field() { return field; },
     move(d) { done += d; s = ((s + d) % run.len + run.len) % run.len; },
     rejoin() { let best = -1, near = 64; for (let d = -10; d < 170; d++) { const l = run.path[((Math.round(s) + d) % run.len + run.len) % run.len].distanceToSquared(tmp.copy(pl.p).setY(pl.p.y + .9)); if (l < near) { near = l; best = d; } } if (near === 64) return false; this.move(best); return true; } }; /* a way round the houses may get you a little further on */
+  // A race with friends (js/room.js). card: who sits where. A friend flies for themselves, computer players are flown by whoever card.lead says.
+  let card = null; const friend = f => { const q = card?.seats[f.seat]; return q && q.slot >= 0 && !q.out ? q : null; };
+  function theirs(f, q) { const a = card.who(f.seat); if (!a) return; f.j = a.jet; f.v = a.v.length(); f.d = Math.max(0, a.done + Math.min(.3, performance.now() / 1000 - a.at) * f.v); if (q.end) f.end = q.end; point(run, f.d, tmp2); heading(run, f.d, tan); const l = Math.hypot(tan.x, tan.z) || 1; f.o = clamp(((a.p.x - tmp2.x) * tan.z - (a.p.z - tmp2.z) * tan.x) / l, -6, 6); }
   const wideAt = d => run.at(run.w, d), big = () => run.wide > 3;
-  function stop() { if (!run) return; law.clear(); run.mesh.visible = false; run = null; hud.hidden = true; }
+  function stop() { if (!run) return; law.clear(); run.mesh.visible = false; run = null; card = null; for (const j of jets) j.hide(); hud.hidden = true; }
   const ordinal = n => ['1st', '2nd', '3rd', '4th'][n - 1], clockText = v => `${Math.floor(v / 60)}:${(v % 60).toFixed(1).padStart(4, '0')}`;
   const back = () => { point(run, s, pl.p); pl.p.y -= .9; heading(run, s, tan); pl.yaw = Math.atan2(-tan.x, -tan.z); pl.pitch = Math.asin(clamp(tan.y, -1, 1)); pl.v.set(0, 0, 0); };
   return {
@@ -86,9 +89,11 @@ export function createRuns(scene, pl, store, hint, more) {
     speed(fast) { const v = (fast ? run.boost : run.cruise) * (1 + .13 * draft) * law.slow; if (!big() || law.away) return v; const d = s + pl.v.length() * .35, top = run.at(run.top, d); return Math.min(v * clamp(.66 + (wideAt(s + 4) - 1.2) * .15, .66, 1), fast ? 1e9 : top); },
     law, get film() { return law.film; }, frame: cam => law.frame(cam, at), drive: dt => !!run && law.drive(dt, at), skip() { law.skip(); }, look(q) { if (run) law.look(q, 0); }, glass(kind) { if (run && big() && clock > 0) law.glass(kind, run, s); },
     mark(o) { return !run || law.st === 'shake' || law.film ? null : this.ahead(law.st === 'back' ? 45 : big() ? 12 + wideAt(s + 10) * 4 : 30, o); }, // where the arrow points get draft() { return draft; }, // faster in somebody's slipstream
-    launch(r) {
-      run = r; draft = 0; clock = -3.2; s = 0; done = 0; lost = 0; hud.hidden = false; r.mesh.visible = true; back(); pl.face = pl.yaw + Math.PI;
-      field = jets.map((j, i) => ({ j, d: 2 + i * 1.6, v: 0, w: [.985, 1.01, .955][i], line: [.85, 1, .65][i], o: (i - 1) * r.wide * .45, ph: i * 2.1, end: 0 }));
+    get card() { return run ? card : null; },
+    launch(r, friends) {
+      stop(); run = r; card = friends || null; draft = 0; clock = -3.2; s = 0; done = 0; lost = 0; hud.hidden = false; r.mesh.visible = true; back(); pl.face = pl.yaw + Math.PI;
+      field = jets.map((j, i) => ({ j, d: 2 + i * 1.6, v: 0, w: [.985, 1.01, .955][i], line: [.85, 1, .65][i], o: (i - 1) * r.wide * .45, ph: i * 2.1, end: 0, own: j }));
+      if (card) { const rest = [0, 1, 2, 3].filter(k => k !== card.me); field.forEach((f, i) => { f.seat = rest[i]; }); heading(run, 0, tan); const o = (card.me - 1.5) * r.wide * .32; pl.p.x += tan.z * o; pl.p.z -= tan.x * o; } // side by side
       hint('Hold forward and follow the light. Boost, and fly close behind somebody to use their slipstream. Change the view to fly inside the path.', 6);
     },
     // Bends the flight along the path. Looking around by hand always wins over the steering.
@@ -107,24 +112,27 @@ export function createRuns(scene, pl, store, hint, more) {
       const total = run.len * run.laps, place = 1 + field.filter(f => f.end || f.d > done).length;
       if (done >= total) {
         const key = 'run-' + run.id, best = store.get(key, 0), record = !best || clock < best; if (record) store.set(key, clock);
-        hint(`${ordinal(place)} of 4 in ${clockText(clock)}${record ? '. Your best yet!' : '. Best ' + clockText(best)}`, 8); stop(); return 'end';
+        hint(`${ordinal(place)} of 4 in ${clockText(clock)}${record ? '. Your best yet!' : '. Best ' + clockText(best)}`, 8); const c = card, time = clock; stop(); c?.done(time); return 'end';
       }
       hud.textContent = `${ordinal(place)} of 4  ·  lap ${Math.min(run.laps, 1 + Math.floor(Math.max(0, done) / run.len))}/${run.laps}  ·  ${Math.max(0, Math.round(total - done))} m  ·  ${clockText(clock)}${draft > .4 ? '  ·  slipstream' : ''}${law.st === 'back' ? '  ·  back to the path' : law.st ? '  ·  police' : ''}`;
     },
     // The others: racing, or hovering at the nearest pad until you turn up.
     others(dt, t, cam, parent, home, taken) {
       if (run) {
-        law.draw(dt, t, parent, at); const big = run.wide > 3, near = big ? 7 : 3.5, gap = big ? 2 : 1.1; heading(run, s, tan); point(run, s, tmp); const l = Math.hypot(tan.x, tan.z) || 1, mine = ((pl.p.x - tmp.x) * tan.z - (pl.p.z - tmp.z) * tan.x) / l, you = { d: done, o: mine };
+        law.draw(dt, t, parent, at); const big = run.wide > 3, near = big ? 7 : 3.5, gap = big ? 2 : 1.1; heading(run, s, tan); point(run, s, tmp); const l = Math.hypot(tan.x, tan.z) || 1, mine = ((pl.p.x - tmp.x) * tan.z - (pl.p.z - tmp.z) * tan.x) / l, you = { d: done, o: mine }; let front = done;
+        if (card) { const d = [done]; for (const f of field) { const q = friend(f); if (q) { theirs(f, q); if (!f.end) d.push(f.d); } } front = d.reduce((a, b) => a + b) / d.length; } // the computer players keep to the middle of you all
         for (const f of field) {
+          if (friend(f)) continue; f.j = f.own;
           const at2 = ((Math.floor(f.d) % run.len) + run.len) % run.len, w = run.w[at2], apart = Math.min(gap, w * .9), all = [...field.filter(q => q !== f && !q.end), you]; /* you last: nobody gives way to another by flying into you */
-          if (clock > 0 && !f.end) { // flat out on the straights, only as slow as a bend needs, and quicker behind somebody, just like you
-            const lead = f.d - done, ease = law.st === 'shake' || law.st === 'back' ? lead > 170 ? .25 : .6 : law.film ? .7 : 1, tow = all.some(q => q.d - f.d > 1.5 && q.d - f.d < (big ? 16 : 7)) ? 1.05 : 1, fair = Math.min(run.pace * f.w * tow * (1 + .02 * Math.sin(clock * .6 + f.ph)), run.top[at2] * (.94 + .06 * f.line)) * (1 + clamp(-lead / (big ? 300 : 100), law.had ? -.2 : -.09, .1)) * ease; let goal = fair;
+          const far = card && !card.lead() && card.cpu[f.seat]; if (far) { const [d, o, e] = far.q; f.v = far.v[0]; f.d += f.v * dt; f.d += (d + f.v * Math.min(.5, performance.now() / 1000 - far.at) - f.d) * (1 - Math.exp(-dt * 6)); f.o += (o - f.o) * (1 - Math.exp(-dt * 8)); if (e || f.d > run.len * run.laps) f.end ||= clock; }
+          else if (clock > 0 && !f.end) { // flat out on the straights, only as slow as a bend needs, and quicker behind somebody, just like you
+            const lead = f.d - front, ease = card ? 1 : law.st === 'shake' || law.st === 'back' ? lead > 170 ? .25 : .6 : law.film ? .7 : 1, tow = all.some(q => q.d - f.d > 1.5 && q.d - f.d < (big ? 16 : 7)) ? 1.05 : 1, fair = Math.min(run.pace * f.w * tow * (1 + .02 * Math.sin(clock * .6 + f.ph)), run.top[at2] * (.94 + .06 * f.line)) * (1 + clamp(-lead / (big ? 300 : 100), law.had ? -.2 : -.09, .1)) * ease; let goal = fair;
             for (const q of all) { const g = q.d - f.d; if (g > 0 && g < (big && run.w[at2] < 2 ? 3 : 1.8) && Math.abs(q.o - f.o) < .8) goal = Math.min(goal, (q === you ? pl.v.length() : q.v) * .93); } /* no way past yet: wait behind */
             f.v += (goal - f.v) * (1 - Math.exp(-dt * (goal < f.v ? 5 : 1.8))); f.d += f.v * dt; if (f.d > run.len * run.laps) f.end = clock;
           }
           let want = run.lane[at2] * f.line + Math.sin(clock * .5 + f.ph) * w * .06; /* round whoever is in the way, on the side with more room */
           for (const q of all) { const g = q.d - f.d; if (g < -2 || g > near || Math.abs(q.o - want) > apart) continue; const way = Math.abs(q.o) > w * .2 ? -Math.sign(q.o) : f.o >= q.o ? 1 : -1; want = q.o + way * apart; }
-          want = clamp(want, -w * .6, w * .6); if (f.mate) { want = f.mate * 1.55; f.d = done + .35; f.v = 17; } f.o = clamp(f.o, -w * .75, w * .75); f.o += (want - f.o) * (1 - Math.exp(-dt * (big ? 3.2 : 4.5)));
+          want = far ? f.o : clamp(want, -w * .6, w * .6); if (f.mate) { want = f.mate * 1.55; f.d = done + .35; f.v = 17; } f.o = clamp(f.o, -w * .75, w * .75); f.o += (want - f.o) * (1 - Math.exp(-dt * (big ? 3.2 : 4.5)));
           const { j } = f, sway = f.mate ? 0 : w * .3, a = clock * .7 + f.ph; point(run, f.d, j.p); heading(run, f.d, tan); const bend = Math.atan2(tan.x, tan.z), turn = Math.atan2(Math.sin(bend - j.face), Math.cos(bend - j.face)); j.face += turn * Math.min(1, dt * 8);
           j.p.x += Math.cos(bend) * f.o; j.p.z -= Math.sin(bend) * f.o; j.p.y += Math.sin(a * 1.3) * sway * .5 - .9; const moving = f.end ? 0 : f.v; j.tilt += (clamp(moving / 24, 0, 1) * 1.25 - j.tilt) * Math.min(1, dt * 4); flyPose(j.goal, moving, t + f.ph); if (f.mate) law.look(j.goal, f.mate); if (f.end) j.hide(); else j.show(dt, parent, null, f.mate ? law.turned(f.mate) : 0, clamp(-turn * 1.5, -.7, .7));
         }

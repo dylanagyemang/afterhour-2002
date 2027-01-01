@@ -8,7 +8,7 @@ export const store = {
 };
 // Choices about how the game looks, sounds and plays. Starting over keeps them. Anything not listed here counts as progress and is cleared.
 const DEVICE = ['quality', 'pic', 'fps', 'lefty'], // these suit one computer or phone, so they stay out of the file as well
-  SETTINGS = new Set([...DEVICE, 'afterimages', 'barSeen', 'binds', 'bounty', 'calm', 'channelEndless', 'channelTrack', 'display', 'drift', 'fightBar', 'fightLevel', 'films', 'firstPerson', 'goons', 'guide', 'hazards', 'inv', 'lockOn', 'mergedSky', 'pitLevel', 'police', 'possessed', 'quick', 'raids', 'rivals', 'sens', 'solid', 'sway', 'trouble', 'visits', 'vol']);
+  SETTINGS = new Set([...DEVICE, 'afterimages', 'barSeen', 'binds', 'bounty', 'calm', 'channelEndless', 'channelTrack', 'display', 'drift', 'fightBar', 'fightLevel', 'films', 'firstPerson', 'goons', 'guide', 'hazards', 'inv', 'lockOn', 'mergedSky', 'name', 'pitLevel', 'police', 'possessed', 'quick', 'raids', 'rivals', 'sens', 'solid', 'sway', 'trouble', 'visits', 'vol']);
 
 /* ---------- is a file safe to load? ---------- */
 // Names go straight onto the page and a wrong kind of value could stop the game from starting, so a file is checked before any of it is used.
@@ -17,7 +17,7 @@ const has = (all, some = {}) => v => isO(v) && Object.keys(all).every(k => all[k
 const SHAPE = {
   loft: has({ credits: num, got: words, own: words, hide: words, best: num, heists: count }), shop: has({}, { up: counts, bag: counts, packs: words, clothes: words, trails: words, arts: words, guns: words, forms: words, glows: words, hats: words, glow: word, pack: word, trail: word, gun: word, paint: v => isO(v) && Object.values(v).every(word) }),
   look: isO, binds: isO, battles: counts, cups: counts, invasions: has({ won: count, clean: count }), scavengers: has({ runs: count, crates: count }),
-  friends: v => Array.isArray(v) && v.every(isO), mergedSky: count, outfit: word, style: word, drift: word, channelTrack: word, fightBar: word
+  friends: v => Array.isArray(v) && v.every(isO), mergedSky: count, outfit: word, name: word, style: word, drift: word, channelTrack: word, fightBar: word
 };
 for (const k of ['fame', 'renown', 'bounties', 'cores', 'goonWins', 'houseWins', 'sieges', 'riftsieges', 'manhunt', 'pitBest', 'pitRank', 'fixed', 'betHot', 'glitch', 'crystal', 'danceRank', 'pitLevel', 'battleBest', 'skylineBest', 'channelBest3D', 'channelStreak', 'barSeen', 'fightLevel', 'sens', 'sway', 'vol']) SHAPE[k] = num;
 for (const k of ['afterimages', 'bounty', 'calm', 'channelEndless', 'crewTip', 'den', 'display', 'films', 'firstPerson', 'goons', 'guide', 'hazards', 'inv', 'lockOn', 'police', 'possessed', 'quick', 'raids', 'rivals', 'solid', 'trouble', 'visits']) SHAPE[k] = bool;
