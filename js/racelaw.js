@@ -1,4 +1,4 @@
-// The police in the city race. Break glass twice and two officers hang on your heels and slow you down, while the others get away. On the next
+// The police in the city race. They come once at the most. Break glass three times and two officers hang on your heels and slow you down, while the others get away. On the next
 // open stretch you share a look with two of them, peel off on your own and lose the police. Then you rejoin the race where you can.
 import * as THREE from 'three';
 import { clamp } from './core.js';
@@ -9,7 +9,7 @@ import { sees } from './loot.js';
 const V = THREE.Vector3, UP = new V(0, 1, 0), FILM = 4.2, LOOK = 1.55, PEEL = 2.75, GLIDE = 17, RED = new THREE.Color('#ff4a52'), BLUE = new THREE.Color('#4f8bff');
 // The film: three abreast seen from the front, then the look between you and one of them, then you break away with the police behind you.
 export function createRaceLaw(scene, pl, { hint, snd, films, world, police, calm }) {
-  let st = '', t = 0, hits = 0, had = false, cops = null, unseen = 0, think = 0, hold = 0, rest = 0, horn = 0, mate = 1, way = 1; // mate: the side of the one you look at, way: the side you break away to
+  let st = '', t = 0, hits = 0, heard = 0, had = false, cops = null, unseen = 0, think = 0, hold = 0, rest = 0, horn = 0, mate = 1, way = 1; // mate: the side of the one you look at, way: the side you break away to
   const T = new V(), S = new V(), P = new V(), a = new V(), b = new V();
   function call() {
     if (cops) return; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 1, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.25, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); const map = new THREE.CanvasTexture(c);
@@ -17,7 +17,7 @@ export function createRaceLaw(scene, pl, { hint, snd, films, world, police, calm
   }
   const put = () => { for (const c of cops || []) { c.j.hide(); c.lamp.visible = false; } };
   const next = s => { st = s; t = 0; };
-  function clear() { next(''); hits = 0; had = false; put(); }
+  function clear() { next(''); hits = heard = 0; had = false; put(); }
   const open = (r, s) => { for (let d = -8; d < 76; d += 4) if (r.at(r.w, s + d) < 3.6) return false; return true; };
   function shake(run) { next('shake'); unseen = hold = 0; think = 0; rest = 2.5; run.mesh.visible = false; for (const c of cops) { c.off = false; c.see = true; } hint('Shake them off. Boost round a few corners and keep out of sight.', 5); }
   return {
@@ -25,14 +25,14 @@ export function createRaceLaw(scene, pl, { hint, snd, films, world, police, calm
     get away() { return st === 'film' || st === 'shake' || st === 'back'; }, // off the path
     get slow() { return st === 'harass' ? .6 : st === 'shake' && hold > 0 ? .2 : 1; },
     glass(kind, run, s) { // what you flew into: 'window' or 'front'
-      if (st) return; if (!police()) return hint('Glass costs you speed. Let go of Boost before the bends.', 3); hits++;
-      if (kind === 'window' && hits < 2) return hint('Somebody heard that window. Break one more and the police come.', 3.5);
+      if (st) return; if (!police()) return hint('Glass costs you speed. Let go of Boost before the bends.', 3); if (had) return hint('Glass costs you speed. Let go of Boost before the bends.', 3); /* they come once in a race */ if (heard > 0) return; heard = 3; hits++;
+      if (hits < 3) return hint(hits < 2 ? 'Glass costs you speed, and somebody heard that.' : 'Somebody has called the police. Break one more and they come.', 3.5);
       call(); next('harass'); horn = 0; for (const c of cops) { c.d = s - 20 - c.n * 4; c.off = false; c.v.set(0, 0, 0); } hint('Police! They are on your heels and slow you down.', 4);
     },
     skip() { if (st === 'film' && t > .25) t = Math.max(t, FILM); },
-    // Once for every picture. r: { run, s, done, field, point, heading, move }. Gives back 'lost' when you have to be put back on the path.
+    // Once for every picture. r: { run, s, done, field, point, heading, move }. Gives back 'snap' when the picture jumps.
     step(dt, r) {
-      if (!st) return; t += dt; const { run } = r; hold -= dt; rest -= dt; if (st !== 'back' && (horn -= dt) <= 0) { horn = 3.6; snd.siren?.(); }
+      heard -= dt; if (!st) return; t += dt; const { run } = r; hold -= dt; rest -= dt; if (st !== 'back' && (horn -= dt) <= 0) { horn = 3.6; snd.siren?.(); }
       if (st === 'harass') {
         if (t > 3.6 && (open(run, r.s) || t > 15)) { const near = r.field.filter(f => !f.end).sort((x, y) => Math.abs(x.d - r.done) - Math.abs(y.d - r.done)).slice(0, 2); if (films() && near.length && open(run, r.s)) { next('film'); run.mesh.visible = false; mate = 1; way = -1; near.forEach((f, i) => { f.mate = i ? -1 : 1; }); } else shake(run); }
       } else if (st === 'film') {
@@ -41,7 +41,7 @@ export function createRaceLaw(scene, pl, { hint, snd, films, world, police, calm
         let near = 1e9, seen = false; for (const c of cops) { near = Math.min(near, c.p.distanceTo(pl.p)); seen ||= c.see; } unseen = seen && near < 75 ? 0 : unseen + dt;
         if (near < 2.1 && rest <= 0) { hold = 1.1; rest = 4.5; pl.v.multiplyScalar(.15); snd.hit?.(.4); hint('They have hold of you. Pull away!', 2); }
         if (t > 3 && unseen > 1.8 || t > 24) { hint(t > 24 ? 'They have given up. Get back to the path.' : 'You have lost them. Get back to the path.', 4); next('back'); run.mesh.visible = true; for (const c of cops) c.off = true; }
-      } else if (st === 'back') { if (r.rejoin()) { hint('Back in the race!', 2); clear(); had = true; return; } if (t > 11) { clear(); had = true; return 'lost'; } }
+      } else if (st === 'back') { if (r.rejoin()) { hint('Back in the race!', 2); clear(); had = true; return; } }
     },
     // Where you fly in the film. Gives back true while it steers.
     drive(dt, r) {

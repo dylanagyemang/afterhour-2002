@@ -94,7 +94,7 @@ export function createRoom(g) {
     for (const q of link.peers) if (!host() || q.slot) link.bytes(q, buf);
     if (squad(game?.kind)) { const b = g.squad.n === game.n && g.squad.pack(); if (b) for (const q of link.peers) if (!host() || q.slot) link.bytes(q, b); return; }
     if (!game || !game.began || !lead()) return; // the computer players
-    const from = game.kind === 'race' ? g.runs.field.filter(f => bot(f.seat)).map(f => [f.seat, f.d, f.o, f.end ? 1 : 0, f.v, 0, 0]) : host() ? g.tag2.others.filter(a => bot(a.seat)).map(a => [a.seat, a.p.x, a.p.y, a.p.z, a.v.x, a.v.y, a.v.z]) : []; if (!from.length) return;
+    const from = game.kind === 'race' ? g.runs.field.filter(f => bot(f.seat)).map(f => [f.seat, f.d, f.o + (f.oops ? f.oops.way * f.oops.x : 0), f.end ? 1 : 0, f.v, f.oops?.hit && !f.oops.wide ? 1 : 0, 0]) : host() ? g.tag2.others.filter(a => bot(a.seat)).map(a => [a.seat, a.p.x, a.p.y, a.p.z, a.v.x, a.v.y, a.v.z]) : []; if (!from.length) return;
     const b = new DataView(new ArrayBuffer(6 + from.length * 19)); b.setUint8(0, 2); b.setUint8(1, me); b.setUint8(2, game.n & 255); b.setUint16(3, seq); b.setUint8(5, from.length); from.forEach((f, i) => { const o = 6 + i * 19; b.setUint8(o, f[0]); for (let k = 0; k < 3; k++) { b.setFloat32(o + 1 + k * 4, f[1 + k]); b.setInt16(o + 13 + k * 2, s16(f[4 + k], 100)); } }); for (const q of link.peers) if (!host() || q.slot) link.bytes(q, b.buffer);
   }
   const bot = i => { const s = game?.seats[i]; return !!s && (s.slot < 0 || s.out && !s.end); }, newer = (a, b) => b < 0 || (a - b & 65535) < 32768 && a !== b;
