@@ -19,7 +19,7 @@ export const G = {
   uDetail: U(0), uTime: U(0), uWorld: U(0), uSkyTop: U(col('#04122e')), uSkyMid: U(col('#0d4a78')), uSkyHor: U(col('#5fb4c4')),
   uSunDir: U(v3(-.5, .12, -.85).normalize()), uSunCol: U(col('#ff9a4a')), uAmbSky: U(col('#456')), uAmbGnd: U(col('#234')),
   uKey: U(col('#000')), uNight: U(0), uLamp: U(1), uWin: U(.4), uFog: U(.0023), uStars: U(1), uCloud: U(.5), uWet: U(1),
-  uLM: U(null), uUnder: U(null), uHoles: U(Array.from({ length: 6 }, () => new THREE.Vector4(1e6, 1e6, 1e6, 1e6))), uRefl: U(null), uReflMat: U(new THREE.Matrix4()), uBeat: U(0), uTempo: U(125), uCrowd: U(0), uPulse: U(0),
+  uLM: U(null), uUnder: U(null), uHoles: U(Array.from({ length: 6 }, () => new THREE.Vector4(1e6, 1e6, 1e6, 1e6))), uRefl: U(null), uReflMat: U(new THREE.Matrix4()), uBeat: U(0), uMove: U(0), uTempo: U(125), uCrowd: U(0), uPulse: U(0),
   uTall: U(null), uEnvA: U(null), uEnvB: U(null), uEnvPA: U(v3()), uEnvPB: U(v3()), uEnvMix: U(1), uEnvOn: U(0),
   uRelief: U(null), uReal: U(0), uPour: U(0), // surfaces with depth and rain on them, see js/relief.js. uPour: how hard it rains
   uMist: U(0), uFlash: U(0), uBolt: U(v3(0, .3, 1)), // the storm of 1982: fog in the streets, the light of a strike and where it came from
@@ -140,7 +140,7 @@ void main(){
   aL=uP[0];sL=uP[1];eL=uP[2];aR=uP[3];sR=uP[4];eR=uP[5];tL=uP[6];kL=uP[7];tR=uP[8];kR=uP[9];bob=uP[10];lean=uP[11];
   turn=uP[12];side=uP[13];oL=uP[14];oR=uP[15];nod=uP[16];look=uP[17];fL=uP[18];fR=uP[19];gL=uP[20];gR=uP[21];yL=uP[22];yR=uP[23];mood=uP[24];shout=uP[25];wind=uP[26];shut=uP[27];loose=vec2(uP[28],uP[29]);
  #else
-  float st=iA.y,sd=iA.w,quick=step(149.5,uTempo),b=uCB*(1.-.5*quick)+uCrowd+sd*.12,s1=sin(3.14159*b),pu=pow(.5+.5*cos(6.28318*b),1.5); // fast songs are danced at half their beat
+  float st=iA.y,sd=iA.w,quick=step(149.5,uTempo),b=uCB+uCrowd+sd*.12,s1=sin(3.14159*b),pu=pow(.5+.5*cos(6.28318*b),1.5); // uCB: the beat to dance to, see js/tempo.js
   // Every dance has two moves. People change over on their own phrase.
   float ph=b/16.+sd*7.,mv=mix(step(.5,hash(vec2(floor(ph),sd))),step(.5,hash(vec2(floor(ph)+1.,sd))),smoothstep(.94,1.,fract(ph)));
   float gz=sd*50.+uTime*.35; look=(vnoise(vec2(gz,sd*9.))-.5)*1.5;

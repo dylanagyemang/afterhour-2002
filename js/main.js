@@ -74,6 +74,8 @@ import { createControls } from './controls.js';
 import { createSaves, store } from './save.js';
 import { createMenu } from './menu.js';
 import { createExhaust } from './exhaust.js';
+import { pace as danced } from './tempo.js';
+import { createTakeover } from './takeover.js';
 import { dance } from './dance.js';
 import * as THREE from 'three';
 import { G, JOINTS, life, clamp, col, lerp, mat, v3, glows } from './core.js';
@@ -257,7 +259,7 @@ const PLACES = [{ n: 'The loft', d: 'Your place. Bring the relics here', c: '#ff
 const sway = { k: +store.get('sway', 1) || 0 }; // how much your head moves in first person
 const locked = () => document.pointerLockElement === canvas; let drag = null, sens = store.get('sens', 1), inv = store.get('inv', false);
 const turn = (dx, dy) => { if (dx || dy) { runs.turned(); if (xeno?.active) xeno.aim.looked(dx, dy); } pl.yaw -= dx * .0023 * sens; pl.pitch = clamp(pl.pitch - dy * .0021 * sens * (inv ? -1 : 1), -1.45, 1.4); };
-canvas.addEventListener('pointerdown', e => { if (isIdle(mode)) return setMode('play'); if (mode !== 'play') return; if (poss?.film && e.pointerType === 'touch') poss.skip(); if ((xeno?.film || xeno?.scene) && e.pointerType === 'touch') xeno.skip(); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now() }; canvas.focus(); if (e.pointerType === 'mouse' && !locked()) { try { canvas.requestPointerLock()?.catch?.(() => { }); } catch { } } try { canvas.setPointerCapture(e.pointerId); } catch { } });
+canvas.addEventListener('pointerdown', e => { if (isIdle(mode)) return setMode('play'); if (mode !== 'play') return; if (gang?.film && e.pointerType === 'touch') gang.skip(); if (poss?.film && e.pointerType === 'touch') poss.skip(); if ((xeno?.film || xeno?.scene) && e.pointerType === 'touch') xeno.skip(); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now() }; canvas.focus(); if (e.pointerType === 'mouse' && !locked()) { try { canvas.requestPointerLock()?.catch?.(() => { }); } catch { } } try { canvas.setPointerCapture(e.pointerId); } catch { } });
 canvas.addEventListener('pointerup', e => { if (xeno?.active && e.pointerType === 'touch' && drag?.id === e.pointerId && performance.now() - drag.t0 < 260 && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 12) xeno.aim.tap(e.clientX, e.clientY); });
 let rolled = 0, rolledAt = 0; const roll = e => { const n = performance.now(); if (n - rolledAt > 400) rolled = 0; rolled += e.deltaMode ? e.deltaY * 40 : e.deltaY; if (Math.abs(rolled) < 50 || n - rolledAt < 220 && rolledAt) return; rolledAt = n; xeno.target(Math.sign(rolled)); rolled = 0; }; // the wheel changes the target in a fight
 canvas.addEventListener('pointermove', e => { if (mode !== 'play') return; if (locked()) turn(clamp(e.movementX, -160, 160), clamp(e.movementY, -160, 160)); else if (drag?.id === e.pointerId) { const k = e.pointerType === 'mouse' ? 1.6 : 2.6; turn((e.clientX - drag.x) * k, (e.clientY - drag.y) * k); drag.x = e.clientX; drag.y = e.clientY; } });
@@ -345,6 +347,7 @@ function pressed(c, e, src) {
     if (/^(Arrow|Space|Enter)/.test(src)) e.preventDefault();
     return;
   }
+  if (gang?.film) { if (once && ['Space', 'Enter', 'Escape', 'KeyE', 'KeyF'].includes(c)) gang.skip(); if (/^(Space|Arrow|Enter)/.test(src)) e.preventDefault(); hold1(src, c); return; }
   if (poss?.film) { if (once && ['Space', 'Enter', 'Escape', 'KeyE'].includes(c)) poss.skip(); e.preventDefault(); hold1(src, c); return; }
   if (xeno?.film || xeno?.scene) { if (once && ['Space', 'Enter', 'Escape'].includes(src)) xeno.skip(); if (/^(Space|Arrow|Enter)/.test(src)) e.preventDefault(); hold1(src, c); return; }
   if (once && c === 'ShiftLeft') machTap();
@@ -561,7 +564,8 @@ $('basementButton').onclick = () => {
   go([0,B1,32],0,'B1',true);
 };
 /* The party train. While riding, movement and camera run in the carriage's own space and are then moved to where it is. */
-let partyCar, oldCar, ride = null;
+let partyCar, oldCar, ride = null, gang = null;
+const openParty = () => { if (partyCar) return; partyCar = buildPartyCar(scene); gang = createTakeover(partyCar, { snd, hint: (...a) => hint(...a), soft: () => calm }); };
 const wagon = {}, turnBy = new THREE.Quaternion(), UP = v3(0, 1, 0);
 const tube = {}; // the B1 metro this frame
 // Pose of the carriage being ridden, on the city line or in the tunnel.
@@ -602,7 +606,7 @@ function findBerth(dt) {
   if (ride) { berth.on = true; if (from < .02 && berth.open >= .02 && kind !== 'metro') snd.chime(); return; }
   if (away > 75) return;
   // Someone is near the platform: get the real carriage ready and let it take the place of the plain one.
-  if (set.car === 'party') partyCar ||= buildPartyCar(scene); else oldCar ||= buildOldCar(scene);
+  if (set.car === 'party') openParty(); else oldCar ||= buildOldCar(scene);
   const car = set.car === 'party' ? partyCar : oldCar;
   dress(car, kind); berth.on = car.prepare(kind === 'old' ? '' : trainLook(), rd, cam, below ? basement.scene : scene, dt);
   if (!berth.on) { berth.open = 0; return; }
@@ -641,7 +645,7 @@ function goUp(kind, stop) {
     pl.p.set(stop.x + u * c + v * s, (kind === 'metro' ? B1 + 3.4 : stop.y) + .05, stop.z - u * s + v * c); snapCam();
     kind === 'old' ? hurryOld(now2002, stop) : kind === 'metro' ? callMetro(now2002) : callTrain(now2002, stop);
     if (kind === 'old') { openBasement(); oldCar ||= buildOldCar(scene); }
-    else { partyCar ||= buildPartyCar(scene); partyCar.warm(rd, cam, scene); }
+    else { openParty(); partyCar.warm(rd, cam, scene); }
     seen.delete('wait' + stop.name);
   });
 }
@@ -650,7 +654,7 @@ function board(x = pl.p.x, z = pl.p.z, under = false) {
   closeSheets();
   flash(() => {
     changeLevel(under);
-    partyCar ||= buildPartyCar(scene);
+    openParty();
     ride = { train: under ? -1 : nearestTrain(now2002, x, z), metro: under, car: partyCar };
     partyCar.warm(rd, cam, scene);
     settle(-3.6);
@@ -702,7 +706,7 @@ function throughPortal() {
 }
 function leaveTrain() {
   if (!ride) return;
-  ride = null; W = below ? basement.world : city.world; club = null; partyCar?.hide(); oldCar?.hide();
+  gang?.stop(); ride = null; W = below ? basement.world : city.world; club = null; partyCar?.hide(); oldCar?.hide();
   $('trainButton').textContent = 'Ride the party train'; $('oldButton').textContent = 'Ride the Rust Line';
 }
 function getOff() {
@@ -730,7 +734,12 @@ const streetSky = () => eras?.to === -1 ? (skyI === 1 ? 4 : 3) : skyI === 1 ? 1 
 const skyList = () => ride && mode === 'play' ? ride.sky ?? streetSky() : streetSky();
 const trainLook = () => !ride?.old && partyCar.look(station === 'auto' ? stationOf(activeTrack('city')) : station === 'disc' ? 'garage' : station);
 // A new genre: the lights dip for a moment, the carriage changes, and they come straight back up. Nothing waits for it.
+// Tuning in to the Underground yourself is another matter: then the Goons come for the carriage, see js/takeover.js.
 function redecorate(dt) {
+  if (gang?.on) { if (trainLook() !== 'underground') gang.stop(); else { ride.look = gang.look; ride.dim = gang.dim; return; } }
+  else if (!ride.old && station === 'underground' && (ride.look ?? 'underground') !== 'underground' && life.people > .5 && !fadeFn && goons?.on !== false && !document.querySelector('.sheet:not([hidden])') && gang.may()) {
+    const film = mach.films && !first; stand(); gang.begin(ride.look, film); if (film) { const s = gang.seat; ride.local.set(s.x, .02, s.z); pl.v.set(0, 0, 0); pl.face = s.face + ride.a; danceOn = false; trail.cut(); } return;
+  }
   const next = trainLook(), change = (ride.look ??= next) !== next, low = calm ? .5 : .2; ride.dim = clamp((ride.dim ?? 1) + (change ? -dt * 9 : dt * (calm ? 1.5 : 4)), low, 1);
   if (change && ride.dim <= low) ride.look = next;
 }
@@ -1302,7 +1311,7 @@ function activeTrack(id) {
 }
 for (const [id, programs] of Object.entries(sets)) {
   const row = document.createElement('p');
-  const name = CLUBS.find(c => c.id === id)?.name || (id === 'underground' ? 'CA$H ONLY / Warren / B1 / The Pit' : id === 'den' ? 'Somewhere in the Warren' : id === 'race' ? 'Races, chases and fights (shuffled)' : id === 'sump' ? 'SUMP / B1' : id === 'wheel' ? 'Ferris wheel' : id === 'mall' ? 'PRISM' : 'City radio');
+  const name = CLUBS.find(c => c.id === id)?.name || (id === 'cash' ? 'CA$H ONLY' : id === 'underground' ? 'Warren / B1 / The Pit' : id === 'den' ? 'Somewhere in the Warren' : id === 'race' ? 'Races, chases and fights (shuffled)' : id === 'sump' ? 'SUMP / B1' : id === 'wheel' ? 'Ferris wheel' : id === 'mall' ? 'PRISM' : 'City radio');
   const titles = list => [...new Set(list)].map(k => TRACKS[k].title).join(' / ');
   row.textContent = name + ' / Day: ' + titles(programs[0]) + ' / Night: ' + titles(programs[1]) + (programs[2] ? ' / Clear noon: ' + titles(programs[2]) + ' / 1982 day: ' + titles(programs[3]) + ' / 1982 night: ' + titles(programs[4]) : '');
   $('radioCredits').append(row);
@@ -1354,8 +1363,9 @@ function hear() { if (!snd.c) return;
   if (inTunnels() && !(ride && mode === 'play')) {
     const ear = mode === 'play' ? pl.p : cam.position;
     if (warren.lower.inside(ear) || basement.pit.inside(ear)) {
-      loud = 'underground'; const ring = cash.inside(ear), k = basement.pit.inside(ear) ? 1 : clamp(1 - ear.distanceTo(cash.door) / 46, 0, 1); // the club at the bottom is where it comes from
-      snd.update(playlist ? {} : radioMix({ underground: ring ? [1, 19000, 0] : [.66 + .16 * k, 7000 + 11000 * k, 0] }, schedule));
+      const ring = cash.inside(ear), k = basement.pit.inside(ear) ? 1 : clamp(1 - ear.distanceTo(cash.door) / 46, 0, 1); // the club at the bottom is where it comes from
+      loud = ring ? 'cash' : 'underground';
+      snd.update(playlist ? {} : radioMix({ [ring ? 'cash' : 'underground']: ring ? [1, 19000, 0] : [.66 + .16 * k, 7000 + 11000 * k, 0] }, schedule));
       snd.windG.gain.setTargetAtTime(.015, snd.c.currentTime, .25); return;
     }
     // SUMP fades in over the last 28 metres.
@@ -1435,6 +1445,7 @@ function padInput(now) {
     else if (sheetOpen.id === 'menuS' && (hit(4) || hit(5))) menu.step(hit(5) ? 1 : -1);
     else padMenu(sheetOpen, now, hit(0));
   } else if (mode === 'play' && (xeno?.film || xeno?.scene)) { if (hit(0) || hit(9)) xeno.skip();
+  } else if (mode === 'play' && gang?.film) { if (hit(0) || hit(2) || hit(9)) gang.skip();
   } else if (mode === 'play' && poss?.film) { if (hit(0) || hit(2) || hit(9)) poss.skip();
   } else if (mode === 'play' && focus.prompt && [...pad.pressed].some(i => focus.press(i))) { // dodged
   } else if (heat?.deal && mode === 'play') { if (hit(2)) heat.answer(true); else if (hit(1)) heat.answer(false);
@@ -1479,9 +1490,9 @@ function padMenu(box, now, click) {
   } else if (click) el?.click();
 }
 // Fills in a dance pose on the beat. In the air the legs kick free and every fourth phrase ends in a spin.
-const congaBeat = () => { const id = activeTrack(heard()); return (snd.beat(id) * (TRACKS[id].bpm >= 150 ? .5 : 1)) % 4096; };
+const congaBeat = () => { const id = activeTrack(heard()); return danced(id, TRACKS[id].bpm, snd.beat(id)).at % 4096; };
 function dancePose(q, air, id = heard()) {
-  const track = activeTrack(id), { bpm } = TRACKS[track]; return dance(q, snd.beat(track) * (bpm >= 150 ? .5 : 1), bpm, { air, calm, t });
+  const track = activeTrack(id), s = danced(track, TRACKS[track].bpm, snd.beat(track)); return dance(q, s.at, s.bpm, { air, calm, t });
 }
 // Between the walls of the Warren there is no room for full speed.
 // Above the first floors it only counts while a wall is near.
@@ -1529,7 +1540,7 @@ function sidestep(q, w, hs, f, x) {
   return clamp(x * (f < -.3 ? -.5 : .5), -.5, .5);
 }
 function move(dt) {
-  const dazed = bets?.on || bounty?.stun > 0 || quest()?.scene, open = dazed || battle.active || heat.frozen || !!document.querySelector('.sheet:not([hidden])'), g = open || !pad.connected ? null : { x: pad.x, y: pad.y, up: padHeld('up'), dn: padHeld('down') || !xeno.active && !padFor(4, 'city') && pad.down(4), run: padHeld('run') }, K = c => !open && keys[c];
+  const dazed = bets?.on || gang?.film || bounty?.stun > 0 || quest()?.scene, open = dazed || battle.active || heat.frozen || !!document.querySelector('.sheet:not([hidden])'), g = open || !pad.connected ? null : { x: pad.x, y: pad.y, up: padHeld('up'), dn: padHeld('down') || !xeno.active && !padFor(4, 'city') && pad.down(4), run: padHeld('run') }, K = c => !open && keys[c];
   if (g && !(xeno.active && xeno.aim.flick(pad.lookX, dt))) turn(pad.lookX * 1020 * dt, pad.lookY * 780 * dt);
   let ix = (K('KeyD') || K('ArrowRight') ? 1 : 0) - (K('KeyA') || K('ArrowLeft') ? 1 : 0) + (dazed ? 0 : stick.x) + (g?.x || 0), iz = (K('KeyS') || K('ArrowDown') ? 1 : 0) - (K('KeyW') || K('ArrowUp') ? 1 : 0) + (dazed ? 0 : stick.y) + (g?.y || 0); const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; } const run = K('ShiftLeft') || K('ShiftRight') || g?.run, moving = l > .1; if (moving && !pl.fly && !conga.active) danceOn = false; if (conga.active && !danceOn && !sitting) danceOn = true; if (sitting && (moving || K('Space') || K('KeyC') || g?.up || g?.dn)) stand();
   const sy = Math.sin(pl.yaw), cy = Math.cos(pl.yaw); rgt.set(cy, 0, -sy); const p = pl.p, v = pl.v, jumpHeld = !dazed && !!(K('Space') || g?.up), rush = poss.drive(dt) || mach.step(dt, !!run, ix, jumpHeld);
@@ -1615,6 +1626,7 @@ function camera(dt) {
   if (bets?.on) { camera.film = true; heroVis = true; bets.frame(cam, dt); return xeno.shake(cam, now2002); }
   if (battle.active) { heroVis = !first; return battle.view(cam, dt, first); }
   if (poss.film) { camera.film = true; heroVis = true; return poss.frame(cam); }
+  if (gang?.film) { camera.film = true; heroVis = true; return gang.frame(cam); }
   if (xeno.film) { camera.film = true; heroVis = true; return xeno.frame(cam); }
   if (xeno.duel) { camera.film = true; heroVis = true; return xeno.duelFrame(cam); }
   if (quest()?.film) { camera.film = true; heroVis = true; return quest().frame(cam); }
@@ -1748,6 +1760,7 @@ function warpBeats() {
 }
 // Never below zero: after slow motion a new song starts at beat 0 while the lights still lag behind it.
 const lightBeat = song => ((snd.beat(song) + warp.lights) % 4096 + 4096) % 4096, clubBeat = id => lightBeat(activeTrack(id)), clubMove = id => clubBeat(id) + (calm ? 0 : warp.move);
+const pace8 = {}, onTheFloor = (id, move, tempo) => { danced(id, TRACKS[id].bpm, lightBeat(id), pace8); move.value = pace8.at % 4096; tempo.value = pace8.bpm; }; // what the crowd in a room dances to
 function drift(dt) { driftT = (driftT + dt / 150) % 1; cPos.getPoint(driftT, cam.position); cLook.getPoint(driftT, tmp); if (Math.abs(cam.fov - 58) > .01) { cam.fov = 58; cam.updateProjectionMatrix(); } cam.up.set(0, 1, 0); cam.lookAt(tmp); heroVis = false; for (let i = 0; i < 20 && city.world.solid(cam.position.x, cam.position.y, cam.position.z); i++) cam.position.y += 2; pl.yaw = Math.atan2(cam.position.x - tmp.x, cam.position.z - tmp.z); }
 const channelTrack = $('channelTrack');
 channelTrack.value = store.get('channelTrack','liquid');
@@ -1848,7 +1861,7 @@ function step(dt) {
     }
     return;
   }
-  const real = tick = dt, sheeted = !!openSheet(); if (mode === 'play' && mach && !sheeted) { dt = mach.film(real); mach.spread(real); if (xeno?.active) dt *= xeno.pace; } $('hud').classList.toggle('film', (bounty?.slip.now?.kind === 'nab' && bounty.film || !!mach?.shot || !!poss?.film || !!xeno?.film) && !sheeted); holding(real);
+  const real = tick = dt, sheeted = !!openSheet(); if (mode === 'play' && mach && !sheeted) { dt = mach.film(real); mach.spread(real); if (xeno?.active) dt *= xeno.pace; } $('hud').classList.toggle('film', (bounty?.slip.now?.kind === 'nab' && bounty.film || !!mach?.shot || !!poss?.film || !!xeno?.film) && !sheeted); $('hud').classList.toggle('cine', !!gang?.film && !sheeted); holding(real);
   passTime(dt);
   // Slow time slows everything you see. Fast time only speeds up the city, never the lights that flicker or turn.
   if (sitting && (mode !== 'play' || race.active)) stand();
@@ -1898,7 +1911,7 @@ function step(dt) {
   { const on = riding || berth.on, kind = !on ? '' : riding ? kindHere() : berth.kind, i = riding ? ride.train : berth.train; drawn.city = kind === 'city' ? i : -1; drawn.old = kind === 'old' ? i : -1; drawn.metro = kind === 'metro'; }
   warren.lower.update(dt * pace, cam.position, inTunnels() ? basement.scene : scene, inTunnels());
   if (inTunnels()) {
-    basement.update(t,clubBeat('sump'),calm,cam.position,riding&&ride.metro,riding&&ride.old?ride.train:-1,now2002,clubMove('sump')); cash.update(t, clubBeat('underground'), snd.section(activeTrack('underground')), calm, cam.position);
+    basement.update(t,clubBeat('sump'),calm,cam.position,riding&&ride.metro,riding&&ride.old?ride.train:-1,now2002,clubMove('sump')); cash.update(t, clubBeat('cash'), snd.section(activeTrack('cash')), calm, cam.position);
     if (!riding && !calm && !streaking() && metro(now2002, tube).on) { // the tunnel shakes as it passes
       const shake = .035 * tube.speed / 18 * Math.exp(-(Math.max(0, Math.abs(tube.x - 8 - cam.position.x) - 31) ** 2 + (cam.position.z - METRO.z) ** 2) / 500);
       cam.position.y += Math.sin(t * 47) * shake; cam.position.x += Math.sin(t * 39) * shake * .6;
@@ -1920,7 +1933,7 @@ function step(dt) {
   heroMesh.material = battle.active && lighting?.env ? (lighting.stageM ||= heroMat(battle.light(lighting.env), pose, ghost, eyes)) : lighting ? (lighting.heroM ||= heroMat(lighting.env, pose, ghost, eyes)) : matOut;
   if (fadeFn) { fadeT -= 0; uFin.fade.value = Math.max(0, uFin.fade.value - dt * 6); if (uFin.fade.value <= 0) { fadeFn(); fadeFn = null; } } else uFin.fade.value = Math.min(1, uFin.fade.value + dt * 1.8);
   uFin.dim.value = ride && mode === 'play' ? ride.dim ?? 1 : 1;
-  G.uTempo.value = TRACKS[activeTrack(heard())].bpm; for (const c of CLUBS) if (c.beat) c.beat.tempo.value = TRACKS[activeTrack(c.id)].bpm; const bt = snd.beat(activeTrack('city')); G.uBeat.value = bt % 4096;
+  onTheFloor(activeTrack(heard()), G.uMove, G.uTempo); for (const c of CLUBS) if (c.beat) onTheFloor(activeTrack(c.id), c.beat.move, c.beat.tempo); const bt = snd.beat(activeTrack('city')); G.uBeat.value = bt % 4096;
   if (!inTunnels()) {
     city.update(now2002, dt * pace, mode === 'play' ? pl.p : cam.position, cam.position, riding && ride && !ride.old ? ride.train : -1, riding && ride?.old ? ride.train : -1);
     warren.update(dt * pace, cam.position); mall.update(dt * pace, now2002, cam.position);
@@ -1931,8 +1944,9 @@ function step(dt) {
   const inside = riding && ride; // a fade may just have taken you off
   if (inside || berth.on) { // the carriage you are in, or the one at the platform you are near
     const now = activeTrack(inside ? heard() : 'city'), old = inside ? ride.old : berth.kind === 'old', car = old ? oldCar : partyCar, at = inside ? wagon : berth.pose; (old ? partyCar : oldCar)?.hide();
+    if (!old) { gang.ready(); gang.update(dt * Math.min(1, pace), t, inside ? ride.look ??= trainLook() : trainLook(), G.uMove.value, life.people > .05); }
     old ? oldCar.show(at, lightBeat(now), snd.section(now), calm, t) : partyCar.show(inside ? ride.look ??= trainLook() : trainLook(), at, lightBeat(now), snd.section(now), calm, calm ? 0 : warp.move);
-    car.doors(berth.side, berth.on ? berth.open : 0);
+    car.doors(berth.side, berth.on ? berth.open : 0); if (!old && gang.door > (berth.on ? berth.open : 0)) partyCar.part(gang.side, gang.door);
   } else { partyCar?.hide(); oldCar?.hide(); }
   setTempo(dt); hear(); if (mode === 'play') ui(dt);
 }
@@ -2011,6 +2025,6 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
   say('Getting everybody dressed'); await wait(); sew(); say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose, ghost, eyes); heroMesh = new THREE.Mesh(figure(dressed()), matOut); sculptAll(); scene.add(heroShade); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
   baseMap(); const enter = snds => { if (snds) startSound(); $('title').classList.add('gone'); setTimeout(() => $('title').hidden = true, 800); uFin.fade.value = 0; wakeUp(); setMode('play'); canvas.focus(); ideas.show(); hint(say3('Your roof, with the loft behind you. Tap Fly to take off.', `Your roof, with the loft behind you. ${moveKeys()} to move, mouse to look, ${key('fly')} to fly, ${key('view')} for ${first ? 'third' : 'first'} person.`, `Your roof, with the loft behind you. Left stick to move, right stick to look, ${btn('fly')} to fly.`), 8); };
   step(.016); say('Switching on the lights'); await wait(); render(); say(''); $('enter').textContent = 'Enter the city'; $('enter').disabled = false; $('silent').hidden = false; $('enter').onclick = () => enter(true); $('silent').onclick = () => enter(false); warmUp();
-  window.__city = { get bets() { return bets; }, get rivals() { return rivals; }, get goons() { return goons; }, toggleGoons, get cash() { return cash; }, get ideas() { return ideas; }, exhaust: trail, hero, free, eyes, sway, phase, close, after, route, theirs, shade, get look() { return myLook; }, get dressing() { return dressing; }, get bounty() { return bounty; }, toggleBounty, get cores() { return cores; }, toggleCores, turntable, pose, flame, hunt, alleys, startAlleys, G, life, get wreck() { return wreck; }, shop, gear, portrait, get raids() { return raids; }, get poss() { return poss; }, togglePossession, get siege() { return siege; }, toggleSiege, get rifts() { return rifts; }, toggleRifts, get crowd() { return crowd; }, get mach() { return mach; }, get pace() { return pace; }, get wastes() { return wastes; }, get storm() { return storm; }, get eras() { return eras; }, timeLapse, get city() { return city; }, get warren() { return warren; }, get den() { return den; }, get mall() { return mall; }, get visor() { return visor; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, battle, toggleBattle, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get lift() { return lift; }, get deck() { return deck; }, get timing() { return timing; }, moves, keys, get loot() { return loot; }, get xeno() { return xeno; }, get heat() { return heat; }, get pit() { return pit; }, get trouble() { return trouble; }, enterPit, guide, guidance, focus, useFocus, toggleFight, sheet, closeSheets, get roofs() { return roofs; }, startRoof, ROUTES, cross, ocean, get sunk() { return sunk; }, get swimming() { return swimming; }, uFin, flyer, tag, toggleTag, startTag, runs, RUNS, startRun, conga, toggleConga, warp, liftCall, readDecks, decks, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, berth, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
+  window.__city = { get bets() { return bets; }, get gang() { return gang; }, get partyCar() { return partyCar; }, get rivals() { return rivals; }, get goons() { return goons; }, toggleGoons, get cash() { return cash; }, get ideas() { return ideas; }, exhaust: trail, hero, free, eyes, sway, phase, close, after, route, theirs, shade, get look() { return myLook; }, get dressing() { return dressing; }, get bounty() { return bounty; }, toggleBounty, get cores() { return cores; }, toggleCores, turntable, pose, flame, hunt, alleys, startAlleys, G, life, get wreck() { return wreck; }, shop, gear, portrait, get raids() { return raids; }, get poss() { return poss; }, togglePossession, get siege() { return siege; }, toggleSiege, get rifts() { return rifts; }, toggleRifts, get crowd() { return crowd; }, get mach() { return mach; }, get pace() { return pace; }, get wastes() { return wastes; }, get storm() { return storm; }, get eras() { return eras; }, timeLapse, get city() { return city; }, get warren() { return warren; }, get den() { return den; }, get mall() { return mall; }, get visor() { return visor; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, battle, toggleBattle, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get lift() { return lift; }, get deck() { return deck; }, get timing() { return timing; }, moves, keys, get loot() { return loot; }, get xeno() { return xeno; }, get heat() { return heat; }, get pit() { return pit; }, get trouble() { return trouble; }, enterPit, guide, guidance, focus, useFocus, toggleFight, sheet, closeSheets, get roofs() { return roofs; }, startRoof, ROUTES, cross, ocean, get sunk() { return sunk; }, get swimming() { return swimming; }, uFin, flyer, tag, toggleTag, startTag, runs, RUNS, startRun, conga, toggleConga, warp, liftCall, readDecks, decks, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, berth, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
   requestAnimationFrame(loop);
 })().catch(e => { console.error(e); $('load').textContent = 'Something failed while building the city: ' + e.message; });

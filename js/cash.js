@@ -30,7 +30,7 @@ export function planCash(site) {
   const { x, y, z, dx, out } = site; let room = null;
   const inside = p => p.y > y - 1 && p.y < y + H && (Math.abs(p.x - x) < I && Math.abs(p.z - z) < I + .4 || Math.abs(p.x - x - dx) < 2 && p.z > z - out + .1 && p.z < z - I);
   return {
-    id: 'underground', deep: true, name: 'CA$H ONLY', trim: '#ff5a2a', what: 'Underground hip hop and bass, at the bottom of the Warren', x, z, rot: 2, span: 12, door: v3(x + dx, y + 1.6, z - out), spawn: v3(x + dx, y + .05, z - out - 2), djSpot: v3(x, y + .5, z + 9.8), inside,
+    id: 'cash', deep: true, name: 'CA$H ONLY', trim: '#ff5a2a', what: 'Underground hip hop and bass, at the bottom of the Warren', x, z, rot: 2, span: 12, door: v3(x + dx, y + 1.6, z - out), spawn: v3(x + dx, y + .05, z - out - 2), djSpot: v3(x, y + .5, z + 9.8), inside,
     get env() { return room?.env; }, get beat() { return room?.beat; }, get folk() { return room?.folk; }, build(scene, world) { room ||= build(scene, world, site); }, update(...a) { room?.update(...a); }
   };
 }

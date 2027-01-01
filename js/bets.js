@@ -4,9 +4,9 @@ import * as THREE from 'three';
 import { clamp, lerp } from './core.js';
 import { FIGHTERS, LEVELS } from './pit.js';
 
-// By place on the list. FORM: how good they are here, measured over 4600 bouts: the chance of one against another is 1 / (1 + e^(theirs - yours)).
+// By place on the list. FORM: how good they are here, measured over 6400 bouts: the chance of one against another is 1 / (1 + e^(theirs - yours)).
 // EDGE: how often they are the one who goes in, which makes up for some styles being quicker than others. Change a style and both need measuring again.
-const FORM = [1.44, 1.03, .65, .28, -.04, .07, -.39, -.51, -1.31, -1.22], EDGE = [.745, .924, .998, 1.199, 1.517, .718, 1.007, .868, 1.7, .749];
+const FORM = [1.5, 1.03, .9, .41, -.07, -.17, -.42, -.78, -1.14, -1.26], EDGE = [.698, 1.141, 2.097, 1.117, 1.496, .765, .849, .695, 1.364, .581];
 const HOUSE = .92, STAKES = [0, 10, 25, 50, 100], LONGEST = 100, STAY = 14; // what the house leaves you, seconds until it goes to whoever is fresher, and until the result goes away by itself
 export const chance = (a, b) => 1 / (1 + Math.exp(FORM[b - 1] - FORM[a - 1]));
 export const odds = p => Math.max(1.05, Math.floor(HOUSE / p * 100) / 100);

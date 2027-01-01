@@ -18,9 +18,25 @@ export const sets = {
   mall:   [['neon','ether','synth421','celestia','stride'], ['neon','nightcity','synth421','ether','stride']],
   sump:   [['tides','beyond','knaliZero','orbit','collapsing','quiet','gravity','divergent','fragments','waves','knaliStory','ai','activez','sunset'], ['quiet','collapsing','knaliZero','gravity','waves','tides','divergent','orbit','beyond','fragments','knaliStory','ai','midnight','jargon','nightdnb']],
   den:    [['gravity','activez','knaliRebirth','consecrated','midnight','collapsing','orbit','ai'], ['quiet','nightdnb','sacred','midnight','knaliSolid','divergent','knaliBaptism','jargon']],
-  underground: [underground, underground],
+  cash:   [['offDome','uap','discipline','lostPlot','convicted','manifesto','d3m0n3y3zd','hammurabi','mysterioh'],
+           ['discipline','offDome','convicted','mysterioh','uap','hammurabi','lostPlot','d3m0n3y3zd','manifesto']],
   race:   [fights, fights]
 };
+
+// The Warren, B1 and the Pit share a mix. Keep the station and club lists independent.
+sets.underground = [0, 1].map(sky => {
+  const clubs = [sets.sump[sky], sets.techno[sky], sets.den[sky]];
+  const guests = new Set();
+  for (let i = 0; i < Math.max(...clubs.map(list => list.length)); i++) {
+    for (const list of clubs) if (list[i]) guests.add(list[i]);
+  }
+  // Space the nine Underground tracks evenly through the unique club selections.
+  const tracks = [...guests].filter(id => !underground.includes(id));
+  const step = tracks.length / underground.length;
+  return underground.flatMap((id, i) => [
+    id, ...tracks.slice(Math.floor(i * step), Math.floor((i + 1) * step))
+  ]);
+});
 
 // Every race, chase and fight gets a new running order. The last few openers wait their turn.
 const lately = [];
@@ -59,7 +75,7 @@ export function rotation(id, sky, elapsed, live) {
   const list = lineup(id, sky);
   const index = Math.floor(elapsed / slot) % list.length;
   const current = list[index], next = list[(index+1)%list.length];
-  const fallback = id === 'underground' ? list.find(key => live[key]) || 'city' : live[id] ? id : list.find(key => live[key]) || (id === 'wheel' || id === 'mall' ? 'chill' : id === 'race' || id === 'sump' || id === 'den' || id === 'dnb' ? 'nightdnb' : id);
+  const fallback = id === 'underground' || id === 'cash' ? list.find(key => live[key]) || 'city' : live[id] ? id : list.find(key => live[key]) || (id === 'wheel' || id === 'mall' ? 'chill' : id === 'race' || id === 'sump' || id === 'den' || id === 'dnb' ? 'nightdnb' : id);
   const blend = Math.max(0, (elapsed % slot - slot + fade) / fade);
   return { current:live[current] ? current : fallback, next:live[next] ? next : fallback, blend };
 }

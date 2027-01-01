@@ -113,6 +113,9 @@ The carriage takes its look, lights and dancers from the station you pick with *
 | Trance | ORBITAL |
 | Chill-out | SOFT RESET |
 | Synthwave | Night Drive, its own neon look |
+| Underground | CA$H ONLY: brick, boomboxes, bulbs, and the mark of the Goons over the decks |
+
+**The Goons take the car.** Switch to Underground while you ride and three Goons come in through the back door. They pull the side doors open, boot the passengers out (their float packs catch them), send the DJ over the decks and put one of their own behind them. The lights dip, and the carriage is a slice of CA$H ONLY with a new crowd. It takes about nine seconds; Space, Enter or a tap skips it. With **films** off, or in first person, it happens round you while you walk about. They do it at most once a minute; in between, and with the Goons turned off, the carriage just changes. The scene is in `js/takeover.js`.
 
 B1 has its own metro. It hangs from the tunnel roof beside SUMP and passes every 84 seconds, over your head, with a rumble you can hear coming. Press **E** at the **METRO / B1** ring just south of the dance floor to go up to its platform and send for a train, then walk in through the lime gates when the doors open. At the far end it climbs out and joins the city line.
 
@@ -202,7 +205,7 @@ Look for cyan hatches around Halo Plaza and at four outer intersections. Press *
 
 Walk or fly through the tunnels 24 metres below the streets. The underground map shows eight cyan exits and the pink dance floor beneath Halo Plaza. The tunnels are dim and foggy, with failing ceiling lamps, turning red beacons, rust, rubble and spray paint. Follow the lasers and coloured strips into **SUMP**, where a DJ and crowd dance to a rotation of melodic techno, jungle and drum & bass under a full laser show and a strobe. Press **E** to dance.
 
-The Warren, CA$H ONLY, B1 tunnels and the Pit play Underground by H.R.$. and Raheem Lavin, with Carlos the Fifth featured on *Off Ya Dome*. Select Underground on the radio to hear full tracks. **Sewer music** controls the separate sewer run. The song buttons switch between tracks of the same style. SUMP bleeds in, muffled at first, as you get close and takes over on the dance floor. A station you picked on the street returns when you go back up.
+CA$H ONLY has its own day and night sets. The Warren, B1 tunnels and the Pit mix Underground by H.R.$. and Raheem Lavin with the current SUMP, WERK 9 and NINE DRAGONS sets. Carlos the Fifth features on *Off Ya Dome*. Select Underground on the radio to hear full tracks. **Sewer music** controls the separate sewer run. The song buttons step through the mixed queue. SUMP bleeds in, muffled at first, as you get close and takes over on the dance floor. A station you picked on the street returns when you go back up.
 
 **Contains flashing lights.** The strobe stays below three flashes a second. **Menu → Settings → Softer light shows** turns off the strobe, lamp flicker and beacon flashing.
 
@@ -279,6 +282,8 @@ Staying free pays 25 credits and 15 more for each hunter. **Y** ends the game. I
 ## Dancing
 
 **E** dances. The moves follow the tempo of the song that plays where you are: slow sways, rolls and waves below 106 BPM, house steps around 120, stomps and shuffles for techno and trance, and skanks, gunfingers and heel steps for drum and bass. There are seventeen, one after the other every eight beats, and never the same one twice in a row. The crowds in the clubs change theirs with the tempo too. The moves are in `js/dance.js`.
+
+Dancing also follows what happens inside a song. In a quiet intro or a breakdown everybody moves half as fast, with the slow moves, and when the beat comes in they speed up with it. *MAIN STORY* is the clearest case: it is 150 BPM all the way, but its first 26 seconds feel like 75. The real tempo, the first beat and the quiet parts of each recording were measured from the files and are listed in `js/tempo.js`. A new song without an entry there is danced at one speed, by the `bpm` it has in `js/audio.js`. Your own discs count as 130.
 
 ## Dance battles
 

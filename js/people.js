@@ -529,7 +529,7 @@ export function crowd(n, { env, beat, seed = 1, style = 'street' }) {
   const r = rng(seed * 991 + 5), m = new THREE.InstancedMesh(nobody, ghost, n), A = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); m.frustumCulled = false;
   for (let i = 0; i < n; i++) A.setXYZW(i, r() * 6, 1, 0, r());
   const c = Math.min(n, CLOSE), feet = new THREE.InstancedMesh(disc, shadow, c); feet.count = 0; feet.renderOrder = 1; feet.frustumCulled = false; m.add(feet);
-  Object.assign(m.userData, { iA: A, who: new Uint8Array(n), pal: new Float32Array(n * 4), pal2: new Float32Array(n * 4), feet, cloth: mat({ defs: ['PERSON'], side: THREE.DoubleSide, env, uniforms: { uCB: beat || G.uBeat, uTempo: beat?.tempo || G.uTempo, uWear } }) });
+  Object.assign(m.userData, { iA: A, who: new Uint8Array(n), pal: new Float32Array(n * 4), pal2: new Float32Array(n * 4), feet, cloth: mat({ defs: ['PERSON'], side: THREE.DoubleSide, env, uniforms: { uCB: beat?.move || G.uMove, uTempo: beat?.tempo || G.uTempo, uWear } }) });
   dress(m, style, seed); crowds.push({ m, style, seed }); return m;
 }
 export function dressCrowds(era) { for (const c of crowds) dress(c.m, era < 0 ? 'past' : era > 0 ? 'future' : c.style, c.seed); }
@@ -538,7 +538,7 @@ const inv = new THREE.Matrix4(), eye = new THREE.Vector3(), way = new THREE.Vect
 export function dealOut(cam) { // before each picture
   const most = G.uDetail.value ? CLOSE : CLOSE / 2, R = REACH * REACH, half = Math.tan(cam.fov * Math.PI / 360), wide = Math.cos(Math.min(1.5, Math.atan(half * Math.hypot(1, cam.aspect)) + .3)); let sewn = 0;
   for (const { m } of crowds) {
-    let seen = m.visible && m.count > 0 && !!m.parent; for (let p = m.parent; seen && p; p = p.parent) seen = p.visible; if (!seen) continue;
+    let seen = m.visible && !!m.parent; for (let p = m.parent; seen && p; p = p.parent) seen = p.visible; if (!seen) continue;
     m.updateWorldMatrix(true, false); inv.copy(m.matrixWorld).invert(); eye.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(inv); way.set(0, 0, -1).transformDirection(cam.matrixWorld).transformDirection(inv);
     const u = m.userData, M = m.instanceMatrix.array, K = u.racks; order.length = 0; for (const k of K) k.n = 0;
     for (let i = 0; i < m.count; i++) {

@@ -1,5 +1,7 @@
 // Track catalogue and mixer. Recordings load from audio/. Tracks with stems are synthesised here:
 // each is rendered once into looping stems, then arranged live.
+import { SONGS } from './tempo.js';
+
 const SR = 32000, hz = m => 440 * 2 ** ((m - 69) / 12);
 
 function kit(c, bus) {
@@ -44,13 +46,13 @@ export const TRACKS = {
   ether: { title: 'Ether Trails', artist: 'Gwamm Music', genre: 'Synthwave',
     bpm: 90, form: ['dbml'], file: 'ether-trails.mp3', stream: true },
   celestia: { title: 'Celestia', artist: 'Gwamm Music', genre: 'Synthwave',
-    bpm: 90, form: ['dbml'], file: 'celestia.mp3', stream: true },
+    bpm: 92, form: ['dbml'], file: 'celestia.mp3', stream: true },
   neon: { title: 'Neon Solitude', artist: 'Gwamm Music', genre: 'Synthwave',
     bpm: 88, form: ['dbml'], file: 'neon-solitude.mp3', stream: true },
   never: { title: 'Never Let Go', artist: 'Gwamm Music', genre: 'Liquid DnB',
-    bpm: 173, form: ['dbml'], file: 'never-let-go.mp3', stream: true },
+    bpm: 174, form: ['dbml'], file: 'never-let-go.mp3', stream: true },
   falling: { title: 'Falling Deeper', artist: 'Gwamm Music', genre: 'Liquid DnB',
-    bpm: 169, form: ['dbml'], file: 'falling-deeper.mp3', stream: true },
+    bpm: 174, form: ['dbml'], file: 'falling-deeper.mp3', stream: true },
   orbit: { title: 'Fading Orbit', artist: 'Gwamm Music', genre: 'Melodic techno',
     bpm: 123, form: ['dbml'], file: 'fading-orbit.mp3', stream: true },
   gravity: { title: 'Shape of Gravity', artist: 'Gwamm Music', genre: 'Melodic techno',
@@ -130,25 +132,25 @@ export const TRACKS = {
     file: 'uap.mp3', stream: true, form: ['dbml'] },
   lostPlot: { title: 'Lost the Plot', artist: 'H.R.$.', genre: 'Underground', bpm: 80,
     file: 'lost-the-plot.mp3', stream: true, form: ['dbml'] },
-  offDome: { title: 'Off Ya Dome', artist: 'H.R.$. feat. Carlos the Fifth', genre: 'Underground', bpm: 143,
+  offDome: { title: 'Off Ya Dome', artist: 'H.R.$. feat. Carlos the Fifth', genre: 'Underground', bpm: 139,
     file: 'off-ya-dome.mp3', stream: true, form: ['dbml'] },
   discipline: { title: 'Discipline', artist: 'Raheem Lavin', genre: 'Underground', bpm: 140,
     file: 'discipline.mp3', stream: true, form: ['dbml'] },
-  hammurabi: { title: 'Hammurabi', artist: 'H.R.$.', genre: 'Underground', bpm: 87,
+  hammurabi: { title: 'Hammurabi', artist: 'H.R.$.', genre: 'Underground', bpm: 89,
     file: 'hammurabi.mp3', stream: true, form: ['dbml'] },
   knaliBloom: { title: 'BLOOM', artist: 'KNALI', genre: 'Deep house', bpm: 102,
     file: 'knali-bloom.mp3', stream: true, form: ['dbml'] },
-  knaliMovement: { title: 'MOVEMENT TECH', artist: 'KNALI', genre: 'Electronic', bpm: 154,
+  knaliMovement: { title: 'MOVEMENT TECH', artist: 'KNALI', genre: 'Electronic', bpm: 153,
     file: 'knali-movement-tech.mp3', stream: true, form: ['dbml'] },
-  knaliSolid: { title: 'SOLID STATE', artist: 'KNALI', genre: 'Electronic', bpm: 154,
+  knaliSolid: { title: 'SOLID STATE', artist: 'KNALI', genre: 'Electronic', bpm: 155,
     file: 'knali-solid-state.m4a', stream: true, form: ['dbml'] },
-  knaliLevel: { title: 'LEVEL GRIND', artist: 'KNALI', genre: 'Electronic', bpm: 179,
+  knaliLevel: { title: 'LEVEL GRIND', artist: 'KNALI', genre: 'Electronic', bpm: 150,
     file: 'knali-level-grind.mp3', stream: true, form: ['dbml'] },
-  knaliStory: { title: 'MAIN STORY', artist: 'KNALI', genre: 'Electronic', bpm: 75,
+  knaliStory: { title: 'MAIN STORY', artist: 'KNALI', genre: 'Electronic', bpm: 150,
     file: 'knali-main-story.mp3', stream: true, form: ['dbml'] },
-  knaliClean: { title: 'CLEAN DISK', artist: 'KNALI', genre: 'Electronic', bpm: 143,
+  knaliClean: { title: 'CLEAN DISK', artist: 'KNALI', genre: 'Electronic', bpm: 150,
     file: 'knali-clean-disk.mp3', stream: true, form: ['dbml'] },
-  knaliRooftop: { title: 'BUSHWICK ROOFTOP', artist: 'KNALI', genre: 'Downtempo', bpm: 70,
+  knaliRooftop: { title: 'BUSHWICK ROOFTOP', artist: 'KNALI', genre: 'Downtempo', bpm: 140,
     file: 'knali-bushwick-rooftop.mp3', stream: true, form: ['dbml'] },
   knaliSuddenly: { title: 'SUDDENLY', artist: 'KNALI', genre: 'UK garage', bpm: 130,
     file: 'knali-suddenly.mp3', stream: true, form: ['dbml'] },
@@ -158,7 +160,7 @@ export const TRACKS = {
     file: 'knali-the-sin.mp3', stream: true, form: ['dbml'] },
   knaliZero: { title: '0 (CLUB MIX)', artist: 'KNALI', genre: 'Tech house', bpm: 132,
     file: 'knali-0-club-mix.mp3', stream: true, form: ['dbml'] },
-  knaliBaptism: { title: 'THE BAPTISM', artist: 'KNALI', genre: 'Half-time bass', bpm: 70,
+  knaliBaptism: { title: 'THE BAPTISM', artist: 'KNALI', genre: 'Half-time bass', bpm: 140,
     file: 'knali-the-baptism.mp3', stream: true, form: ['dbml'] },
   pool: { title: 'Pool', artist: 'KV', genre: 'French house', bpm: 129,
     file: 'kv-pool.mp3', stream: true, form: ['dbml'] },
@@ -382,7 +384,7 @@ export class Sound {
     for (const k in stems) { const s = c.createBufferSource(), g = c.createGain(); s.buffer = stems[k]; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(out); s.start(L.t0); L.sources.push(s); L.g[k] = g; }
   }
   addDisc(buf, name) { const c = this.c; if (this.live.disc) this.live.disc.src.stop(); const out = c.createGain(), lp = c.createBiquadFilter(), pan = c.createStereoPanner(), s = c.createBufferSource(); lp.type = 'lowpass'; out.gain.value = 0; s.buffer = buf; s.loop = true; s.connect(out); out.connect(lp); lp.connect(pan); pan.connect(this.master); s.start(); TRACKS.disc = { title: name, genre: 'Your disc', bpm: 130, form: [] }; this.live.disc = { out, lp, pan, g: {}, t0: c.currentTime, src: s, sec: 0 }; }
-  beat(id) { const T = TRACKS[id], L = this.live[id]; if (L?.media) return L.media.currentTime * T.bpm / 60; return L ? Math.max(0, this.c.currentTime - L.t0) * (L.rate || 1) * T.bpm / 60 : performance.now() / 1000 * T.bpm / 60; }
+  beat(id) { const T = TRACKS[id], L = this.live[id], [bpm, late] = SONGS[id] || [T.bpm, 0], s = L?.media ? L.media.currentTime : L ? Math.max(0, this.c.currentTime - L.t0) * (L.rate || 1) : performance.now() / 1000; return Math.max(0, s * bpm / 60 - late); }
   // Under water everything above a low hum is lost. The plunge itself is a short burst of noise.
   deep(on) { if (this.c && on !== this.isDeep) { this.isDeep = on; this.deepF.frequency.setTargetAtTime(on ? 520 : 20000, this.c.currentTime, on ? .12 : .2); } }
   splash(loud = .3) { const c = this.c; if (!c) return; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), now = c.currentTime; s.buffer = this.hiss; s.loop = true; f.type = 'bandpass'; f.Q.value = .6; f.frequency.setValueAtTime(1900, now); f.frequency.exponentialRampToValueAtTime(240, now + .7); g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(loud, now + .02); g.gain.exponentialRampToValueAtTime(.001, now + .9); s.connect(f); f.connect(g); g.connect(this.master); s.start(); s.stop(now + 1); }

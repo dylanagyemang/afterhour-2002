@@ -26,6 +26,8 @@ function body(kind, n, also = '') { const k = KINDS[kind], i = n % 6, key = kind
 export const goon = (kind, n = 0, tough = 1) => { const { wear, form, ...k } = KINDS[kind]; return { ...k, kind, hp: Math.round(k.hp * tough), hit: k.hit * (1 + (tough - 1) * .6), wait: k.wait / (1 + (tough - 1) * .7), dress: () => body(kind, n) }; };
 export const GOONS = Object.keys(KINDS);
 // One with somebody's money over the shoulder, for js/bounty.js.
+// One who only has to look the part, for js/takeover.js.
+export const crewman = (kind, n, also = '') => body(kind, n, also);
 export const robber = (kind, n) => body(kind, n, 'bag');
 const SAYS = ['This alley is ours. Walking costs.', 'You see the paint on the wall? Then you know the price.', 'Nice shoes. Shame about the toll.', 'H, R, dollar. Read it, then pay it.', 'Nobody walks through here for free.'], AGAIN = ['You again. The price went up.', 'We remember you. So do the ones you put down.', 'The Collector sent us. He counts.'];
 const r0 = rng(77), some = l => l[Math.random() * l.length | 0]; r0();

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Beams, clamp, lerp } from './core.js';
 import { Jet } from './jets.js';
 import { dressed, figure } from './people.js';
+import { SONGS } from './tempo.js';
 
 const V = THREE.Vector3, TAU = Math.PI * 2, SIDE = 1.2, WALK = 1.7, ROUNDS = 5, BAR = 8; // BAR: beats in one turn
 const NAMES = ['Juno', 'Pixel', 'Dex', 'Mika', 'Zed', 'Nova', 'Rio', 'Kit', 'Sora', 'Bex', 'Ty', 'Lux'];
@@ -12,11 +13,9 @@ const PADS = { 14: 0, 2: 0, 13: 1, 0: 1, 12: 2, 3: 2, 15: 3, 1: 3 }, COLOURS = [
 // Two bars of eighth notes. Later rounds and better rivals use the busier ones.
 const STEPS = ['x.x.x...x.x.x...', 'x.x.x.x.x.x.x...', 'x.x.xxx.x.x.xxx.', 'x..x..x.x..x..x.', 'x.xxx.x.x.xxx.x.', 'xxx.x.x.xxx.xxx.', 'xx.xx.x.xx.xxxx.'];
 const PLAN = [[0, 1, 1, 3, 2], [1, 2, 3, 2, 4], [1, 3, 2, 4, 5], [2, 3, 4, 5, 6]], SKILL = [.62, .74, .84, .92];
-// Where the beat falls in the recordings: real tempo, and how far into a beat it lands. Measured from the files.
-const GRID = { pool: [129.04, .31], gravity: [123, -.27], orbit: [123.01, -.17], quiet: [125, -.05], tides: [125, -.1], lift: [132.99, .13], nighttrance: [137.95, .16], nightukg: [132.37, -.15], emptyroom: [120.11, -.08], deepmidnight: [124.03, -.06], ai: [127, -.12], feelings: [110, .04], stride: [110, .1], jargon: [168, -.1], midnight: [160, .12], nightdnb: [174, .03] };
 export function pulse(snd, id, bpm) { // beats as they reach the ear, halved for the fast genres
-  const g = GRID[id] || [bpm, 0], late = clamp(snd.c?.outputLatency || 0, 0, .35), half = bpm >= 150 ? .5 : 1;
-  return { at: (snd.beat(id) * g[0] / bpm - g[1] - late * g[0] / 60) * half, bps: g[0] / 60 * half };
+  const real = SONGS[id]?.[0] || bpm, late = clamp(snd.c?.outputLatency || 0, 0, .35), half = bpm >= 150 ? .5 : 1;
+  return { at: (snd.beat(id) - late * real / 60) * half, bps: real / 60 * half };
 }
 const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
