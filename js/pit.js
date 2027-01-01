@@ -45,7 +45,13 @@ export function createPit(store, pl, { hint, snd, xeno, pay, purse, room, out, s
   const skill = place => place > 7 ? 0 : place > 4 ? 1 : place > 1 ? 2 : 3, rise = (k, place) => { if (place >= rank[k]) return ''; rank[k] = place; keep(k); return place === 1 ? ' You are number one!' : ` You are now ${nth(place)}.`; };
 
   // Who stands where: the list leaves you out, so everybody below you is one further down than their number. fall: one of them beat you, and you are below them now.
-  const stand = place => place < rank.fight ? place : place + 1, fall = place => { if (place < rank.fight) return ''; const was = rank.fight; rank.fight = Math.min(PLACES + 1, place + 1); keep('fight'); return ` You drop from ${nth(was)} to ${rank.fight > PLACES ? 'off the list' : nth(rank.fight)}.`; };
+  const stand = place => place < rank.fight ? place : place + 1, fall = (place, board = 'fight') => {
+    const was = rank[board];
+    if (place < was) return '';
+    rank[board] = Math.min(PLACES + 1, place + 1);
+    keep(board);
+    return " You drop from " + nth(was) + " to " + (rank[board] > PLACES ? 'off the list' : nth(rank[board])) + ".";
+  };
   // The match was for the Goons to win. lost: you did as they said. Says so.
   function settled(lost) { if (!deal) return ''; const n = deal; deal = 0; store.set('fixed', 0); if (!crew?.on()) return ''; if (!lost) { crew.crossed(); return ' The Goons had their money on the other one. They are on their way.'; } if (n < 2) return ' The Goons are satisfied. For now.'; pay(n); return ` Somebody presses ${n} credits into your hand.`; }
 
@@ -107,8 +113,24 @@ export function createPit(store, pl, { hint, snd, xeno, pay, purse, room, out, s
   }
 
   /* ---- on the dance floor ---- */
+  const dancePay = place => 10 + (PLACES + 1 - place) * 3;
+  function danceChallenge(place) {
+    // The player's row shifts everyone below it down by one on the displayed list.
+    const risk = place >= rank.dance, standing = risk ? place + 1 : place;
+    const prize = Math.round(dancePay(place) * 1.5);
+    return {
+      name: DANCERS[place - 1], rank: standing, level: skill(place), prize, risk,
+      title: risk ? 'Defend your rank' : 'Rank challenge',
+      done(won, score, clean) {
+        if (!won) return risk ? fall(place, 'dance') : ' You keep your rank.';
+        pay(prize);
+        return ' ' + prize + ' credits.' + (risk ? ' You defend your place!' : rise('dance', place)) + famed(4 + skill(place) + (clean >= .9 ? 2 : 0));
+      },
+      forfeit() { return risk ? fall(place, 'dance') : ''; }
+    };
+  }
   function rival(cup) { // who you dance against, for battle.launch()
-    if (!cup) { const place = Math.max(1, rank.dance - 1), pays = 10 + (PLACES + 1 - place) * 3; return { name: DANCERS[place - 1], rank: place, level: skill(place), done(won, score, clean) { if (!won) return ''; pay(pays); return ` ${pays} credits.${rise('dance', place)}${famed(4 + skill(place) + (clean >= .9 ? 2 : 0))}`; } }; } // the better they are, the more people talk about it, and a clean run is worth two more
+    if (!cup) { const place = Math.max(1, rank.dance - 1), pays = dancePay(place); return { name: DANCERS[place - 1], rank: place, level: skill(place), done(won, score, clean) { if (!won) return ''; pay(pays); return ` ${pays} credits.${rise('dance', place)}${famed(4 + skill(place) + (clean >= .9 ? 2 : 0))}`; } }; } // the better they are, the more people talk about it, and a clean run is worth two more
     const c = CUP.dance; pay(-c.fee); const mid = clamp(rank.dance - 1, 3, 9), list = [mid + 1, mid - 1, Math.max(1, mid - 2)]; let r = 0; const make = () => ({ name: DANCERS[list[r] - 1], rank: list[r], level: clamp(skill(list[r]) + (r > 1 ? 1 : 0), 0, 3), title: ROUND[r], done(won) { if (!won) { const cut = r === 2 ? c.second : 0; if (cut) pay(cut); return ` Out in the ${ROUND[r].toLowerCase()}.${cut ? ` ${cut} credits for coming second.` : ''}`; } if (r === 2) { pay(c.prize); cups.dance++; store.set('cups', cups); return ` You win the tournament and ${c.prize} credits!${famed(12)}`; } return ` ${ROUND[r + 1]} next.${famed(3)}`; }, next() { return ++r < 3 ? make() : null; } }); return make();
   }
 
@@ -123,10 +145,10 @@ export function createPit(store, pl, { hint, snd, xeno, pay, purse, room, out, s
   function write() {
     const credits = purse(), list = (names, mine) => { const l = [...names]; l.splice(mine - 1, 0, null); return `<ol class="ranks">${l.map((n, i) => `<li${n ? '' : ' class="you" aria-current="true"'}><b>${i + 1}</b>${n ? esc(n) : 'You'}</li>`).join('')}</ol>`; }, b = (id, big, small, off, no = locked(id.replace(/\d/, ''))) => `<button data-go="${id}"${off || no ? ' disabled' : ''}><b>${big}</b><small>${no || small}</small></button>`;
     const f = rank.fight, d = rank.dance, F = Math.max(1, f - 1), D = Math.max(1, d - 1), P = [...FIGHTERS.map(q => q[0])], fee = k => credits < CUP[k].fee; const v = fame();
-    box.innerHTML = `<p class="cr"><strong>${credits} credits</strong> · Popularity: ${FAME(v)} (${v > 0 ? '+' : ''}${v}). Bounties, sieges, freed clubs, flyers you help, dance battles and fights you win one against one all raise it, and it opens more of the Pit.</p><div class="mapg"><section><h3>The Pit</h3><p>${f > PLACES ? 'Not on the list yet.' : f === 1 ? 'You hold the title.' : `You are ${nth(f)}.`}${cups.fight ? ` Tournaments won: ${cups.fight}.` : ''} They see about four in ten of your attacks coming, and counter.${deal && crew?.on() ? ' <strong>The Goons want you to lose your next fight one against one.</strong>' : ''}</p><div class="levels" role="group" aria-label="How hard">${levels()}</div><div class="shop">${b('duel', f === 1 ? 'Defend the title' : `1 v 1: ${esc(P[F - 1])}`, `${f === 1 ? 'Against ' + esc(P[0]) : nth(F) + ' place'}, ${worth(20 + (PLACES + 1 - F) * 6)} credits`)}${b('bet', 'Bet on a fight', 'Two of them fight, you watch. Put up to 100 credits on one')}${b('survival', 'Survival', `Waves of 4 to 10 without end, bosses among them. ${best() ? `Your best: ${waves(best())}` : 'Pays for every wave'}`)}${b('cup', 'Tournament', fee('fight') ? `You need ${CUP.fight.fee} credits` : `Entry ${CUP.fight.fee}, three fights, first prize ${worth(CUP.fight.prize)}`, fee('fight'))}${[4, 5, 6].map(n => b('all' + n, `Free for all, ${n} others`, `${worth(FFA[n])} credits if you are last standing`)).join('')}</div>${list(P, f)}</section><section><h3>Dance floors</h3><p>${d > PLACES ? 'Not on the list yet.' : d === 1 ? 'Nobody dances better.' : `You are ${nth(d)}.`}${cups.dance ? ` Tournaments won: ${cups.dance}.` : ''}</p><div class="shop">${b('dance', d === 1 ? 'Defend the title' : `Battle: ${DANCERS[D - 1]}`, `${nth(D)} place, ${10 + (PLACES + 1 - D) * 3} credits`)}${b('danceCup', 'Tournament', fee('dance') ? `You need ${CUP.dance.fee} credits` : `Entry ${CUP.dance.fee}, three battles, first prize ${CUP.dance.prize}`, fee('dance'))}</div>${list(DANCERS, d)}</section></div>`;
+    box.innerHTML = `<p class="cr"><strong>${credits} credits</strong> · Popularity: ${FAME(v)} (${v > 0 ? '+' : ''}${v}). Bounties, sieges, freed clubs, flyers you help, dance battles and fights you win one against one all raise it, and it opens more of the Pit.</p><div class="mapg"><section><h3>The Pit</h3><p>${f > PLACES ? 'Not on the list yet.' : f === 1 ? 'You hold the title.' : `You are ${nth(f)}.`}${cups.fight ? ` Tournaments won: ${cups.fight}.` : ''} They see about four in ten of your attacks coming, and counter.${deal && crew?.on() ? ' <strong>The Goons want you to lose your next fight one against one.</strong>' : ''}</p><div class="levels" role="group" aria-label="How hard">${levels()}</div><div class="shop">${b('duel', f === 1 ? 'Defend the title' : `1 v 1: ${esc(P[F - 1])}`, `${f === 1 ? 'Against ' + esc(P[0]) : nth(F) + ' place'}, ${worth(20 + (PLACES + 1 - F) * 6)} credits`)}${b('bet', 'Bet on a fight', 'Two of them fight, you watch. Put up to 100 credits on one')}${b('survival', 'Survival', `Waves of 4 to 10 without end, bosses among them. ${best() ? `Your best: ${waves(best())}` : 'Pays for every wave'}`)}${b('cup', 'Tournament', fee('fight') ? `You need ${CUP.fight.fee} credits` : `Entry ${CUP.fight.fee}, three fights, first prize ${worth(CUP.fight.prize)}`, fee('fight'))}${[4, 5, 6].map(n => b('all' + n, `Free for all, ${n} others`, `${worth(FFA[n])} credits if you are last standing`)).join('')}</div>${list(P, f)}</section><section><h3>Dance floors</h3><p>${d > PLACES ? 'Not on the list yet.' : d === 1 ? 'Nobody dances better.' : `You are ${nth(d)}.`}${cups.dance ? ` Tournaments won: ${cups.dance}.` : ''}</p><div class="shop">${b('dance', d === 1 ? 'Defend the title' : `Battle: ${DANCERS[D - 1]}`, `${nth(D)} place, ${dancePay(D)} credits`)}${b('danceCup', 'Tournament', fee('dance') ? `You need ${CUP.dance.fee} credits` : `Entry ${CUP.dance.fee}, three battles, first prize ${CUP.dance.prize}`, fee('dance'))}</div>${list(DANCERS, d)}</section></div>`;
   }
   box.addEventListener('click', e => { const g = e.target.closest('[data-go]')?.dataset.go; if (!g) return; if (g === 'dance' || g === 'danceCup') return dance(g === 'danceCup'); start(g.startsWith('all') ? 'all' : g, +g.slice(3) || 0); });
   // For the fights with friends, js/squad.js. ring: everything about the place, how hard: 0 to 2. n others, strangers every time.
   const ring = (o, hard) => { const z = LEVELS[hard]; return Object.assign(wages(o), { level: hard, mend: z.mend, bear: z.bear, gang: o.all ? z.gang : undefined, champ: null }); };
-  brief(); return { ring, duelist, wave, mob, grown, bosses, arena, levels: LEVELS, room, out, worth: (n, hard) => Math.round(n * LEVELS[hard].pays), strangers: n => some(STRANGERS, n), fighter, nth, locked, calls, stand, get deal() { return deal; }, set deal(n) { deal = n; store.set('fixed', n); brief(); }, get now() { return now; }, call: place => start('called', place), meet, begin, ended, rival, write, brief, get level() { return level; }, set level(v) { level = v; brief(); }, rank, cups };
+  brief(); return { ring, duelist, wave, mob, grown, bosses, arena, levels: LEVELS, room, out, worth: (n, hard) => Math.round(n * LEVELS[hard].pays), strangers: n => some(STRANGERS, n), fighter, nth, locked, calls, stand, get deal() { return deal; }, set deal(n) { deal = n; store.set('fixed', n); brief(); }, get now() { return now; }, call: place => start('called', place), meet, begin, ended, rival, danceChallenge, write, brief, get level() { return level; }, set level(v) { level = v; brief(); }, rank, cups };
 }
