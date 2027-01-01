@@ -69,7 +69,9 @@ export function createOverdrive({ me, pl, foes, live, hard, world, blaze, K, sur
   }
   function bursts() {
     const h = now, a = h.a, p = h.end.clone(), inn = !outside(), k = strength(); h.st = 'end'; h.t = 0; h.want = 0; h.a = null; if (a) heart(a, p); p.y = Math.max(p.y, world().floor(p.x, p.z, p.y + .6) + .8); h.end.copy(p); surge.ruin(p, inn ? 12 : 15, 9, true, Object.assign([...RED], { rain: false })); K.bursts(); K.rises(p, 10); cheer?.(6);
-    if (a) { frees(a); if (a.guard > 0) a.guard = Math.min(a.guard, 3); damage(a, HIT * k, pl.p, 'away', 2.2); if (a.big && live(a)) { a.st = 'hurt'; a.t = 0; a.stay = a.open = 2; } } let n = a ? 1 : 0; n += h.met.size; for (const b of [...foes]) { if (b === a || !live(b) || h.met.has(b)) continue; const d = b.p.distanceTo(p) - b.r; if (d < (inn ? WIDE * .6 : WIDE)) { damage(b, NEAR * k * lerp(1, .5, clamp(d / WIDE, 0, 1)), p, 'away', 1.6); n++; } } if (n > 1) say(`Overdrive blast, ${n} hit`);
+    let n = a ? 1 : 0; n += h.met.size; for (const b of [...foes]) { if (b === a || !live(b) || h.met.has(b)) continue; const d = b.p.distanceTo(p) - b.r; if (d < (inn ? WIDE * .6 : WIDE)) { damage(b, NEAR * k * lerp(1, .5, clamp(d / WIDE, 0, 1)), p, 'away', 1.6); n++; } } if (n > 1) say(`Overdrive blast, ${n} hit`);
+    // Resolve splash first so the direct hit can decide a multi-opponent match.
+    if (a) { frees(a); if (a.guard > 0) a.guard = Math.min(a.guard, 3); damage(a, HIT * k, pl.p, 'away', 2.2, 'overdrive'); if (a.big && live(a) && a.st !== 'fly') { a.st = 'hurt'; a.t = 0; a.stay = a.open = 2; } }
     me.lit = 0; settled(); me.safe = Math.max(me.safe, (h.film ? AFTER : OUT) + .7); h.seat = h.film ? { w: Math.atan2(pl.p.x - p.x, pl.p.z - p.z) + h.side * .7 } : null;
   }
   function done() { const h = now; if (!h) return; now = null; frees(h.a, 'chase'); for (const l of lamps) l.g.visible = false; me.buf = 0; me.was.blast = true; }

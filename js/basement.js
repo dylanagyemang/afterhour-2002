@@ -185,9 +185,11 @@ export function buildBasement(lower) {
   map.translate(450,450); map.scale(900/820,900/820);
   map.fillStyle='#35788b'; map.fillRect(-299,-215,598,430);
   // kind: BODY for the walls, FIT for loose pieces with colours of their own, PAPER for what is stuck to the walls.
+  // Openings in the cage, concrete or ceiling last for the knockout shot only.
+  const breaches = [new THREE.Vector4(0,0,0,0), new THREE.Vector4(0,0,0,0)];
   const grime=(color,lamp,kind='BODY',map=null)=>new THREE.ShaderMaterial({
     defines:{[kind]:1}, side:kind==='BODY'?THREE.FrontSide:THREE.DoubleSide,
-    uniforms:{...G,...lit,tint:{value:new THREE.Color(color)},lamp:{value:lamp},map:{value:map}},
+    uniforms:{...G,...lit,breaches:{value:breaches},tint:{value:new THREE.Color(color)},lamp:{value:lamp},map:{value:map}},
     vertexShader:`varying vec3 p,n,o,tone;varying vec2 vUv;
       #ifndef BODY
       attribute vec3 aCol;
@@ -205,8 +207,14 @@ export function buildBasement(lower) {
         tone=aCol;
         #endif
         o=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader:LIGHT+`uniform vec3 tint;uniform float lamp;uniform sampler2D map;uniform highp sampler2DArray uRelief;varying vec3 p,n,o,tone;varying vec2 vUv;
+    fragmentShader:LIGHT+`uniform vec4 breaches[2];uniform vec3 tint;uniform float lamp;uniform sampler2D map;uniform highp sampler2DArray uRelief;varying vec3 p,n,o,tone;varying vec2 vUv;
       void main(){
+        if(breaches[0].w>0.){
+          for(int i=0;i<2;i++){
+            vec4 hole=breaches[i];
+            if(hole.w>0. && distance(p,hole.xyz)<hole.w*(.86+.23*hash(floor(p.xz*3.)+floor(p.y*4.)))) discard;
+          }
+        }
         vec3 eye=cameraPosition-vec3(0.,${Y.toFixed(1)},0.),c;
         #ifndef BODY
         vec3 own=tone,N=normalize(gl_FrontFacing?n:-n);
@@ -573,7 +581,10 @@ export function buildBasement(lower) {
   for(let i=0;i<64;i++){const row=i%2,s=i%3,u=(Math.floor(i/6)+.5)/11*27-13.5+(seatsOf()-.5)*1.4,o=PIT.r+5+row*3.4+(seatsOf()-.5)*1.2,[a,b]=s===0?[u+2,-o]:s===1?[u+2,o]:[o,u];
     obj.position.set(PIT.x+a,.85*(row+1),PIT.z+b);obj.rotation.set(0,Math.atan2(-a,-b)+(seatsOf()-.5)*.3,0);obj.scale.setScalar(.93+seatsOf()*.14);obj.updateMatrix();fans.setMatrixAt(i,obj.matrix);fans.userData.iA.setY(i,i%4?4:1);}
   root.add(fans);let cheering=0;const hall=furnishPit(root,world,PIT,Y,pitEnv);
-  const pit={...PIT,y:Y,env:pitEnv,inside:p=>p.y<Y+8.9&&Math.max(Math.abs(p.x-PIT.x),Math.abs(p.z-PIT.z))<36,near:p=>p.y<Y+3&&Math.hypot(p.x-PIT.gate[0]+3.4,p.z-PIT.gate[1])<3.4,cheer(s){cheering=Math.max(cheering,s);},
+  const pit={...PIT,y:Y,env:pitEnv,
+    breakAt(i,p,r){breaches[i].set(p.x,p.y-Y,p.z,r);},
+    repair(){for(const hole of breaches)hole.w=0;},
+    inside:p=>p.y<Y+8.9&&Math.max(Math.abs(p.x-PIT.x),Math.abs(p.z-PIT.z))<36,near:p=>p.y<Y+3&&Math.hypot(p.x-PIT.gate[0]+3.4,p.z-PIT.gate[1])<3.4,cheer(s){cheering=Math.max(cheering,s);},
     gate:{x:PIT.x-PIT.r-.75,z:PIT.z,hx:.75,hz:2,y0:Y-2,y1:Y-1},bars:new THREE.Group(),shut(on){pit.gate.y0=on?Y:Y-2;pit.gate.y1=on?Y+9:Y-1;pit.closing=on;}};
   world.add(pit.gate);{const m=grime('#c9862e');for(let u=-1.8;u<=1.81;u+=.6){const b=new THREE.Mesh(new THREE.BoxGeometry(.09,4,.09),m);b.position.set(0,2,u);pit.bars.add(b);}for(const h of [.5,2.2,3.9]){const b=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,3.9),m);b.position.set(0,h,0);pit.bars.add(b);}pit.bars.position.set(PIT.x-PIT.r-.1,4.2,PIT.z);root.add(pit.bars);}
   graffiti(root);
