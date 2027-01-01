@@ -474,6 +474,9 @@ void main(){
  #endif
  vec3 base=vC; float glow=vG;
  #ifdef PERSON
+ if(mt==13){vec3 q=.5+.5*cos(6.2832*(vP.y*2.2-uTime*.05+vec3(0.,.67,.33)));base=.03+.92*q*q;} /* a lamp in every colour */
+ #endif
+ #ifdef PERSON
  if(mt==5)glow=0.; // there it says how far across a lock it is
  #endif
   float alpha=1.;
@@ -651,7 +654,7 @@ void main(){
   }
   if(past>0.){ // the day it opened: white panels, one strong colour here and there, glass full of sky
     float bid=hash(floor(vUv/64.)+.3),band=N.y>.6?0.:bid>.9?1.:bid>.62?step(mod(cell.x,9.),1.5):0.;vec2 s=abs(f-.5);
-    vec3 w=mix(vec3(.95,.97,1.),accent(hash(floor(vUv/64.)+4.)),band)*(1.-.12*smoothstep(.47,.49,max(s.x,s.y))*(1.-smoothstep(.1,.4,fw)));
+    vec3 w=mix(vec3(.77,.80,.85),accent(hash(floor(vUv/64.)+4.)),band)*(1.-.12*smoothstep(.47,.49,max(s.x,s.y))*(1.-smoothstep(.1,.4,fw)));
     c=mix(c,mix(w*L*1.04,gl*vec3(.82,1.02,1.22)+vec3(.0,.02,.05)+room*on*.5,m),past);
   }
  #elif defined(FLATS)
@@ -688,7 +691,7 @@ void main(){
   vec3 c=base*t.rgb*L;
   c=mix(c,(1.-filth*.7)*(t.rgb*L*.32)+(1.-filth*.45)*t.rgb*room*vG*flick*1.45*mix(clamp(uLamp+.25,0.,1.),1.,max(kin,under)),t.a);c+=damp*L*vec3(.9,1.,.96);
   if(er>0.){vec4 v=wilds(vW,N,dist);c=mix(c,v.rgb*(L+.05)*1.1,v.a*er*.8);alive=bio(face2(vW,N),dist)*v.a*er*.8;}
-  if(past>0.)c=mix(c,mix(vec3(.9,.92,.94)*(.55+.45*dot(t.rgb,vec3(.33)))*L*1.1,c,t.a*.7),past*.85);
+  if(past>0.)c=mix(c,mix(vec3(.78,.81,.85)*(.55+.45*dot(t.rgb,vec3(.33)))*L*1.02,c,t.a*.7),past*.85);
  #elif defined(CHROME)
   vec3 cr=chromeCol(reflect(-V,N));
   #ifndef INTERIOR
@@ -757,7 +760,7 @@ void main(){
     base=mix(base,mix(slab,grass,over),fut);pud=mix(pud,mix(smoothstep(.62,.72,vnoise(g*.07+3.)),pud,real)*(1.-over),fut);tilt*=1.-.8*over*fut;glow*=1.-fut;alive=bio(g,dist)*over*fut*.8;
   }
   if(past>0.){vec2 q=abs(fract(g/4.2)-.5);float line=step(kind,.5)*step(.7,max(vC.r,max(vC.g,vC.b))),s=1.-.1*smoothstep(.488,.496,max(q.x,q.y))*(1.-aa);
-    vec3 b=kind<.5?vec3(.60,.64,.68):kind<1.5?vec3(.90,.92,.94)*s:kind<2.5?vec3(.95)*s:vec3(.80,.90,.74);base=mix(base,mix(b,fresh(vC),line),past);pud*=1.-.75*past;tilt*=1.-.65*past;}
+    vec3 b=kind<.5?vec3(.60,.64,.68):kind<1.5?vec3(.70,.73,.77)*s:kind<2.5?vec3(.76)*s:vec3(.68,.78,.62);base=mix(base,mix(b,fresh(vC),line),past);pud*=1.-.75*past;tilt*=1.-.65*past;}
   #ifndef INTERIOR
   if(real>0.)L*=1.+real*clamp(dot(tilt,toLight)*5.,-.55,1.1);
   #endif
@@ -909,7 +912,7 @@ void main(){
   }
   if(past>0.){
    #ifdef SWAYTREE
-    base=mix(base,mix(vec3(dot(base,vec3(.4))+.42),vec3(.86,.93,.84),.55),past);
+    base=mix(base,mix(vec3(dot(base,vec3(.4))+.3),vec3(.70,.79,.68),.55),past);
    #else
     #ifdef RAW
     base=mix(base,vC*1.15,past); // broken concrete is grey in any year
@@ -917,7 +920,7 @@ void main(){
     base=mix(base,fresh(vC),past);
     #endif
     #ifdef MAP
-    base=mix(base,mix(vec3(.96),t.rgb*1.05,.4),past);glow=mix(glow,glow*.35,past);
+    base=mix(base,mix(vec3(.78),t.rgb*.96,.5),past);glow=mix(glow,glow*.35,past);
     #endif
    #endif
   }
@@ -958,6 +961,15 @@ void main(){
    if(mt==3)c+=(pow(up,22.)*.22+rim*.12)*bright*(.35+base);
    if(mt==5)c+=(pow(up,14.)*.2+pow(max(1.-abs(up-.86)*8.,0.),2.)*.16)*(.35+1.3*strand)*bright*(.08+base*2.1)*(.5+vnoise(vec2(atan(vP.x,vP.z)*80.,vP.y*4.)));
    if(mt==4)c+=(pow(up,16.)*.05+pow(up,60.)*.1)*bright*wet*occ;
+   if(mt==10||mt==12){ // lacquer and glass: what is round you lies on it, clearest at the edges, with a few fine scratches
+    vec3 r=reflect(-V,N),e=chromeCol(r);
+    #ifndef INTERIOR
+    if(uEnvOn>.5)e=mix(e,min(envAt(vW+r*24.,.8),vec3(2.2))*1.15,1.-smoothstep(30.,50.,dist));
+    #endif
+    e*=mix(.28,1.,smoothstep(-.3,.05,r.y)); // the pale road stays out of it, so black looks black
+    float f=pow(1.-clamp(dot(N,V),0.,1.),2.2),sc=close*smoothstep(.985,1.,vnoise(vec2(vP.y*26.+vP.x*60.,vP.y*700.-vP.x*420.+vP.z*300.)));
+    if(mt==12){vec2 k=vec2(atan(vP.x,vP.z+.01)*.15,vP.y)*360.;c*=mix(1.,.62+.8*step(.5,fract((floor(k.x)+floor(k.y))*.25)),close*(1.-smoothstep(.03,.2,dot(base,vec3(.333)))));e*=.75;} // woven carbon under the lacquer
+    c=c*(1.-.45*f)+(e*(.16+.72*f)+pow(up,90.)*.9*bright+pow(up,14.)*.07*bright+sc*.09*bright)*(1.-clamp(glow,0.,1.));}
    if(mt==7)c+=chromeCol(reflect(-V,N))*(.07+.5*rim)*(1.-clamp(glow,0.,1.))+pow(up,60.)*.5*bright;
   #endif
   #ifdef GLOSS

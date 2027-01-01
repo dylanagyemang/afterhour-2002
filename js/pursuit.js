@@ -16,8 +16,8 @@ export const BLOCKS = 150; // metres in one line before a cyber cop thinks of go
 const WIND = .7, TRY = .45;
 
 const skin = mat({ side: THREE.DoubleSide }); let cloth = null, armour = null;
-const rider = () => cloth ||= figure({ head: 'helmet', top: 'suit', bot: 'cargo', visor: true, pack: false, ink: { top: '#16264e', bot: '#0d1424', shoe: '#0a0c12', trim: '#f0f6fa', glass: '#ffc65a', skin: '#8a5a3c', hair: '#15110f' } });
-const cyborg = () => armour ||= figure({ head: 'helmet', top: 'plate', bot: 'boot', extra: ['guard', 'rig'], visor: true, pack: false, tall: 1.09, ink: { top: '#5b6b80', bot: '#10151f', shoe: '#0a0c12', trim: '#1b56d8', glass: '#ff3a4a', skin: '#8a5a3c', hair: '#15110f' } });
+const rider = () => cloth ||= figure({ head: 'modular', top: 'suit', bot: 'cargo', visor: true, pack: false, ink: { top: '#16264e', bot: '#0d1424', shoe: '#0a0c12', trim: '#f0f6fa', glass: '#ffc65a', skin: '#8a5a3c', hair: '#15110f' } });
+const cyborg = () => armour ||= figure({ head: 'lacquer', top: 'plate', bot: 'boot', extra: ['guard', 'rig'], visor: true, pack: false, tall: 1.09, ink: { top: '#5b6b80', bot: '#10151f', shoe: '#0a0c12', trim: '#1b56d8', glass: '#ff3a4a', skin: '#8a5a3c', hair: '#15110f' } });
 const turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 // The line you have been fleeing along.

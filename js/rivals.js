@@ -1,11 +1,13 @@
 // The higher you stand on the list of the Pit, the more fighters want you off it. While you walk about the city one of them may come up to you, say what
-// they think of you and wait. Fight them there and then, for more than the Pit pays and for their place, or let them talk.
+// they think of you and wait. Those above you fight there and then, for more than the Pit pays and for their place. Those below you want yours, and they want it in
+// the ring where everybody can see it: lose, and you are below them. Or let them talk.
 import * as THREE from 'three';
 import { clamp, lerp } from './core.js';
 
 const V = THREE.Vector3, EVERY = 80, MORE = 40, STAY = 18, LAST = 10; // seconds from one chance to the next, and how long they wait for an answer. LAST: the last place on the list
 export const likely = rank => rank > LAST ? .1 : lerp(.15, .55, (LAST - rank) / (LAST - 1)); // how often somebody comes, by your place
 const SAYS = {
+  below: ['You are in my way up.', 'I have been under you long enough. The Pit. Now.', 'You got lucky. I got better. Come down and show me.', 'Put your place on the line, or are you resting on it?', 'They say you have gone soft up there.'],
   low: ['Never heard of you. Let me see why.', 'They say you want in. Get past me first.', 'You look lost. The Pit is downstairs.'],
   mid: ['I have watched you fight. I was not impressed.', 'You are standing on my rung.', 'All that climbing, and nobody good has hit you yet.', 'Your luck ends right here.'],
   top: ['You are sitting in my chair.', 'Number one? Not on my street.', 'Everybody down there bets against you. So do I.', 'Enjoy the view from the top. It ends today.']
@@ -13,21 +15,22 @@ const SAYS = {
 
 export function createRivals(pl, store, { hint, snd, xeno, pit, ready, keys, famed }) {
   const panel = document.getElementById('callout'), to = new V(), q = new V(); let now = null, asking = false, wait = 60 + Math.random() * 40, on = store.get('rivals', true), W = null;
-  // Who comes: one to three places above you, or whoever wants the title back.
-  function who() { const r = pit.rank.fight; return r === 1 ? 1 + Math.floor(Math.random() * 3) : Math.max(1, r - 1 - Math.floor(Math.random() * 3)); }
+  // Who comes: one to three places above you, or one of the two right below you, the likelier the higher you stand. With the title everybody is below you.
+  function who() { const r = pit.rank.fight; return r === 1 ? 1 + Math.floor(Math.random() * 3) : r < LAST && Math.random() < lerp(.7, .4, r / LAST) ? r + (Math.random() < .35 ? 1 : 0) : Math.max(1, r - 1 - Math.floor(Math.random() * 3)); }
   function spot() { for (let i = 0; i < 40; i++) { const w = Math.random() * 6.283, d = 13 + Math.random() * 9, x = pl.p.x + Math.sin(w) * d, z = pl.p.z + Math.cos(w) * d, y = W.floor(x, z, pl.p.y + 1); if (Math.abs(y - pl.p.y) > .8 || W.solid(x, y + .9, z)) continue; let ok = true; for (let u = .1; u < 1 && ok; u += .1) { const X = lerp(x, pl.p.x, u), Z = lerp(z, pl.p.z, u); if (W.solid(X, pl.p.y + .9, Z) || Math.abs(W.floor(X, Z, pl.p.y + 1) - pl.p.y) > .9) ok = false; } if (ok) return new V(x, y, z); } return null; }
   function come(place = who()) {
-    const at = spot(); if (!at) return false; const f = pit.fighter(place, undefined, undefined, pit.rank.fight === 1 ? 1.15 : 1), a = xeno.actor('man', f); a.p.copy(at); a.face = Math.atan2(pl.p.x - at.x, pl.p.z - at.z); a.name = f.name; const r = pit.rank.fight, l = SAYS[r > 7 ? 'low' : r > 1 ? 'mid' : 'top'];
+    const at = spot(); if (!at) return false; const f = pit.fighter(place, undefined, undefined, pit.rank.fight === 1 ? 1.15 : 1), a = xeno.actor('man', f); a.p.copy(at); a.face = Math.atan2(pl.p.x - at.x, pl.p.z - at.z); a.name = f.name; const r = pit.rank.fight, l = SAYS[r > 1 && place >= r ? 'below' : r > 7 ? 'low' : r > 1 ? 'mid' : 'top'];
     now = { a, place, st: 'come', t: 0, says: l[Math.floor(Math.random() * l.length)] }; return true;
   }
   function ask(v) {
-    asking = v; panel.hidden = !v; if (!v) return; const [a, b] = panel.querySelectorAll('button'), [y, n] = keys(), k = s => s ? `<kbd>${s}</kbd>` : '', r = pit.rank.fight; panel.querySelector('b').textContent = `${now.a.name}, ${pit.nth(now.place)} in the Pit`; panel.querySelector('p').textContent = `\u201c${now.says}\u201d`;
-    a.innerHTML = `${k(y)}Fight, ${pit.calls(now.place)} credits`; b.innerHTML = `${k(n)}Walk away`; if (r <= now.place && r > 1) a.innerHTML = `${k(y)}Fight`; snd.warn?.();
+    asking = v; panel.hidden = !v; if (!v) return; const [a, b] = panel.querySelectorAll('button'), [y, n] = keys(), k = s => s ? `<kbd>${s}</kbd>` : '', r = pit.rank.fight; panel.querySelector('b').textContent = `${now.a.name}, ${pit.nth(pit.stand(now.place))} in the Pit`; panel.querySelector('p').textContent = `\u201c${now.says}\u201d`;
+    a.innerHTML = `${k(y)}Fight, ${pit.calls(now.place)} credits`; b.innerHTML = `${k(n)}Walk away`; if (r <= now.place) a.innerHTML = `${k(y)}Fight in the Pit, ${pit.calls(now.place)} credits`; snd.warn?.();
   }
   function choose(yes) {
-    if (!asking || !now) return; const o = now; ask(false); if (yes) { now = null; o.a.show = null; ready(); pit.meet(o.a, o.place); wait = EVERY * 1.6; return; }
+    if (!asking || !now) return; const o = now; ask(false); if (yes && o.place >= pit.rank.fight) { meetsYou(o); wait = EVERY * 1.6; return pit.call(o.place); } if (yes) { now = null; o.a.show = null; ready(); pit.meet(o.a, o.place); wait = EVERY * 1.6; return; }
     o.st = 'go'; o.t = 0; o.a.show = null; hint(`${o.a.name} laughs and walks off.${famed(-2)}`, 4);
   }
+  function meetsYou(o) { xeno.dismiss(o.a); now = null; } // they are down there already
   function gone() { if (!now) return; ask(false); xeno.dismiss(now.a); now = null; }
   function walk(a, goal, top, dt) { to.copy(goal).sub(a.p).setY(0); const l = to.length() || 1; to.multiplyScalar(top / l); a.v.x += (to.x - a.v.x) * Math.min(1, dt * 6); a.v.z += (to.z - a.v.z) * Math.min(1, dt * 6); a.p.x += a.v.x * dt; a.p.z += a.v.z * dt; W.push(a.p, a.r, a.h); const f = W.floor(a.p.x, a.p.z, a.p.y + .6); a.p.y = a.p.y > f ? Math.max(f, a.p.y - dt * 8) : f; if (top) turn(a, a.v, dt); }
   function turn(a, d, dt) { const w = Math.atan2(d.x, d.z) - a.face; a.face += Math.atan2(Math.sin(w), Math.cos(w)) * Math.min(1, dt * 7); }

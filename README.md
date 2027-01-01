@@ -70,6 +70,8 @@ Choose what you wear under **Menu → Play → Outfit**: Float suit, Hoodie and 
 
 **Your look** (**Menu → Play → Your look**, or from the outfitter) changes the rest. Pick your skin, one of the hairstyles and a hair colour. Choose a body and a height from 160 to 195 centimetres, and shape it with sliders for build, muscle, shoulders and hips. The face has its own: jaw, chin, cheeks, nose, eyes, lips, brows and eye colour. Mix hats, tops, bottoms and extras, and dye the top, bottom, shoes, details and visor. Pieces come with the outfits you own, and the ones that belong to no bought outfit are free. Your body turns beside it, and you can drag it round. Three looks can be saved. Your body, face, skin and hair stay when you change outfits. It lives in `js/look.js`, and the shapes in `js/shape.js`. Every hairstyle button shows the style on your own head.
 
+**Helmets:** four of them under **Hats** in your look, all free. They reflect the street round you. The **Light-strip helmet** (the one of the Racer and the Special unit) is black glass from brow to chin, with a bent strip of light down each side. The **Modular helmet** is matt, with a pointed chin and a radio on the side, the **Carbon helmet** has a chin like a beak, and the **Round helmet** is plain and lacquered. What shines on them has the colour of your exhaust and aura, and with Rainbow it drifts through all colours.
+
 The bodies and clothes are drawn by code in `js/people.js`, so clothes and bodies add no downloads. Your own body, and everyone else with a float pack, has shaped muscles, hands that close into fists, a face that blinks and frowns, and hair and cloth that trail behind at speed. The joints are listed at `JOINTS` in `js/core.js`.
 
 Everyone drawn as a full character (you, SWAT, the Pit fighters, racers and other flyers) is sculpted by `js/sculptor.js` on a separate thread: one surface over shoulders and hips, folds in the cloth, and fingers. This takes a few seconds after the page loads. Until then, or if the browser does not allow it, they wear simpler bodies. Touch devices get a lighter version. The crowd keeps its own light bodies. Everyone is drawn with a small head, a narrow waist and long legs. That happens in one place, the vertex shader in `js/core.js`, after the joints have turned, so clothes and poses need no changes. Layered hairstyles are locks that the shader splits into strands. Skin, eyes, brows, hairlines and cloth get their fine detail from the shader in `js/core.js`, only close to the camera, and people outdoors pick up the light of the street around them.
@@ -171,11 +173,18 @@ The eighth club is a brick cellar in the lower Warren, and it belongs to the Goo
 
 A crew holds the Warren, above and below ground, and the tunnels. Their mark, **H R $**, is on the alley walls, the tunnel blocks, the walls of the Pit and the side of the old train.
 
-Now and then three or four of them step out in front of you and ask for a toll:
+Now and then three or four of them step out in front of you and ask for a toll. In the Warren that happens to anybody. From popularity 10 they look for you in the rest of the city too, and the better known you are, the more often they come and the less often they ask first.
 
 - **Pay** with **Q**, and they leave you alone for a good while. It costs a little popularity.
 - **Fight** with **E**. More of them come round the corner after the first lot. A win pays credits and popularity.
 - **Walk away**, and they come after you anyway. Sometimes they do not ask at all.
+
+They do not always want a toll:
+
+- **A dare:** from popularity 30 some of them only want to beat the famous one. That pays half as much again. Walk by and you lose a little popularity.
+- **Work:** they have a [package](#the-loft-heists-and-courier-shifts) for you.
+- **A fixed match:** once you are on the list of the Pit they may tell you to lose your next fight one against one. Agree, go down, and they pay you. Win it, and they come for you. Refuse, and you fight them there and then; lose that and they expect you to throw the match for nothing. Walking out of the ring does not count.
+- **A share of your bets:** win three in a row or about 150 credits at [the cage](#the-pit-and-the-rankings) and they want half of it.
 
 | Who | What to watch for |
 | --- | --- |
@@ -185,7 +194,7 @@ Now and then three or four of them step out in front of you and ask for a toll:
 | Trigger | A revolver: step off the thin red line before it fires |
 | The Collector | Comes himself every third time you beat them |
 
-They also take the third wave of Pit survival and every fourth one after it. Start a fight from the games menu or **Menu → Play → The Goons**. Switch them off with **Goons in the Warren** in the menu. They are there in 1982, 2002 and 2602. The crew is in `js/goons.js`, their clothes in `js/goonwear.js` and the logo in `js/goonmark.js`, from `art/goons.webp`.
+They also take the third wave of Pit survival and every fourth one after it. Start a fight from the games menu or **Menu → Play → The Goons**. Switch them off with **Goons** in the menu. They are there in 1982, 2002 and 2602. The crew is in `js/goons.js`, their clothes in `js/goonwear.js` and the logo in `js/goonmark.js`, from `art/goons.webp`.
 
 ## PRISM
 
@@ -341,7 +350,8 @@ The loft is your place on a roof north-east of Halo Plaza. **Enter** outside a c
   - **2602:** three or four armed robots. A red line shows where one takes aim: change direction before it fires. A bolt costs you speed and boost, their claws cost you a grip.
   - With **City police** off, robots answer the alarm in every year.
 - **Era heists:** a relic from 1982 or 2602 has to come home through the years. Press **B** until you are back in 2002. The police there have heard about it, too.
-- **Courier shifts:** pick up and drop off parcels against the clock, in any era. Every delivery adds time, but less with each parcel, so you have to keep getting faster. Thieves turn up from the second parcel on, one more each time up to four, and cost you six seconds a hit.
+- **Courier shifts** are jobs for the Goons: pick up a package, drop it off, and do not ask. Every delivery adds time, but less with each one, so you have to keep getting faster. From the second package on somebody has tipped off the police, with one star at first and up to three later on, and flying robots from the fifth. In 2602, or with **City police** off, armed robots come instead. Deliver it and the chase is over. Three pulls and the package is gone, the job with it, and the Goons will want a word. A good run makes you more popular. With **Goons** switched off it is an ordinary shift with thieves after you, up to four of them.
+  - **In your visor** (first person) a frame shows where the package waits and where it has to go, through walls as well, with the distance. Packages carry the mark of the Goons.
 - **Credits:** heists and shifts pay for furniture, plants, arcade machines and more for the loft.
 
 Boost runs dry while you carry something, and you cannot travel by map with a relic.
@@ -350,7 +360,7 @@ It is an old workshop with brick walls, tall windows on to the real city, a kitc
 
 ## The outfitter
 
-Spend credits under **Menu → Play → Outfitter**, or from the loft page. Heists, courier shifts, fights and missions in 2602 earn them.
+Spend credits under **Menu → Play → Outfitter**, or from the loft page. There are four tabs: **Abilities**, **Gear**, **Supplies** and **Looks**. LB and RB step through them. Abilities are a web: what you own lights up, the lines lead to what comes next, and the card below says what the one you picked does and costs. Heists, courier shifts, fights and missions in 2602 earn them.
 
 - **Fighting styles:** you start with Street and buy Cyclone, Flurry, Titan and Mind. If you played before they were for sale, you keep the one you had chosen.
 - **Fighting skills:** three lessons each. You can do all of this from the start, but not as often as you would like.
@@ -370,7 +380,8 @@ Spend credits under **Menu → Play → Outfitter**, or from the loft page. Heis
 - **Jetpacks:** Kestrel wings turn faster, Twin turbines and Comet are faster. Each has its own shape and its own exhaust: two clean cones for the Float pack, fine lines off every feather for the wings, shock rings and a twisted wake for the turbines, and a broad tail full of sparks for the Comet. It comes in thirteen colours and is drawn in `js/exhaust.js`. **No pack, just aura** has you fly on your own power, with a flame round you and a trail behind you when you charge, warp or vanish. Races and tag ignore the pack, so your times stay comparable.
 - **Jetpack colours:** under the jetpacks you pick a colour for the body, the stripes and fins, and the lights. They are free and stay when you change to another jetpack. **Original** brings back how it came.
 - **Exhaust:** its colour is also that of your aura, your blasts and your beam. **Rainbow** runs through all of them, along the trail, the flame and the beam, slowly and without flashing.
-- **Guns:** they change what a quick tap on Blast does. The Spark pistol hits harder, Twin pistols fire two bolts, the Burst rifle four, the Scatter gun eight in a cone, and one shot from the Rail cannon goes through everyone in its way. Charged blasts still come from your bare hands and use no ammunition. Every gun runs empty: 12 taps for the Spark pistol, 10 for the Twins, 8 for the Burst rifle, 6 for the Scatter gun and 4 for the Rail cannon. The number stands on the Blast button. When it is empty, tap **B** twice to reload, which takes about one to one and a half seconds. Tap twice and keep holding, and you [power up](#powering-up-and-exploding) instead. In the Pit guns do 40% less damage, the Rail cannon 64% less. The list is `GUNS` in `js/guns.js`.
+- **Light over the city** (under Looks): **Ultraviolet**, 180 credits, turns the sky and the lights of every year purple. **City light** brings back how it was.
+- **Guns:** they change what a quick tap on Blast does. The Spark pistol hits harder, Twin pistols fire two bolts, the Burst rifle four, the Scatter gun eight in a cone, and one shot from the Rail cannon goes through everyone in its way. Charged blasts still come from your bare hands and use no ammunition. Every gun runs empty: 12 taps for the Spark pistol, 10 for the Twins, 8 for the Burst rifle, 6 for the Scatter gun and 4 for the Rail cannon. The number stands on the Blast button. When it is empty, tap **B** twice to reload, which takes about one to one and a half seconds. Tap twice and keep holding, and you [power up](#powering-up-and-exploding) instead. In the Pit guns do 40% less damage, the Rail cannon 64% less. Guns kick when you fire, and in first person both hands hold them. The list is `GUNS` in `js/guns.js`.
 - **On foot:** sprung soles, three levels: walk, run and climb faster and jump higher from a run.
 - **Abilities:** the warp and the power drain, see [Fighting](#fighting), the explosion, see [Powering up](#powering-up-and-exploding), and [mach running](#mach-running). The first levels only cost credits. The best of them also take missions you have finished, and the card shows how far you are:
 
@@ -614,7 +625,7 @@ The same list of combos is in the menu under **Fight combos**. The combos are th
 
 A blow starts in the hips and runs through the chest into the arm or leg. The fist or foot goes to the spot that is hit, your standing foot stays on the ground, and whoever is hit gives way at that spot: the head snaps round, the body folds, the knees buckle. Big ones barely move. Where people are hit, the reach, the giving way and the swing of hems and hair are in `js/impact.js`. So is `inside`, which measures how far a big one's body reaches into yours, so that it gives way instead of standing in you. What the air, the dust and the camera do as it lands is `js/crash.js`.
 
-- **Blast (B or the right mouse button):** tap for a bolt, or for whatever [your gun](#the-outfitter) does. Hold for up to a second and let go for a beam, which goes through everyone in its way and breaks holes in walls. You can steer it while it burns. You can walk, strafe and fly while you tap and while you reload, but charging and the beam hold you in place until it is over.
+- **Blast (B or the right mouse button):** tap for a bolt, or for whatever [your gun](#the-outfitter) does. With bare hands, tap fast for a storm: from the third tap on every tap throws a handful of bolts from alternate palms, and the tenth is one big one from both. Hold for up to a second and let go for a beam, which goes through everyone in its way and breaks holes in walls. You can steer it while it burns. You can walk, strafe and fly while you tap and while you reload, but charging and the beam hold you in place until it is over.
 - **Tower (Y):** landing blows fills your power. When it is full, you tear the top off a nearby tower. Keep holding to aim, let go to throw. It comes down on whoever is in front of you, or goes straight through flyers, and the shock never hurts you. The robots put it back afterwards. Indoors, or while another tower is down, you throw a boulder for about half the power.
 - **On a controller:** left bumper for the blast, right stick for the tower, D-pad down for the style. On a phone the three are buttons in the fight panel.
 
@@ -706,8 +717,8 @@ A one against one you win gives 3 popularity, in the cage or in the street. Boun
 - **Free for all:** four, five or six others, who fight each other as well. The last one standing gets 50, 70 or 95 credits.
 - **Tournament:** three rounds. It costs 30 credits to enter and pays 200, or 60 for second place.
 - **Survival:** waves of the possessed without end. The first brings four, later ones up to ten, and each wave is tougher and hits harder than the last. Skitters, spitters, stalkers and hybrids of xenoform and machine join in as you go. A boss comes with every fifth wave, and now and then in between: an elder, a warden, a hybrid walker or blade, and from the eleventh wave a colossus. [Drain it](#fighting) when it is weak, if you have learned all four levels. A wave pays 6 credits, and each one after it 3 more. You keep what you earned when you go down, and your best wave stays on the board.
-- **Bet on a fight:** two from the list go at each other while you watch from outside the cage. Put 10, 25, 50 or 100 credits on one of them, or nothing. The odds follow how good they are, and nothing is fixed: a long shot does win now and then. Look round to turn the camera. **E** skips to the end. The house keeps about 8%, so it does not pay in the long run. This is `js/bets.js`; change a fighter's style and the odds at its top need measuring again.
-- **Called out:** fighters from the list may walk up to you in the street, about one try in ten while you are unknown and more than half the time once you are number one. They try every minute and a half or so. Fight them on the spot (**E**) for half as much again as the Pit pays, and for their place. Lose and you keep yours. Walk away (**Q**) and you are a little less popular. Switch it off with **Fighters calling you out** in the menu. It lives in `js/rivals.js`.
+- **Bet on a fight:** two from the list go at each other while you watch from outside the cage. Put 10, 25, 50 or 100 credits on one of them, or nothing. The odds only go by the list, and the house keeps about 8%. But everybody has better and worse days, and their aura shows it: the bigger, the stronger they are tonight. With no **Danger sense** the auras are blurred and can mislead you; each lesson from [the outfitter](#the-outfitter) makes them clearer, and with all three you read the exact chance and can find the bets that pay. Win too much and [the Goons](#the-goons) notice. Look round to turn the camera. **E** skips to the end. This is `js/bets.js`; change a fighter's style and the odds at its top need measuring again.
+- **Called out:** fighters from the list may walk up to you in the street, about one try in ten while you are unknown and more than half the time once you are number one. They try every minute and a half or so. Those above you fight on the spot (**E**), for half as much again as the Pit pays and for their place; lose and you keep yours. Once you are on the list, those right below you come as well, the more often the higher you stand. They want it in the ring: win and you keep your place, lose and you are below them. Walk away (**Q**) and you are a little less popular. Switch it off with **Fighters calling you out** in the menu. It lives in `js/rivals.js`.
 - **How hard:** pick it above the fights. This is for the Pit only; for all other fights see [How hard the other fights are](#how-hard-the-other-fights-are).
 
 | | Normal | Hard | Brutal |
@@ -757,7 +768,7 @@ Every few minutes somebody flies past with the police or monsters after them, be
 
 In 1982 and 2002, somebody with something in them sometimes runs through the city. The police ask you to bring them in, or you see them go by. You can also start one with **Bounty pursuit** in the games list. It pays 140 credits, and 60 more if you need less than 75 seconds.
 
-Nearly half of the runners are **Goons** who robbed somebody. They leave a red trail instead of a purple one and usually make for the Warren. When you catch one, their crew often turns up a few seconds later and wants them back: a fight with its own pay. With **Goons in the Warren** switched off, no Goons run.
+Nearly half of the runners are **Goons** who robbed somebody. They leave a red trail instead of a purple one and usually make for the Warren. When you catch one, their crew often turns up a few seconds later and wants them back: a fight with its own pay. With **Goons** switched off, no Goons run.
 
 - **The chase:** they run along the streets, climb walls and leap from roof to roof, a little faster than you can go. In alleys and other tight places they run along the walls, switch sides and kick themselves up between two of them. Once up, they cross a few roofs before they come down. Now and then they go at mach speed. They leave a faint purple trail.
 - **In first person** (**V**) you see them through walls, and further off they glow. A marker stays on them. Out of sight it says **Trail** and catches up every two seconds. Once they hide it shows where they were last. The map in the corner does the same. With the display off (**O**) the map goes, but the marker stays for as long as you hunt, in **Stolen cores** too.
@@ -919,7 +930,7 @@ Connect an Xbox, PlayStation or similar controller by USB or Bluetooth and press
 - Left stick: move, right stick: look
 - A / Cross: jump or rise, Y / Triangle: fly, RT / R2: boost, LT / L2: sink, or held while standing on the ground: heists and deliveries, or a dance battle in a club
 - X / Square: dance, lift or hatch, B / Circle: change view, or go back in menus
-- LB / L1 held while you stand on the ground: a short list of the games and fights of the year you are in, and the way to the loft. Stick or D-pad picks, A / Cross starts, B / Circle or LB / L1 closes
+- LB / L1 held while you stand on the ground: the games and fights of the year you are in, in five tabs (Jobs, Fights, The Pit, Races, Tag). LB and RB or left and right change the tab, up and down pick, and the panel says what it is. It opens on the last one you played. A / Cross starts, B / Circle closes
 - RB / R1: station, D-pad left and right: previous and next song, D-pad up: sky (conga line in a club), held: change the era, D-pad down: drift camera
 - Menu / Options: menu, View / Create: map. In menus, the stick or D-pad moves, A / Cross selects
 - Sewer run: steer in all four directions with the left stick or D-pad, A or RT boosts, LT brakes, Y / Triangle retries, X / Square switches endless on or off, B / Circle leaves
