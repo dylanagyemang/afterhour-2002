@@ -9,7 +9,7 @@ export const NAMES = { rifle: 'SWAT rifle', shield: 'SWAT shield', captain: 'SWA
 
 export function createAim(pl, foes, { live, sees, soft, store, aloft, snd }) {
   const el = document.getElementById('aim'), word = el.querySelector('b'), far = el.querySelector('span'), turned = { yaw: 0, pitch: 0 };
-  let at = null, picked = false, loose = false, follow = store.get('lockOn', true), rest = 0, push = 0, pause = 0, age = 9, think = 0, blind = 0, armed = true, eat = 0, said = '', seen = null, wide = 0, tall = 0, kept = null, was = null; // kept: they charge a blast, so the target stays on them. was: who it was before
+  let at = null, picked = false, loose = false, follow = store.get('lockOn', true), rest = 0, push = 0, pause = 0, age = 9, think = 0, blind = 0, armed = true, eat = 0, said = '', seen = null, wide = 0, tall = 0, kept = null, was = null, chosen = 0; // chosen: for how long a pick with the wheel or a key cannot be undone by a small move of the mouse. kept: they charge a blast, so the target stays on them. was: who it was before
   const reach = () => aloft() ? 75 : 42, dist = a => a.p.distanceTo(pl.p) - a.r, bearing = a => Math.atan2(pl.p.x - a.p.x, pl.p.z - a.p.z), off = a => Math.abs(wrap(bearing(a) - pl.yaw));
   const fine = a => foes.includes(a) && live(a) && dist(a) < reach();
   function best() { let o = null, s = 1e9; for (const a of foes) { if (!fine(a)) continue; const w = dist(a) + off(a) * (follow ? 1.6 : 6) + (sees(a) ? 0 : 14); if (w < s) { s = w; o = a; } } return o; }
@@ -30,11 +30,11 @@ export function createAim(pl, foes, { live, sees, soft, store, aloft, snd }) {
     next(way = 1, near = false) {
       const from = at ? bearing(at) : pl.yaw; let o = null, s = near ? 1.9 : 9;
       for (const a of foes) { if (a === at || !fine(a)) continue; const w = ((from - bearing(a)) * way % TAU + TAU) % TAU; if (w < s) { s = w; o = a; } }
-      if (o) set(o, true); else if (at && !near) set(at, true); return !!o;
+      if (o) set(o, true); else if (at && !near) set(at, true); if (o) { chosen = .8; rest = pause = push = 0; } return !!o;
     },
     // Turned by hand: a nudge is nothing, a real turn leaves the view to you for a moment. Turn to somebody else and they become the target.
     looked(dx, dy) {
-      push += Math.abs(dx) + Math.abs(dy); if (push < 40 || !at) return; if (at === kept) { if (age > .6) rest = .4; return; } rest = .7; const o = off(at); if (o > .9) loose = true;
+      push += Math.abs(dx) + Math.abs(dy); if (push < 40 || !at) return; if (at === kept || chosen > 0) { if (age > .6) rest = .4; return; } rest = .7; const o = off(at); if (o > .9) loose = true;
       if (o > .4) for (const a of foes) if (a !== at && fine(a) && off(a) < .16 && sees(a)) { set(a, true); rest = .4; break; }
     },
     // A quick flick of the right stick changes the target. True while the stick should not turn the view as well.
@@ -42,7 +42,7 @@ export function createAim(pl, foes, { live, sees, soft, store, aloft, snd }) {
     // A tap on one of them on a touch screen.
     tap(x, y) { if (!seen) return false; let o = null, s = 80; for (const a of foes) { if (!fine(a)) continue; v.copy(a.p).y += a.h * .5; v.project(seen); if (v.z > 1) continue; const d = Math.hypot((v.x + 1) / 2 * innerWidth - x, (1 - v.y) / 2 * innerHeight - y); if (d < s) { s = d; o = a; } } if (o) set(o, true); return !!o; },
     update(dt, first) { // first: through your own eyes, where you see nothing of whoever is beside you. So it turns quicker, and looks at the chest and the head
-      age += dt; push *= Math.exp(-dt * 4); rest = Math.max(0, rest - dt); pause = Math.max(0, pause - dt);
+      age += dt; chosen = Math.max(0, chosen - dt); push *= Math.exp(-dt * 4); rest = Math.max(0, rest - dt); pause = Math.max(0, pause - dt);
       if (kept && (!kept.beam || at !== kept)) kept = was = null; if (at && !fine(at)) { at = null; picked = false; think = 0; }
       if ((think -= dt) <= 0) { think = .2; if (at) blind = sees(at) ? 0 : blind + .2; if (!at) { const b = best(); if (b) set(b); } else if (!picked) { const b = best(); if (b && b !== at && (!follow || dist(at) > 9 && dist(b) < 4.5 || blind > 1.4 && sees(b))) set(b); } }
       if (!at || !follow && !(at === kept && age < .6)) return; const e = wrap(bearing(at) - pl.yaw); if (loose && Math.abs(e) < .6 && rest <= 0) loose = false; if (loose || rest > 0 || pause > 0) return;

@@ -36,7 +36,7 @@ export function deal(wave, n, i) {
 // g: { scene, pl, store, hint, snd, soft(), xeno(), room(), focus, pit(), below() the scene down there if you are in it, pay(n), colour(slot) }
 export function createSquad(g) {
   const { pl, hint, snd, store } = g, tmp = new V(), dir = new V(), ids = new Map(), dead = new Set(), pals = new Map(); let card = null, x = null, mine = -1, count = 0, cleared = -1, hold = 0, lost = 0, seq = 0, giveT = 0, spot = null, shocks = 0, orbs = 0, shockWas = 0, prompts = true, told = false, size = 1, len = 0, t = 0;
-  let cage = null, round = 0, wins = [0, 0], result = null, flushT = 0, town = null, askT = 0, downT = 0; /* town: the siege of the city, or nothing */ const owed = new Map(); // cage: the fight in the Pit, or nothing in a raid. owed: blows on friends that have not been sent yet
+  let cage = null, round = 0, wins = [0, 0], result = null, flushT = 0, town = null, askT = 0, downT = 0, helped = 0, calmT = 0; /* town: the siege of the city, or nothing */ const owed = new Map(); // cage: the fight in the Pit, or nothing in a raid. owed: blows on friends that have not been sent yet
   const orbWas = new Set(), orbDir = new V(0, 0, 1), now = () => performance.now() / 1000, avatar = s => g.room().people.get(s), playing = s => s.slot >= 0 && !s.out && !s.end, seat = slot => card?.seats.find(s => s.slot === slot), holds = k => !!card && k === (cage ? 'pit' : 'crew'), on = () => !!card && !!x?.active && holds(x.kind), fresh = s => { const p = pals.get(s); return p && now() - p.at < 1.5 ? p : null; };
   const first = () => card.seats.find(playing)?.slot === mine, others = () => card.seats.filter(s => playing(s) && s.slot !== mine), name = s => seat(s)?.name || 'A friend';
 
@@ -228,6 +228,8 @@ export function createSquad(g) {
       if (!told && me.ko < .6) { told = true; if (versus() && !others().some(s => along(s.slot))) hint('You are down. Watch how it ends.', 4); else if (others().length) hint(town ? 'Hold on. A friend can help you up, or you get up by yourself in a while.' : 'Hold on. A friend can help you up.', 4); } if (town && me.ko <= 0 && others().some(s => fresh(s.slot)?.down === false) && (downT += dt) > ALONE) { downT = 0; rise(); } if ((giveT -= dt) <= 0) { giveT = .7; const to = helper(), l = to === null ? [] : x.foes.filter(a => !a.far && a.st !== 'dead'); if (l.length) card.send({ t: 'give', to, ids: l.map(known) }); if (!cage && town?.now.stage !== 'hunt' && to !== null && x.queue.length) card.send({ t: 'more', to, k: x.queue.splice(0).map(k => Math.max(0, KINDS.indexOf(k))) }); }
     } else giveT = downT = 0;
     for (const p of pals.values()) { const a = avatar(p.slot), near = x.mode === 'fight' && p.down && along(p.slot) && a && now() - p.at < 1.5 && a.p.distanceTo(pl.p) < REACH; p.k = p.down && !(p.wait > 0) ? clamp(p.k + (near ? dt : -dt * .6), 0, HELP) : 0; p.wait = Math.max(0, (p.wait || 0) - dt); if (p.down && !p.asked) { p.asked = true; hint(!along(p.slot) ? `${name(p.slot)} is down!` : `${name(p.slot)} is down. Stand beside them to help them up.`, 3.5); } if (!p.down) p.asked = false; if (p.k >= HELP) { p.k = 0; p.wait = 1.5; card.send({ t: 'up', to: p.slot }); hint(`${name(p.slot)} is back on their feet.`, 2); } }
+    calmT = town && x.mode === 'fight' && !town.src && (town.now.stage === 'hunt' || town.now.stage === 'halo') && !x.queue.length && !x.foes.some(a => x.live(a) && a.p.distanceTo(pl.p) < 50) ? calmT + dt : 0;
+    { const o = x.mode === 'down' && others().some(s => along(s.slot) && fresh(s.slot)?.down === false && avatar(s.slot)?.p.distanceTo(pl.p) < REACH); helped = x.mode === 'down' ? clamp(helped + (o ? dt : -dt * .6), 0, HELP) : 0; }
     if (first() && versus()) { // who is still standing?
       const l = card.seats.filter(playing).map(s => s.slot === mine ? { side: sideOf(mine), up: x.mode === 'fight', left: x.queue.length + x.foes.filter(a => !a.far && !a.copied && a.st !== 'dead').length } : (p => p && p.wave === round ? { side: sideOf(s.slot), up: !p.down, left: p.left === 255 ? 9 : p.left } : null)(fresh(s.slot))), up = l.every(Boolean) && x.wave >= 0 ? new Set(l.filter(q => q.up).map(q => q.side)) : null;
       if (up && up.size < 2 && (cage.what === 'teams' || !up.size || !l.some(q => q.left))) { if ((lost += dt) > .8) { lost = 0; card.send({ t: 'bell', r: round, w: up.size ? [...up][0] : -1 }); } } else lost = 0;
@@ -240,10 +242,14 @@ export function createSquad(g) {
 
   /* ---------- what you see of them ---------- */
   const glow = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false }), ballG = new THREE.IcosahedronGeometry(1, 2), tubeG = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true).rotateX(Math.PI / 2).translate(0, 0, .5), bolts = [];
+  // On the ground round a friend who is down: how close you have to be, and it fills up while you stand there.
+  const floorG = new THREE.RingGeometry(REACH - .09, REACH, 64).rotateX(-Math.PI / 2), discG = new THREE.CircleGeometry(REACH - .09, 48).rotateX(-Math.PI / 2), rugs = new Map();
+  function rug(slot, d, home) { let r = rugs.get(slot); if (!d) { if (r) r.visible = false; return; } if (!r) { r = new THREE.Group(); for (const [geo, o] of [[floorG, .9], [discG, .28]]) { const m = new THREE.Mesh(geo, glow('#7fe8a8', o)); m.renderOrder = 4; r.add(m); } rugs.set(slot, r); } if (r.parent !== home) home.add(r); r.visible = true; r.position.copy(avatar(slot).p); r.position.y += .07; r.children[1].scale.setScalar(Math.max(.001, d.k)); }
   function kit(p) { if (p.kit) return p.kit; const f = new Flame(), ball = new THREE.Mesh(ballG, glow('#fff', .8)), core = new THREE.Mesh(tubeG, glow('#fff', .8)), halo = new THREE.Mesh(tubeG, glow('#fff', .32)), end = new THREE.Mesh(ballG, glow('#fff', .6)); for (const m of [ball, core, halo, end]) { m.visible = false; m.frustumCulled = false; } g.scene.add(f.g, ball, core, halo, end); return p.kit = { f, ball, core, halo, end, k: 0 }; }
   function hide(p) { const k = p.kit; if (!k) return; for (const m of [k.ball, k.core, k.halo, k.end]) { m.removeFromParent(); m.material.dispose(); } k.f.g.removeFromParent(); k.f.g.material.dispose(); p.kit = null; }
   function shoot(from, d, speed, col, life = 1.1) { let b = bolts.find(b => b.life <= 0); if (!b) { if (bolts.length > 23) return; b = { m: new THREE.Mesh(ballG, glow('#fff', .85)), v: new V(), life: 0 }; g.scene.add(b.m); bolts.push(b); } b.life = life; b.m.position.copy(from); b.v.copy(d).multiplyScalar(speed); b.m.material.color.copy(col); b.m.scale.setScalar(.24); b.m.visible = true; }
   function draw(dt, cam) {
+    for (let i = 0; i < 4; i++) rug(i, card ? api.down(i) : null, g.below() || g.scene);
     const home = g.below() || g.scene, here = o => { if (o.parent !== home) home.add(o); }; for (const b of bolts) here(b.m); for (const p of pals.values()) if (p.kit) for (const o of [p.kit.f.g, p.kit.ball, p.kit.core, p.kit.halo, p.kit.end]) here(o);
     for (const b of bolts) if (b.life > 0) { b.life -= dt; b.m.position.addScaledVector(b.v, dt); if (b.life <= 0) b.m.visible = false; }
     for (const p of pals.values()) {
@@ -258,12 +264,20 @@ export function createSquad(g) {
     const l = card ? others() : []; box.parentElement.classList.toggle('crew', !!card); if (box.hidden !== !l.length) box.hidden = !l.length; for (const [s, r] of rows) if (!l.some(q => q.slot === s)) { r.d.remove(); rows.delete(s); }
     for (const s of l) { let r = rows.get(s.slot); if (!r) { const d = document.createElement('div'), b = document.createElement('b'), i = document.createElement('i'), u = document.createElement('span'); b.textContent = s.name; u.append(i); d.append(b, u); box.append(d); rows.set(s.slot, r = { d, i, w: '' }); d.style.setProperty('--c', g.colour(s.slot)); } const p = pals.get(s.slot), w = Math.round(!p ? 100 : p.down ? p.k / HELP * 100 : p.hp) + '%'; if (r.w !== w) r.i.style.width = r.w = w; r.d.classList.toggle('down', !!p?.down); r.d.classList.toggle('foe', !along(s.slot)); r.d.setAttribute('aria-label', `${s.name}: ${p?.down ? 'down' : w}`); }
   }
-  return {
+  const api = {
     match, holds, launch, ended, get cage() { return cage; }, get wins() { return wins; }, get round() { return round; }, pack, unpack, clean, hear, update, draw, share, get on() { return on(); }, get n() { return card?.n; }, get pals() { return pals; }, get cleared() { return cleared; }, get ids() { return ids; },
     // The rifts of a siege: three, and one more for each of you. The host draws them.
     sites: n => g.rifts().crewed.pick(3 + n), get town() { return town; },
     // How hard the next one is. The host decides.
     plan() { const won = store.get('crewRaids', 0) || 0, lv = g.xeno().level; return { level: won < WAVES.length ? won : 2 + (won - 2) % 3, tier: lv >= 0 ? lv : won < 1 ? 0 : won < 3 ? 1 : 1 + (Math.random() * 2 | 0) }; },
-    goal() { if (!on() || x.mode !== 'fight') return null; for (const p of pals.values()) if (p.down && along(p.slot) && avatar(p.slot)) return { p: avatar(p.slot).p, name: 'HELP UP' }; return null; }
-  };
+    // The siege, on the way from one rift to the next or to the Halo: nobody is near, so it is no fight (main.js gives you the city's controls back).
+    get lull() { return on() && calmT > .9; },
+    // What is to be marked in the picture: every rift that is still open and who is there, and then the Halo.
+    marks() { if (!town || !on()) return []; const o = town.now, h = town.R.heart(); if (o.stage === 'halo') return [{ id: 'halo', p: h, up: 9, name: 'The Halo', who: 'everybody meets here', main: true }]; if (o.stage !== 'hunt') return []; const flat = r => Math.hypot(r.p.x - pl.p.x, r.p.z - pl.p.z), l = o.list.filter(r => !r.shut), next = town.src ? null : l.filter(r => r.by < 0).sort((a, b) => flat(a) - flat(b))[0]; return l.filter(r => r !== town.src).map(r => ({ id: r.name, p: r.p, up: 3.4, name: 'Rift', who: r.by >= 0 ? name(r.by) + ' is there' : '', main: r === next })); },
+    foe: slot => on() && !along(slot),
+    // A friend who is down and can be helped up, and how far that has got. Nobody can be while you lie there yourself.
+    down(slot) { const p = pals.get(slot), a = avatar(slot); return on() && p?.down && a && along(slot) && fresh(slot) ? { k: p.k / HELP, near: x.mode === 'fight' && a.p.distanceTo(pl.p) < REACH } : null; },
+    // The same for you, as far as it can be told from here: who is nearest, how far off, and how long they have stood there.
+    fallen() { if (!on() || x.mode !== 'down') return null; let by = null, far = 1e9; for (const s of others()) { const a = avatar(s.slot), p = fresh(s.slot); if (!a || !p || p.down || !along(s.slot)) continue; const d = a.p.distanceTo(pl.p); if (d < far) { far = d; by = s.slot; } } return { by, far, near: far < REACH, k: helped / HELP }; },
+  }; return api;
 }

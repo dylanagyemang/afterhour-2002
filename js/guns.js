@@ -8,7 +8,7 @@ import { limb } from './kata.js';
 // spread: how far they scatter, speed and far: metres a second and seconds in the air, through: goes on through those it hits, size: of the bolt. two: one in each hand, both: held with both.
 // mag: how many taps until it is empty, load: seconds to fill it again. Bare hands never run out.
 // pit: how much of its harm is left in the Pit, .6 if it does not say.
-export const HANDS = { id: 'hands', name: 'Bare hands', what: 'One bolt a tap. Tap fast for a storm of them out of both hands, with a big one to end it', cost: 0, shots: 1, gap: 0, hurt: 8, rest: .3, spread: 0, speed: 46, far: 1.3, size: .27 };
+export const HANDS = { id: 'hands', name: 'Bare hands', what: 'One bolt a tap. Tap fast for a storm of them out of both hands, with a big one to end it, then six seconds to recover', cost: 0, shots: 1, gap: 0, hurt: 8, rest: .3, spread: 0, speed: 46, far: 1.3, size: .27 };
 export const GUNS = [HANDS,
   { id: 'spark', name: 'Spark pistol', what: 'Bolts hit 75% harder. 12 taps', mag: 12, load: 0.85, cost: 120, shots: 1, gap: 0, hurt: 14, rest: .28, spread: 0, speed: 56, far: 1.3, size: .25 },
   { id: 'twins', name: 'Twin pistols', what: 'One in each hand: two bolts a tap. 10 taps', mag: 10, load: 1.1, cost: 240, shots: 2, gap: .09, hurt: 11, rest: .3, spread: .012, speed: 56, far: 1.3, size: .23, two: true },

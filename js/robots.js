@@ -43,7 +43,7 @@ class Robot {
     const s = this.s = shapes[kind]; this.robot = true; this.kind = kind; this.names = s.bones.map(b => b.name); this.rest = s.bones.map(b => b.up < 0 ? b.p : b.p.clone().sub(s.bones[b.up].p)); this.bones = s.bones.map((b, i) => { const o = new THREE.Bone(); o.position.copy(this.rest[i]); return o; }); s.bones.forEach((b, i) => { if (b.up >= 0) this.bones[b.up].add(this.bones[i]); });
     this.mesh = new THREE.SkinnedMesh(s.geo.law, paint('law')); this.mesh.add(this.bones[0]); this.mesh.updateMatrixWorld(true); this.mesh.bind(new THREE.Skeleton(this.bones)); this.mesh.frustumCulled = false; this.wasQ = this.bones.map(() => new Q()); this.wasT = this.bones.map(() => new V()); this.reset();
   }
-  wear(coat) { if (coat === 'xeno') this.grown ||= growth(this, this.s); for (const m of this.grown || []) m.visible = coat === 'xeno'; this.mesh.geometry = this.s.geo[coat]; this.mesh.material = paint(coat); return this; }
+  wear(coat) { this.coat = coat; if (coat === 'xeno') this.grown ||= growth(this, this.s); for (const m of this.grown || []) m.visible = coat === 'xeno'; this.mesh.geometry = this.s.geo[coat]; this.mesh.material = paint(coat); return this; }
   reset() { this.clip = ''; this.at = Math.random() * 2; this.mix = 1; this.base = null; this.yaw = this.pitch = this.kick = 0; this.shot = 0; }
   // From one movement to the next: what it did just now fades out while the new one begins.
   go(name, soft = .14) { if (this.clip === name) return; this.bones.forEach((b, i) => { this.wasQ[i].copy(b.quaternion); this.wasT[i].copy(b.position); }); this.mix = this.clip ? 0 : 1; this.soft = soft; this.clip = name; this.at = LOOPS.has(name) ? Math.random() : 0; }

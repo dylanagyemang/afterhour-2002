@@ -167,6 +167,7 @@ export function createHeat(scene, pl, store, { hint, snd, purse, pay, seize, go,
     get bill() { return bill; }, get share() { return share(true); }, get raid() { return raid; }, get squad() { return squad; }, get swat() { return swat; }, set swatIn(v) { swatT = v; },
     // The special unit is done with you, one way or another.
     swatOver(how) { if (!swat) return; swat = false; swatT = 80 + Math.random() * 40; if (!mode) return; grab = 0; if (how === 'down') return caught(); if (how === 'won') { stars = 1; mode = 'chase'; lose(); cold = api.need * .45; return; } unseen = 0; send(); },
+    get officers() { return mode ? units.filter(u => u.on && !u.gone && u.jet?.group.visible) : []; }, // on foot or with a jetpack
     dots() { if (!mode) return []; return units.filter(u => u.on && !u.gone).map(u => ({ p: u.p, col: u.kind === 'cyber' ? '#ff5a6a' : u.kind === 'cop' || u.kind === 'bike' ? '#2a6aff' : '#8fb8ff' })); },
     threats() { return mode && !snag ? units.filter(u => u.on && !u.gone && !(u.lunge > 0) && snag?.u !== u).map(u => u.p) : []; }, get snag() { return snag; }, get slow() { return snag ? .1 : slowed > 0 && mode === 'chase' ? .45 : 1; },
     update(dt, c) { // c: W, below, hidden (somewhere they do not go), cover (Warren, underground, crowd), low, parent, env, era, idle (no other game on)
