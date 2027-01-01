@@ -70,7 +70,7 @@ Choose what you wear under **Menu → Play → Outfit**: Float suit, Hoodie and 
 
 **Your look** (**Menu → Play → Your look**, or from the outfitter) changes the rest. Pick your skin, one of the hairstyles and a hair colour. Choose a body and a height from 160 to 195 centimetres, and shape it with sliders for build, muscle, shoulders and hips. The face has its own: jaw, chin, cheeks, nose, eyes, lips, brows and eye colour. Mix hats, tops, bottoms and extras, and dye the top, bottom, shoes, details and visor. Pieces come with the outfits you own, and the ones that belong to no bought outfit are free. Your body turns beside it, and you can drag it round. Three looks can be saved. Your body, face, skin and hair stay when you change outfits. It lives in `js/look.js`, and the shapes in `js/shape.js`. Every hairstyle button shows the style on your own head.
 
-**Helmets:** four of them under **Hats** in your look, all free. They reflect the street round you. The **Light-strip helmet** (the one of the Racer and the Special unit) is black glass from brow to chin, with a bent strip of light down each side. The **Modular helmet** is matt, with a pointed chin and a radio on the side, the **Carbon helmet** has a chin like a beak, and the **Round helmet** is plain and lacquered. What shines on them has the colour of your exhaust and aura, and with Rainbow it drifts through all colours.
+**Helmets:** four of them under **Hats** in your look, three of them free. They reflect the street round you. **Glitch's helmet** is black glass between two long strips of light from brow to jaw, with a thin bright rim, a squared chin and plates over the ears. The outfitter sells it for 300 credits once you have done a mission for [Glitch](#glitch). A saved look that already wore it shows the Round helmet until then. The **Modular helmet** is matt, with a pointed chin and a radio on the side, the **Carbon helmet** has a chin like a beak, and the **Round helmet** is plain and lacquered. What shines on them has the colour of your exhaust and aura, and with Rainbow it drifts through all colours.
 
 The bodies and clothes are drawn by code in `js/people.js`, so clothes and bodies add no downloads. Your own body, and everyone else with a float pack, has shaped muscles, hands that close into fists, a face that blinks and frowns, and hair and cloth that trail behind at speed. The joints are listed at `JOINTS` in `js/core.js`.
 
@@ -360,7 +360,7 @@ It is an old workshop with brick walls, tall windows on to the real city, a kitc
 
 ## The outfitter
 
-Spend credits under **Menu → Play → Outfitter**, or from the loft page. There are four tabs: **Abilities**, **Gear**, **Supplies** and **Looks**. LB and RB step through them. Abilities are a web: what you own lights up, the lines lead to what comes next, and the card below says what the one you picked does and costs. Heists, courier shifts, fights and missions in 2602 earn them.
+Spend credits under **Menu → Play → Outfitter**, or from the loft page. There are four tabs: **Abilities**, **Gear**, **Supplies** and **Looks**. LB and RB step through them. Abilities are a web in four coloured fields round a medallion. Every level is a ring of its own with as many beads as its level, and the last of a path has eight sides. What you have learned glows gold, what you can learn now is white, and the rest is grey. The line below says what the one you picked does, what it costs and what you have to do first. On a phone, push the web sideways. Heists, courier shifts, fights and missions in 2602 earn them.
 
 - **Fighting styles:** you start with Street and buy Cyclone, Flurry, Titan and Mind. If you played before they were for sale, you keep the one you had chosen.
 - **Fighting skills:** three lessons each. You can do all of this from the start, but not as often as you would like.
@@ -861,6 +861,16 @@ It lives in `js/rifts.js`.
 In first person (**V**) your visor shows the way during deliveries, heists, roof runs, races and tag, and to the nearest hiding place in a chase. Brackets mark the goal when it is in view. Otherwise an arrow on a ring shows which way to turn: top is ahead, bottom is behind you. Drones, police and xenoforms that come close show as red arcs on the same ring, with the distance to the nearest. **Visor guide in first person** in the menu turns it off.
 
 **Night in 2602:** after dark your visor picks up the light in living things. Moss, creepers, trees and the algae on the dry sea bed glow in teal, green and blue. You only see it in first person.
+
+## Glitch
+
+Out in the street, now and then, what you see goes bad like an old video tape. For a few seconds you look through your own eyes and stand still, then a tear opens and **Glitch** comes through: on a white and red fighter, a long grey and green one, or a broad black bike with light in its wheels. Space, Enter or **E** (A or X) skips it. He first turns up after about two minutes in the open, later every 7 to 12 minutes. You have to be on the ground with nothing else going on.
+
+He asks one thing of you, in turn: something here in 2002, in 1982, or in 2602. **E** (X) accepts, **Q** (B) declines. If it is another year, the years go by first and the mission begins when you are there. You collect loose pieces under a violet beam, or fight what came after them. The map and the visor show where, the line at the top left shows how far you are and how much of the seven minutes is left, and **Give up** ends it. They pay 150, 200 and 250 credits, and the first one you finish unlocks his helmet.
+
+With **Softer light shows** on, the picture only fades into soft snow, and nothing in it jumps. **Visits from Glitch** in the menu switches him off. To call him at once, for a test, stand in the street and type `__city.glitch.come()` in the browser's console, or for one kind and mission `__city.glitch.come('bike', 'past')` (`bike`, `fighter`, `hauler`; `now`, `past`, `later`).
+
+His story is a frame so far. The missions are the list `MISSIONS` in `js/glitch.js`, each a row of steps (`collect`, `fight`), and new kinds of step go into `STEPS` there. What he rides is in `js/rides.js`.
 
 ## Company in the air
 

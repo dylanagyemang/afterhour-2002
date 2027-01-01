@@ -3,7 +3,7 @@
 import { OUTFITS, together, LIDS } from './people.js';
 import { BODIES, BODY, FACE, FACES, TALL, TUNES, mended } from './shape.js';
 
-const HATS = { cap: 'Cap', back: 'Cap, backwards', bucket: 'Bucket hat', beanie: 'Beanie', straw: 'Straw hat', hood: 'Hood', flatcap: 'Flat cap', headwrap: 'Headwrap', veil: 'Headscarf', helmet: 'Light-strip helmet', modular: 'Modular helmet', bandit: 'Carbon helmet', lacquer: 'Round helmet', halo: 'Halo' };
+const HATS = { cap: 'Cap', back: 'Cap, backwards', bucket: 'Bucket hat', beanie: 'Beanie', straw: 'Straw hat', hood: 'Hood', flatcap: 'Flat cap', headwrap: 'Headwrap', veil: 'Headscarf', helmet: 'Glitch\u2019s helmet', modular: 'Modular helmet', bandit: 'Carbon helmet', lacquer: 'Round helmet', halo: 'Halo' };
 const STYLES = { bald: 'Bald', crop: 'Short', bob: 'Bob', long: 'Long', pony: 'Ponytail', buns: 'Buns', locs: 'Locs', afro: 'Afro', spikes: 'Spikes', blaze: 'Swept up', swept: 'Feathered, one side', shag: 'Choppy layers', mane: 'Long and wild', twins: 'Curled twin tails', buzz: 'Buzz cut', parted: 'Side parting', loose: 'Loose, shoulder length', knots: 'Two rolled buns', mohawk: 'Mohawk', puffs: 'Two puffs', braids: 'Two braids' }, HEADS = { vale: 'Vale', orin: 'Orin', cass: 'Cass', wren: 'Wren', juno: 'Juno', sol: 'Sol', moss: 'Moss' };
 const TOPS = { suit: 'Float jacket', tee: 'T-shirt', hoodie: 'Hoodie', puffer: 'Puffer', crop: 'Crop top', track: 'Track top', open: 'Open shirt', coat: 'Long coat', harness: 'Harness', gi: 'Gi', plate: 'Armour', guard: 'Cropped jacket', wrap: 'Split tunic' };
 const BOTS = { tech: 'Knee pads', baggy: 'Jeans', cargo: 'Cargo', track: 'Track bottoms', skirt: 'Skirt', shorts: 'Shorts', fluffy: 'Shorts and fluffies', gi: 'Gi trousers', boot: 'Slim, knee boots' };
@@ -22,16 +22,16 @@ function parts(id) { const o = OUTFITS[id] || OUTFITS.float, hat = o.head in HAT
 const FROM = { hat: {}, top: {}, bot: {}, extra: {} };
 for (const [id, o] of Object.entries(OUTFITS)) { const p = parts(id); for (const k of ['hat', 'top', 'bot']) if (p[k]) (FROM[k][p[k]] ||= []).push(id); for (const e of p.extra) (FROM.extra[e] ||= []).push(id); }
 
-// owned: is this outfit yours. outfit: the one you have on. changed: you look different now. paint(look, angle, canvas): draws you.
-export function createLook(store, { owned, outfit, changed, paint, snap, soft, choose, wardrobe, lamp }) {
+// sold(hat): what you still have to do for a hat that is sold by itself, or nothing when it is yours. owned: is this outfit yours. outfit: the one you have on. changed: you look different now. paint(look, angle, canvas): draws you.
+export function createLook(store, { owned, outfit, changed, paint, snap, soft, choose, wardrobe, lamp, sold }) {
   const body = document.getElementById('lookBody'), pic = document.getElementById('lookPic'), sheet = document.getElementById('lookS'), raw = store.get('look', {}) || {};
   const mend = m => { if (!m || typeof m !== 'object') return null; const base = parts('float'), ink = { ...base.ink }; for (const k in m.ink || {}) if (colour(m.ink[k])) ink[k] = m.ink[k]; return { hat: known(HATS, m.hat, ''), style: known(STYLES, m.style, null), top: known(TOPS, m.top, 'suit'), bot: known(BOTS, m.bot, 'tech'), extra: (Array.isArray(m.extra) ? m.extra : []).filter(e => e in EXTRAS), visor: !!m.visor, ink }; };
   const self = y => ({ skin: colour(y?.skin), hair: colour(y?.hair), style: known(STYLES, y?.style, null), eye: colour(y?.eye), head: known(HEADS, y?.head, 'vale'), tall: Number.isFinite(y?.tall) ? Math.max(TALL[0], Math.min(TALL[1], y.tall)) : TALL[2], form: Object.fromEntries(TUNES.map(k => [k, mended(y?.form, k)])) });
   let you = self(raw.you), mix = mend(raw.mix), slots = [0, 1, 2].map(i => { const s = raw.slots?.[i], w = s && mend(s.mix); return w ? { you: self(s.you), mix: w, outfit: s.outfit in OUTFITS ? s.outfit : 'float' } : null; }), turn = .5, spin = true, held = null, rest = 0, stir = 0, close = 0, near = 0, comb = false; // comb: you are choosing hair, so the picture shows it from all sides. stir: a slider is moving. close: look at the face
-  const keep = () => store.set('look', { you, mix, slots }), now = () => mix || parts(outfit()), mine = (kind, id) => !FROM[kind][id] || FROM[kind][id].some(owned);
+  const keep = () => store.set('look', { you, mix, slots }), now = () => mix || parts(outfit()), mine = (kind, id) => kind === 'hat' && sold?.(id) ? false : !FROM[kind][id] || FROM[kind][id].some(owned);
   // Put together for figure() in js/people.js.
   function fit(id, bare = false, hair = false) { // bare: nothing in front of the face, hair: nothing on top of it either
-    let c = id && id !== outfit() ? parts(id) : now(); if (bare) c = { ...c, hat: LIDS.includes(c.hat) ? '' : c.hat, visor: false, extra: c.extra.filter(e => !COVERS.includes(e) && !(hair && ['phones', 'band'].includes(e))) }; const head = c.hat || you.style || c.style || 'crop', shut = LIDS.includes(c.hat); let extra = c.extra;
+    let c = id && id !== outfit() ? parts(id) : now(); if (bare) c = { ...c, hat: LIDS.includes(c.hat) ? '' : c.hat, visor: false, extra: c.extra.filter(e => !COVERS.includes(e) && !(hair && ['phones', 'band'].includes(e))) }; if (c.hat && sold?.(c.hat)) c = { ...c, hat: 'lacquer' }; /* a look from before it was for sale */ const head = c.hat || you.style || c.style || 'crop', shut = LIDS.includes(c.hat); let extra = c.extra;
     if (shut) extra = extra.filter(e => !['phones', 'shades', 'mask', 'beard', 'band', 'glasses', 'hoops'].includes(e)); if (c.hat) extra = extra.filter(e => e !== 'band' && !(c.hat === 'hood' && e === 'phones'));
     return { head, top: c.top, bot: c.bot, extra, visor: c.visor || shut, ink: { ...c.ink, skin: you.skin || c.ink.skin, hair: you.hair || c.ink.hair, eye: you.eye, lamp: lamp?.() }, form: you.form, face: you.head };
   }
@@ -50,7 +50,7 @@ export function createLook(store, { owned, outfit, changed, paint, snap, soft, c
   const chip = (data, name, on, off, note = '') => `<button ${data} aria-pressed="${on}" ${off ? 'disabled' : ''}>${name}${note ? `<small>${note}</small>` : ''}</button>`;
   function write() {
     const c = now(), ink = c.ink, skins = Object.fromEntries(SKINS.map((s, i) => [i === 9 ? 'Moon blue' : `Skin tone ${i + 1} of 9`, s])), skin = you.skin || ink.skin, hat = c.hat;
-    const lock = (kind, id) => mine(kind, id) ? '' : 'With ' + OUTFITS[FROM[kind][id][0]].name;
+    const lock = (kind, id) => mine(kind, id) ? '' : kind === 'hat' && sold?.(id) || 'With ' + OUTFITS[FROM[kind][id][0]].name;
     body.innerHTML = `<h3>Outfit</h3><p>Start from one of yours, then change what you like.</p><div class="chips">${wardrobe().map(o => chip(`data-start="${o.id}"`, o.name, !mix && outfit() === o.id)).join('')}</div>` +
       `<h3>You</h3><h4>Skin</h4>${dots('data-skin', skins, skin)}<h4>Hair${hat && hat !== 'halo' ? ' <small>choosing one takes the hat off</small>' : ''}</h4><div class="chips cuts">${Object.entries(STYLES).map(([id, n]) => chip(`data-style="${id}"`, `<span>${n}</span>`, (you.style || c.style || 'crop') === id)).join('')}</div>${dots('data-hair', HAIRS, you.hair || ink.hair)}` +
       `<h3>Body</h3>${starts('data-body', BODIES, BODY)}${slider('data-tall', 'Height', ...TALL.slice(0, 2), you.tall, '', you.tall + ' cm')}${tunes(BODY)}` +
@@ -73,7 +73,7 @@ export function createLook(store, { owned, outfit, changed, paint, snap, soft, c
     if (d.wear) { const s = slots[d.wear]; if (!s) return; you = structuredClone(s.you); choose(s.outfit); mix = structuredClone(s.mix); return done(`[data-wear="${d.wear}"]`); }
     if (d.save) { slots[d.save] = { you: structuredClone(you), mix: structuredClone(now()), outfit: outfit() }; return done(`[data-save="${d.save}"]`); }
     const m = edit();
-    if (d.hat !== undefined) { m.hat = d.hat; return done(`[data-hat="${d.hat}"]`); }
+    if (d.hat !== undefined) { if (d.hat && !mine('hat', d.hat)) return; m.hat = d.hat; return done(`[data-hat="${d.hat}"]`); }
     if (d.top) { m.top = d.top; return done(`[data-top="${d.top}"]`); }
     if (d.bot) { m.bot = d.bot; return done(`[data-bot="${d.bot}"]`); }
     if (d.visor !== undefined) { m.visor = !m.visor; if (m.visor) m.extra = m.extra.filter(x => x !== 'shades' && x !== 'glasses'); return done('[data-visor]'); }
@@ -92,7 +92,7 @@ export function createLook(store, { owned, outfit, changed, paint, snap, soft, c
     fit, write, posed: () => fit(null, close > 0, close > 0 && comb), // as you are in the picture
     get mix() { return mix; }, get you() { return you; }, get tall() { return you.tall / TALL[2]; }, get slots() { return slots; },
     // Another outfit was put on somewhere else.
-    preset() { mix = null; keep(); },
+    preset() { mix = null; keep(); }, hat(id) { edit().hat = id; keep(); changed(); },
     // Turns you round while the page is open. It waits a moment after you touch anything, and with reduced effects it only turns by hand.
     tick(dt) { if (sheet.hidden) return; rest += dt; if (stir && (wait -= dt) <= 0) { stir = 0; wait = .1; changed(); } near = soft() ? close : near + (close - near) * Math.min(1, dt * 7);
       if (close) { if (held === null && comb && rest > 1.4 && !soft()) turn += dt * .6; else if (held === null && rest < 1.6) { turn = Math.atan2(Math.sin(turn), Math.cos(turn)); turn += (.42 - turn) * Math.min(1, dt * 6); } if (rest > (comb ? 13 : 9)) { close = 0; changed(); } } else if (held === null && rest > 1.6 && !soft()) turn += dt * .55;
