@@ -438,6 +438,13 @@ export class Sound {
     const now = this.c.currentTime; for (const s of L.sources || [L.src]) s.playbackRate.setValueAtTime(rate, now);
     if (now > L.t0) L.t0 = now - (now - L.t0) * was / rate; // the beat carries on from where it was
   }
+  // Keeps one recording at pos seconds, for a song you hear together with others (js/jam.js). A little off: a touch faster or slower. Far off: a jump, more rarely if that does not help.
+  follow(id, pos = 0) {
+    if (this.led !== id) { const old = this.live[this.led]; if (old?.media) old.media.playbackRate = old.rate = 1; this.led = id; if (!id) return; const L = this.live[id]; L.hops = 0; L.rest = this.c.currentTime + 1; if (Math.abs(L.media.currentTime - pos) > .35) L.media.currentTime = pos; }
+    const L = this.live[id], m = L?.media, now = this.c?.currentTime; if (!m || m.paused || m.seeking || m.readyState < 3 || this.c.state !== 'running') return; if (m.duration > 0) pos %= m.duration; const off = pos - m.currentTime; let rate = 1;
+    if (Math.abs(off) > .35) { if (now < L.rest) return; L.rest = now + Math.min(20, 1.5 * 1.7 ** L.hops++); m.currentTime = pos + .03; } else { L.hops = 0; if (Math.abs(off) > .03) rate = 1 + Math.sign(off) * Math.min(.015, Math.abs(off) * .15); }
+    if (rate !== L.rate) { m.preservesPitch = false; m.playbackRate = L.rate = rate; }
+  }
   // mix: { id: [gain, cutoff, pan] }
   // Render once on the first descent. A retry keeps the groove running.
   channelMusic(choice) {
@@ -463,7 +470,7 @@ export class Sound {
       for (const source of loop.sources) source.stop(now + .5);
       delete this.live.channel;
     }
-    for (const id in this.live) { const L = this.live[id], m = mix[id] || [0, 200, 0]; this.setRate(L, mix[id] ? this.tempo : 1);
+    for (const id in this.live) { const L = this.live[id], m = mix[id] || [0, 200, 0]; if (id !== this.led) this.setRate(L, mix[id] ? this.tempo : 1);
       if (L.media) {
         if (m[0] > .001) {
           L.quietSince = null;

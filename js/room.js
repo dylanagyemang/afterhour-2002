@@ -7,9 +7,9 @@ import { codeOf, createLink } from './link.js';
 import { decent, figure } from './people.js';
 import { label } from './tag.js';
 
-const SIZE = 33 + JOINTS, RATE = 1 / 20, VERSION = 4, COLOURS = ['#c9f02e', '#22d8ff', '#ff4fd0', '#ffb13a'], BOTS = ['Juno', 'Pixel', 'Dex', 'Mika'], ERAS = ['1982', '2002', '2602'];
+const SIZE = 33 + JOINTS, RATE = 1 / 20, VERSION = 5, COLOURS = ['#c9f02e', '#22d8ff', '#ff4fd0', '#ffb13a'], BOTS = ['Juno', 'Pixel', 'Dex', 'Mika'], ERAS = ['1982', '2002', '2602'];
 const plain = s => String(s ?? '').replace(/[^\p{L}\p{N} _.'-]/gu, '').trim().slice(0, 14), num = v => typeof v === 'number' && Number.isFinite(v), turn = a => Math.atan2(Math.sin(a), Math.cos(a)), time = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
-// g: { scene, hero, pl, pose, store, hint, look(), place() 0 the city 1 below it 2 out of sight, era(), below() the scene down there, light(p, below), busy(kind), squad: js/squad.js, raid(card, m), fight(card, m) in the Pit, siege(card, m) in 2602, coming() on the way there, ground() where a raid begins, race(id, card), tag(card), spot(seats) where tag begins, stop(), runs, tag2, visit(p, yaw, name) }
+// g: { jam: js/jam.js, scene, hero, pl, pose, store, hint, look(), place() 0 the city 1 below it 2 out of sight, era(), below() the scene down there, light(p, below), busy(kind), squad: js/squad.js, raid(card, m), fight(card, m) in the Pit, siege(card, m) in 2602, coming() on the way there, ground() where a raid begins, race(id, card), tag(card), spot(seats) where tag begins, stop(), runs, tag2, visit(p, yaw, name) }
 export function createRoom(g) {
   const { pl, hero, hint, store } = g, people = new Map(), box = document.getElementById('roomBox'); let me = -1, name = plain(store.get('name', '')), wore = '', lookT = 0, sendT = 0, seq = 0, state = 'out', note = '', game = null, games = 0, sumT = 0;
   const buf = new ArrayBuffer(SIZE), out = new DataView(buf), now = () => performance.now() / 1000, title = () => name || 'Player ' + (Math.max(0, me) + 1), host = () => link.host;
@@ -41,11 +41,11 @@ export function createRoom(g) {
     if (!host()) return told(m); // everything a guest hears comes from the host
     if (m.t === 'hi') {
       if (p.slot) return; if (m.v !== VERSION) return link.text(p, { t: 'old' }); const slot = [1, 2, 3].find(i => !people.has(i)); if (!slot) return link.drop(p); p.slot = slot; const a = add(slot, m.name, m.look, p);
-      link.text(p, { t: 'room', slot, list: [{ slot: 0, name: title(), look: g.look() }, ...[...people.values()].filter(b => b !== a).map(b => ({ slot: b.slot, name: b.name, look: JSON.parse(b.look) }))] }); all({ t: 'who', slot, name: a.name, look: JSON.parse(a.look) }, p); return hint(`${a.name} is here.`, 3);
+      link.text(p, { t: 'room', slot, list: [{ slot: 0, name: title(), look: g.look() }, ...[...people.values()].filter(b => b !== a).map(b => ({ slot: b.slot, name: b.name, look: JSON.parse(b.look) }))] }); all({ t: 'who', slot, name: a.name, look: JSON.parse(a.look) }, p); const song = g.jam.hello(); if (song) link.text(p, song); return hint(`${a.name} is here.`, 3);
     }
     const from = p.slot; if (!from) return;
     if (m.t === 'who') { const a = add(from, m.name, m.look, p); all({ t: 'who', slot: from, name: a.name, look: JSON.parse(a.look) }, p); }
-    else if (m.t === 'ask') begin(m.kind, m.id, from); else if (!game || m.n !== game.n) return;
+    else if (m.t === 'mus') g.jam.asked(m, from); else if (m.t === 'ask') begin(m.kind, m.id, from); else if (!game || m.n !== game.n) return;
     else if (m.t === 'out' || m.t === 'done') { const w = { t: m.t, n: game.n, slot: from, time: num(m.time) ? m.time : 0 }; all(w, p); told(w); }
     else if (m.t === 'tag') g.tag2.claim(seat(from), m.to | 0); else if (RAID.includes(m.t) && squad(game.kind)) { const w = g.squad.clean(m, from, game); if (w) { all(w, ['wave', 'lost', 'bell', 'rift'].includes(w.t) ? null : p); g.squad.hear(w); } } /* whoever decides that it goes on hears it back, like everybody else */
   }
@@ -55,7 +55,7 @@ export function createRoom(g) {
     if (m.t === 'old') { leave(true); note = 'One of you has an older version of the game. Reload the page.'; write(); return hint(note, 5); }
     if (m.t === 'room') { if (!Array.isArray(m.list)) return; state = 'in'; me = clamp(m.slot | 0, 1, 3); note = ''; wore = JSON.stringify([title(), g.look()]); for (const a of m.list.slice(0, 3)) add(clamp(a.slot | 0, 0, 3), a.name, a.look); hint(`You are in the room of ${people.get(0)?.name || 'a friend'}.`, 4); return write(); }
     if (m.t === 'who') { const s = clamp(m.slot | 0, 0, 3), fresh = !people.has(s); if (s !== me) { const a = add(s, m.name, m.look); if (fresh) hint(`${a.name} is here.`, 3); } return; }
-    if (m.t === 'left') return gone(m.slot | 0); if (m.t === 'no') return hint(plain(m.why), 3);
+    if (m.t === 'left') return gone(m.slot | 0); if (m.t === 'no') return hint(String(m.why).slice(0, 90), 3); if (m.t === 'song') return g.jam.hear(m);
     if (m.t === 'go') return go(m); if (!game || m.n !== game.n) return;
     if (m.t === 'out') off(m.slot); else if (m.t === 'done') { const s = game.seats[seat(m.slot)]; if (s && !s.end) { s.end = Math.max(.1, +m.time || .1); if (m.slot !== me && game.kind === 'race') hint(`${s.name}: ${time(s.end)}`, 3); results(); } }
     else if (m.t === 'over') { const on = !mine()?.out; game = null; if (on) { g.stop(); hint('The host has ended the game.', 3); } }
@@ -102,7 +102,7 @@ export function createRoom(g) {
     const kind = b.byteLength > 5 && b.getUint8(0); if (host()) { if (!p.slot) return; b.setUint8(1, p.slot); } const slot = b.getUint8(1), a = people.get(slot); if (!a) return;
     if (kind === 1 && b.byteLength === SIZE) {
       const n = b.getUint16(3); if (!newer(n, a.seq)) return; const x = b.getFloat32(5), y = b.getFloat32(9), z = b.getFloat32(13), done = b.getFloat32(29); if (![x, y, z, done].every(v => Number.isFinite(v) && Math.abs(v) < 20000)) return; a.seq = n; a.to.set(x, y, z); a.v.set(b.getInt16(17) / 100, b.getInt16(19) / 100, b.getInt16(21) / 100); a.face = b.getInt16(23) / 10000; a.tilt = b.getInt16(25) / 10000; a.roll = b.getInt16(27) / 10000; a.done = done;
-      const f = b.getUint8(2), fresh = a.era !== (f & 3) - 1 || a.place !== (f >> 2 & 3); a.era = clamp((f & 3) - 1, -1, 1); a.place = f >> 2 & 3; for (let i = 0; i < JOINTS; i++) a.jet.goal[i] = b.getInt8(33 + i) / 36; a.at = now(); if (fresh && box.offsetParent) write();
+      const f = b.getUint8(2), fresh = a.era !== (f & 3) - 1 || a.place !== (f >> 2 & 3); a.era = clamp((f & 3) - 1, -1, 1); a.place = f >> 2 & 3; for (let i = 0; i < JOINTS; i++) a.jet.goal[i] = b.getInt8(33 + i) / 36; a.at = now(); if (fresh && box.offsetParent && document.activeElement?.tagName !== 'SELECT') write(); /* not while a list is open */
     } else if (kind === 2 && game && b.getUint8(2) === (game.n & 255) && game.seats.find(racing)?.slot === slot) {
       const n = b.getUint8(5); if (n > 3 || b.byteLength !== 6 + n * 19) return; const at = b.getUint16(3); for (let i = 0; i < n; i++) { const o = 6 + i * 19, s = b.getUint8(o), c = game.cpu[s]; if (s > 3 || c && c.by === slot && !newer(at, c.seq)) continue; const q = [0, 1, 2].map(k => b.getFloat32(o + 1 + k * 4)); if (q.every(v => Number.isFinite(v) && Math.abs(v) < 20000)) game.cpu[s] = { by: slot, seq: at, at: now(), q, v: [0, 1, 2].map(k => b.getInt16(o + 13 + k * 2) / 100) }; }
     } else if (kind === 3 && squad(game?.kind)) g.squad.unpack(slot, b); else return;
@@ -132,7 +132,7 @@ export function createRoom(g) {
     if (state === 'in') {
       const copy = el('button', 'Copy link', { id: 'roomCopy', onclick() { const ok = () => { copy.textContent = 'Copied'; setTimeout(() => copy.textContent = 'Copy link', 1500); }, no = () => { note = address(); write(); }; navigator.clipboard?.writeText ? navigator.clipboard.writeText(address()).then(ok, no) : no(); } }), bye = el('button', 'Leave', { id: 'roomLeave', onclick() { leave(); } }), d = el('div', ''); d.append(copy, bye); box.append(row(el('span', 'Room ' + link.code), d));
       for (const a of [...people.values()].sort((a, b) => a.slot - b.slot)) { const t = el('span', a.name), b = el('div', ''), same = a.place < 2 && a.place === 0 && a.era === g.era(); t.style.borderLeft = `10px solid ${COLOURS[a.slot]}`; t.style.paddingLeft = '8px'; if (same) b.append(el('button', 'Go there', { onclick() { visit(a); } })); else b.append(el('small', a.place === 1 ? 'Underground' : a.place === 2 ? 'Busy' : 'In ' + ERAS[a.era + 1])); box.append(row(t, b)); }
-      box.append(el('small', people.size ? 'City tag, the casual races and the Invasion fight now start for everybody in the room. Fights → With friends has the Pit and the siege of the city for all of you.' : 'Nobody else is here yet. Send a friend the link or the code.'));
+      box.append(el('small', people.size ? 'City tag, the casual races and the Invasion fight now start for everybody in the room. Fights → With friends has the Pit and the siege of the city for all of you.' : 'Nobody else is here yet. Send a friend the link or the code.'), g.jam.box);
     } else {
       const code = el('input', '', { id: 'roomCode', type: 'text', placeholder: 'Code or link', autocomplete: 'off', spellcheck: false, onkeydown(e) { if (e.key === 'Enter') { e.preventDefault(); join(code.value); } } }), b = el('button', 'Join', { id: 'roomJoin', onclick() { join(code.value); } }), d = el('div', ''), make = el('button', 'Open a room', { id: 'roomOpen', onclick: open }); d.append(code, b); code.setAttribute('aria-label', 'Code or link of a room'); make.disabled = b.disabled = state === 'wait'; box.append(row(el('span', 'Up to four'), make), row(el('span', 'Join'), d));
     }
@@ -141,6 +141,7 @@ export function createRoom(g) {
   function visit(a) { if (a.place === 0 && a.era === g.era()) g.visit([a.to.x + 1.6, a.to.y + .3, a.to.z + 1.6], a.name); }
   write();
   return {
+    sing: m => host() ? all(m) : toHost(m), answer: (slot, m) => link.text(people.get(slot)?.peer || {}, m), get hosting() { return host(); },
     update, draw, open, join, leave, begin: (kind, id) => { if (state !== 'in') return false; host() ? begin(kind, id, me) : toHost({ t: 'ask', kind, id }); return true; }, get on() { return state === 'in' && people.size > 0; }, get state() { return state; }, get code() { return link.code; }, get me() { return me; }, get people() { return people; }, get game() { return game; }, get playing() { return !!game && !mine()?.out && !mine()?.end; }, get note() { return note; }, write, link,
     colour: s => COLOURS[s] || '#fff',
     dots: () => [...people.values()].filter(a => a.seen && !(game?.kind === 'tag')).map(a => ({ p: a.p, col: COLOURS[a.slot] }))

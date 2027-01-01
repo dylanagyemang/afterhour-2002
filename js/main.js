@@ -19,6 +19,7 @@ import { createRace, route as skyline } from './race.js';
 import { NAMES, YEARS, createEras } from './eras.js';
 import { createStorm } from './storm.js';
 import { RUNS, createRuns } from './runs.js';
+import { createJam } from './jam.js';
 import { createSquad } from './squad.js';
 import { createRoom } from './room.js';
 import { codeOf } from './link.js';
@@ -1017,11 +1018,13 @@ function startRun(r, rival, card) { // rival: what the first of the others wears
 }
 // Friends in the same city (js/room.js).
 let squad = null; // a raid with friends
-room = createRoom({ scene, hero, pl, pose, store, hint, runs, tag2: tag, look: () => ({ ...dressed(), tall: myLook.tall }), era: () => Math.round(eras?.at || 0), place: () => mode !== 'play' || ride || fadeFn && uFin.fade.value < .2 ? 2 : below ? 1 : 0, below: () => basement?.scene, light: (p, down) => (down ? cash.inside(p) ? cash : warren.lower.inside(p) || p.y > -3 ? null : basement.pit.inside(p) ? basement.pit : basement.club : eras.at < .5 && CLUBS.find(c => c.inside(p)))?.env || null,
+const jam = createJam({ snd, store, hint, playing: () => ({ id: activeTrack(heard()), station }), muted: () => !!playlist, shown(st) { $('station').value = st || station; npLast = ''; } }); // one playlist for the room
+room = createRoom({ jam, scene, hero, pl, pose, store, hint, runs, tag2: tag, look: () => ({ ...dressed(), tall: myLook.tall }), era: () => Math.round(eras?.at || 0), place: () => mode !== 'play' || ride || fadeFn && uFin.fade.value < .2 ? 2 : below ? 1 : 0, below: () => basement?.scene, light: (p, down) => (down ? cash.inside(p) ? cash : warren.lower.inside(p) || p.y > -3 ? null : basement.pit.inside(p) ? basement.pit : basement.club : eras.at < .5 && CLUBS.find(c => c.inside(p)))?.env || null,
   squad: squad = createSquad({ scene, pl, store, hint, snd, soft: () => calm, xeno: () => xeno, room: () => room, get focus() { return focus; }, colour: s => room.colour(s), pit: () => pit, rifts: () => rifts, pay: n => loot.pay(n), below: () => below ? basement?.scene : null }), raid: startCrew, fight: startCage, siege: startTown, coming: () => !!coming, ground() { if (!raidable()) return null; const p = raids.ground(W); return p && [p.x, p.y, p.z]; },
   busy: kind => (kind === 'raid' || kind === 'pit' || kind === 'siege') && (xeno?.active || heat?.active || loot?.active) || mode !== 'play' || !!fadeFn || !!ride || race.active || eras.on || tied() || !!poss.now || !!siege?.on || !!rifts?.now || !!gang?.film || !!quest().now, race: (id, card) => startRun(RUNS.find(r => r.id === id), null, card), tag: card => startTag(null, card), stop: () => { if (runs.card || tag.card) race.stop(); if (squad.on) xeno.stop('The raid is over.'); },
   spot() { const p = openAir() ? pl.p.clone() : tmp.set(-34, 16, 40).clone(); if (p.y - W.floor(p.x, p.z, p.y) < 6) p.y += 9; return { mid: [p.x, p.y, p.z], at: tag.spots(W, p) }; },
   visit(p, name) { if (race.active || tied() || eras.on || fadeFn || mode !== 'play') return hint(BUSY, 3); closeSheets(); flash(() => { changeLevel(false); stand(); setFly(true); pl.p.set(...p); pl.v.set(0, 0, 0); danceOn = false; snapCam(); hint('With ' + name, 2); }); } });
+jam.room = room;
 // Tag starts right where you are, if you are out in the open air. Otherwise it starts over Halo Plaza.
 const openAir = () => !below && !swimming && !ride && !club && W.ceil(pl.p.x, pl.p.z, pl.p.y + 1) - pl.p.y > 14;
 const raidable = () => !!raids && !(below || ride || club || swimming || inMall(pl.p) || inWarren(pl.p));
@@ -1235,6 +1238,7 @@ function listStations() {
 listStations();
 $('station').onchange = e => { const id = e.target.value; if (playlist) restoreMusic(); setStation(id); canvas.focus(); };
 function setStation(id) {
+  if (jam.ask('station', id)) return;
   const now = activeTrack(heard());
   station = id;
   $('station').value = id;
@@ -1252,8 +1256,8 @@ function pickStation(n) {
 }
 function tune(d) {
   if (playlist) return restoreMusic();
-  const ids = ['auto', ...Object.keys(stations)];
-  setStation(ids[(ids.indexOf(station) + d + ids.length) % ids.length]);
+  const ids = ['auto', ...Object.keys(stations)].filter(id => id !== 'disc' || !jam.track), from = jam.track ? jam.song.st : station;
+  setStation(ids[(ids.indexOf(from) + d + ids.length) % ids.length]);
 }
 // Next loaded song in the list, or the same one if nothing else is ready.
 function nextSong(list, i, d) {
@@ -1271,7 +1275,7 @@ function stepSong(d) {
   if (k !== i) restart(list[k]);
   return k !== i;
 }
-function restart(track) { const m = snd.live[track]?.media; if (m) m.currentTime = 0; }
+function restart(track) { const m = snd.live[track]?.media; if (m && !jam.track) m.currentTime = 0; }
 // Clubs, SUMP, races and the wheel keep their own lineup. The two underground rooms mix breaks with techno and house, so skipping there keeps to one side.
 const mixed = id => id === 'sump' || id === 'den';
 function skipLineup(id, d) {
@@ -1294,6 +1298,7 @@ function eventRadio() {
   return inTunnels() || warrenRadio() ? 'underground' : 'race';
 }
 function heard() {
+  if (jam.track) return 'jam';
   if (mode === 'wheel') return 'wheel';
   if (chased()) return eventRadio();
   if (ride && mode === 'play') return station === 'auto' ? 'city' : 'station';
@@ -1302,6 +1307,7 @@ function heard() {
 }
 function skip(d) {
   if (playlist) return restoreMusic();
+  if (jam.ask('skip', d)) return; // for the whole room
   if (drifting('sewer')) return; // the sewer plays its own chosen track
   if (!snd.c) return hint('Sound is off', 2);
   let id = heard();
@@ -1375,7 +1381,7 @@ function ui(dt) { if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.add('
       npLast = status;
       $('np').textContent = T.artist ? T.title + ' / ' + T.artist : T.title;
       $('ng').textContent = !soundOK ? 'Sound is off' : !snd.live[now] ? 'Pressing the record' :
-        now === 'disc' ? T.genre : T.genre + ', ' + T.bpm + ' BPM';
+        now === 'disc' ? T.genre : T.genre + ', ' + T.bpm + ' BPM' + (source === 'jam' ? ' / Room' : '');
     }
   }
   eqx.clearRect(0, 0, 360, 20); for (let i = 0; i < 40; i++) { const v = snd.bins[1 + (i ** 1.32 / 2.6 | 0)] / 255, h = Math.round(v * 6) * 3; eqx.fillStyle = i < 30 ? ink('#6fe4ff') : '#ff8a3a'; for (let y = 0; y < h; y += 3) eqx.fillRect(4 + i * 8.9, 18 - y - 2, 7, 2); }
@@ -1388,7 +1394,7 @@ let raceStart = 0, wheelStart = 0, eventWas = '', eventAt = -1e9, dealt = -1e9;
 function resident(id) { return id === 'dnb' ? 'nightdnb' : id; } // SUB:LEVEL has no synth score of its own
 function newSong() {
   shift.race = 0; if (!snd.c) return;
-  raceStart = dealt = snd.c.currentTime; const id = deal(snd.live), m = snd.live[id]?.media; if (m) m.currentTime = openAt[id] || 0;
+  raceStart = dealt = snd.c.currentTime; const id = deal(snd.live), m = snd.live[id]?.media; if (m && !jam.track) m.currentTime = openAt[id] || 0;
 }
 // A race, fight, siege or rescue begins with a new song. A chase keeps the song it had if you were only out of sight for a moment.
 function eventSong() {
@@ -1399,7 +1405,10 @@ function eventSong() {
 function lineupTime(id) {
   return Math.max(0, (snd.c?.currentTime || 0) - (id === 'race' ? raceStart : id === 'wheel' ? wheelStart : 0) + (shift[id] || 0));
 }
+// What goes to the mixer. In a room everybody hears the room's song at full strength, wherever they are, and every club dances to it.
+const play = m => { const id = jam.track; snd.update(id ? { [id]: [.8, 18500, 0] } : m); };
 function schedule(id) {
+  const shared = jam.track; if (shared) return { current: shared, next: shared, blend: 0 };
   if (id === 'station') { const song = stationTrack(); return { current: song, next: song, blend: 0 }; }
   return rotation(id, skyList(), lineupTime(id), snd.live);
 }
@@ -1449,27 +1458,27 @@ function setTempo(dt) {
 function hear() { if (!snd.c) return;
   eventSong();
   if (mode === 'wheel') {
-    snd.update(playlist ? {} : radioMix({wheel:[.68,18000,0]},schedule));
+    play(playlist ? {} : radioMix({wheel:[.68,18000,0]},schedule));
     snd.windG.gain.setTargetAtTime(.035,snd.c.currentTime,.3);
     return;
   }
   if ((!club || ride) && (!inTunnels() || ride) && !race.active && !playlist && station !== 'auto') playStation();
   metroSound();
   if (inTunnels() && chased()) { // The Pit and underground fights
-    snd.update(playlist ? {} : radioMix({ underground: [.84, 19000, 0] }, schedule)); snd.windG.gain.setTargetAtTime(.015, snd.c.currentTime, .25); return;
+    play(playlist ? {} : radioMix({ underground: [.84, 19000, 0] }, schedule)); snd.windG.gain.setTargetAtTime(.015, snd.c.currentTime, .25); return;
   }
   if (inTunnels() && !(ride && mode === 'play')) {
     const ear = mode === 'play' ? pl.p : cam.position;
     if (warren.lower.inside(ear) || basement.pit.inside(ear)) {
       const ring = cash.inside(ear), k = basement.pit.inside(ear) ? 1 : clamp(1 - ear.distanceTo(cash.door) / 46, 0, 1); // the club at the bottom is where it comes from
       loud = ring ? 'cash' : 'underground';
-      snd.update(playlist ? {} : radioMix({ [ring ? 'cash' : 'underground']: ring ? [1, 19000, 0] : [.66 + .16 * k, 7000 + 11000 * k, 0] }, schedule));
+      play(playlist ? {} : radioMix({ [ring ? 'cash' : 'underground']: ring ? [1, 19000, 0] : [.66 + .16 * k, 7000 + 11000 * k, 0] }, schedule));
       snd.windG.gain.setTargetAtTime(.015, snd.c.currentTime, .25); return;
     }
     // SUMP fades in over the last 28 metres.
     const proximity = club ? 1 : clamp(1-(Math.max(Math.abs(ear.x),Math.abs(ear.z))-17)/28,0,1), a = proximity*Math.PI/2;
     loud = proximity > .5 ? 'sump' : 'underground';
-    snd.update(playlist ? {} : radioMix({
+    play(playlist ? {} : radioMix({
       underground:[.8*Math.cos(a),700+17300*(1-proximity)**2,0],
       sump:[.96*Math.sin(a),250+16750*proximity**3,0]
     },schedule));
@@ -1497,7 +1506,7 @@ function hear() { if (!snd.c) return;
     mix[eventRadio()] = [.84, 19000, 0];
   }
   if (playlist) for (const id in mix) delete mix[id];
-  snd.update(radioMix(mix, schedule)); const sp = pl.v.length(); snd.windG.gain.setTargetAtTime(ride ? .035 : club ? 0 : .02 + .05 * (1 - life.sound) + Math.min(.2, (pl.fly ? sp / 60 : 0) * .22 + pl.p.y * .0002), snd.c.currentTime, .3); snd.windF.frequency.setTargetAtTime(300 + sp * 22, snd.c.currentTime, .3); }
+  play(radioMix(mix, schedule)); const sp = pl.v.length(); snd.windG.gain.setTargetAtTime(ride ? .035 : club ? 0 : .02 + .05 * (1 - life.sound) + Math.min(.2, (pl.fly ? sp / 60 : 0) * .22 + pl.p.y * .0002), snd.c.currentTime, .3); snd.windF.frequency.setTargetAtTime(300 + sp * 22, snd.c.currentTime, .3); }
 function startSound() { soundOK = true; npLast = ''; snd.start(() => { npLast = ''; }); }
 document.addEventListener('visibilitychange', () => { if (snd.c) document.hidden ? snd.c.suspend() : snd.c.resume(); });
 
@@ -1875,7 +1884,7 @@ channelTrack.value = store.get('channelTrack','liquid');
 if (!channelTrack.value) channelTrack.value = 'liquid';
 channelTrack.onchange = () => store.set('channelTrack',channelTrack.value);
 function cueSewer() { // By Your Side opens quietly, so start where the drums come in
-  if (!playlist && channelTrack.value === 'liquid' && snd.live.liquid) snd.live.liquid.media.currentTime = TRACKS.liquid.cue;
+  if (!playlist && !jam.track && channelTrack.value === 'liquid' && snd.live.liquid) snd.live.liquid.media.currentTime = TRACKS.liquid.cue;
 }
 function startChannel() {
   if (mode !== 'play' || fadeFn) return;
@@ -1962,9 +1971,9 @@ function step(dt) {
     uFin.fade.value = 1; uFin.drops.value = uFin.rush.value = uFin.lens.value = uFin.deep.value = 0; snd.deep(false);
     if (snd.c) {
       snd.tempo = 1;
-      const source = playlist ? null : snd.channelMusic(channelTrack.value);
-      snd.update(source ? radioMix({[source]:[.82,18000,0]},schedule) : {});
-      channel.pulse(snd.beat(source || channelTrack.value), calm);
+      const source = playlist || jam.track ? null : snd.channelMusic(channelTrack.value);
+      play(source ? radioMix({[source]:[.82,18000,0]},schedule) : {});
+      channel.pulse(snd.beat(jam.track || source || channelTrack.value), calm);
       snd.windG.gain.setTargetAtTime(.06,snd.c.currentTime,.3);
     }
     return;
@@ -2136,6 +2145,6 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
   say('Getting everybody dressed'); await wait(); sew(); say('Opening the clubs'); await wait(); clubs = buildClubs(scene, city); city.buildLight(); city.finishGlow(); scene.add(rain, trail.m); matOut = heroMat(null, pose, ghost, eyes); heroMesh = new THREE.Mesh(figure(dressed()), matOut); sculptAll(); scene.add(heroShade); heroMesh.frustumCulled = false; hero.add(heroMesh); scene.add(hero);
   baseMap(); const enter = snds => { if (snds) startSound(); $('title').classList.add('gone'); setTimeout(() => $('title').hidden = true, 800); uFin.fade.value = 0; wakeUp(); setMode('play'); canvas.focus(); { const c = codeOf(location.search); if (c) { history.replaceState(null, '', location.pathname); room.join(c); } } ideas.show(); hint(say3('Your roof, with the loft behind you. Tap Fly to take off.', `Your roof, with the loft behind you. ${moveKeys()} to move, mouse to look, ${key('fly')} to fly, ${key('view')} for ${first ? 'third' : 'first'} person.`, `Your roof, with the loft behind you. Left stick to move, right stick to look, ${btn('fly')} to fly.`), 8); };
   step(.016); say('Switching on the lights'); await wait(); render(); say(''); $('enter').textContent = 'Enter the city'; $('enter').disabled = false; $('silent').hidden = false; $('enter').onclick = () => enter(true); $('silent').onclick = () => enter(false); warmUp();
-  window.__city = { get room() { return room; }, get squad() { return squad; }, get bets() { return bets; }, get gang() { return gang; }, get partyCar() { return partyCar; }, get rivals() { return rivals; }, get glitch() { return glitch; }, get house() { return house; }, get goons() { return goons; }, toggleGoons, toggleHouse, get cash() { return cash; }, get ideas() { return ideas; }, exhaust: trail, hero, free, eyes, sway, phase, close, after, route, theirs, shade, get look() { return myLook; }, get dressing() { return dressing; }, get bounty() { return bounty; }, toggleBounty, get cores() { return cores; }, toggleCores, turntable, pose, flame, hunt, alleys, startAlleys, G, life, get wreck() { return wreck; }, shop, gear, portrait, get raids() { return raids; }, get poss() { return poss; }, togglePossession, get siege() { return siege; }, toggleSiege, get rifts() { return rifts; }, toggleRifts, get crowd() { return crowd; }, get mach() { return mach; }, get pace() { return pace; }, get wastes() { return wastes; }, get storm() { return storm; }, get eras() { return eras; }, timeLapse, get city() { return city; }, get warren() { return warren; }, get den() { return den; }, get mall() { return mall; }, get visor() { return visor; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, battle, toggleBattle, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get lift() { return lift; }, get deck() { return deck; }, get timing() { return timing; }, moves, keys, get loot() { return loot; }, get xeno() { return xeno; }, get heat() { return heat; }, get pit() { return pit; }, get trouble() { return trouble; }, enterPit, guide, guidance, focus, useFocus, toggleFight, sheet, closeSheets, get roofs() { return roofs; }, startRoof, ROUTES, cross, ocean, get sunk() { return sunk; }, get swimming() { return swimming; }, uFin, flyer, tag, toggleTag, startTag, runs, RUNS, startRun, conga, toggleConga, warp, liftCall, readDecks, decks, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, berth, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
+  window.__city = { jam, get room() { return room; }, get squad() { return squad; }, get bets() { return bets; }, get gang() { return gang; }, get partyCar() { return partyCar; }, get rivals() { return rivals; }, get glitch() { return glitch; }, get house() { return house; }, get goons() { return goons; }, toggleGoons, toggleHouse, get cash() { return cash; }, get ideas() { return ideas; }, exhaust: trail, hero, free, eyes, sway, phase, close, after, route, theirs, shade, get look() { return myLook; }, get dressing() { return dressing; }, get bounty() { return bounty; }, toggleBounty, get cores() { return cores; }, toggleCores, turntable, pose, flame, hunt, alleys, startAlleys, G, life, get wreck() { return wreck; }, shop, gear, portrait, get raids() { return raids; }, get poss() { return poss; }, togglePossession, get siege() { return siege; }, toggleSiege, get rifts() { return rifts; }, toggleRifts, get crowd() { return crowd; }, get mach() { return mach; }, get pace() { return pace; }, get wastes() { return wastes; }, get storm() { return storm; }, get eras() { return eras; }, timeLapse, get city() { return city; }, get warren() { return warren; }, get den() { return den; }, get mall() { return mall; }, get visor() { return visor; }, get clutter() { return clutter; }, get runner() { return basement?.runner; }, get channel() { return channel; }, get club() { return club; }, get mix() { return mix; }, heard, skip, activeTrack, battle, toggleBattle, pl, cam, scene, rd, step, render, snd, go, setMode, setFly, size, CLUBS, get W() { return W; }, get below() { return below; }, get ride() { return ride; }, get lift() { return lift; }, get deck() { return deck; }, get timing() { return timing; }, moves, keys, get loot() { return loot; }, get xeno() { return xeno; }, get heat() { return heat; }, get pit() { return pit; }, get trouble() { return trouble; }, enterPit, guide, guidance, focus, useFocus, toggleFight, sheet, closeSheets, get roofs() { return roofs; }, startRoof, ROUTES, cross, ocean, get sunk() { return sunk; }, get swimming() { return swimming; }, uFin, flyer, tag, toggleTag, startTag, runs, RUNS, startRun, conga, toggleConga, warp, liftCall, readDecks, decks, get t() { return now2002; }, set t(v) { now2002 = v; }, sit, setTiming, streak, get pace() { return pace; }, get sitting() { return sitting; }, boardOld, berth, OLD_STOPS, get fade() { return uFin.fade.value; }, get basement() { return basement; }, use, board, getOff, setStation, set stop(v) { stop = v; }, set sky(i) { selectSky(i,false); applySky(1); }, set pic(i) { pic = i; scale = 1; size(); }, get first() { return first; }, set first(v) { setFirstPerson(v); }, enter, set yaw(v) { pl.yaw = v; camSnap = true; } };
   requestAnimationFrame(loop);
 })().catch(e => { console.error(e); $('load').textContent = 'Something failed while building the city: ' + e.message; });

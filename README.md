@@ -261,6 +261,13 @@ Every race, police chase, fight, siege and rescue opens with a random fast song,
 
 While somebody is in the room with you, **City tag** and both **casual races** start for everybody. Computer players fill the empty places, take over when somebody drops out, and play on for whoever was busy when it began. The menu does not pause a game with friends, and the short scene with the police is left out.
 
+**One playlist for all of you.** In a room everybody hears the same song at the same moment, wherever they are, clubs, races and fights included. Anybody can skip it with the player, change the station, or pick a song under **Now playing** in the menu, and the others are told who did. If two of you skip at once, it counts once. Under the people in the room:
+
+- **Listen together** is on by default. Without it you hear your own music and the others carry on.
+- **Only I change the music** is for whoever opened the room.
+
+No music is sent. The host's game says which song is on and how far in it is, and everybody's game keeps its own recording in step: a little faster or slower when it is slightly off, a jump when it is far off. So the tracks made in the browser and a file of your own are not part of it. The clock runs on while a tab is hidden, and you are back in step when you return. See `js/jam.js`.
+
 **Invasion** (Menu → Play → Fights) becomes a raid you fight together, in any year: three waves, more enemies the more you are, and a strength that rises with the raids you have won. The host has to be out in the open street, and everybody lands there.
 
 - Each enemy is after one of you. Hit one that is after a friend and it turns on you, so you can pull it off them. If the friend has just hit it or holds it, it stays with them and your blow simply counts. You cannot grab it then.
