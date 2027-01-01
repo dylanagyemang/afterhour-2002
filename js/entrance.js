@@ -1,6 +1,6 @@
 // How the special unit turns up when a chase becomes a fight. First a super cop, faster than sound, with one hand out for you. Slip away and it shoots past, and the whole
 // team arrives the same way. Too slow, and it runs you down, carries you off and drives you into the ground or a wall, and you fight it alone before the others come. In the air they run into you from all sides, on the ground
-// they come down round you like meteors. With the films off or in first person you keep your own eyes and may move all the while.
+// they come down round you like meteors. In first person you see it coming out of your own eyes, and how you dodge it or get carried off from outside. With the films off you keep your own eyes all the while.
 import * as THREE from 'three';
 import { Beams, clamp, lerp } from './core.js';
 import { btn, key } from './binds.js';
@@ -49,13 +49,13 @@ export function createEntrance({ me, pl, foes, world, off, grade, films, soft, n
   const clear2 = s => { const W = world(); return !W.solid(pl.p.x + S.x * s * 1.3, pl.p.y + 1, pl.p.z + S.z * s * 1.3) && free(tmp.copy(pl.p).setY(pl.p.y + 1).clone(), pl.p.clone().addScaledVector(S, s * 1.2).setY(pl.p.y + 1)); };
   // In front of you, looking back past you at what is coming.
   function seat() { const h = D.clone().setY(0).normalize(), at = pl.p.clone().setY(pl.p.y + 1.2); for (const s of [-side, side]) for (const [b, a, y] of [[3.3, 1.7, .25], [2.6, 1.3, .4], [3.6, .5, .9], [1.2, 2.8, .3]]) { const e = at.clone().addScaledVector(h, -b).addScaledVector(S, s * a); e.y += y - clamp(D.y, -.3, .75) * .8; e.y = Math.max(e.y, world().floor(e.x, e.z, pl.p.y + 1.4) + .35); if (seen(at, e)) return e; } return null; }
-  function place(l) { cop.p.copy(film() || st === 'past' ? base : pl.p).addScaledVector(D, l); cop.face = Math.atan2(-D.x, -D.z); mine.tilt = 1.32 + Math.asin(clamp(D.y, -1, 1)); vel.copy(D).multiplyScalar(-60); cop.far = l; }
+  function place(l) { cop.p.copy(film() || st === 'past' ? base : pl.p).addScaledVector(D, l); cop.face = Math.atan2(-D.x, -D.z); mine.tilt = 1.32 + Math.asin(clamp(D.y, -1, 1)); vel.copy(D).multiplyScalar(-60); }
   function ask() {
     st = 'ask'; t = 0; const l = far; far = Math.min(22, l * .55); const said = focus.offer(.5, b => { if (st === 'ask') away(b); }, { title: 'Dodge', save: 'Dodge!', badge: 'Dodge', done: 'Slipped away', real: ASK, lose: () => { if (st === 'ask') caught(); } }); from = said ? null : 'dash'; if (!said) hint(near3('Dash!', `${key('dash')}: dash!`, `${btn('dash')}: dash!`), 1.2); snd.notes?.([[90, 60, 0, ASK]], 'sawtooth', .05);
   }
   // Past you, close enough to feel it.
   function away(b) {
-    best = b; st = 'past'; t = 0; hit = false; base.copy(pl.p); me.safe = Math.max(me.safe, 1.4); hush(); far = Math.max(6, room(D.clone().negate(), 60)); snd.whoosh?.(true); say(b ? 'By a hair' : 'Dodged'); focus.fill(.2); me.power = Math.min(1, me.power + .12);
+    best = b; st = 'past'; t = 0; hit = false; base.copy(pl.p); if (!eye && films()) eye = seat(); me.safe = Math.max(me.safe, 1.4); hush(); far = Math.max(6, room(D.clone().negate(), 60)); snd.whoosh?.(true); say(b ? 'By a hair' : 'Dodged'); focus.fill(.2); me.power = Math.min(1, me.power + .12);
   }
   function past(real) {
     const u = clamp(t / .3, 0, 1), go = u * (2 - u), W = world(); if (u < 1) { const x = pl.p.x, z = pl.p.z; pl.p.x = base.x + S.x * side * 1.25 * go; pl.p.z = base.z + S.z * side * 1.25 * go; if (W.solid(pl.p.x, pl.p.y + 1, pl.p.z)) { pl.p.x = x; pl.p.z = z; } }
@@ -71,14 +71,15 @@ export function createEntrance({ me, pl, foes, world, off, grade, films, soft, n
   // Off your feet and away with it, down if you were in the air, until something is in the way.
   function carry(a, d, hard) {
     const [v, long] = HAUL[hard ? 'hard' : 'soft'], air = pl.fly || off() > 1.6; if (!hard) d.y = Math.min(d.y, .1); haul = { a, v, long, hard, air, d: d.normalize(), way: new V(d.x, 0, d.z), end: '', t: 0, yaw: pl.yaw, dust: 0, hit: false }; if (haul.way.lengthSq() < .04) haul.way.set(Math.sin(pl.face), 0, Math.cos(pl.face)); haul.way.normalize(); if (!air) haul.d.copy(haul.way);
-    st = 'carry'; t = 0; hush(); me.stun = me.knockT = me.reelT = 0; pl.v.set(0, 0, 0); take(a); a.grip = grips; aim.set(a, true); const was = eye; eye = null; if (films() && !body().first && (hard || was)) eye = trail(); if (!eye && was) focus.glide(.12); say(hard ? 'Caught' : 'Run down'); if (hard) hint('Too slow. It has you!', 1.6); snd.noise?.('bandpass', 1500, 260, long, .4, 1.2); hold();
+    st = 'carry'; t = 0; hush(); me.stun = me.knockT = me.reelT = 0; pl.v.set(0, 0, 0); take(a); a.grip = grips; aim.set(a, true); const was = eye; eye = null; if (films() && (hard || was)) eye = trail(); if (!eye && was) focus.glide(.12); say(hard ? 'Caught' : 'Run down'); if (hard) hint('Too slow. It has you!', 1.6); snd.noise?.('bandpass', 1500, 260, long, .4, 1.2); hold();
   }
   // Beside the two of you and a little ahead.
   function trail() { const w = haul.way, at = middle(pl.p).clone(); for (const s of [side, -side]) for (const [o, f, y] of [[4.2, 1.6, .7], [3.4, .6, .9], [2.6, -2.2, 1.2], [1.2, -3.6, 1.6]]) { const e = at.clone().addScaledVector(w, f); e.x += w.z * s * o; e.z -= w.x * s * o; e.y += y; if (seen(at, e)) { haul.cam = e.clone().sub(at); return e; } } return null; }
-  function hold() { const { a, d, way } = haul, u = haul.end ? flat((t - haul.t) / .3) : 0, eyes = body().first && !haul.end, l = lerp(body().first ? 2.75 : .8, 3.4, u); F.copy(d).lerp(way, u).normalize(); a.p.copy(pl.p).addScaledVector(F, -l); if (eyes) a.p.y += .35; if (haul.end) { world().push(a.p, a.r, a.h); if (!haul.high) a.p.y = Math.max(world().floor(a.p.x, a.p.z, pl.p.y + 1.2), pl.p.y - 3); } else if (!haul.air) a.p.y = pl.p.y; a.face = Math.atan2(way.x, way.z); grips.tilt = lerp((eyes ? 1.4 : 1.2) - Math.asin(clamp(d.y, -1, 1)) * (eyes ? 1 : .8), 0, u); vel.copy(d).multiplyScalar(haul.end ? 0 : haul.v); pl.face = Math.atan2(-way.x, -way.z); }
+  const inHead = () => body().first && !eye;
+  function hold() { const { a, d, way } = haul, u = haul.end ? flat((t - haul.t) / .3) : 0, eyes = inHead() && !haul.end, l = lerp(inHead() ? 2.75 : .8, 3.4, u); F.copy(d).lerp(way, u).normalize(); a.p.copy(pl.p).addScaledVector(F, -l); if (eyes) a.p.y += .35; if (haul.end) { world().push(a.p, a.r, a.h); if (!haul.high) a.p.y = Math.max(world().floor(a.p.x, a.p.z, pl.p.y + 1.2), pl.p.y - 3); } else if (!haul.air) a.p.y = pl.p.y; a.face = Math.atan2(way.x, way.z); grips.tilt = lerp((eyes ? 1.4 : 1.2) - Math.asin(clamp(d.y, -1, 1)) * (eyes ? 1 : .8), 0, u); vel.copy(d).multiplyScalar(haul.end ? 0 : haul.v); pl.face = Math.atan2(-way.x, -way.z); }
   function haulOn(real) {
     const h = haul, W = world(), a = h.a; if (!foes.includes(a)) { haul = null; st = 'breath'; t = 0; eye = null; return; } me.safe = Math.max(me.safe, .4); pl.v.set(0, 0, 0);
-    { const to = Math.atan2(h.way.x, h.way.z), k = 1 - Math.exp(-real * 16), up = body().first ? clamp(-h.d.y * .95, 0, .8) : clamp(-h.d.y * .5, 0, .45); if (t < .7 || h.end && t - h.t < .5) { pl.yaw += Math.atan2(Math.sin(to - pl.yaw), Math.cos(to - pl.yaw)) * k; pl.pitch += ((h.end ? .1 : up) - pl.pitch) * k; } } // your eyes go to who has you
+    { const to = Math.atan2(h.way.x, h.way.z), k = 1 - Math.exp(-real * 16), up = inHead() ? clamp(-h.d.y * .95, 0, .8) : clamp(-h.d.y * .5, 0, .45); if (t < .7 || h.end && t - h.t < .5) { pl.yaw += Math.atan2(Math.sin(to - pl.yaw), Math.cos(to - pl.yaw)) * k; pl.pitch += ((h.end ? .1 : up) - pl.pitch) * k; } } // your eyes go to who has you
     if (!h.end) {
       if (h.air) { h.d.y = Math.max(-.86, h.d.y - real * (h.hard ? 2.2 : 1.6)); const l = Math.sqrt(1 - Math.min(.99, h.d.y * h.d.y)); h.d.x = h.way.x * l; h.d.z = h.way.z * l; } const go = h.v * Math.min(1, .35 + t * 5) * real, n = Math.ceil(go / .35) || 1;
       for (let i = 0; i < n && !h.end; i++) {

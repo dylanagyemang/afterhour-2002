@@ -10,7 +10,7 @@ import { RAIN } from './aura.js';
 import { missing } from './deeds.js';
 import { beside } from './menu.js';
 
-export const gear = { hit: 1, blast: 1, psi: 1, armour: 1, coil: 1, wide: 1, toss: 1, focus: 1, tank: 1, refill: 1, foot: 1, sprint: false, stride: false, top: 62, turn: 2.3, pack: 'float', nova: false, crystal: false, warp: 0, pause: 0, grip: 0, drain: 0, gun: HANDS, styles: ['street'], quick: 1, hold: 1, climb: 1, read: 1, sense: .2, light: [[.05, .5, .9], [.75, 1, 1]] };
+export const gear = { hit: 1, blast: 1, psi: 1, armour: 1, coil: 1, wide: 1, toss: 1, focus: 1, tank: 1, refill: 1, foot: 1, sprint: false, stride: false, top: 62, turn: 2.3, pack: 'float', nova: false, crystal: false, warp: 0, pause: 0, grip: 0, drain: 0, gun: HANDS, styles: ['street'], quick: 1, hold: 1, climb: 1, read: 1, sense: .2, vita: 1, calm: 6, mend: .6, light: [[.05, .5, .9], [.75, 1, 1]] };
 const RISING = 'I II III IV'.split(' '), KEEP = 5; // how many of one supply you can carry
 const GRADE = (n, ...l) => l[n]; // what a skill is worth when you start out, and after each of its three lessons
 let near3a = (a, b) => b; // the words for whatever you play with: see createShop
@@ -24,6 +24,7 @@ const UPGRADES = [
   { id: 'drain', kind: 'art', keep: true, name: 'Power drain', what: n => `Drink what is left of ${GRADE(n, '', 'small ones who are nearly beaten', 'strong fighters, captains and super soldiers too', 'big ones too', 'bosses, elders and colossi too')}, and heal by it. ${near3a('Punch and Kick together', `${key('punch')} and ${key('kick')} together`, `${btn('punch')} and ${btn('kick')} together`)}, without steering`, cost: [120, 180, 280, 420], set: n => gear.drain = n },
   { id: 'hit', kind: 'fight', name: 'Power gloves', what: n => `Punches land ${n * 15}% harder`, cost: [60, 130, 240], set: n => gear.hit = 1 + n * .15 },
   { id: 'armour', kind: 'fight', name: 'Plated vest', what: n => `Blows hurt ${n * 12}% less`, cost: [60, 130, 240], set: n => gear.armour = 1 - n * .12 },
+  { id: 'vita', kind: 'fight', name: 'Vitality booster shot', what: n => `Health comes back ${GRADE(n, 0, 60, 120, 200)}% faster, ${GRADE(n, 0, 1, 2, 3)} ${n === 1 ? 'second' : 'seconds'} sooner after a blow, and you recover ${GRADE(n, 0, 30, 65, 100)}% more between waves`, cost: [60, 130, 240], set: n => { gear.vita = GRADE(n, 1, 1.6, 2.2, 3); gear.calm = 6 - n; gear.mend = GRADE(n, .6, .78, 1, 1.2); } },
   { id: 'shock', kind: 'fight', name: 'Shock coil', what: n => `Shockwave ${n * 12}% wider and back ${n * 14}% sooner`, cost: [50, 110, 200], set: n => { gear.wide = 1 + n * .12; gear.coil = 1 - n * .14; } },
   { id: 'toss', kind: 'fight', name: 'Throwing arm', what: n => `Rubble hits ${n * 20}% harder`, cost: [40, 90, 170], set: n => gear.toss = 1 + n * .2 },
   { id: 'blast', kind: 'fight', name: 'Energy cell', what: n => `Blasts and beams hit ${n * 20}% harder`, cost: [50, 120, 220], set: n => gear.blast = 1 + n * .2 },

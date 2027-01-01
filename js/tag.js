@@ -127,6 +127,13 @@ export function createTag(scene, pl, { hint, chime, tight, alleys, slip, jump })
     else { let moved = false; for (const k of ['x', 'y', 'z']) { tmp.copy(a.p); tmp[k] += a.v[k] * dt; if (free(W, tmp)) { a.p[k] = tmp[k]; moved = true; } else a.v[k] = 0; } a.think = moved ? Math.min(a.think, .05) : 0; }
     const low = W.floor(a.p.x, a.p.z, a.p.y + .4) + .3; if (a.p.y < low) { a.p.y = low; if (a.v.y < 0) a.v.y = 0; }
   }
+  // Who is winning just now: whoever has been it for the shortest time comes first. One row under the clock.
+  const board = document.getElementById('standing'); let boardT = 0, shown = '';
+  function standing(dt) {
+    if ((boardT -= dt) > 0) return; boardT = .25; const l = [...all].sort((a, b) => a.it - b.it), key = l.map(a => a.name + Math.floor(a.it) + (a === it)).join(); board.hidden = false; if (key === shown) return; shown = key;
+    board.replaceChildren(...l.map((a, i) => { const d = document.createElement('li'), n = document.createElement('b'), w = document.createElement('span'), s = document.createElement('i'); n.textContent = ordinal(l.findIndex(b => Math.floor(b.it) === Math.floor(a.it)) + 1); w.textContent = a.name; s.textContent = a === it ? `IT ${Math.floor(a.it)} s` : `${Math.floor(a.it)} s`; d.style.setProperty('--c', a === you ? '#ffffff' : COLOURS[a.n]); if (a === it) d.className = 'it'; if (a === you) d.setAttribute('aria-current', 'true'); d.append(n, w, s); return d; }));
+  }
+  const unboard = () => { board.hidden = true; shown = ''; boardT = 0; };
   const secs = v => `${Math.floor(v / 60)}:${String(Math.floor(v % 60)).padStart(2, '0')}`, ordinal = n => ['1st', '2nd', '3rd', '4th'][n - 1];
   return {
     get active() { return on; }, get maze() { return on && maze; }, get foot() { return on && foot; }, get waiting() { return on && clock < 0; }, get it() { return it; }, get hunter() { return on && clock > 0 && it !== you && since > 2 && !(last === you && since < 5) ? it : null; }, get card() { return on ? card : null; }, get fuel() { return fuel; }, get clock() { return clock; }, others, you, mid,
@@ -139,7 +146,7 @@ export function createTag(scene, pl, { hint, chime, tight, alleys, slip, jump })
     // The way they take to you while you stay in one spot too long.
     trail() { return on && maze && clock > 0 && it !== you && since > 2 && it.prey === you && settled(you) ? { net, key: 'trail', live: true, now: true, from: it.p, pick: () => net.find(pl.p) } : null; },
     dots: () => on ? others.map(a => ({ p: a.p, col: a === it ? IT : COLOURS[a.n] })) : [],
-    stop() { if (!on) return; on = false; hud.hidden = true; bye = 0; hide(); rest(); if (maze) alleys.show(false); },
+    stop() { if (!on) return; on = false; hud.hidden = true; unboard(); bye = 0; hide(); rest(); if (maze) alleys.show(false); },
     // Shift gives a burst that runs dry, so nobody can simply outrun the rest.
     speed(run, dt, slow) { if (foot) return 11; const go = run && !dry; fuel = clamp(fuel + (go ? -dt / (maze ? 3.2 : 2.9) : dt / (maze ? 5 : 5.6)), 0, 1); if (fuel <= 0) dry = true; else if (fuel > .35) dry = false; return (go ? 36 : 23) * (slow ? .55 : 1) * (it === you && !maze ? CHASER : 1); },
     // friend: whoever asked you, already here.
@@ -169,7 +176,7 @@ export function createTag(scene, pl, { hint, chime, tight, alleys, slip, jump })
     // Returns 'end' when the time is up. indoors: hiding in a club does not count.
     update(dt, t, W, indoors) {
       const start = clock < 0; clock += dt; if (clock < 0) { hud.textContent = `TAG  /  ${Math.ceil(-clock)}`; return; } if (start) pass(it, null);
-      since += dt; it.it += dt; if (maze) for (const a of all) linger(a, dt);
+      standing(dt); since += dt; it.it += dt; if (maze) for (const a of all) linger(a, dt);
       for (const a of all) if (!a.trail.length || a.trail[0].distanceToSquared(a.p) > 9) { a.trail.unshift(a.p.clone()); if (a.trail.length > 24) a.trail.pop(); }
       if (card) for (const a of others) manned(a); asked -= dt;
       for (const a of others) { if (a.live) { a.v.copy(card.who(a.seat).v); continue; } if (card && !card.host) { const c = card.cpu[a.seat]; if (c) { const k = Math.min(.3, performance.now() / 1000 - c.at); a.v.set(...c.v); tmp.set(...c.q).addScaledVector(a.v, k); if (tmp.distanceTo(a.p) > 14) a.p.copy(tmp); else a.p.addScaledVector(a.v, dt).lerp(tmp, 1 - Math.exp(-dt * 10)); } continue; } if ((a.think -= dt) <= 0) { a.think = (maze ? .14 : .1) + Math.random() * .05; think(W, a, t); } if (a === it && trip > 0) { trip -= dt; a.speed = 0; a.want.set(0, 0, 0); } fly(W, a, dt); }
@@ -179,9 +186,9 @@ export function createTag(scene, pl, { hint, chime, tight, alleys, slip, jump })
       if (card && clock >= TIME && clock < 1e5) { if (card.host) return card.send({ t: 'time', sum: sums() }); if (clock < TIME + 3) return; }
       if (clock >= TIME) {
         const rank = [...all].sort((a, b) => a.it - b.it), n = rank.indexOf(you) + 1, won = maze ? [50, 25, 10, 0][n - 1] : 0; if (won) prize?.(won); if (maze) alleys.show(false); hint(n === 1 ? `Time! You win. It for only ${Math.round(you.it)} s.${won ? ` +${won} credits.` : ''}` : `Time! You came ${ordinal(n)}. ${rank[0].name} wins with ${Math.round(rank[0].it)} s, you had ${Math.round(you.it)} s.${won ? ` +${won} credits.` : ''}`, 7);
-        on = false; hud.hidden = true; bye = card ? 0 : 4; if (card) { hide(); rest(); } return 'end';
+        on = false; hud.hidden = true; unboard(); bye = card ? 0 : 4; if (card) { hide(); rest(); } return 'end';
       }
-      const bar = Math.round(fuel * 5); hud.textContent = `${it === you ? 'YOU ARE IT' : it.name + ' is it'}  \u00b7  ${secs(Math.max(0, TIME - clock))}  \u00b7  you: ${Math.floor(you.it)} s${foot ? '  \u00b7  on foot' : `  \u00b7  boost ${'\u25ae'.repeat(bar)}${'\u25af'.repeat(5 - bar)}`}`;
+      const bar = Math.round(fuel * 5); hud.textContent = `${it === you ? 'YOU ARE IT' : it.name + ' is it'}  \u00b7  ${secs(Math.max(0, TIME - clock))}${foot ? '  \u00b7  on foot' : `  \u00b7  boost ${'\u25ae'.repeat(bar)}${'\u25af'.repeat(5 - bar)}`}`;
     },
     // Bodies, names and the glow round whoever is it. Also waves them off afterwards.
     draw(dt, t, clubs, eyes) { // eyes: you look through the visor, which sees them through walls

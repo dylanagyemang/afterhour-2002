@@ -19,7 +19,7 @@ export function createRivals(pl, store, { hint, snd, xeno, pit, ready, keys, fam
   function who() { const r = pit.rank.fight; return r === 1 ? 1 + Math.floor(Math.random() * 3) : r < LAST && Math.random() < lerp(.7, .4, r / LAST) ? r + (Math.random() < .35 ? 1 : 0) : Math.max(1, r - 1 - Math.floor(Math.random() * 3)); }
   function spot() { for (let i = 0; i < 40; i++) { const w = Math.random() * 6.283, d = 13 + Math.random() * 9, x = pl.p.x + Math.sin(w) * d, z = pl.p.z + Math.cos(w) * d, y = W.floor(x, z, pl.p.y + 1); if (Math.abs(y - pl.p.y) > .8 || W.solid(x, y + .9, z)) continue; let ok = true; for (let u = .1; u < 1 && ok; u += .1) { const X = lerp(x, pl.p.x, u), Z = lerp(z, pl.p.z, u); if (W.solid(X, pl.p.y + .9, Z) || Math.abs(W.floor(X, Z, pl.p.y + 1) - pl.p.y) > .9) ok = false; } if (ok) return new V(x, y, z); } return null; }
   function come(place = who()) {
-    const at = spot(); if (!at) return false; const f = pit.fighter(place, undefined, undefined, pit.rank.fight === 1 ? 1.15 : 1), a = xeno.actor('man', f); a.p.copy(at); a.face = Math.atan2(pl.p.x - at.x, pl.p.z - at.z); a.name = f.name; const r = pit.rank.fight, l = SAYS[r > 1 && place >= r ? 'below' : r > 7 ? 'low' : r > 1 ? 'mid' : 'top'];
+    const at = spot(); if (!at) return false; const f = pit.duelist(place, pit.rank.fight === 1 ? 1.15 : 1), a = xeno.actor('man', f); a.p.copy(at); a.face = Math.atan2(pl.p.x - at.x, pl.p.z - at.z); a.name = f.name; const r = pit.rank.fight, l = SAYS[r > 1 && place >= r ? 'below' : r > 7 ? 'low' : r > 1 ? 'mid' : 'top'];
     now = { a, place, st: 'come', t: 0, says: l[Math.floor(Math.random() * l.length)] }; return true;
   }
   function ask(v) {

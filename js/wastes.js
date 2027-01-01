@@ -1,6 +1,7 @@
 // Staying alive in 2602. The sun burns by day, and at night there is poison in the rain and the fog, so you go from shade to shade
 // and roof to roof. What hatched under the crust finds you sooner or later wherever you are above ground, in the air too.
 // Down in the Warren and the tunnels the people who are left will ask you along: they empty the old mall, and you keep them alive.
+import { gear } from './shop.js';
 import * as THREE from 'three';
 import { G, GB, MALL, clamp, mat } from './core.js';
 import { Jet, stride } from './jets.js';
@@ -31,7 +32,7 @@ export function createWastes(scene, world, pl, store, { hint, snd, xeno, pay, pu
     if ((look -= dt) <= 0) { look = .2; const h = HARM[c.sky]; const k = c.out ? reach(c.W, pl.p, h) : 0; state = { out: c.out, h, k, safe: k < .05 }; }
     const burn = state.out && !state.safe, fight = xeno.active; harm += ((burn ? state.k : 0) - harm) * Math.min(1, dt * 1.6);
     if (burn) { me.hp = Math.max(fight ? 1 : 0, me.hp - state.h.rate * state.k * dt * (fight ? .5 : 1)); if (state.h.sun && (tickT -= dt) <= 0) { tickT = .25 + Math.random() * 1.1; snd.geiger?.(); } once('out' + state.h.name, state.h.low ? 'Toxic fog lies in the streets. It is thick by the ground and gone higher up: climb or fly out of it, or get under a roof.' : state.h.sun ? 'The sun burns through what is left of the sky. Stay in the shade of the towers.' : 'There is poison in the air tonight. A roof over your head keeps it off.', 6); if (me.hp < 30) once('low', `${state.h.away}, quickly! The Warren, the mall and the tunnels are safe.`, 5); if (me.hp > 45) told.low = false; }
-    else if (!fight && me.hp < 100) me.hp = Math.min(100, me.hp + dt * (state.out ? 1.6 : 4));
+    else if (!fight && me.hp < 100) me.hp = Math.min(100, me.hp + dt * gear.vita * (state.out ? .8 : 2));
     if (me.hp <= 0) { me.hp = 45; fell(); }
   }
   function fell() { const fee = Math.min(purse(), 15); if (fee) pay(-fee); wait = 40; quiet = 9; collapse(`You passed out. Scavengers carried you into the Warren${fee ? ` and kept ${fee} credits for the trouble` : ''}.`); me.hp = 55; }

@@ -19,7 +19,7 @@ const SHAPE = {
   look: isO, binds: isO, battles: counts, cups: counts, invasions: has({ won: count, clean: count }), scavengers: has({ runs: count, crates: count }),
   friends: v => Array.isArray(v) && v.every(isO), mergedSky: count, outfit: word, name: word, style: word, drift: word, channelTrack: word, fightBar: word
 };
-for (const k of ['fame', 'renown', 'bounties', 'cores', 'goonWins', 'houseWins', 'sieges', 'riftsieges', 'manhunt', 'pitBest', 'pitRank', 'fixed', 'betHot', 'glitch', 'crystal', 'crewRaids', 'danceRank', 'pitLevel', 'battleBest', 'skylineBest', 'channelBest3D', 'channelStreak', 'barSeen', 'fightLevel', 'sens', 'sway', 'vol']) SHAPE[k] = num;
+for (const k of ['fame', 'renown', 'bounties', 'cores', 'goonWins', 'houseWins', 'sieges', 'riftsieges', 'manhunt', 'pitBest', 'pitRank', 'fixed', 'betHot', 'glitch', 'crystal', 'crewRaids', 'crewWaves', 'danceRank', 'pitLevel', 'battleBest', 'skylineBest', 'channelBest3D', 'channelStreak', 'barSeen', 'fightLevel', 'sens', 'sway', 'vol']) SHAPE[k] = num;
 for (const k of ['afterimages', 'bounty', 'calm', 'channelEndless', 'crewTip', 'den', 'display', 'films', 'firstPerson', 'goons', 'guide', 'hazards', 'inv', 'lockOn', 'police', 'possessed', 'quick', 'raids', 'rivals', 'solid', 'trouble', 'visits']) SHAPE[k] = bool;
 const shape = k => Object.hasOwn(SHAPE, k) ? SHAPE[k] : k.startsWith('run-') ? num : k.startsWith('roof-') ? has({ t: num, log: Array.isArray }) : () => true;
 const name = k => /^[\w -]{1,60}$/.test(k) && k !== '__proto__', plain = (v, deep = 0) => v === null || bool(v) || num(v) || (word(v) ? v.length <= 80 && !/[<>"`&]/.test(v) : deep < 6 && (Array.isArray(v) ? v.every(q => plain(q, deep + 1)) : isO(v) && Object.keys(v).every(k => name(k) && plain(v[k], deep + 1))));

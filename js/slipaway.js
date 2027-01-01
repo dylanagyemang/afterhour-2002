@@ -13,6 +13,11 @@ const DOWN = .55, NAB = { film: 3, plain: 1.7 }; // the arrest: seconds until th
 export const DODGE = .34, AGAIN = 6; // how likely somebody is to dodge a blast, and seconds before they can do it once more
 const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 
+// Down on both knees with the arms behind the back, t seconds after somebody took hold. Returns how far the body tips.
+export function kneel(q, t) { const u = ease(t / DOWN), late = clamp((t - DOWN) / .25, 0, 1), jar = Math.sin(Math.min(1, late) * Math.PI) * .16, air = Math.sin(t * 5.5) * .025 * late, to = (i, v) => { q[i] = lerp(q[i], v, u); }; to(6, -.12); to(7, 1.62); to(8, .02); to(9, 1.6); to(10, 0); to(0, .62); to(1, -.12); to(2, -.35); to(3, .58); to(4, .12); to(5, -.35); to(11, .26 + jar + air); to(12, 0); to(16, .5 + jar - air); to(18, .7); to(19, .7); q[13] = Math.sin(t * 21) * .1 * (1 - u); return Math.sin(u * Math.PI) * .22; }
+// And whoever has them: one hand on the shoulder, the other round the wrists.
+export function presses(q, t) { const k = clamp(t / .14, 0, 1), u = ease(t / DOWN), push = Math.sin(clamp(t / (DOWN + .1), 0, 1) * Math.PI), s = (i, v) => { q[i] = lerp(q[i], v, k); }; s(3, lerp(-1.45, -.92, u) - push * .1); s(4, .12); s(5, -.12); s(0, -.42); s(1, -.12); s(2, -.35); s(11, .22 + push * .3); s(12, -.2); s(13, 0); s(6, -.45); s(7, .62); s(8, .32); s(9, .4); s(10, -.08 - push * .12); s(16, .2); s(20, 1); s(21, .7); }
+
 export function createSlipaway({ pl, focus, films, first, soft, snd }) {
   const tmp = new V(), at = new V(), eye = new V(), look = new V(), out = { tilt: 0, spin: 0, up: 0, face: 0 }; let now = null, quiet = 0; // now: { kind, a, n, w, t, dir, side, way, ... }
   const clear = (w, p) => !w.solid(p.x, p.y, p.z);
@@ -52,7 +57,7 @@ export function createSlipaway({ pl, focus, films, first, soft, snd }) {
     theirs(a, q, t) {
       const o = now; if (o?.a !== a) return null; q.fill(0); q[1] = .2; q[4] = -.2; q[2] = q[5] = -1.1; q[0] = q[3] = -.4; q[6] = -.45; q[7] = .7; q[8] = .4; q[9] = .6; q[10] = -.08; const g = o.kind === 'grip'; let face = o.face;
       if (o.kind === 'nab') { // knees, head down, arms behind the back
-        const u = ease(o.t / DOWN), late = clamp((o.t - DOWN) / .25, 0, 1), jar = Math.sin(Math.min(1, late) * Math.PI) * .16, air = Math.sin(o.t * 5.5) * .025 * late; const to = (i, v) => { q[i] = lerp(q[i], v, u); }; to(6, -.12); to(7, 1.62); to(8, .02); to(9, 1.6); to(10, 0); to(0, .62); to(1, -.12); to(2, -.35); to(3, .58); to(4, .12); to(5, -.35); to(11, .26 + jar + air); to(12, 0); to(16, .5 + jar - air); to(18, .7); to(19, .7); q[13] = Math.sin(o.t * 21) * .1 * (1 - u); out.tilt = Math.sin(u * Math.PI) * .22; out.spin = out.up = 0; out.face = face; return out;
+        out.tilt = kneel(q, o.t); out.spin = out.up = 0; out.face = face; return out;
       }
       if (g && o.t < HOLD) { const s = Math.sin(o.t * 26) * .12; q[3] = .55; q[4] = -.35; q[5] = -.35; q[0] = -1.1 + s; q[2] = -1.3; q[11] = .38; q[12] = .35 + s; q[13] = s; q[16] = -.15; q[17] = -.7; out.tilt = .12; out.spin = 0; out.up = 0; out.face = face; return out; }
       const u = clamp((o.m - (g ? HOLD : 0)) / MOVE, 0, 1), r = evade(q, o.way, u, o.side); if (u > .92) q[11] = .3; out.tilt = r.flip; out.spin = r.spin; out.up = r.up; out.face = face; return out;
@@ -62,7 +67,7 @@ export function createSlipaway({ pl, focus, films, first, soft, snd }) {
     // Your side of it: a hand on their shoulder, then thrown off.
     mine(q) {
       const o = now; if (o?.kind === 'nab') { // one hand on their shoulder, the other has them by the wrists
-        const k = clamp(o.t / .14, 0, 1), u = ease(o.t / DOWN), push = Math.sin(clamp(o.t / (DOWN + .1), 0, 1) * Math.PI), s = (i, v) => { q[i] = lerp(q[i], v, k); }; s(3, lerp(-1.45, -.92, u) - push * .1); s(4, .12); s(5, -.12); s(0, -.42); s(1, -.12); s(2, -.35); s(11, .22 + push * .3); s(12, -.2); s(13, 0); s(6, -.45); s(7, .62); s(8, .32); s(9, .4); s(10, -.08 - push * .12); s(16, .2); s(20, 1); s(21, .7); return;
+        return presses(q, o.t);
       }
       if (o?.kind !== 'grip') return; const k = clamp(o.t / .1, 0, 1), s = (i, v) => { q[i] = lerp(q[i], v, k); }; if (o.t < HOLD) { const j = Math.sin(o.t * 26) * .08; s(3, -1.45 + j); s(4, .05); s(5, -.18); s(0, -.95 - j); s(1, .1); s(2, -.9); s(11, .28); s(12, .4); s(6, -.55); s(7, .8); s(8, .5); s(9, .35); s(10, -.12); s(21, 1); return; }
       if (o.got) { s(3, -1.6); s(4, .1); s(5, -.05); s(0, -1.5); s(1, -.05); s(2, -.1); s(11, .5); s(6, -.9); s(7, 1); s(8, .6); s(9, .4); s(10, -.15); return; } const u = 1 - ease((o.t - HOLD - .35) / .5); s(3, -.4 - u * .9); s(4, -.3 - u * .9); s(5, -.5); s(0, -.3 - u * .5); s(1, .3 + u * .8); s(2, -.6); s(11, .1 - u * .42); s(16, -.2 * u); s(6, .3); s(7, .35); s(8, -.6 * u); s(9, .9 * u); s(10, -.1);

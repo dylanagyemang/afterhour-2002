@@ -7,9 +7,9 @@ import { codeOf, createLink } from './link.js';
 import { decent, figure } from './people.js';
 import { label } from './tag.js';
 
-const SIZE = 33 + JOINTS, RATE = 1 / 20, VERSION = 3, COLOURS = ['#c9f02e', '#22d8ff', '#ff4fd0', '#ffb13a'], BOTS = ['Juno', 'Pixel', 'Dex', 'Mika'], ERAS = ['1982', '2002', '2602'];
+const SIZE = 33 + JOINTS, RATE = 1 / 20, VERSION = 4, COLOURS = ['#c9f02e', '#22d8ff', '#ff4fd0', '#ffb13a'], BOTS = ['Juno', 'Pixel', 'Dex', 'Mika'], ERAS = ['1982', '2002', '2602'];
 const plain = s => String(s ?? '').replace(/[^\p{L}\p{N} _.'-]/gu, '').trim().slice(0, 14), num = v => typeof v === 'number' && Number.isFinite(v), turn = a => Math.atan2(Math.sin(a), Math.cos(a)), time = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
-// g: { scene, hero, pl, pose, store, hint, look(), place() 0 the city 1 below it 2 out of sight, era(), below() the scene down there, light(p, below), busy(kind), squad: js/squad.js, raid(card, m), fight(card, m) in the Pit, ground() where a raid begins, race(id, card), tag(card), spot(seats) where tag begins, stop(), runs, tag2, visit(p, yaw, name) }
+// g: { scene, hero, pl, pose, store, hint, look(), place() 0 the city 1 below it 2 out of sight, era(), below() the scene down there, light(p, below), busy(kind), squad: js/squad.js, raid(card, m), fight(card, m) in the Pit, siege(card, m) in 2602, coming() on the way there, ground() where a raid begins, race(id, card), tag(card), spot(seats) where tag begins, stop(), runs, tag2, visit(p, yaw, name) }
 export function createRoom(g) {
   const { pl, hero, hint, store } = g, people = new Map(), box = document.getElementById('roomBox'); let me = -1, name = plain(store.get('name', '')), wore = '', lookT = 0, sendT = 0, seq = 0, state = 'out', note = '', game = null, games = 0, sumT = 0;
   const buf = new ArrayBuffer(SIZE), out = new DataView(buf), now = () => performance.now() / 1000, title = () => name || 'Player ' + (Math.max(0, me) + 1), host = () => link.host;
@@ -47,9 +47,9 @@ export function createRoom(g) {
     if (m.t === 'who') { const a = add(from, m.name, m.look, p); all({ t: 'who', slot: from, name: a.name, look: JSON.parse(a.look) }, p); }
     else if (m.t === 'ask') begin(m.kind, m.id, from); else if (!game || m.n !== game.n) return;
     else if (m.t === 'out' || m.t === 'done') { const w = { t: m.t, n: game.n, slot: from, time: num(m.time) ? m.time : 0 }; all(w, p); told(w); }
-    else if (m.t === 'tag') g.tag2.claim(seat(from), m.to | 0); else if (RAID.includes(m.t) && squad(game.kind)) { const w = g.squad.clean(m, from, game); if (w) { all(w, ['wave', 'lost', 'bell'].includes(w.t) ? null : p); g.squad.hear(w); } } /* whoever decides that it goes on hears it back, like everybody else */
+    else if (m.t === 'tag') g.tag2.claim(seat(from), m.to | 0); else if (RAID.includes(m.t) && squad(game.kind)) { const w = g.squad.clean(m, from, game); if (w) { all(w, ['wave', 'lost', 'bell', 'rift'].includes(w.t) ? null : p); g.squad.hear(w); } } /* whoever decides that it goes on hears it back, like everybody else */
   }
-  const RAID = ['hit', 'give', 'more', 'up', 'wave', 'lost', 'blow', 'bell'], squad = k => k === 'raid' || k === 'pit';
+  const RAID = ['hit', 'give', 'more', 'up', 'wave', 'lost', 'blow', 'bell', 'rift'], squad = k => k === 'raid' || k === 'pit' || k === 'siege';
   // m has been checked by the host, or comes from it.
   function told(m) {
     if (m.t === 'old') { leave(true); note = 'One of you has an older version of the game. Reload the page.'; write(); return hint(note, 5); }
@@ -70,17 +70,18 @@ export function createRoom(g) {
   function off(slot) { const s = game?.seats[seat(slot)]; if (!s || s.out) return; s.out = true; if (slot !== me && !s.end) hint(`${s.name} is not playing.${game.kind === 'race' ? ' A computer player takes over.' : ''}`, 3); if (game.kind === 'tag' && slot === 0) { const on = !mine()?.out; game = null; if (on) { g.stop(); hint('The host has ended the game.', 3); } } else results(); }
   function results() { if (squad(game?.kind) && !game.seats.some(racing)) { game = null; return; } if (game?.kind !== 'race' || game.seats.some(racing)) return; const l = game.seats.filter(s => s.end && s.slot >= 0).sort((a, b) => a.end - b.end); game = null; if (l.length > 1) hint(l.map((s, i) => `${i + 1}. ${s.slot === me ? 'You' : s.name} ${time(s.end)}`).join('   '), 9); }
   function begin(kind, id, by) { // the host starts it
-    const no = why => by === me ? hint(why, 3) : link.text(people.get(by)?.peer || {}, { t: 'no', why }); if (game && (game.kind === 'tag' || game.seats.some(racing))) return no('There is a game going on already.'); if (!['race', 'tag', 'raid', 'pit'].includes(kind) || kind === 'pit' && !['ffa', 'coop', 'teams'].includes(id) || kind === 'race' && !['city', 'warren'].includes(id)) return;
+    const no = why => by === me ? hint(why, 3) : link.text(people.get(by)?.peer || {}, { t: 'no', why }); if (game && (game.kind === 'tag' || game.seats.some(racing))) return no('There is a game going on already.'); if (!['race', 'tag', 'raid', 'pit', 'siege'].includes(kind) || kind === 'pit' && !['ffa', 'coop', 'teams', 'survival'].includes(id) || kind === 'race' && !['city', 'warren'].includes(id)) return;
     const seats = [{ slot: 0, name: title() }, ...[...people.values()].sort((a, b) => a.slot - b.slot).map(a => ({ slot: a.slot, name: a.name }))]; while (seats.length < 4) seats.push({ slot: -1, name: BOTS[seats.length] });
     const m = { t: 'go', n: games + 1, kind, id, by, seats }; if (kind === 'tag') { if (g.busy()) return no('The host is busy just now.'); Object.assign(m, g.spot(), { it: Math.random() * 4 | 0 }); }
     if (kind === 'raid') { if (g.busy('raid')) return no('The host is busy just now.'); const at = g.ground(); if (!at) return no(by === me ? 'Go out into the open street first.' : 'The host has to be out in the open street.'); Object.assign(m, g.squad.plan(), { at }); }
+    if (kind === 'siege') { if (g.busy('siege')) return no('The host is busy just now.'); Object.assign(m, g.squad.plan(), { sites: g.squad.sites(seats.filter(s => s.slot >= 0).length) }); }
     if (kind === 'pit') { if (g.busy('pit')) return no('The host is busy just now.'); Object.assign(m, g.squad.match(id, seats)); } say(m);
   }
   function go(m) {
     if (!Array.isArray(m.seats) || m.seats.length !== 4 || m.kind === 'raid' && !(Array.isArray(m.at) && m.at.length === 3 && m.at.every(num))) return; games = m.n | 0; game = { n: games, kind: m.kind, seats: m.seats.map(s => ({ slot: clamp(s.slot | 0, -1, 3), name: plain(s.name), out: false, end: 0 })), cpu: [], began: false, t: 0 }; sumT = 0;
     const by = m.by === me ? '' : people.get(m.by)?.name; if (g.busy(m.kind)) { hint(`${by || 'The room'} started a game without you, because you are busy.`, 4); return drop(); }
     const card = { me: seat(me), seats: game.seats, host: host(), lead, n: games, who: i => people.get(card.seats[i].slot), cpu: game.cpu, send: q => { if (game?.n === card.n) say({ ...q, n: card.n }); }, done: t => { if (game?.n === card.n && !card.seats[card.me].out) mark('done', t); } };
-    if (m.kind === 'race') g.race(m.id, card); else if (m.kind === 'pit') g.fight(card, m); else if (m.kind === 'raid') g.raid(card, { at: m.at, level: clamp(m.level | 0, 0, 9), tier: clamp(m.tier | 0, 0, 2) }); else g.tag({ ...card, mid: m.mid, at: m.at, it: clamp(m.it | 0, 0, 3) }); if (by) setTimeout(() => hint(m.kind === 'race' ? `${by} starts a race!` : m.kind === 'raid' ? `${by} calls a raid!` : m.kind === 'pit' ? `${by} wants you in the Pit!` : `${by} starts a game of tag!`, 3), 900);
+    if (m.kind === 'race') g.race(m.id, card); else if (m.kind === 'pit') g.fight(card, m); else if (m.kind === 'siege') g.siege(card, { kind: 'siege', sites: m.sites, tier: clamp(m.tier | 0, 0, 2) }); else if (m.kind === 'raid') g.raid(card, { at: m.at, level: clamp(m.level | 0, 0, 9), tier: clamp(m.tier | 0, 0, 2) }); else g.tag({ ...card, mid: m.mid, at: m.at, it: clamp(m.it | 0, 0, 3) }); if (by) setTimeout(() => hint(m.kind === 'race' ? `${by} starts a race!` : m.kind === 'raid' ? `${by} calls a raid!` : m.kind === 'pit' ? `${by} wants you in the Pit!` : m.kind === 'siege' ? `${by} calls everybody to 2602. The city is under siege!` : `${by} starts a game of tag!`, 3), 900);
   }
   function mark(t, time = 0) { const m = { t, n: game.n, slot: me, time }; say(m); if (!host()) told(m); } // about yourself: you know it at once
   const drop = () => { if (game) mark('out'); };
@@ -110,7 +111,7 @@ export function createRoom(g) {
   function update(dt) {
     if (state !== 'in') return; if ((sendT += dt) >= RATE) { sendT %= RATE; post(); }
     if ((lookT += dt) > 2) { lookT = 0; const l = g.look(), k = JSON.stringify([title(), l]); if (k !== wore) { wore = k; const m = { t: 'who', slot: me, name: title(), look: l }; host() ? all(m) : toHost(m); } }
-    if (game && !mine()?.out && !mine()?.end) { const on = squad(game.kind) ? g.squad.on && g.squad.n === game.n : game.kind === 'race' ? g.runs.card?.n === game.n : g.tag2.card?.n === game.n; game.t += dt; if (on) game.began = true; else if (game.began || game.t > 4) drop(); if (on && host() && game?.kind === 'tag' && (sumT += dt) > 1.5) { sumT = 0; g.tag2.sum(); } }
+    if (game && !mine()?.out && !mine()?.end) { const on = squad(game.kind) ? g.squad.on && g.squad.n === game.n : game.kind === 'race' ? g.runs.card?.n === game.n : g.tag2.card?.n === game.n; game.t += dt; if (on) game.began = true; else if (game.began || game.t > 4 && !g.coming()) drop(); if (on && host() && game?.kind === 'tag' && (sumT += dt) > 1.5) { sumT = 0; g.tag2.sum(); } }
   }
   function draw(dt) {
     for (const a of people.values()) {
@@ -131,7 +132,7 @@ export function createRoom(g) {
     if (state === 'in') {
       const copy = el('button', 'Copy link', { id: 'roomCopy', onclick() { const ok = () => { copy.textContent = 'Copied'; setTimeout(() => copy.textContent = 'Copy link', 1500); }, no = () => { note = address(); write(); }; navigator.clipboard?.writeText ? navigator.clipboard.writeText(address()).then(ok, no) : no(); } }), bye = el('button', 'Leave', { id: 'roomLeave', onclick() { leave(); } }), d = el('div', ''); d.append(copy, bye); box.append(row(el('span', 'Room ' + link.code), d));
       for (const a of [...people.values()].sort((a, b) => a.slot - b.slot)) { const t = el('span', a.name), b = el('div', ''), same = a.place < 2 && a.place === 0 && a.era === g.era(); t.style.borderLeft = `10px solid ${COLOURS[a.slot]}`; t.style.paddingLeft = '8px'; if (same) b.append(el('button', 'Go there', { onclick() { visit(a); } })); else b.append(el('small', a.place === 1 ? 'Underground' : a.place === 2 ? 'Busy' : 'In ' + ERAS[a.era + 1])); box.append(row(t, b)); }
-      box.append(el('small', people.size ? 'City tag, the casual races and the Invasion fight now start for everybody in the room. Fights → With friends has the Pit for all of you.' : 'Nobody else is here yet. Send a friend the link or the code.'));
+      box.append(el('small', people.size ? 'City tag, the casual races and the Invasion fight now start for everybody in the room. Fights → With friends has the Pit and the siege of the city for all of you.' : 'Nobody else is here yet. Send a friend the link or the code.'));
     } else {
       const code = el('input', '', { id: 'roomCode', type: 'text', placeholder: 'Code or link', autocomplete: 'off', spellcheck: false, onkeydown(e) { if (e.key === 'Enter') { e.preventDefault(); join(code.value); } } }), b = el('button', 'Join', { id: 'roomJoin', onclick() { join(code.value); } }), d = el('div', ''), make = el('button', 'Open a room', { id: 'roomOpen', onclick: open }); d.append(code, b); code.setAttribute('aria-label', 'Code or link of a room'); make.disabled = b.disabled = state === 'wait'; box.append(row(el('span', 'Up to four'), make), row(el('span', 'Join'), d));
     }

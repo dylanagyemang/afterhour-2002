@@ -268,17 +268,21 @@ While somebody is in the room with you, **City tag** and both **casual races** s
 - Whoever has no health left stays down, and their enemies go to whoever is nearest. Stand beside them for two and a half seconds to help them up. Everybody gets up when a wave is over. When all of you are down, the raid is lost.
 - Nothing slows time and the short films are left out, because the others fight on. You cannot taunt either.
 
-**The Pit** (Menu → Play → Fights → With friends) has three fights for the room. Everybody is brought to the cage, from wherever they are:
+**The Pit** (Menu → Play → Fights → With friends) has four fights for the room. Everybody is brought to the cage, from wherever they are:
 
 - **Free for all together:** everybody against everybody, filled up to six with fighters who also go for each other. There is no helping up. Last one standing wins.
 - **Team tournament:** all of you against as many fighters, so four against four with a full room. Quarter-final, semi-final and final, each harder. Friends can help each other up.
 - **2 v 2:** friends against friends, the first team to win two rounds. Teams are drawn afresh every time. With two or three of you a fighter fills the empty place. A round is over when all the players of one side are down.
 
-The level chosen by the host counts. Between friends the things you have bought make no difference to how hard you hit or how much you take, one blow can take no more than 45 of your 100, and nobody can be grabbed. You do not get better by waiting, and only blows that land keep you in the air. The fights open to everybody, however popular you are, and do not count for the ranking list.
+- **Survival together:** waves of the possessed, monsters, Goons and bosses without end, more of them the more you are. Friends help each other up, and everybody gets up after a wave. It is over when all of you are down. Your best together is kept apart from your own record.
+
+The level chosen by the host counts. In the fights between friends the things you have bought make no difference to how hard you hit or how much you take, one blow can take no more than 45 of your 100, and nobody can be grabbed. You do not get better by waiting, and only blows that land keep you in the air. The fights open to everybody, however popular you are, and do not count for the ranking list.
+
+**Siege of the city, 2602** (Menu → Play → Fights → With friends) takes the room to the future. Three rifts and one more for each of you are open all over the map. Split up or stay together: whoever comes near one wakes it, two lots of guards come out, and it shuts once they are beaten. Leave one and it stays open. After seven minutes, or when all are shut, everybody meets at the Halo for three waves and the **Rift Tyrant**, who is stronger for every rift left open. Alone and down, you get up by yourself after a while, as long as somebody else is still standing. A win counts as a rift siege for everybody.
 
 Everything else stays your own: all other fights, police, missions, broken windows, trains, weather and credits are not shared, so a friend in a fight of their own seems to box the air. Keep the game's window in view while you play: a hidden tab stands still, and the host's tab also moves the computer players.
 
-There is no server. Everybody is connected straight to whoever opened the room (WebRTC), and the room closes when they leave. Two free public services help them find each other: PeerJS passes on the first greeting, and STUN servers of Google and Cloudflare tell each browser its own address. Friends in a room can therefore see each other's internet address. Some networks, mostly at schools, offices and on mobile data, block direct connections; then it says so. See `js/link.js` for the connection, `js/room.js` for the room and `js/squad.js` for raids and the Pit.
+There is no server. Everybody is connected straight to whoever opened the room (WebRTC), and the room closes when they leave. Two free public services help them find each other: PeerJS passes on the first greeting, and STUN servers of Google and Cloudflare tell each browser its own address. Friends in a room can therefore see each other's internet address. Some networks, mostly at schools, offices and on mobile data, block direct connections; then it says so. See `js/link.js` for the connection, `js/room.js` for the room and `js/squad.js` for raids, the Pit and the siege.
 
 ## Casual races
 
@@ -295,6 +299,8 @@ In the alleys of the City loop, let go of Boost before a sharp corner. Without i
 
 Press **Y** or choose **Menu → Play → Tag** to play against three other flyers, right where you are if you are out in the open and over Halo Plaza if not. Whoever is it glows orange and has to touch someone else. After two minutes, the one who was it for the shortest time wins. Whoever is it likes to go for you and for whoever is winning, aims ahead of you, and gets faster the longer nobody is caught. Over the city whoever is it, you included, flies 10% faster than the rest (`CHASER` in `js/tag.js`).
 
+A row at the top shows the places while you play: whoever has been it for the shortest time is first.
+
 Names float over the others, even behind buildings, and dots on the small map show where they are. **Shift** gives a short burst that needs time to recharge. Stay in the air, within about 150 metres of the start and out of the clubs, or you become it. Press **Y** again to stop.
 
 Whoever is tagged starts again in the middle of the area, well away from the others, so nobody can tag straight back. The other players also leave whoever has just tagged them alone for 14 seconds in the Warren, or five if that player camps there, and for nine over the city.
@@ -307,6 +313,8 @@ Whoever is tagged starts again in the middle of the area, well away from the oth
 
 Start it from the games menu or **Menu → Play → Manhunt**. Four to six flyers hunt you through the Warren. You get 12 seconds to hide, then you have to stay free for two and a half minutes.
 
+If they get you, you see it: on your knees, or held from behind up in the air, with two others coming to look. Then you can go on.
+
 - **Hide:** stand still out of their sight and press **X** for camouflage. Time slows down, and they fly past unless they almost touch you.
 - **Run:** once they are after you, **X** is fast motion instead, for getting away when they are close. **Shift** boosts.
 - **Slip away:** just before one of them grabs you a key lights up. Press it in time and you are out of reach for a moment. Each time you get less time for it.
@@ -318,7 +326,7 @@ Start it from the games menu or **Menu → Play → Manhunt**. Four to six flyer
 
 **No camping.** Anybody who stays in one small spot of the Warren draws attention, also when they pace up and down the same few metres. When you are it in tag, the arrows lead to whoever stands still, at once and before anybody nearer who is on the move. When it is you who stays, for about six seconds in tag and eight in a manhunt (nine and twelve where there is more room), they come straight for you at full speed: whoever is it in tag, the two nearest hunters in a manhunt, camouflage or not. In a manhunt you get a warning three seconds before. Orange arrows show the way they take. Move about ten metres on and they have to look for you again. See `js/camp.js`.
 
-**Near misses.** Slip out of somebody's hands in tag, a manhunt or a police chase and time drags for a second while you bend, spin or roll away, seen from the side. In tag, a hand that reaches you while you run sometimes closes on nothing. See `js/nearmiss.js`.
+**Near misses.** Slip out of somebody's hands in tag, a manhunt or a police chase and time drags for a second while you bend, spin or roll away, shown in a short film between black bars: from the side, or from in front where walls are close, in first person too. The one who missed you lunges past. In tag, a hand that reaches you while you run sometimes closes on nothing. See `js/nearmiss.js`.
 
 Staying free pays 25 credits and 15 more for each hunter. **Y** ends the game. It lives in `js/manhunt.js`.
 
@@ -412,6 +420,7 @@ Spend credits under **Menu → Play → Outfitter**, or from the loft page. Ther
   The police cannot take styles or skills from you.
 - **Fighting:** power gloves, a plated vest, a shock coil, a throwing arm, an energy cell for blasts, a psi amplifier for tower power and a focus chip, three levels each.
 - **Boost:** a bigger tank and a faster charger, three levels each, for chases, heists and courier shifts.
+- **Vitality booster shot:** health comes back slowly by itself, one point a second once nobody has hit you for six seconds, and a wave you win gives back less than it used to. Three levels make it up to three times as fast, sooner after a blow, and give back up to twice as much between waves.
 - **Supplies:** Medi-gel gives back 50 health, Adrenaline fills focus and boost and makes you hit harder for 10 seconds, and a Smoke flare blinds everyone after you for 5 seconds. Carry up to five of each and use them in a fight or a chase with **1**, **2** and **3**, a tap, or left, up and right on the D-pad.
 - **Jetpacks:** Kestrel wings turn faster, Twin turbines and Comet are faster. Each has its own shape and its own exhaust: two clean cones for the Float pack, fine lines off every feather for the wings, shock rings and a twisted wake for the turbines, and a broad tail full of sparks for the Comet. It comes in thirteen colours and is drawn in `js/exhaust.js`. **No pack, just aura** has you fly on your own power, with a flame round you and a trail behind you when you charge, warp or vanish. Races and tag ignore the pack, so your times stay comparable.
 - **Jetpack colours:** under the jetpacks you pick a colour for the body, the stripes and fins, and the lights. They are free and stay when you change to another jetpack. **Original** brings back how it came.
@@ -592,7 +601,7 @@ At two stars or more, SWAT flyers sometimes take over from the ordinary police w
 - **Too slow** and it tackles you, however fast you are flying: it carries you off, drives you into the ground or the nearest wall, and you get up without your flight speed. Then you fight it alone. Every few seconds it takes a run at you and follows you wherever you go, faster than you can fly. A key lights up each time: press it or dash, or you are carried off again. Stand so that it hits a wall and it lies open. Fly far away or hide and it finds you, up to four times. Beating it pays 30 credits and gives you some health back, and then the team comes.
 - **The team** arrives at the same speed. In the air they run into you from all sides. On the ground they come down round you in a meteor stomp each. **Space** skips to the fight.
 
-A mach boost does not save you: it waits about two seconds and then catches up. With **Short films** off, or in first person, the same happens around you while you keep moving, and in first person you look the super cop in the face as it carries you. In alleys and halls the team comes in close by, without any of this. It lives in `js/entrance.js`.
+A mach boost does not save you: it waits about two seconds and then catches up. In first person you see it coming out of your own eyes, and watch the dodge or the catch from outside. With **Short films** off the same happens around you, and you look the super cop in the face as it carries you. In alleys and halls the team comes in close by, without any of this. It lives in `js/entrance.js`.
 
 - **Riflemen** keep their distance. Their red aiming line stops moving just before they fire, so move then.
 - **Shield bearers** charge. Three punches, the last punch of a chain, the shockwave or rubble breaks the shield.
@@ -748,6 +757,8 @@ The bigger fights open as people get to know you:
 | 20 | Survival, and one against one for the top five |
 | 35 | Tournament |
 | 50 | Brutal |
+
+One against one is the hardest fight down there. Without anything from [the outfitter](#the-outfitter) the last places can be won, but hardly the top five: those who hold a place have more than twice the health, hit harder, block more and tear loose sooner. How much is `LADDER` in `js/pit.js`. Street challengers are as strong.
 
 A one against one you win gives 3 popularity, in the cage or in the street. Dance battles, bounties, sieges, freed clubs and flyers you help give more. What is open stays open, even if people like you less later on. If you fought in the Pit before there were locks, you keep what you had. The list is `OPENS` in `js/pit.js`.
 

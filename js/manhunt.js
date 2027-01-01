@@ -3,13 +3,15 @@
 // where you were last. Out of sight you can stand still and let time race past you, camouflaged. When they are close you can do the opposite and
 // be the fast one. A hand on your shoulder still leaves you one chance to press a key and slip away. With `foot` nobody flies: js/afoot.js.
 import * as THREE from 'three';
-import { clamp, rng } from './core.js';
+import { clamp, lerp, rng } from './core.js';
 import { Jet, flyPose } from './jets.js';
 import { open } from './flyer.js';
 import { dressed, figure } from './people.js';
 import { aim, pose as onFoot, step } from './afoot.js';
 import { along, drop, replan, stood } from './route.js';
 import { linger, moved, stays } from './camp.js';
+import { kneel, presses } from './slipaway.js';
+import { rest } from './fall.js';
 
 const V = THREE.Vector3, HEAD = 12, TIME = 150, GRAB = 3.1, NAMES = ['Vex', 'Cinder', 'Halo', 'Rook', 'Slate', 'Onyx', 'Wren', 'Jinx', 'Moth', 'Flint'], RED = new THREE.Color('#ff4a2a'), AMBER = new THREE.Color('#ffc46a'), DIM = new THREE.Color('#8fa8b8');
 const pay = (n, t) => n * 15 + (t >= TIME ? 25 : 0);
@@ -21,10 +23,10 @@ function torch() {
     fragmentShader: 'uniform vec3 c;varying vec3 n,v;varying float l;void main(){float e=abs(dot(n/max(length(n),1e-3),v/max(length(v),1e-3))),d=length(v);gl_FragColor=vec4(c*(.1+.9*e*sqrt(e))*pow(clamp(1.-l,0.,1.),1.3)*(1.+2.*exp(-l*14.))*smoothstep(.5,3.,d),1.);}' }));
   g.add(cone, new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 8), new THREE.MeshBasicMaterial())); g.visible = false; return g;
 }
-export function createManhunt(scene, pl, alleys, { hint, snd, focus, reward, store, tight }) {
+export function createManhunt(scene, pl, alleys, { hint, snd, focus, reward, store, tight, films = () => true, soft = () => false }) {
   const hud = document.getElementById('race'), lights = Array.from({ length: 6 }, torch), tmp = new V(), dir = new V(), eye = new V(), goal = new V(); for (const l of lights) scene.add(l);
   const all = Array.from({ length: 6 }, (_, n) => { const jet = new Jet(n); return { n, jet, p: jet.p, v: new V(), want: new V(), goal: new V(), speed: 0, look: new V(0, 0, 1), way: null, wayT: 0, dest: -1, was: new V() }; });
-  let net = alleys, foot = false, list = [], on = false, clock = 0, W = null, fuel = 1, dry = false, safe = 0, slips = 0, last = new V(), known = -99, bye = 0, dressedUp = false, won = false, yours = null, yoursAt = -1, best = +store.get('manhunt', 0) || 0, seen = false, gap = 0, coop = 0, tipped = false, warned = 0; const you = { p: pl.p };
+  let net = alleys, foot = false, list = [], on = false, clock = 0, W = null, fuel = 1, dry = false, safe = 0, slips = 0, last = new V(), known = -99, bye = 0, dressedUp = false, won = false, film = null, yours = null, yoursAt = -1, best = +store.get('manhunt', 0) || 0, seen = false, gap = 0, coop = 0, tipped = false, warned = 0; const you = { p: pl.p };
   const state = () => list.some(a => a.sees) ? 'seen' : list.some(a => a.mode === 'chase') ? 'chased' : 'hidden';
   function dress() { if (dressedUp) return; dressedUp = true; all.forEach((a, i) => { const d = dressed('street', rng(i * 71 + 23)); a.jet.wear(figure({ ...d, visor: true, ink: { ...d.ink, top: ['#1d2126', '#23202a', '#2a1c1c'][i % 3], bot: '#15171c', shoe: '#e8542c', trim: '#ff4a2a', glass: '#ff4a2a' } })); }); }
   const free = p => !W.solid(p.x, p.y + .3, p.z) && !W.solid(p.x, p.y + 1, p.z) && !W.solid(p.x, p.y + 1.7, p.z);
@@ -86,8 +88,15 @@ export function createManhunt(scene, pl, alleys, { hint, snd, focus, reward, sto
     }, { save: 'Slip away!', done: 'Slipped!', badge: 'Dodge', real: Math.max(.6, 1.25 - slips * .12), skip: ['fly'], lose() { if (on) caught(a); } });
     if (!ok && d < 2 && (a.touch = (a.touch || 0) + dt) > .5) caught(a);
   }
-  function caught(a) { const s = Math.floor(clock), c = Math.floor(s / 10) * 2; finish(); if (s > best) store.set('manhunt', best = s); if (c) reward(c); snd.hit?.(.6); hint(`${a.name} got you after ${s} seconds.${c ? ` +${c} credits.` : ''} Your best: ${best >= TIME ? 'all the way' : best + ' s'}.`, 6); }
+  function caught(a) { const s = Math.floor(clock), c = Math.floor(s / 10) * 2; finish(); if (s > best) store.set('manhunt', best = s); if (c) reward(c); snd.hit?.(.6); hold(a, s); hint(`${a.name} got you after ${s} seconds.${c ? ` +${c} credits.` : ''} Your best: ${best >= TIME ? 'all the way' : best + ' s'}.`, 6); }
   function finish() { on = false; hud.hidden = true; bye = 3; for (const l of lights) l.visible = false; alleys.show(false); focus.drop(); }
+  // They have you. Near the ground they bring you down on your knees, high up they lock their arms round you from behind. The others come to look.
+  const HELD = 3.2, head = new V(), view = new V();
+  function hold(a, s) {
+    dir.copy(pl.p).sub(a.p).setY(0); if (dir.lengthSq() < .01) dir.set(-Math.sin(pl.yaw), 0, -Math.cos(pl.yaw)); dir.normalize(); const floor = W.floor(pl.p.x, pl.p.z, pl.p.y + .5), low = pl.p.y - floor < 7, at = pl.p.clone(); if (low) at.y = floor; const o = film = { a, t: 0, at, from: a.p.clone(), dir: dir.clone(), low, face: Math.atan2(dir.x, dir.z), eye: null }; pl.v.set(0, 0, 0); bye = HELD + 1.4; focus.wake(); focus.glide(.5); snd.boom?.(.5); hud.hidden = false; hud.textContent = `CAUGHT  \u00b7  ${a.name}  \u00b7  ${s} s`;
+    const mid = view.copy(at).setY(at.y + 1.1).clone(); let far = 0; for (const w of [.55, -.55, 1, -1, .15, 1.5, -1.5, 2.2, -2.2, 3.1]) { const x = Math.sin(o.face + w), z = Math.cos(o.face + w); let d = .4; for (; d < 3.7; d += .2) { const X = mid.x + x * d, Z = mid.z + z * d, Y = mid.y + d * .12; if (W.solid(X, Y, Z) || W.solid(X, Y + .3, Z)) break; } if (d > far + .5) { far = d; o.eye = mid.clone().add(tmp.set(x * (d - .35), d * .1, z * (d - .35))); } } if (!films() || far < 1.5) o.eye = null;
+    let n = 0; for (const b of list) if (b !== a && n < 2 && b.p.distanceTo(at) < 30) { const s = n++ ? -1 : 1; b.look0 = at.clone().add(tmp.set(dir.z * s * 1.9 - dir.x * 1.3, 0, -dir.x * s * 1.9 - dir.z * 1.3)); if (W.solid(b.look0.x, b.look0.y + 1, b.look0.z)) b.look0 = null; } else b.look0 = null;
+  }
   const secs = v => `${Math.floor(v / 60)}:${String(Math.floor(v % 60)).padStart(2, '0')}`;
   let aid = null; const threat = () => aid = net.sweep(list.map(a => net.find(a.p)), aid || undefined);
   const api = {
@@ -95,15 +104,25 @@ export function createManhunt(scene, pl, alleys, { hint, snd, focus, reward, sto
     help() { return !on || focus.cloaked ? null : { net, key: 'hide', name: 'GO HERE', say: 'The arrows show the best way to get away from them.', pick: () => { const n = net.escape(pl.p, threat(), dir, 14); return n === net.find(pl.p) ? -1 : n; }, ok: n => threat()[n] > 4, shun: { has: n => aid[n] < 4 } }; },
     // The way the nearest of them takes to you while you stay in one spot too long.
     trail() { if (!on || !tipped || clock < 0 || !yours) return null; const a = list.filter(a => a.hound && a.out <= 0).sort((a, b) => a.p.distanceTo(pl.p) - b.p.distanceTo(pl.p))[0]; return a ? { net, key: 'trail', live: true, now: true, from: a.p, pick: () => net.find(pl.p) } : null; },
-    get active() { return on; }, get list() { return list; }, get clock() { return clock; }, get state() { return on ? state() : ''; }, get seen() { return on && seen; }, get slips() { return slips; }, get fuel() { return fuel; }, get foot() { return on && foot; }, get length() { return TIME; }, set clock(v) { clock = v; },
+    get active() { return on; }, get held() { return film; }, get film() { return !!film?.eye; },
+    // While they have you, in real time. You are free to go once it is over.
+    tick(real) {
+      const o = film; if (!o) return; o.t += real; const k = 1 - Math.exp(-real * 11); pl.v.set(0, 0, 0); pl.p.lerp(o.at, k); pl.face = o.face; pl.tilt = pl.roll = 0; if (o.low && o.t > .25) { if (pl.fly) pl.fly = false; pl.ground = true; }
+      if (!o.eye) { const w = o.face; pl.yaw += Math.atan2(Math.sin(w - pl.yaw), Math.cos(w - pl.yaw)) * k * .5; pl.pitch += ((o.low ? .25 : .1) - pl.pitch) * k * .5; } if (!o.thud && o.low && o.t > .5) { o.thud = true; snd.hit?.(.7); snd.boom?.(.35); } if (o.t > HELD) { film = null; hud.hidden = true; bye = Math.min(bye, 2); pl.yaw = o.face + Math.PI; pl.pitch = 0; }
+    },
+    // Your body meanwhile, into the pose q. Returns how far it tips.
+    pose(q) { const o = film; if (!o) return 0; for (let i = 0; i < 20; i++) q[i] = 0; if (o.low) { q[1] = .2; q[4] = -.2; return kneel(q, o.t); } const s = Math.sin(o.t * 13) * .16 * Math.exp(-o.t * .7); q[0] = .35 + s; q[1] = .12; q[2] = -1.5; q[3] = .35 - s; q[4] = -.12; q[5] = -1.5; q[6] = -.35 + s * 2; q[7] = .7; q[8] = -.05 - s * 2; q[9] = .8; q[11] = .12; q[13] = s * .8; q[16] = .3; q[17] = s; return 0; },
+    // Feet, or knees, on the ground.
+    sink: p => film?.low ? rest(p, 0, 0) : 0,
+    frame(cam) { const o = film, calm = soft(), u = clamp(o.t / HELD, 0, 1); head.copy(o.at).setY(o.at.y + (o.low ? lerp(1.35, .95, clamp(o.t / .6, 0, 1)) : 1.05)); view.copy(o.a.p).setY(o.a.p.y + 1.35); head.lerp(view, .42); cam.position.copy(o.eye); if (!calm) cam.position.lerp(head, .14 * u); cam.up.set(0, 1, 0); cam.lookAt(head); const fov = 56 + (cam.aspect < .8 ? 16 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); } }, get list() { return list; }, get clock() { return clock; }, get state() { return on ? state() : ''; }, get seen() { return on && seen; }, get slips() { return slips; }, get fuel() { return fuel; }, get foot() { return on && foot; }, get length() { return TIME; }, set clock(v) { clock = v; },
     // What the focus button does: race away while they are on you, camouflage while they are not.
     get kind() { return !on || clock < -HEAD + .5 ? null : state() === 'hidden' ? 'sloth' : 'slow'; },
     // On the map: only the ones who are after you. For the rest you need your eyes, or the visor.
     dots: visor => on ? list.filter(a => visor || a.hound || a.mode === 'chase').map(a => ({ p: a.p, col: a.hound || a.mode === 'chase' ? '#ff3a1a' : '#ffc46a' })) : [],
     speed(run, dt) { if (foot) return 11 * (focus.mode === 'slow' ? 1.25 : 1); const go = run && !dry; fuel = clamp(fuel + (go ? -dt / 3.4 : dt / 5.5), 0, 1); if (fuel <= 0) dry = true; else if (fuel > .35) dry = false; return (go ? 20.5 : 11.5) * (focus.mode === 'slow' ? 1.25 : 1); },
-    stop() { if (on) { finish(); bye = 0; for (const a of all) { a.jet.hide(); a.jet.scan(false); } } },
+    stop() { film = null; if (on) { finish(); bye = 0; for (const a of all) { a.jet.hide(); a.jet.scan(false); } } },
     launch(world, count = 4 + (Math.random() * 3 | 0), walk = false) {
-      W = world; dress(); alleys.ready(W); foot = walk; net = foot ? alleys.foot : alleys; aid = null; on = true; clock = -HEAD; fuel = 1; dry = false; safe = slips = bye = 0; known = coop = gap = -99; won = seen = tipped = false; warned = 0; moved(you); hud.hidden = false; last.copy(pl.p); list = all.slice(0, count); const names = [...NAMES].sort(() => Math.random() - .5), P = net.points, field = net.sweep(net.find(pl.p));
+      W = world; dress(); alleys.ready(W); foot = walk; net = foot ? alleys.foot : alleys; aid = null; on = true; clock = -HEAD; fuel = 1; dry = false; safe = slips = bye = 0; known = coop = gap = -99; film = null; won = seen = tipped = false; warned = 0; moved(you); hud.hidden = false; last.copy(pl.p); list = all.slice(0, count); const names = [...NAMES].sort(() => Math.random() - .5), P = net.points, field = net.sweep(net.find(pl.p));
       yours = field; yoursAt = net.find(pl.p); for (const a of all) { a.way = null; a.way2 = 'run'; drop(a); a.jet.hide(); a.jet.scan(false); }
       list.forEach((a, i) => { a.name = names[i]; a.v.set(0, 0, 0); a.want.set(0, 0, 0); a.out = a.pause = a.turn = a.wary = a.lost = a.touch = a.held = 0; a.sees = a.hound = false; a.think = i * .03; a.spots = 3; let n = net.any(); for (let k = 0; k < 300; k++) { const m = net.any(); if (field[m] > 15 && field[m] < 26 && P[m].y < 34 && (!foot || P[m].stand)) { n = m; break; } } a.p.copy(P[n]); a.was.copy(a.p); a.goal.copy(a.p); a.speed = 0; a.jet.face = Math.random() * 6; a.look.set(Math.sin(a.jet.face), 0, Math.cos(a.jet.face)); search(a); });
       return count;
@@ -122,7 +141,12 @@ export function createManhunt(scene, pl, alleys, { hint, snd, focus, reward, sto
     draw(dt, t, eyes, soft) {
       if (!on && bye <= 0) return; if (!on && (bye -= dt) <= 0) { for (const a of all) { a.jet.hide(); a.jet.scan(false); } return; } alleys.show(on, pl.p);
       for (const a of list) {
-        const { jet } = a; if (!on) { a.v.set(0, bye < 2 ? 14 : 0, 0); a.p.addScaledVector(a.v, dt); } const sp = a.v.length(), flat = Math.hypot(a.v.x, a.v.z), to = Math.atan2(on ? a.look.x : pl.p.x - a.p.x, on ? a.look.z : pl.p.z - a.p.z), turn = Math.atan2(Math.sin(to - jet.face), Math.cos(to - jet.face)); jet.face += turn * Math.min(1, dt * 7);
+        if (film) { // whoever has you, and two who come to look
+          const { jet } = a, o = film; if (a === o.a || a.look0) { const mine = a === o.a, to = mine ? tmp.copy(o.at).addScaledVector(o.dir, o.low ? -.58 : -.42) : tmp.copy(a.look0), far = a.p.distanceTo(to); a.v.copy(to).sub(a.p); a.p.lerp(to, 1 - Math.exp(-dt * (mine ? 15 : 4))); if (o.low && !mine) a.p.y = Math.max(a.p.y, W.floor(a.p.x, a.p.z, a.p.y + .5)); const w = mine ? o.face : Math.atan2(o.at.x - a.p.x, o.at.z - a.p.z); jet.face += Math.atan2(Math.sin(w - jet.face), Math.cos(w - jet.face)) * Math.min(1, dt * 14); jet.tilt += ((far > 2 ? .6 : 0) - jet.tilt) * Math.min(1, dt * 8); const q = jet.goal; for (let i = 0; i < 20; i++) q[i] = 0;
+            if (mine && o.low) presses(q, o.t); else if (mine) { q[0] = q[3] = -1.25; q[1] = -.1; q[4] = .1; q[2] = q[5] = -1.15; q[6] = -.3; q[7] = .6; q[8] = .1; q[9] = .8; q[11] = .12; q[20] = q[21] = 1; } else if (far > 1.5) flyPose(q, a.v.length() * 4, t + a.n); else { q[0] = -.45; q[1] = .5; q[2] = -1.9; q[3] = a.n % 2 ? -.45 : -2.75; q[4] = -.5; q[5] = a.n % 2 ? -1.9 : -.3 + Math.sin(t * 7) * .2; q[6] = -.12; q[8] = .12; q[7] = q[9] = .08; }
+            jet.show(dt, scene, null, 0, 0); if (o.low && far < 1.5) jet.group.position.y += rest(jet.pose, 0, 0); jet.scan(false); continue; }
+        }
+        const { jet } = a; if (!on) { a.v.set(0, bye < 2 && !film ? 14 : 0, 0); a.p.addScaledVector(a.v, dt); } const sp = a.v.length(), flat = Math.hypot(a.v.x, a.v.z), to = Math.atan2(on ? a.look.x : pl.p.x - a.p.x, on ? a.look.z : pl.p.z - a.p.z), turn = Math.atan2(Math.sin(to - jet.face), Math.cos(to - jet.face)); jet.face += turn * Math.min(1, dt * 7);
         const runs = foot && on; jet.tilt += ((runs ? 0 : clamp(flat / 24, 0, 1) * 1.1) - jet.tilt) * Math.min(1, dt * 5); if (runs) onFoot(a, jet.goal, t + a.n); else flyPose(jet.goal, sp, t + a.n); if (a.mode === 'chase' && on && a.p.distanceTo(pl.p) < 9) { jet.goal[0] = jet.goal[3] = -2.2; jet.goal[2] = jet.goal[5] = -.2; } if (a.out > 0) { jet.goal[0] = jet.goal[3] = -.6; jet.goal[1] = .9; jet.goal[4] = -.9; jet.goal[11] = .35; } if (!on) { jet.goal[3] = won ? -.6 : -2.75; jet.goal[4] = -.35 + Math.sin(t * 8 + a.n) * .3; }
         jet.show(dt, scene, null, 0, clamp(-turn, -.5, .5)); jet.scan(eyes, a.hound || a.mode === 'chase' ? RED : AMBER);
         if (on) { tmp.copy(a.p).y += 1.5; const c = a.out > 0 ? DIM : a.hound || a.mode === 'chase' ? RED : AMBER; const l = lights[a.n]; l.position.copy(tmp).addScaledVector(a.look, .35); l.quaternion.setFromUnitVectors(dir.set(0, 0, 1), eye.copy(a.look).normalize()); l.visible = true; l.children[0].material.uniforms.c.value.copy(c).multiplyScalar((soft ? .35 : .7) * (clock < 0 ? .5 : 1)); l.children[1].material.color.copy(c).multiplyScalar(soft ? 1.2 : 2.2); }

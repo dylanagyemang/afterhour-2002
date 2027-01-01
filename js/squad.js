@@ -3,10 +3,13 @@
 // are sent to them instead. Whoever has no health left lies there until a friend stands beside them, and the raid is lost once everybody is down.
 // The Pit works the same way: everybody against everybody, all of you against as many fighters, or two against two. A friend on the other side is somebody you can
 // aim at and hit; the blow goes to their computer, which decides whether it lands. A fighter who fills up a team is run by somebody they are against.
+// Survival down there: both sides of the net work out the same wave from one number (lot), and each of you gets a share of it. The siege of the city in 2602: rifts all
+// over the map, each woken by whoever gets there first, whose computer then sends out its guards, and at the end everybody at the Halo (js/rifts.js).
 import * as THREE from 'three';
-import { clamp } from './core.js';
+import { clamp, rng } from './core.js';
 import { Flame } from './aura.js';
 import { KATA } from './kata.js';
+import { crowdOf } from './pit.js';
 
 const V = THREE.Vector3, WAVES = [
   [{ skitter: 3 }, { skitter: 3, spitter: 1 }, { ram: 1, skitter: 2 }],
@@ -14,41 +17,43 @@ const V = THREE.Vector3, WAVES = [
   [{ stalker: 2, skitter: 1 }, { spitter: 2, ram: 1 }, { warden: 1, stalker: 2 }],
   [{ ray: 2, skitter: 3 }, { brood: 2, spitter: 1 }, { warden: 1, stalker: 2, ray: 1 }],
   [{ skitter: 4, spitter: 1 }, { ram: 2, ray: 1, skitter: 1 }, { colossus: 1, skitter: 3 }]
-], WORTH = { skitter: 5, spitter: 8, brood: 9, ram: 12, stalker: 10, ray: 8, warden: 12, colossus: 45 }, KINDS = [...Object.keys(WORTH), 'mite'];
+], WORTH = { skitter: 5, spitter: 8, brood: 9, ram: 12, stalker: 10, ray: 8, warden: 12, colossus: 45, drifter: 6, elder: 25, blade: 9, hulk: 14 }, KINDS = [...Object.keys(WORTH), 'mite'];
 const ST = ['drop', 'chase', 'wind', 'strike', 'hurt', 'fly', 'down', 'dead'], MOVES = ['', 'beam', 'charge', 'cut', 'grab', 'hit', 'nova', 'ram', 'rise', 'shoot', 'slam', 'throw', 'toss'], WAYS = ['', 'up', 'down', 'away'];
 const HEAD = 36, ROW = 34, MOST = 12, HELP = 2.5, REACH = 2.8, BACK = 45, WARM = 2.5; // bytes, seconds beside somebody to help them up, metres, the health they get back, and for how long an enemy you hit stays yours
 const TAU = Math.PI * 2, s16 = (v, k) => clamp(Math.round(v * k), -32767, 32767), sane = v => Number.isFinite(v) && Math.abs(v) < 20000;
 
+const LONG = 250, LOT = 18, ALONE = 12; // waves of a survival at most, how many there can be in one, and seconds until you get up by yourself in the siege
 const ROUNDS = ['Quarter-final', 'Semi-final', 'Final'], CAGE = 6, BEST = 2, PRIZE = { coop: 150, ffa: 60, teams: 50, second: 15 }, LIMIT = 45; // fighters in a free for all, rounds to win, credits, and the most one blow between friends takes
 const packed = (c = '') => [...c.slice(0, 12)].reduce((n, k) => n << 1 | (k === 'K' ? 1 : 0), 1), unpacked = n => n < 1 ? '' : n.toString(2).slice(1).replace(/0/g, 'P').replace(/1/g, 'K'), string = (style, c) => Array.from(c, (_, i) => KATA[style]?.[c.slice(0, i + 1)]);
 const plainly = v => String(v ?? '').replace(/[^\p{L}\p{N} _.'-]/gu, '').slice(0, 20), whole = (v, a, b) => clamp(Math.round(+v) || 0, a, b);
 
 // The share of one of n players: everything in the wave, and more of it the more you are, dealt out in turn.
 export function deal(wave, n, i) {
-  const l = Object.entries(wave).flatMap(([k, c]) => Array(c).fill(k)).sort((a, b) => WORTH[b] - WORTH[a]), more = l.filter(k => k !== 'colossus'), size = Math.round(l.length * (1 + .6 * (n - 1))), out = {};
+  const l = Object.entries(wave).flatMap(([k, c]) => Array(c).fill(k)).sort((a, b) => WORTH[b] - WORTH[a]), more = l.filter(k => k !== 'colossus' && k !== 'elder'), size = Math.round(l.length * (1 + .6 * (n - 1))), out = {};
   for (let k = 0; l.length < size; k++) l.push(more[more.length - 1 - k % more.length]); l.forEach((k, j) => { if (j % n === i) out[k] = (out[k] || 0) + 1; }); return out;
 }
 
 // g: { scene, pl, store, hint, snd, soft(), xeno(), room(), focus, pit(), below() the scene down there if you are in it, pay(n), colour(slot) }
 export function createSquad(g) {
   const { pl, hint, snd, store } = g, tmp = new V(), dir = new V(), ids = new Map(), dead = new Set(), pals = new Map(); let card = null, x = null, mine = -1, count = 0, cleared = -1, hold = 0, lost = 0, seq = 0, giveT = 0, spot = null, shocks = 0, orbs = 0, shockWas = 0, prompts = true, told = false, size = 1, len = 0, t = 0;
-  let cage = null, round = 0, wins = [0, 0], result = null, flushT = 0; const owed = new Map(); // cage: the fight in the Pit, or nothing in a raid. owed: blows on friends that have not been sent yet
+  let cage = null, round = 0, wins = [0, 0], result = null, flushT = 0, town = null, askT = 0, downT = 0; /* town: the siege of the city, or nothing */ const owed = new Map(); // cage: the fight in the Pit, or nothing in a raid. owed: blows on friends that have not been sent yet
   const orbWas = new Set(), orbDir = new V(0, 0, 1), now = () => performance.now() / 1000, avatar = s => g.room().people.get(s), playing = s => s.slot >= 0 && !s.out && !s.end, seat = slot => card?.seats.find(s => s.slot === slot), holds = k => !!card && k === (cage ? 'pit' : 'crew'), on = () => !!card && !!x?.active && holds(x.kind), fresh = s => { const p = pals.get(s); return p && now() - p.at < 1.5 ? p : null; };
   const first = () => card.seats.find(playing)?.slot === mine, others = () => card.seats.filter(s => playing(s) && s.slot !== mine), name = s => seat(s)?.name || 'A friend';
 
-  const versus = () => !!cage && cage.what !== 'coop', sideOf = slot => cage ? cage.sides[card.seats.findIndex(s => s.slot === slot)] : 0, along = slot => sideOf(slot) === sideOf(mine);
+  const versus = () => !!cage && cage.what !== 'coop' && cage.what !== 'survival', sideOf = slot => cage ? cage.sides[card.seats.findIndex(s => s.slot === slot)] : 0, along = slot => sideOf(slot) === sideOf(mine);
 
   /* ---------- the Pit ---------- */
   // The host: who is on which side, and who else fights. Each of the others: [name, style, place on the list, how much health, side, seat of whoever runs them, round].
   function match(what, seats) {
     const level = g.pit().level, here = seats.map((s, i) => s.slot >= 0 ? i : -1).filter(i => i >= 0), n = here.length, sides = [0, 1, 2, 3], cast = [], STYLE = ['street', 'cyclone', 'flurry', 'titan'], names = g.pit().strangers(12), add = (place, hp, side, seat, r = 0) => cast.push([names[cast.length % names.length], STYLE[Math.random() * 4 | 0], place, hp, side, seat, r]);
-    if (what === 'coop') { sides.fill(0); for (let r = 0; r < 3; r++) for (const i of here) add([8, 5, 3][r], .8, 1, i, r); }
+    if (what === 'survival') return { level, sides: [0, 0, 0, 0], cast, seed: Math.random() * 1e9 | 0 }; if (what === 'coop') { sides.fill(0); for (let r = 0; r < 3; r++) for (const i of here) add([8, 5, 3][r], .8, 1, i, r); }
     else if (what === 'ffa') for (let i = 0; i < CAGE - n; i++) add(4 + i % 4, .42, 10 + i, here[i % n]);
     else { const l = [...here].sort(() => Math.random() - .5); l.forEach((i, k) => { sides[i] = k % 2; }); for (const side of [0, 1]) { const own = here.filter(i => sides[i] === side), others = here.filter(i => sides[i] !== side); for (let k = own.length; k < 2; k++) add(6, .6, side, others[k % others.length]); } }
     return { level, sides, cast };
   }
   // Everything from the network is checked here before anything is made of it.
   function enterCage(c, m) {
+    if (m.id === 'survival') return holdOut(c, m);
     const pit = g.pit(), L = whole(m.level, 0, 2), what = m.id, sides = [0, 1, 2, 3].map(i => whole(m.sides?.[i], 0, 3)), cast = (Array.isArray(m.cast) ? m.cast : []).slice(0, 12).map((q, n) => { const [name, style, place, hp, side, seat, r] = Array.isArray(q) ? q : [], who = pit.fighter(whole(place, 1, 10), plainly(name) || 'Rook', KATA[style] && style !== 'mind' ? style : 'street', clamp(+hp || .5, .2, 1.2), pit.levels[L]); return { ...who, n, side: whole(side, 0, 20), seat: whole(seat, 0, 3), r: whole(r, 0, 2), hard: what === 'coop' && r > 1, big: false }; });
     begin(c); cage = { what, L, sides, cast, mine: [] }; len = 3; round = 0; wins = [0, 0]; result = null; owed.clear(); const own = r => cast.filter(w => w.seat === c.me && w.r === r), coop = what === 'coop'; if (coop) cage.mine.push(...cast.filter(w => w.seat === c.me)); else cage.mine.push(...own(0));
     pit.room().shut(true); const count = own(0).length, prize = pit.worth(PRIZE.coop, L); corner();
@@ -56,8 +61,57 @@ export function createSquad(g) {
       begin: r => { if (coop) hint(`${ROUNDS[r]}: ${own(r).map(w => w.name)[0] || 'the next one'} goes for you.`, 3); }, between: r => { pit.room().cheer(4); hint(`You are through. ${ROUNDS[r + 1]} next.`, 3); } })); x.me.hp = 100; x.me.safe = 2.5;
     for (const s of c.seats) if (s.slot >= 0) s.name = s.name || 'A friend'; bars(); snd.cheer?.(.6); pit.room().cheer(3); announce();
   }
+  // Wave w, the same for everybody: { men, beasts, boss, all }. Each of the men has his number, which the others know him by.
+  function lot(w) {
+    const l = cage.lots.get(w); if (l) return l; const pit = g.pit(), dice = rng(cage.seed + w * 977), z = pit.levels[cage.L], q = pit.wave(w, Math.min(LOT, Math.round(crowdOf(w) * (1 + .5 * (size - 1)))), dice), from = w ? w * 7 : 0, men = Array.from({ length: q.w.man || 0 }, (_, i) => ({ ...pit.mob(w, i, from + i, w > 5 && i === 0 && !q.boss, z), n: w % 8 * LOT + i })), beasts = Object.entries(q.w).flatMap(([k, c]) => k === 'man' ? [] : Array(c).fill(k)), list = pit.bosses(w).filter(b => !beasts.includes(b.kind)), boss = q.boss ? list[dice() * list.length | 0] : null, o = { men, beasts, boss }; cage.lots.set(w, o); cage.lots.delete(w - 3); return o;
+  }
+  const swell = a => { if (a.man) return; const l = lot(Math.max(0, x.wave)); g.pit().grown(a, l.boss?.kind === a.kind ? l.boss : null, Math.max(0, x.wave), g.pit().levels[cage.L], 1 + .5 * (size - 1)); };
+  // Survival with friends.
+  function holdOut(c, m) {
+    const pit = g.pit(), L = whole(m.level, 0, 2); begin(c); cage = { what: 'survival', L, sides: [0, 0, 0, 0], cast: [], mine: [], lots: new Map(), seed: whole(m.seed, 0, 1e9), held: 0, best: store.get('crewWaves', 0) || 0 }; len = LONG; round = 0; result = null; owed.clear(); pit.room().shut(true); corner(); const spare = { man: 1 };
+    x.launch('pit', 2, Object.assign(pit.ring({}, L), { cast: cage.mine, many: true, coat: 'xeno', waves: Array.from({ length: LONG }, () => spare), wages: Array.from({ length: LONG }, (_, i) => pit.worth(6 + 3 * i, L)), mend: pit.levels[L].heals, most: 8 + 2 * size, lead: .35, warn: 3, share, hatched: swell, spot: (k, big) => spot || pit.arena(k, big), label: () => `Wave ${Math.max(0, x.wave) + 1}`,
+      begin(w) {
+        const l = lot(w), here = card.seats.filter(playing).map(s => s.slot).sort(), i = here.indexOf(mine), all = [...(l.boss ? [l.boss.kind] : []), ...l.men, ...l.beasts], own = all.filter((_, k) => (k + w) % here.length === i), men = own.filter(q => q.who === undefined && typeof q === 'object'), w2 = {}; for (const k of own) if (typeof k === 'string') w2[k] = (w2[k] || 0) + 1; if (men.length) w2.man = men.length; cage.mine.length = 0; cage.mine.push(...men); for (const k in spare) delete spare[k]; Object.assign(spare, w2); x.refill(w2); this.gang = Math.min(3, 1 + (w > 0) + (w > 7)); this.bold = Math.min(4, 2 + (w / 5 | 0));
+        hint(l.boss ? `Wave ${w + 1}. ${l.boss.name} is with them.` : w % 4 === 2 ? `Wave ${w + 1}: the Goons want a turn.` : w ? `Wave ${w + 1}: ${all.length} of them.` : 'Something has got into them. Hold out together as long as you can.', 3.5); if (l.boss) { snd.warn?.(); snd.boom?.(.9); } snd.shriek?.(); pit.room().cheer(w ? 2 : 4);
+      },
+      between(w) { cage.held = w + 1; if (w + 1 > (store.get('crewWaves', 0) || 0)) store.set('crewWaves', w + 1); pit.room().cheer(lot(w).boss ? 6 : 3); hint(`Wave ${w + 1} is over. The next is on its way.`, 3); snd.cheer?.(.6); }, fell(a) { pit.room().cheer(a.boss ? 5 : 1); } })); x.me.hp = 100; x.me.safe = 2.5; bars(); snd.cheer?.(.6); pit.room().cheer(3);
+  }
+
+  /* ---------- the siege of the city ---------- */
+  // m: { sites, tier } from the host.
+  function besiege(c, m) {
+    const R = g.rifts().crewed, sites = [...new Set((Array.isArray(m.sites) ? m.sites : []).map(i => whole(i, 0, R.most - 1)))].slice(0, 8); begin(c); const at = R.begin(sites), all = c.seats.filter(s => s.slot >= 0).map(s => s.slot).sort(), n = all.length; town = { R, now: at, n, src: null, wait: 0, t: 0, halo: 0 }; len = R.FINAL.length + 1; askT = downT = 0;
+    x.launch('crew', 2, { mute: true, at: R.heart(), waves: [{}, ...R.FINAL.map(w => deal(w, n, all.indexOf(mine)))], wages: [0, ...R.PAY], reach: 9000, leash: 9000, warn: 1, bold: 3, lead: .3, get most() { return at.stage === 'hunt' ? 40 : 6 + 2 * n; }, left: 'You leave the siege.', share, roam: () => !x.foes.some(a => x.live(a) && a.p.distanceTo(pl.p) < 45),
+      spot: (k, big) => spot || (town.src ? R.spot(town.src.p, 5, 13) : R.spot(R.heart(), 6, 19))(k, big), label: () => at.stage === 'hunt' ? `Rifts shut ${at.list.filter(r => r.shut).length} / ${at.list.length}  \u00b7  ${R.clock(at.left)}` : at.stage === 'halo' ? 'Everybody to the Halo' : x.wave === len - 1 ? R.TYRANT : `Halo ${clamp(x.wave, 1, len - 1)} / ${len - 1}`,
+      begin(w) { if (!w) return; if (w === 1) R.last(); snd.shriek?.(); hint(w === len - 1 ? `${R.TYRANT} steps through. This is the one that made the rifts. Bring it down together!` : w === 1 ? 'It is trying to come through. Hold the Halo!' : w === 2 ? 'The tear gets wider. More of them!' : 'An elder! It is clearing the way for something.', 4); },
+      hatched(a) { const r = town.src; if (r) { known(a); r.ids.add(a.id); } else tougher(a); if (a.land !== undefined) R.leap(a, r ? R.middle(r) : R.heart().clone().setY(R.heart().y + 11)); } }); x.tier = m.tier; bars();
+    hint(`${at.list.length} rifts are open all over the city. They are on your map: split up or stay together, and shut them before the time is up!`, 8);
+  }
+  const rift = (i, s) => card.send({ t: 'rift', i, s });
+  // One of the rifts, or all of them: s 0 left alone again, 1 somebody is there, 2 shut, 3 over to the Halo.
+  function torn(m) {
+    if (!town || town.now.stage !== 'hunt') return; const o = town.now; if (m.s === 3) { if (!m.i) { /* all shut */ } else { town.src = null; x.queue.length = 0; for (const a of [...x.foes]) if (!a.far) { if (a.id !== undefined) { dead.add(a.id); ids.delete(a.id); } x.remove(a); } } town.src = null; town.halo = 0; return town.R.gather(m.i); }
+    const r = o.list[m.i]; if (!r || r.shut) return; if (m.s === 1) { if (r.by >= 0) return; r.by = m.from; r.lot = 0; r.ids.clear(); if (m.from === mine) { town.src = o.cur = r; town.wait = 0; spill(r); hint(`The rift at ${r.name} has felt you. Beat what comes out and it shuts.`, 3.5); } else hint(`${name(m.from)} is at the rift at ${r.name}.`, 2.5); return; }
+    if (r.by !== m.from) return; if (town.src === r) town.src = o.cur = null; r.by = -1; if (!m.s) { r.rest = 6; r.ids.clear(); return; } town.R.close(r); const n = o.list.filter(r => !r.shut).length, pay = 15; g.pay(pay); hint(`The rift at ${r.name} shuts. ${pay} credits.${n ? ` ${n} ${n > 1 ? 'are' : 'is'} left.` : ''}`, 4);
+  }
+  function spill(r) { const o = town.now, n = Math.min(town.R.GUARD.length - 1, o.list.filter(q => q.shut || q !== r && q.by >= 0).length); x.refill(town.R.GUARD[n][r.lot], true); snd.shriek?.(); }
+  function hunting(dt) {
+    const o = town.now, { R } = town; o.left -= dt; if (o.stage === 'halo') town.halo += dt; if (o.stage !== 'hunt') return; for (const r of o.list) { r.rest = Math.max(0, r.rest - dt); if (r.by >= 0 && !playing(seat(r.by) || { slot: -1 })) { r.by = -1; r.ids.clear(); } } // whoever was there has left the game
+    if (first() && (o.list.every(r => r.shut) || o.left <= 0) && (askT -= dt) <= 0) { askT = 2; return card.send({ t: 'rift', i: o.list.filter(r => !r.shut).length, s: 3 }); }
+    if (x.mode !== 'fight') return; const r = town.src, i = o.list.indexOf(r); if ((askT -= dt) > 0) return;
+    // Left behind: to a friend who is near, or back into the rift.
+    for (const a of [...x.foes]) if (!a.far && a.st !== 'dead' && a.st !== 'led' && a.p.distanceTo(pl.p) > 75) { const s = others().find(s => { const q = avatar(s.slot), p = fresh(s.slot); return q && p && !p.down && q.p.distanceTo(a.p) < 60; }); if (s) card.send({ t: 'give', to: s.slot, ids: [known(a)] }); else { dead.add(known(a)); ids.delete(a.id); x.remove(a); if (r?.ids.has(a.id)) town.fled = true; } askT = .5; }
+    if (r) {
+      if (town.fled || Math.hypot(r.p.x - pl.p.x, r.p.z - pl.p.z) > 90 && ![...r.ids].some(id => ids.get(id)?.far)) { town.fled = false; x.queue.length = 0; for (const a of [...x.foes]) if (!a.far && r.ids.has(a.id)) { dead.add(a.id); ids.delete(a.id); x.remove(a); } askT = 1; hint('You leave the rift behind. It is still open.', 3); return rift(i, 0); }
+      if (x.queue.length || !r.ids.size || [...r.ids].some(id => { const a = ids.get(id); return a && a.st !== 'dead'; })) { town.wait = 0; return; } if ((town.wait += dt) < 1.6) return; town.wait = 0; if (++r.lot < 2) { r.ids.clear(); spill(r); return hint('It is getting weaker. One more lot!', 3); } askT = 1; return rift(i, 2);
+    }
+    const next = o.list.findIndex(r => !r.shut && r.by < 0 && !(r.rest > 0) && Math.hypot(r.p.x - pl.p.x, r.p.z - pl.p.z) < R.WAKE && Math.abs(r.p.y - pl.p.y) < 30); if (next >= 0) { askT = .8; rift(next, 1); }
+  }
+  // Is everybody who can stand at the Halo? After a while it begins without them.
+  const gathered = () => !town || town.now.stage === 'halo' && (town.halo > 45 || [pl.p, ...others().filter(s => !fresh(s.slot)?.down).map(s => avatar(s.slot)?.p)].every(p => p && Math.hypot(p.x - town.R.heart().x, p.z - town.R.heart().z) < 60));
+
   function announce() { if (!versus()) return hint('All of you against all of them. Stand beside a friend who is down to help them up.', 4.5); if (cage.what === 'ffa') return hint('Everyone for themselves. Last one standing wins.', 4); const list = k => [...card.seats.filter((s, i) => s.slot >= 0 && s.slot !== mine && (cage.sides[i] === sideOf(mine)) === k).map(s => s.name), ...cage.cast.filter(w => (w.side === sideOf(mine)) === k).map(w => w.name)].join(' and '); hint(`You and ${list(true)} against ${list(false)}. First to ${BEST} rounds.`, 5); }
-  const dress = a => { const w = a.who; if (cage && w) { a.side = w.side; if (versus() && w.side === sideOf(mine)) x.friendly(a); } };
+  const dress = a => { const w = a.who; if (cage && !cage.lots && w) { a.side = w.side; if (versus() && w.side === sideOf(mine)) x.friendly(a); } };
   // Where you begin: round the ring, or your side of it.
   function corner() {
     const at = g.pit().room().at, i = card.me, side = cage.sides[i], same = cage.sides.slice(0, i).filter((s, k) => s === side && card.seats[k].slot >= 0).length, dx = cage.what === 'ffa' ? Math.sin(i * TAU / 4) * 8 : side ? 8 : -8, dz = cage.what === 'ffa' ? Math.cos(i * TAU / 4) * 8 : [-2, 2, -5, 5][same % 4];
@@ -78,16 +132,16 @@ export function createSquad(g) {
   const rival = slot => x.foes.find(f => f.pal && f.slot === slot) || null;
 
   /* ---------- the raid ---------- */
-  function begin(c) { card = c; cage = null; x = g.xeno(); mine = c.seats[c.me].slot; size = c.seats.filter(s => s.slot >= 0).length; ids.clear(); dead.clear(); for (const p of pals.values()) hide(p); pals.clear(); count = 0; cleared = -1; hold = lost = giveT = 0; told = false; orbWas.clear(); shockWas = 0; prompts = g.focus.prompts; g.focus.prompts = false; x.me.hp = 100; }
+  function begin(c) { card = c; cage = town = null; x = g.xeno(); mine = c.seats[c.me].slot; size = c.seats.filter(s => s.slot >= 0).length; ids.clear(); dead.clear(); for (const p of pals.values()) hide(p); pals.clear(); count = 0; cleared = -1; hold = lost = giveT = 0; told = false; orbWas.clear(); shockWas = 0; prompts = g.focus.prompts; g.focus.prompts = false; x.me.hp = 100; }
   // m: { at, level, tier } from the host
   function launch(c, m) {
-    if (m.kind === 'pit') return enterCage(c, m); begin(c); const all = c.seats.filter(s => s.slot >= 0).map(s => s.slot).sort(), n = all.length, list = WAVES[clamp(m.level | 0, 0, WAVES.length - 1)]; len = list.length; const at = new V(...m.at);
+    if (m.kind === 'pit') return enterCage(c, m); if (m.kind === 'siege') return besiege(c, m); begin(c); const all = c.seats.filter(s => s.slot >= 0).map(s => s.slot).sort(), n = all.length, list = WAVES[clamp(m.level | 0, 0, WAVES.length - 1)]; len = list.length; const at = new V(...m.at);
     x.launch('crew', 2, { waves: list.map(w => deal(w, n, all.indexOf(mine))), wages: list.map(w => Math.round(Object.entries(w).reduce((s, [k, c]) => s + WORTH[k] * c, 0) * 1.25)), at, reach: 150, warn: 30, mute: true, most: 5 + 2 * n, left: 'You leave the raid.', share, spot: () => spot, hatched: tougher, label: () => `Raid ${clamp(x.wave + 1, 1, len)} / ${len}` }); x.tier = m.tier; bars();
     hint('Fight them together. Stand beside a friend who is down to help them up.', 5);
   }
-  const tougher = a => { if (a.kind === 'colossus') { const k = 1 + .5 * (size - 1); a.d = { ...a.d, hp: a.d.hp * k }; a.hp *= k; } };
+  const tougher = a => { if (cage?.what === 'survival') return swell(a); if (a.kind === 'colossus' && town) return town.R.tyrant(a, 1 + .5 * (size - 1)); if (a.kind === 'colossus') { const k = 1 + .5 * (size - 1); a.d = { ...a.d, hp: a.d.hp * k }; a.hp *= k; } };
   function ended(how) {
-    if (!card) return; const c = card, k = cage, r = result; if (r) how = r.how; card = cage = result = null; owed.clear(); g.focus.prompts = prompts; for (const p of pals.values()) hide(p); pals.clear(); ids.clear(); bars(); if (k) { const pit = g.pit(); pit.room().shut(false); if (how === 'won') { snd.cheer?.(1); pit.room().cheer(7); } else pit.out(); if (r) hint(r.say, 7); else if (k.what === 'coop') hint(how === 'won' ? `You win the tournament together! ${x.earned} credits each.` : how === 'down' ? 'They got all of you.' : 'You leave them to it.', 6); } else if (how === 'won') { store.set('crewRaids', (store.get('crewRaids', 0) || 0) + 1); snd.cheer?.(.6); } if (how !== 'fled') c.done(t); /* the room notices by itself that you have gone */
+    if (!card) return; const c = card, k = cage, r = result, siege = town; if (r) how = r.how; card = cage = result = town = null; owed.clear(); g.focus.prompts = prompts; for (const p of pals.values()) hide(p); pals.clear(); ids.clear(); bars(); if (k) { const pit = g.pit(); pit.room().shut(false); if (how === 'won') { snd.cheer?.(1); pit.room().cheer(7); } else pit.out(); if (r) hint(r.say, 7); else if (k.what === 'survival') hint(`${how === 'down' ? 'They got all of you' : 'You walk out'} after ${k.held} ${k.held === 1 ? 'wave' : 'waves'}. ${x.earned} credits.${k.held > k.best ? ' Your best together!' : k.best ? ` Your best together: ${k.best}.` : ''}`, 7); else if (k.what === 'coop') hint(how === 'won' ? `You win the tournament together! ${x.earned} credits each.` : how === 'down' ? 'They got all of you.' : 'You leave them to it.', 6); } else if (siege) siege.R.ended(how); else if (how === 'won') { store.set('crewRaids', (store.get('crewRaids', 0) || 0) + 1); snd.cheer?.(.6); } if (how !== 'fled') c.done(t); /* the room notices by itself that you have gone */
   }
 
   /* ---------- whose enemy it is ---------- */
@@ -137,8 +191,8 @@ export function createSquad(g) {
     const body = avatar(slot), k = b.getUint8(18), q = b.getUint8(19); if (k !== p.shocks) { p.shocks = k; if (body) { x.ring(body.p, .5, 6, .45, '#' + p.lo.getHexString(), false); x.burst(tmp.copy(body.p).setY(body.p.y + .6), 14, '#' + p.hi.getHexString(), 9, 4, 1.1); } } if (q !== p.orbs) { const m = Math.min(3, q - p.orbs & 255); p.orbs = q; if (body) for (let i = 0; i < m; i++) shoot(tmp.copy(body.p).setY(body.p.y + 1.2).addScaledVector(p.od, .8 + i * .9), p.od, 42, p.hi); }
     if (versus() && p.wave !== round) return; // from the round before
     for (let i = 0; i < n; i++) {
-      const o = HEAD + i * ROW, id = b.getUint16(o), gen = b.getUint8(o + 2), num = b.getUint8(o + 3), who = num > 99 ? cage?.cast[num - 100] : null, kind = num > 99 ? who && 'man' : !cage && KINDS[num], st = ST[b.getUint8(o + 4)], fl = b.getUint8(o + 5), q = [6, 10, 14].map(k => b.getFloat32(o + k)); if (!kind || !st || !q.every(sane) || dead.has(id)) continue; let a = ids.get(id);
-      if (!a) { if (st === 'dead' || x.mode === null || x.foes.length > 40) continue; spot = new V(...q); if (who) cage.mine.unshift(who); a = x.copy(kind); spot = null; if (!a) continue; if (who) dress(a); a.id = id; a.gen = gen; a.far = slot + 1; tougher(a); ids.set(id, a); a.p.set(...q); a.face = b.getInt16(o + 24) / 10000; }
+      const o = HEAD + i * ROW, id = b.getUint16(o), gen = b.getUint8(o + 2), num = b.getUint8(o + 3), who = num > 99 ? cage?.lots ? p.wave < LONG && p.wave === x.wave ? lot(p.wave).men.find(q => q.n === num - 100) : null : cage?.cast[num - 100] : null, kind = num > 99 ? who && 'man' : (!cage || cage.lots && p.wave === x.wave) && KINDS[num], st = ST[b.getUint8(o + 4)], fl = b.getUint8(o + 5), q = [6, 10, 14].map(k => b.getFloat32(o + k)); if (!kind || !st || !q.every(sane) || dead.has(id)) continue; let a = ids.get(id);
+      if (!a) { if (st === 'dead' || x.mode === null || x.foes.length > 40 || town && Math.hypot(q[0] - pl.p.x, q[2] - pl.p.z) > 160) continue; spot = new V(...q); if (who) cage.mine.unshift(who); a = x.copy(kind); spot = null; if (!a) continue; if (who) dress(a); a.id = id; a.gen = gen; a.far = slot + 1; tougher(a); ids.set(id, a); a.p.set(...q); a.face = b.getInt16(o + 24) / 10000; }
       if (a.st === 'dead') continue; if (!a.far) { if (!beats(gen, slot, a)) continue; if (x.engaged(a)) { a.gen = Math.min(255, gen + 1); continue; } yieldTo(a, slot, gen); } else if (a.far - 1 !== slot) { if (!beats(gen, slot, a)) continue; a.far = slot + 1; a.gen = gen; } else if (gen < a.gen) continue; else a.gen = gen;
       const w = a.net ||= { p: new V(), v: new V() }; w.at = now(); w.p.set(...q); w.v.set(...[18, 20, 22].map(k => b.getInt16(o + k) / 100)); w.face = b.getInt16(o + 24) / 10000; w.air = !!(fl & 1); w.busy = !!(fl & 2); a.lit = fl & 4 ? 1 : 0; a.hp = b.getUint8(o + 26) / 255 * a.d.hp; a.gone = a.hp <= 0; /* beaten and still falling: nobody may bring them back with another blow */ if (a.gone) a.hp = .01; a.stay = b.getUint8(o + 28) / 40; a.move = MOVES[b.getUint8(o + 29)] || ''; const at = b.getUint8(o + 27) / 40; if (who) { const c = st === 'wind' || st === 'strike' ? unpacked(b.getUint16(o + 30)) : ''; if (!c) a.seq = a.chain = null; else if (c !== a.chain) { const l = string(who.style, c); a.chain = c; a.seq = l.every(Boolean) ? l : null; } if (a.seq) { const k = b.getUint8(o + 32), u = b.getUint8(o + 33) / 60; if (k !== a.i || Math.abs(u - a.ct) > .12) a.ct = u; a.i = k; } }
       if (st === 'dead') { buried(a); continue; } if (a.st !== st) { a.st = st; a.t = at; if (st === 'strike' && kind === 'spitter' && body) { dir.copy(body.p).sub(a.p); const l = dir.length() || 1; shoot(tmp.copy(a.p).setY(a.p.y + 1.3), dir.divideScalar(l), 15, LIME, l / 15); } } else if (Math.abs(a.t - at) > .2 && at < 6) a.t = at;
@@ -153,31 +207,32 @@ export function createSquad(g) {
     if (m.t === 'give') return Array.isArray(m.ids) ? { ...o, to: m.to | 0, ids: m.ids.slice(0, 40).map(i => i & 65535) } : null; if (m.t === 'more') return Array.isArray(m.k) ? { ...o, to: m.to | 0, k: m.k.slice(0, 20).map(k => clamp(k | 0, 0, KINDS.length - 1)) } : null; if (m.t === 'up') return { ...o, to: m.to | 0 };
     if (m.t === 'blow') return Array.isArray(m.p) && m.p.length === 3 && m.p.every(sane) && sane(m.d) && sane(m.f) ? { ...o, to: m.to | 0, d: clamp(m.d, 0, LIMIT), w: whole(m.w, 0, 3), f: clamp(m.f, 0, 2), p: m.p } : null;
     if (m.t === 'bell') return game.seats.find(playing)?.slot === from ? { ...o, r: whole(m.r, 0, 99), w: whole(m.w, -1, 3) } : null;
-    if (m.t === 'wave') return game.seats.find(playing)?.slot === from ? { ...o, w: clamp(m.w | 0, 0, 20) } : null; return m.t === 'lost' && game.seats.find(playing)?.slot === from ? o : null;
+    if (m.t === 'rift') { const i = whole(m.i, 0, 9), s = whole(m.s, 0, 3); return s < 3 || game.seats.find(playing)?.slot === from ? { ...o, i, s } : null; }
+    if (m.t === 'wave') return game.seats.find(playing)?.slot === from ? { ...o, w: clamp(m.w | 0, 0, LONG) } : null; return m.t === 'lost' && game.seats.find(playing)?.slot === from ? o : null;
   }
   function hear(m) {
     if (!on()) return; if (m.t === 'blow') { if (m.to === mine && versus() && !along(m.from)) x.blow(m.d, new V(...m.p), WAYS[m.w], m.f); } else if (m.t === 'bell') { if (versus() && m.r === round) bell(m.w); } else if (m.t === 'hit') { const a = ids.get(m.id); if (a && !a.far && a.st !== 'dead' && a.hp > 0) x.taken(a, m.d, new V(...m.p), WAYS[m.w], m.f); }
     else if (m.t === 'give') { if (m.to === mine) for (const i of m.ids) { const a = ids.get(i); if (a && a.far === m.from + 1) { take(a); a.warm = 0; } } }
     else if (m.t === 'more') { if (m.to === mine) { const w = {}; for (const k of m.k) w[KINDS[k]] = (w[KINDS[k]] || 0) + 1; x.refill(w, true); } }
-    else if (m.t === 'up') { if (m.to === mine && x.mode === 'down') rise(name(m.from)); } else if (versus()) return; else if (m.t === 'wave') { cleared = Math.max(cleared, m.w); hold = 0; if (x.mode === 'down') rise(); } else if (m.t === 'lost') x.stop('Down! They got all of you.');
+    else if (m.t === 'up') { if (m.to === mine && x.mode === 'down') rise(name(m.from)); } else if (versus()) return; else if (m.t === 'rift') torn(m); else if (m.t === 'wave') { cleared = Math.max(cleared, m.w); hold = 0; if (x.mode === 'down') rise(); } else if (m.t === 'lost') x.stop('Down! They got all of you.');
   }
   function rise(who) { x.revive(BACK); told = false; snd.chime?.(); hint(who ? `${who} helps you up.` : 'You are back on your feet.', 2.5); }
 
   /* ---------- once a frame ---------- */
   function update(dt) {
-    t += dt; if (!on()) { if (card && x && !x.active) ended('fled'); return; } const { me } = x; if (me.pvp > 0) me.pvp -= dt; if (versus()) rivals(); if ((flushT -= dt) <= 0) { flushT = .09; for (const [to, o] of owed) card.send({ t: 'blow', to, d: Math.round(Math.min(LIMIT, o.d) * 10) / 10, w: o.w, f: Math.round(o.f * 100) / 100, p: o.p.map(v => Math.round(v * 100) / 100) }); owed.clear(); }
+    t += dt; if (!on()) { if (card && x && !x.active) ended('fled'); return; } const { me } = x; if (me.pvp > 0) me.pvp -= dt; if (versus()) rivals(); if (town) { hunting(dt); if (!card) return; } if ((flushT -= dt) <= 0) { flushT = .09; for (const [to, o] of owed) card.send({ t: 'blow', to, d: Math.round(Math.min(LIMIT, o.d) * 10) / 10, w: o.w, f: Math.round(o.f * 100) / 100, p: o.p.map(v => Math.round(v * 100) / 100) }); owed.clear(); }
     if (me.cool.shock > shockWas + 1) shocks++; shockWas = me.cool.shock; for (const o of x.orbs) { if (o.life > 0) { if (!orbWas.has(o)) { orbWas.add(o); orbs++; orbDir.copy(o.v).normalize(); } } else orbWas.delete(o); }
     for (const a of [...x.foes]) { if (a.warm > 0) a.warm -= dt; if (!a.far || a.pal || a.st === 'dead') continue; const s = a.far - 1, there = seat(s); if (!there || !playing(there)) { if (card.seats.filter(q => playing(q) && (cage?.what !== 'teams' || a.side !== sideOf(q.slot)))[0]?.slot === mine) { take(a); a.warm = 0; } continue; } if (a.net && fresh(s) && pals.get(s).at - a.net.at > .8) buried(a); /* they go on talking, but not about this one */ } for (const [id, a] of ids) if (!x.foes.includes(a)) { ids.delete(id); dead.add(id); }
     for (const [s, p] of pals) if (!seat(s) || !playing(seat(s))) { hide(p); pals.delete(s); }
     if (x.mode === 'down') { // yours go to whoever still stands
-      if (!told && me.ko < .6) { told = true; if (versus() && !others().some(s => along(s.slot))) hint('You are down. Watch how it ends.', 4); else if (others().length) hint('Hold on. A friend can help you up.', 4); } if ((giveT -= dt) <= 0) { giveT = .7; const to = helper(), l = to === null ? [] : x.foes.filter(a => !a.far && a.st !== 'dead'); if (l.length) card.send({ t: 'give', to, ids: l.map(known) }); if (!cage && to !== null && x.queue.length) card.send({ t: 'more', to, k: x.queue.splice(0).map(k => Math.max(0, KINDS.indexOf(k))) }); }
-    } else giveT = 0;
+      if (!told && me.ko < .6) { told = true; if (versus() && !others().some(s => along(s.slot))) hint('You are down. Watch how it ends.', 4); else if (others().length) hint(town ? 'Hold on. A friend can help you up, or you get up by yourself in a while.' : 'Hold on. A friend can help you up.', 4); } if (town && me.ko <= 0 && others().some(s => fresh(s.slot)?.down === false) && (downT += dt) > ALONE) { downT = 0; rise(); } if ((giveT -= dt) <= 0) { giveT = .7; const to = helper(), l = to === null ? [] : x.foes.filter(a => !a.far && a.st !== 'dead'); if (l.length) card.send({ t: 'give', to, ids: l.map(known) }); if (!cage && town?.now.stage !== 'hunt' && to !== null && x.queue.length) card.send({ t: 'more', to, k: x.queue.splice(0).map(k => Math.max(0, KINDS.indexOf(k))) }); }
+    } else giveT = downT = 0;
     for (const p of pals.values()) { const a = avatar(p.slot), near = x.mode === 'fight' && p.down && along(p.slot) && a && now() - p.at < 1.5 && a.p.distanceTo(pl.p) < REACH; p.k = p.down && !(p.wait > 0) ? clamp(p.k + (near ? dt : -dt * .6), 0, HELP) : 0; p.wait = Math.max(0, (p.wait || 0) - dt); if (p.down && !p.asked) { p.asked = true; hint(!along(p.slot) ? `${name(p.slot)} is down!` : `${name(p.slot)} is down. Stand beside them to help them up.`, 3.5); } if (!p.down) p.asked = false; if (p.k >= HELP) { p.k = 0; p.wait = 1.5; card.send({ t: 'up', to: p.slot }); hint(`${name(p.slot)} is back on their feet.`, 2); } }
     if (first() && versus()) { // who is still standing?
       const l = card.seats.filter(playing).map(s => s.slot === mine ? { side: sideOf(mine), up: x.mode === 'fight', left: x.queue.length + x.foes.filter(a => !a.far && !a.copied && a.st !== 'dead').length } : (p => p && p.wave === round ? { side: sideOf(s.slot), up: !p.down, left: p.left === 255 ? 9 : p.left } : null)(fresh(s.slot))), up = l.every(Boolean) && x.wave >= 0 ? new Set(l.filter(q => q.up).map(q => q.side)) : null;
       if (up && up.size < 2 && (cage.what === 'teams' || !up.size || !l.some(q => q.left))) { if ((lost += dt) > .8) { lost = 0; card.send({ t: 'bell', r: round, w: up.size ? [...up][0] : -1 }); } } else lost = 0;
     } else if (first()) { // the first of those who play says when it goes on, and when it is over
-      const w = cleared + 1, l = others().map(s => fresh(s.slot)), my = x.wave === w && !(x.rest > 0) && !x.queue.length && !x.foes.some(a => a.st !== 'dead'); if (w < len && my && l.every(p => p && p.wave === w && p.left === 0)) { if ((hold += dt) > .5) { hold = 0; card.send({ t: 'wave', w }); } } else hold = 0;
+      const w = cleared + 1, l = others().map(s => fresh(s.slot)), my = x.wave === w && !(x.rest > 0) && !x.queue.length && !x.foes.some(a => a.st !== 'dead'); if (w < len && my && (w || gathered()) && l.every(p => p && p.wave === w && p.left === 0)) { if ((hold += dt) > .5) { hold = 0; card.send({ t: 'wave', w }); } } else hold = 0;
       if (card && x.mode === 'down' && me.ko <= 0 && l.every(p => p?.down)) { if ((lost += dt) > .8) { lost = 0; card.send({ t: 'lost' }); } } else lost = 0;
     }
     if (card) bars();
@@ -205,6 +260,8 @@ export function createSquad(g) {
   }
   return {
     match, holds, launch, ended, get cage() { return cage; }, get wins() { return wins; }, get round() { return round; }, pack, unpack, clean, hear, update, draw, share, get on() { return on(); }, get n() { return card?.n; }, get pals() { return pals; }, get cleared() { return cleared; }, get ids() { return ids; },
+    // The rifts of a siege: three, and one more for each of you. The host draws them.
+    sites: n => g.rifts().crewed.pick(3 + n), get town() { return town; },
     // How hard the next one is. The host decides.
     plan() { const won = store.get('crewRaids', 0) || 0, lv = g.xeno().level; return { level: won < WAVES.length ? won : 2 + (won - 2) % 3, tier: lv >= 0 ? lv : won < 1 ? 0 : won < 3 ? 1 : 1 + (Math.random() * 2 | 0) }; },
     goal() { if (!on() || x.mode !== 'fight') return null; for (const p of pals.values()) if (p.down && along(p.slot) && avatar(p.slot)) return { p: avatar(p.slot).p, name: 'HELP UP' }; return null; }
