@@ -13,10 +13,20 @@ export const LANES = { ArrowLeft: 0, KeyA: 0, ArrowDown: 1, KeyS: 1, ArrowUp: 2,
 const PADS = { 14: 0, 2: 0, 13: 1, 0: 1, 12: 2, 3: 2, 15: 3, 1: 3 }, COLOURS = ['#ff5fc0', '#22d8ff', '#c9f02e', '#ff9a3a'];
 // Two bars of eighth notes. Later rounds and better rivals use the busier ones.
 const STEPS = ['x.x.x...x.x.x...', 'x.x.x.x.x.x.x...', 'x.x.xxx.x.x.xxx.', 'x..x..x.x..x..x.', 'x.xxx.x.x.xxx.x.', 'xxx.x.x.xxx.xxx.', 'xx.xx.x.xx.xxxx.'];
-const PLAN = [[0, 1, 1, 3, 2], [1, 2, 3, 2, 4], [1, 3, 2, 4, 5], [2, 3, 4, 5, 6]], SKILL = [.62, .74, .84, .92];
-export function pulse(snd, id, bpm) { // beats as they reach the ear, halved for the fast genres
+const PLAN = [[0, 1, 1, 3, 2], [1, 2, 3, 2, 4], [1, 3, 2, 4, 5], [2, 3, 4, 5, 6]];
+
+// Patterns use four tiers. Timing and rival accuracy scale at every ladder place.
+function difficulty(rank, level) {
+  const strength = rank == null ? level / 3 : clamp((10 - rank) / 9, 0, 1);
+  return {
+    accuracy: .61 + .33 * strength,
+    perfect: .105 - .05 * strength,
+    hit: .19 - .065 * strength
+  };
+}
+export function pulse(snd, id, bpm, rate = 1) { // beats as they reach the ear, halved for the fast genres
   const real = SONGS[id]?.[0] || bpm, late = clamp(snd.c?.outputLatency || 0, 0, .35), half = bpm >= 150 ? .5 : 1;
-  return { at: (snd.beat(id) - late * real / 60) * half, bps: real / 60 * half };
+  return { at: (snd.beat(id) - late * real * rate / 60) * half, bps: real * rate / 60 * half };
 }
 const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -35,7 +45,7 @@ function moves(q, lane, other, k, age, out) {
   for (let i = 0; i < 12; i++) q[i] = lerp(q[i], m[i], k);
 }
 
-export function createBattle(scene, pl, { hint, store, snd, groove, words }) {
+export function createBattle(scene, pl, { hint, store, snd, groove, words, music = () => null, perfect }) {
   const box = document.getElementById('battle'), cv = box.querySelector('canvas'), x = cv.getContext('2d'), rival = new Jet(2), spots = new Beams(2), warm = new THREE.Color('#ffe9c8'), at = new V(), dir = new V(), eye = new V(), look = new V(), tmp = new V();
   const wins = store.get('battles', {}); let on = false, W = null, club = null, beat = 0, start = 0, notes = [], name = '', level = 0, me, them, view = 0, room = null, home = null, bye = 0, end = 0, won = false, said = '', saidT = 0, best = 0, turn = -1, soft = false, flash = [0, 0, 0, 0], dim = 1, first = false, parent = null, sway = 0;
   const total = () => Object.values(wins).reduce((a, b) => a + b, 0), fresh = () => ({ score: 0, streak: 0, top: 0, hit: 0, lane: -1, n: 0, age: 9, slip: 9 });
@@ -83,21 +93,28 @@ export function createBattle(scene, pl, { hint, store, snd, groove, words }) {
   let who = null; const clothe = () => { let look; try { look = dressed(club.id === 'sump' ? 'rave' : club.id, Math.random); } catch { look = dressed('street', Math.random); } rival.wear(figure({ ...look, ink: { ...look.ink, glow: look.ink.trim } })); };
 
   /* ---- the steps ---- */
+  let timing, sample;
   function write() {
+    timing = difficulty(who?.rank, level);
+    saidT = 0; flash.fill(0);
     const r = Math.random; notes = [];
     for (let e = 0; e < ROUNDS; e++) {
       const line = STEPS[PLAN[level][e]]; let was = -1, twice = 0;
-      for (let i = 0; i < 16; i++) { if (line[i] !== 'x') continue; let lane; do lane = r() * 4 | 0; while ((lane === was && (twice || i % 2)) || (i % 2 && lane + was === 3 && level < 2)); twice = lane === was ? 1 : 0; was = lane; const b = e * BAR * 2 + i / 2; notes.push({ b, lane, who: 0, done: 0, good: r() < SKILL[level] }, { b: b + BAR, lane, who: 1, done: 0 }); }
+      for (let i = 0; i < 16; i++) { if (line[i] !== 'x') continue; let lane; do lane = r() * 4 | 0; while ((lane === was && (twice || i % 2)) || (i % 2 && lane + was === 3 && level < 2)); twice = lane === was ? 1 : 0; was = lane; const b = e * BAR * 2 + i / 2; notes.push({ b, lane, who: 0, done: 0, good: r() < timing.accuracy }, { b: b + BAR, lane, who: 1, done: 0 }); }
     }
     notes.sort((a, b) => a.b - b.b);
   }
   function dance(d, lane, points) { d.lane = lane; d.n++; d.age = 0; d.streak++; d.top = Math.max(d.top, d.streak); d.hit++; d.score += points + Math.min(50, d.streak * 5); }
   const slip = d => { d.streak = 0; d.slip = 0; }, say = s => { said = s; saidT = .7; };
   function step(lane) {
-    if (!on || end) return; flash[lane] = 1; const b = beat - start; let hit = null, near = 1e9;
+    if (!on || end || first) return;
+    flash[lane] = 1;
+    // Include the audio elapsed since the last frame, excluding seeks and track changes.
+    const now = music(), delta = now && now.id === sample?.id ? now.at - sample.at : 0;
+    const b = beat - start + (delta >= 0 && delta <= .12 * club.bps ? delta : 0); let hit = null, near = 1e9;
     for (const n of notes) if (n.who && !n.done && n.lane === lane && Math.abs(n.b - b) < near) { near = Math.abs(n.b - b); hit = n; }
-    const late = near / club.bps; if (!hit || late > .16 || near > .42) { if (turn === 1 && notes.some(n => n.who && Math.abs(n.b - b) < 1)) { me.streak = 0; say('Off beat'); } return; }
-    hit.done = 1; const fine = late < .065; dance(me, lane, fine ? 100 : 60); say(fine ? 'Perfect' : hit.b > b ? 'Early' : 'Late');
+    const late = near / club.bps; if (!hit || late > timing.hit || near > .42) { if (turn === 1 && notes.some(n => n.who && Math.abs(n.b - b) < 1)) { me.streak = 0; say('Off beat'); } return; }
+    hit.done = 1; const fine = late <= timing.perfect; if (fine) perfect?.(); dance(me, lane, fine ? 100 : 60); say(fine ? 'Perfect' : hit.b > b ? 'Early' : 'Late');
   }
   function groovy(q, d, mine) { // the pose of one of the two, returns turn and height
     const out = { spin: 0, lift: 0 }; groove(q); const rest = turn === (mine ? 1 : 0) || end ? 1 : .55; for (let i = 0; i < 20; i++) q[i] *= rest; q[1] = Math.max(q[1], .16); q[4] = Math.min(q[4], -.16);
@@ -113,13 +130,26 @@ export function createBattle(scene, pl, { hint, store, snd, groove, words }) {
     x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, w, h); const b = beat - start, L = Math.min(76, (w - 24) / 4), X0 = w / 2 - L * 2, hitY = h - 46, top = 66, mine = turn === 1, all = me.score + them.score + 400, share = (me.score + 200) / all, plate = (X, Y, a, c, rr) => { x.fillStyle = c; x.beginPath(); x.roundRect(X, Y, a[0], a[1], rr); x.fill(); };
     const T = (s, X, Y, size, c, al = 'center', font = 'Saira', wt = 700) => { x.font = `${wt} ${size}px ${font},sans-serif`; x.textAlign = al; x.lineWidth = 4; x.strokeStyle = '#03101ccc'; x.lineJoin = 'round'; x.strokeText(s, X, Y); x.fillStyle = c; x.fillText(s, X, Y); };
     // whose room it is
-    const bw = L * 4, bx = X0; T('You ' + me.score, bx, 14, 15, '#c9f02e', 'left'); T(them.score + ' ' + name, bx + bw, 14, 15, '#ff8ad0', 'right'); plate(bx, 22, [bw, 9], '#ff5fc0cc', 5); plate(bx, 22, [bw * share, 9], '#c9f02e', 5); plate(bx + bw / 2 - 1, 19, [2, 15], '#ffffff', 1);
+    const bw = L * 4, bx = X0; T('You ' + me.score, bx, 14, 15, '#c9f02e', 'left'); T(them.score + ' ' + name + (who?.rank ? ' #' + who.rank : ''), bx + bw, 14, 15, '#ff8ad0', 'right'); plate(bx, 22, [bw, 9], '#ff5fc0cc', 5); plate(bx, 22, [bw * share, 9], '#c9f02e', 5); plate(bx + bw / 2 - 1, 19, [2, 15], '#ffffff', 1);
     const wait = -b, head = end ? (won ? 'You win' : name + ' wins') : b < 0 ? (wait > 4 ? who?.title || 'Dance battle' : ['Go', '1', '2', '3', '4'][Math.ceil(wait)]) : mine ? 'Your turn' : name + ' shows you'; T(head, w / 2, 55, 18, mine || b < 0 || (end && won) ? '#ffffff' : '#ffb4e2', 'center', 'Michroma', 400);
     if (end) return;
     x.save(); x.beginPath(); x.rect(X0 - 4, top, L * 4 + 8, h - top); x.clip();
     for (let i = 0; i < 4; i++) { x.globalAlpha = 1; const g = x.createLinearGradient(0, top, 0, h); g.addColorStop(0, '#04121f00'); g.addColorStop(.35, '#04121fa8'); g.addColorStop(1, '#04121fd8'); plate(X0 + i * L + 2, top, [L - 4, h - top], g, 10); if (flash[i] > 0) { x.globalAlpha = flash[i] * .3; plate(X0 + i * L + 2, hitY - 60, [L - 4, 106], COLOURS[i], 10); } }
     const arrow = (i, Y, s, fill, line, al) => { x.save(); x.globalAlpha = al; x.translate(X0 + (i + .5) * L, Y); x.rotate([-Math.PI / 2, Math.PI, 0, Math.PI / 2][i]); x.beginPath(); x.moveTo(0, -s); x.lineTo(s * .95, 0); x.lineTo(s * .42, 0); x.lineTo(s * .42, s * .85); x.lineTo(-s * .42, s * .85); x.lineTo(-s * .42, 0); x.lineTo(-s * .95, 0); x.closePath(); x.lineJoin = 'round'; if (fill) { x.fillStyle = ink(fill); x.fill(); } x.lineWidth = 2.5; x.strokeStyle = line; x.stroke(); x.restore(); };
     const S = L * .29, near = 1 - ((b % 1) + 1) % 1; for (let i = 0; i < 4; i++) arrow(i, hitY, S * (1.06 + .1 * near ** 4 * (soft ? .3 : 1) + flash[i] * .12), null, turn === 0 ? '#ffb4e299' : '#ffffffd0', 1);
+    // Each target follows its own note, including the half-beat steps.
+    for (const n of notes) {
+      const d = n.b - b;
+      if (!n.who || n.done || d > .75 || d < -timing.hit * club.bps) continue;
+      const ready = Math.abs(d) <= timing.perfect * club.bps;
+      const radius = S * (1.3 + (soft ? 0 : Math.max(0, d) * .45));
+      x.save();
+      x.globalAlpha = ready ? 1 : .55;
+      x.strokeStyle = ready ? '#c9f02e' : '#ffffff';
+      x.lineWidth = ready ? 4 : 2;
+      x.beginPath(); x.arc(X0 + (n.lane + .5) * L, hitY, radius, 0, TAU); x.stroke();
+      x.restore();
+    }
     const ahead = 4.2; for (const n of notes) { const d = n.b - b; if (d > ahead || d < -.6 || n.done === 1) continue; const Y = hitY - d / ahead * (hitY - top + 10); arrow(n.lane, Y, S, n.who ? COLOURS[n.lane] : '#c98ab2', n.who ? '#ffffff' : '#ffd9ef', (d < 0 ? 1 + d * 1.6 : clamp((ahead - d) * 2, 0, 1)) * (n.who ? 1 : .75)); }
     x.restore(); if (saidT > 0) T(said, w / 2, hitY - 52, 22, said === 'Perfect' ? '#c9f02e' : said === 'Miss' || said === 'Off beat' ? '#ff8ad0' : '#ffffff'); if (me.streak > 3 && turn === 1) T(me.streak + ' in a row', w / 2, hitY - 78, 14, '#c9f02e');
   }
@@ -133,7 +163,7 @@ export function createBattle(scene, pl, { hint, store, snd, groove, words }) {
     get active() { return on; }, get turn() { return turn; }, get notes() { return notes; }, get clock() { return beat - start; }, get me() { return me; }, get them() { return them; }, get level() { return level; }, get room() { return room; }, get ending() { return end; }, at, rival, wins, step, stop,
     pad: i => { if (PADS[i] !== undefined) step(PADS[i]); },
     room4(world, here) { if (room) { ring(0); room = null; } W = world; club = { ...here, bps: 2 }; return !!find(pl.p); },
-    // against: who you meet and what comes of it, { name, level, title, done(won), next() }. next() keeps a tournament going.
+    // against: who you meet and what comes of it, { name, rank, level, title, done(won), next() }. next() keeps a tournament going.
     launch(world, here, group, calm, against) { // false if there is nowhere to dance
       if (room) { ring(0); room = null; } home = null; bye = 0; W = world; club = { ...here, bps: 2 }; if (!find(pl.p)) return false; parent = group; soft = calm;
       // The camera looks from the most open side, towards the DJ if there is a choice.
@@ -143,10 +173,23 @@ export function createBattle(scene, pl, { hint, store, snd, groove, words }) {
       pl.p.set(at.x - s * SIDE, at.y, at.z + c * SIDE); pl.v.set(0, 0, 0); pl.face = view; pl.yaw = view + Math.PI / 2 + Math.PI; pl.pitch = -.05; dim = 1; sway = 0; box.hidden = false; document.body.classList.add('battling'); hint(words(), 6); return true;
     },
     update(dt, now, raw) { // now: from pulse()
-      club.bps = now.bps; beat += dt * now.bps; const off = now.at - beat, err = off - Math.round(off); beat += Math.abs(err) < .08 ? err * .5 : err * Math.min(1, dt * 5);
-      if (first) { first = false; beat = now.at - Math.floor(now.at / 4) * 4; start = 12; } const b = beat - start; saidT -= dt; for (let i = 0; i < 4; i++) flash[i] = Math.max(0, flash[i] - dt * 5); for (const d of [me, them]) { d.age += dt * now.bps; d.slip += dt; }
-      turn = b < -.5 ? -1 : Math.floor((b + .5) / BAR) % 2; const late = .16 * now.bps;
-      for (const n of notes) { if (n.done || n.b > b) continue; if (!n.who) { n.done = 1; if (n.good) dance(them, n.lane, Math.random() < SKILL[level] ? 100 : 60); else { n.done = 2; slip(them); } } else if (b - n.b > Math.min(late, .42)) { n.done = 2; slip(me); say('Miss'); } }
+      club.bps = now.bps;
+      const delta = now.id && now.id === sample?.id ? now.at - sample.at : NaN;
+      const offset = beat - sample?.at;
+      sample = now;
+      if (delta > 0 && delta < .5 && Math.abs(offset - Math.round(offset)) < .001) beat += delta;
+      else {
+        beat += dt * now.bps;
+        if (Number.isFinite(now.at)) {
+          const off = now.at - beat;
+          // Ease into the new phase across a crossfade without skipping a target.
+          const error = off - Math.round(off);
+          if (delta !== 0) beat += clamp(error, -dt * now.bps * .4, dt * now.bps * .4);
+        }
+      }
+      if (first) { first = false; beat = Number.isFinite(now.at) ? now.at % 4 : 0; start = 12; } const b = beat - start; saidT -= dt; for (let i = 0; i < 4; i++) flash[i] = Math.max(0, flash[i] - dt * 5); for (const d of [me, them]) { d.age += dt * now.bps; d.slip += dt; }
+      turn = b < -.5 ? -1 : Math.floor((b + .5) / BAR) % 2; const late = timing.hit * now.bps;
+      for (const n of notes) { if (n.done || n.b > b) continue; if (!n.who) { n.done = 1; if (n.good) dance(them, n.lane, Math.random() < timing.accuracy ? 100 : 60); else { n.done = 2; slip(them); } } else if (b - n.b > Math.min(late, .42)) { n.done = 2; slip(me); say('Miss'); } }
       if (!end && b > ROUNDS * BAR * 2 - .4) finish(); if (end && (end += dt) > 5.5) { const go = won && who?.next?.(); if (go) { who = go; level = go.level; name = go.name; end = 0; turn = -1; me = fresh(); them = fresh(); start = Math.ceil(beat / 4) * 4 + 8; write(); clothe(); hint(`${go.title}: ${name}.`, 4); return; } stop(true); return 'end'; }
     },
     // Your own pose while it runs. Both face each other, and turn to the camera for their own turn.
