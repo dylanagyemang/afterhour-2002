@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
 // Only a deciding knockout can break the arena. Survival has no final round.
-export function flightPath({ pit, survival, dead, final, direct, powered }) {
-  if (!direct && !(powered && dead)) return null;
+export function flightPath({ pit, survival, dead, final, direct }) {
+  if (!direct) return null;
   if (!pit) return 'street';
   if (!dead) return null;
   return survival ? 'roof' : final ? 'wall' : null;

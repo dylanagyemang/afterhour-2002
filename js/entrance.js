@@ -42,8 +42,19 @@ export function createEntrance({ me, pl, foes, world, off, grade, films, soft, n
   function hush() { me.atk = me.chase = me.lunge = null; me.str = ''; me.buf = me.dash = me.duck = me.charge = me.holdP = 0; me.want.blast = false; }
   function take(a) { a.st = 'led'; a.t = 0; a.move = ''; a.v.set(0, 0, 0); a.lead = held; a.asked = true; a.bar.visible = false; }
   function give(a) { a.lead = null; a.grip = null; a.st = 'chase'; a.t = 0; a.move = ''; a.v.set(0, 0, 0); a.air = false; if (a.jet) a.jet.tilt = 0; }
+  function equipCop(a) {
+    cop = a;
+    const k = cop.d.hp / 190; cop.d = { ...cop.d, hp: LONE.hp * k, speed: LONE.speed, size: LONE.size }; cop.hp = cop.d.hp; cop.name = 'Super cop'; cop.r = .65; cop.h = 2.05; cop.guard = 0; if (cop.jet) cop.jet.plate.visible = false;
+  }
+  function bribed(spawn) {
+    equipCop(spawn('soldier', dress()));
+    cop.bribed = true;
+    cop.name = 'Bribed Super Cop';
+    st = 'solo'; t = finds = blind = told = 0; gap = 3;
+    return cop;
+  }
   function rush() {
-    const w = ways(1, 72)[0]; st = 'rush'; t = 0; finds = blind = 0; D.copy(w.d); far = Math.max(8, w.l - 1); base.copy(pl.p); S.crossVectors(UP, D).normalize(); cop = enlist('soldier', dress()); const k = cop.d.hp / 190; cop.d = { ...cop.d, hp: LONE.hp * k, speed: LONE.speed, size: LONE.size }; cop.hp = cop.d.hp; cop.name = 'Super cop'; cop.r = .65; cop.h = 2.05; cop.guard = 0; if (cop.jet) cop.jet.plate.visible = false; take(cop); cop.grip = mine; place(far); side = Math.random() < .5 ? 1 : -1;
+    const w = ways(1, 72)[0]; st = 'rush'; t = 0; finds = blind = 0; D.copy(w.d); far = Math.max(8, w.l - 1); base.copy(pl.p); S.crossVectors(UP, D).normalize(); equipCop(enlist('soldier', dress())); take(cop); cop.grip = mine; place(far); side = Math.random() < .5 ? 1 : -1;
     if (!clear2(side)) side = -side; aim.set(cop, true); if (films() && !body().first) { eye = seat(); if (eye) { halt(); hush(); say('Super cop'); } } snd.whoosh?.(true); snd.noise?.('bandpass', 300, 1900, IN + ASK * .7, .3, 1.4); hint('A super cop is right behind you!', 1.6);
   }
   const clear2 = s => { const W = world(); return !W.solid(pl.p.x + S.x * s * 1.3, pl.p.y + 1, pl.p.z + S.z * s * 1.3) && free(tmp.copy(pl.p).setY(pl.p.y + 1).clone(), pl.p.clone().addScaledVector(S, s * 1.2).setY(pl.p.y + 1)); };
@@ -154,7 +165,7 @@ export function createEntrance({ me, pl, foes, world, off, grade, films, soft, n
   }
 
   return {
-    begin, run, get st() { return st; }, get t() { return t; }, get cop() { return cop; }, get team() { return team; }, get how() { return how; }, get told() { return from; },
+    begin, bribed, run, get st() { return st; }, get t() { return t; }, get cop() { return cop; }, get team() { return team; }, get how() { return how; }, get told() { return from; },
     get holds() { return !!st; }, get on() { return !!eye || st === 'ask' || st === 'carry'; }, get seen() { return !!eye; }, get scene() { return st === 'team' && !!eye; }, get still() { return !!eye || st === 'carry'; }, get solo() { return st === 'solo' || st === 'carry' || st === 'breath'; },
     // The dash works too, whether or not the key is lit.
     dash() { if (st !== 'ask' || t < ASK * .25) return !!eye || st === 'carry'; focus.drop(); away(t > ASK * .6); return true; },
@@ -169,7 +180,10 @@ export function createEntrance({ me, pl, foes, world, off, grade, films, soft, n
         else if (st === 'ask') { const u = clamp(t / ASK, 0, 1); place(GRAB + (far - GRAB) * (1 - u) ** 1.7); if (t > ASK + (from ? 0 : .35)) { focus.drop(); caught(); } } else past(real); return !!eye;
       }
       if (st === 'carry') { haulOn(real); return true; }
-      if (st === 'solo') { if (foes.includes(cop) && cop.st !== 'dead') return false; st = 'breath'; t = 0; cop = null; pay(LONE.pays); me.hp = Math.min(100, me.hp + 30); snd.cheer?.(.4); snd.chime(); hint(`The super cop is down: ${LONE.pays} credits. The team heard that.`, 2.2); return false; }
+      if (st === 'solo') { if (foes.includes(cop) && cop.st !== 'dead') return false;
+        // A hired cop pays the taunt reward and leaves without calling SWAT.
+        if (cop?.bribed) { st = cop = null; return false; }
+        st = 'breath'; t = 0; cop = null; pay(LONE.pays); me.hp = Math.min(100, me.hp + 30); snd.cheer?.(.4); snd.chime(); hint(`The super cop is down: ${LONE.pays} credits. The team heard that.`, 2.2); return false; }
       if (st === 'breath') { if (t > BREATH && !busy()) call('Here comes the whole team.'); return false; }
       set(); if (eye && how === 'ram' && kick.lengthSq() > .01) { const p = pl.p.clone().addScaledVector(kick, real); if (free(middle(pl.p).clone(), middle(p).clone())) pl.p.copy(p); world().push(pl.p, .4, 1.8); pl.p.y = Math.max(pl.p.y, world().floor(pl.p.x, pl.p.z, pl.p.y + .6)); kick.multiplyScalar(Math.exp(-real * 7)); } if (t >= end) { kick.set(0, 0, 0); done(); return false; } return !!eye;
     },

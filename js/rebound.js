@@ -42,8 +42,8 @@ export function createRebound({ me, pl, live, foes, world, plan, grade, off, aim
   // Too heavy to be thrown. In the Pit only the colossus is, and whatever goes on four legs.
   const heavy = a => a.big && !(pit() && (a.man || a.d.walks && a.kind !== 'colossus'));
   // They hit a wall. n: away from it. True: it is looked after here.
-  function wall(a, n) {
-    if (heavy(a) || a.d.fixed || a.splat || a.hp <= 0 || a.st !== 'fly') return false; n = n.clone().setY(0).normalize(); const at = a.p.clone().addScaledVector(n, -a.r).setY(a.p.y + a.h * .55); if (can(a, WALL)) { bang(at, n.clone()); spring(a); return true; } cracks(at, n, 1.15 + a.r * .5);
+  function wall(a, n, blast = false) {
+    if (heavy(a) || a.d.fixed || a.splat || (!blast && a.hp <= 0) || a.st !== 'fly') return false; n = n.clone().setY(0).normalize(); const at = a.p.clone().addScaledVector(n, -a.r).setY(a.p.y + a.h * .55); if (!blast && can(a, WALL)) { bang(at, n.clone()); spring(a); return true; } cracks(at, n, 1.15 + a.r * .5);
     begin(a, 'wall', { n, in: Math.max(0, a.r - .2) }); a.p.addScaledVector(n, -a.splat.in); a.face = Math.atan2(n.x, n.z); a.open = Math.max(a.open || 0, STUCK[0] + STUCK[1]); crash.front(tmp.copy(at).addScaledVector(n, .2), n, 1.6 + a.r, '#ffe2a0', .4); crash.dust(at, 8, { speed: 3, d: n, size: .8 + a.r * .4 }); crash.punch(n.clone().multiplyScalar(-1), .12); pop(tmp.copy(at).addScaledVector(n, .4), 1.3, '#ffe2a0', .24); snd.hit?.(.8); snd.boom?.(.5); shake(.14); freeze(.04, .16); say('Wall splat'); return true;
   }
   // They come down on the ground at this speed. True: they stay flat, or are already on their way back.
