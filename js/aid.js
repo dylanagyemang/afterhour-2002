@@ -22,7 +22,7 @@ export function createAid({ me, pl, live, foes, world, plan, grade, hard, clash,
 
   /* ---- they cheat ---- */
   function cheat() {
-    const n = now, a = n.h.a, l = foes.filter(b => b !== a && live(b) && b.hp > 0 && !b.big && !b.d.fixed && !b.beam && !b.nova && !b.rise && !b.toss && !b.grip && ['chase', 'wind', 'strike'].includes(b.st) && b.p.distanceTo(pl.p) < 30 && b.p.distanceTo(pl.p) > 2.5 && clearShot(b)); const lift = able(a), more = l.length && (!lift || Math.random() < .55); if (!more && !lift) return;
+    const n = now, a = n.h.a, l = foes.filter(b => b !== a && !b.far && live(b) && b.hp > 0 && !b.big && !b.d.fixed && !b.beam && !b.nova && !b.rise && !b.toss && !b.grip && ['chase', 'wind', 'strike'].includes(b.st) && b.p.distanceTo(pl.p) < 30 && b.p.distanceTo(pl.p) > 2.5 && clearShot(b)); const lift = able(a), more = l.length && (!lift || Math.random() < .55); if (!more && !lift) return;
     if (more) {
       l.sort((p, q) => p.p.distanceTo(pl.p) - q.p.distanceTo(pl.p)); const b = l[0], from = b.p.clone(); n.in = { k: 'foe', b, t: 0, long: FLIGHT, from }; b.st = 'led'; b.t = 0; b.move = ''; b.mark = b.rip = b.grab = b.dodge = null; b.v.set(0, 0, 0); b.lead = () => now?.in?.b === b; b.grip = { tilt: 0, fast: 24, pose(q) { for (let i = 0; i < 26; i++) q[i] = LEAP[i]; q[24] = 1; } }; ring(b.p, .3, b.r + 2, .5, '#ff7a3c', false); say(`${nameOf(a)} calls for help`);
     } else {

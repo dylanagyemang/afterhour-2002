@@ -59,7 +59,7 @@ export function createGrapple({ me, pl, live, foes, world, grade, hard, focus, s
   const flames = [new Flame(), new Flame()], storms = [new Storm(), new Storm()]; for (const f of flames) add(f.g); for (const s of storms) add(s.g);
   const M = new V(), F = new V(), S = new V(), tmp = new V(), tmp2 = new V(), c0 = new V(), mine = { p: null, yaw: 0, tilt: 0, rise: 0, size: 1 }, his = { ...mine }; let now = null, gap = 5, told = 0, taught = 0, shot = 0;
   const who = a => WHO[a.kind] || REST, turn = (a, b) => Math.atan2(b.x - a.x, b.z - a.z), near = w => Math.atan2(Math.sin(w), Math.cos(w)), size = a => a.jet ? a.d.size : 1, tall = a => a.h * size(a), pivot = a => a.jet ? .95 * a.d.size : a.d.walks ? 1.2 : .55;
-  const FREE = ['chase', 'wind', 'strike', 'hurt', 'down', 'fly'], can = a => live(a) && FREE.includes(a.st) && !a.d.fixed && a.kind !== 'ray' && !a.nova && !(a.rise?.level > 2) && a.hp > 0;
+  const FREE = ['chase', 'wind', 'strike', 'hurt', 'down', 'fly'], can = a => live(a) && !a.far && FREE.includes(a.st) && !a.d.fixed && a.kind !== 'ray' && !a.nova && !(a.rise?.level > 2) && a.hp > 0;
   const armed = a => { if (a.jet) return true; const n = a.beast?.names; return !!n && ARMS.some(l => l.every(x => n.includes(x))); };
   // Bosses, once they are nearly done for: a grab takes what is left of their power.
   // Whom you can drain, by how far you have learned it at the outfitter: 1 small ones, 2 strong ones your size, 3 big ones, 4 bosses.
@@ -110,7 +110,7 @@ export function createGrapple({ me, pl, live, foes, world, grade, hard, focus, s
     h.long = { shoulder: .56, swing: .42 + (h.sweep || 0) * .085, toss: .42, slam: .42, heave: .92, suplex: .78, whip: .66 + (h.sweep || 0) * .07, drum: 1.02, bomb: .86, psi: 1.75 }[h.st] * (a.big ? SLOW : 1); if (['suplex', 'whip', 'drum', 'bomb', 'psi'].includes(h.st)) say(NAMES[h.st]); snd.whoosh?.(true);
   }
   /* ---- where they go, and whom you hit with them ---- */
-  const fit = b => live(b) && b.hp > 0 && !b.toss && b.st !== 'led' && b.st !== 'fly', around = (a, R = NEAR) => foes.filter(b => b !== a && fit(b) && b.p.distanceTo(pl.p) < R && Math.abs(b.p.y - pl.p.y) < (pl.fly ? 6 : 2.6)).sort((x, y) => x.p.distanceTo(pl.p) - y.p.distanceTo(pl.p));
+  const fit = b => live(b) && !b.far && b.hp > 0 && !b.toss && b.st !== 'led' && b.st !== 'fly', around = (a, R = NEAR) => foes.filter(b => b !== a && fit(b) && b.p.distanceTo(pl.p) < R && Math.abs(b.p.y - pl.p.y) < (pl.fly ? 6 : 2.6)).sort((x, y) => x.p.distanceTo(pl.p) - y.p.distanceTo(pl.p));
   const open = (from, w, l) => { const W = world(); for (let r = .8; r < l; r += .5) if (W.solid(from.x + Math.sin(w) * r, from.y + 1.1, from.z + Math.cos(w) * r)) return r; return 0; };
   // Whoever is nearest with nothing in between, or else a wall to throw them at. Null: just off somewhere.
   function target(a) {
@@ -250,7 +250,7 @@ export function createGrapple({ me, pl, live, foes, world, grade, hard, focus, s
   /* ---- what you look like, and them with you ---- */
   function step(dt) {
     const h = now, a = h.a, t = h.t; F.set(Math.sin(h.f), 0, Math.cos(h.f)); me.buf = 0;
-    if (h.st === 'reach') { const l = a ? Math.hypot(a.p.x - pl.p.x, a.p.z - pl.p.z) : 0; if (a && can(a) && l < rim(a) + .95 && Math.abs(a.p.y - pl.p.y) < Math.max(1.6, tall(a) * .7)) return caught(a); if (t > REACH) { const no = h.no; now = null; me.stun = Math.max(me.stun, .12); if (no?.d.fixed) hint('That is bolted to the ground.', 1.6); } return; }
+    if (h.st === 'reach') { const l = a ? Math.hypot(a.p.x - pl.p.x, a.p.z - pl.p.z) : 0; if (a && can(a) && l < rim(a) + .95 && Math.abs(a.p.y - pl.p.y) < Math.max(1.6, tall(a) * .7)) return caught(a); if (t > REACH) { const no = h.no; now = null; me.stun = Math.max(me.stun, .12); if (no?.far) hint('A friend is busy with that one.', 1.6); else if (no?.d.fixed) hint('That is bolted to the ground.', 1.6); } return; }
     if (!foes.includes(a) || a.hp <= 0 && a.st !== 'led') { now = null; if (a.grip) free(a); return; } me.safe = Math.max(me.safe, .3);
     const mid = pivot(a), far = near2(a);
     if (h.st === 'hold') { const u = flat(t / .14), s = h.fate ? Math.sin(h.real * 33) * .05 : 0; pl.face = h.f; c0.copy(pl.p).addScaledVector(F, far + s).setY(pl.p.y + mid + .12 * u); c0.lerp(h.at, 1 - u); place(a, c0, a.face + near(h.f + PI - a.face) * u, 0);

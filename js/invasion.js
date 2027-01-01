@@ -132,7 +132,7 @@ export function createInvasion(scene, world, pl, store, { hint, snd, xeno, focus
     // Something broke while they were here, whoever did it.
     broke(what) { if (!plan) return; what === 'tower' ? plan.broke.towers++ : plan.broke.fronts++; },
     ended(how) { if (plan) settle(how); },
-    goal() { return plan?.threat ? { p: plan.threat.p, name: plan.threat.name } : downed() ? { p: downed().p, name: 'HELP UP' } : null; },
+    ground, goal() { return plan?.threat ? { p: plan.threat.p, name: plan.threat.name } : downed() ? { p: downed().p, name: 'HELP UP' } : null; },
     dots() { return !plan ? [] : [...folk.map(h => ({ p: h.p, col: h.hp > 0 ? '#7fe8a8' : '#ffd36a' })), ...(plan.threat ? [{ p: plan.threat.p, col: '#ff2a1a' }] : [])]; },
     // real: your time. dt: theirs. c: W, era, open (out under the sky with nothing else on)
     update(real, dt, c) {

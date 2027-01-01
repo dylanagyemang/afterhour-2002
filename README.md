@@ -261,9 +261,16 @@ Every race, police chase, fight, siege and rescue opens with a random fast song,
 
 While somebody is in the room with you, **City tag** and both **casual races** start for everybody. Computer players fill the empty places, take over when somebody drops out, and play on for whoever was busy when it began. The menu does not pause a game with friends, and the short scene with the police is left out.
 
-Everything else stays your own: fights, enemies, police, missions, broken windows, trains, weather and credits are not shared, so a friend in a fight seems to box the air. Keep the game's window in view while you play: a hidden tab stands still, and the host's tab also moves the computer players.
+**Invasion** (Menu → Play → Fights) becomes a raid you fight together, in any year: three waves, more enemies the more you are, and a strength that rises with the raids you have won. The host has to be out in the open street, and everybody lands there.
 
-There is no server. Everybody is connected straight to whoever opened the room (WebRTC), and the room closes when they leave. Two free public services help them find each other: PeerJS passes on the first greeting, and STUN servers of Google and Cloudflare tell each browser its own address. Friends in a room can therefore see each other's internet address. Some networks, mostly at schools, offices and on mobile data, block direct connections; then it says so. See `js/link.js` for the connection and `js/room.js` for the room.
+- Each enemy is after one of you. Hit one that is after a friend and it turns on you, so you can pull it off them. If the friend has just hit it or holds it, it stays with them and your blow simply counts. You cannot grab it then.
+- You see each other's beams, blasts, shockwaves and auras, and the health of your friends under your own. Your attacks do not hurt each other.
+- Whoever has no health left stays down, and their enemies go to whoever is nearest. Stand beside them for two and a half seconds to help them up. Everybody gets up when a wave is over. When all of you are down, the raid is lost.
+- Nothing slows time and the short films are left out, because the others fight on. You cannot taunt either.
+
+Everything else stays your own: all other fights, police, missions, broken windows, trains, weather and credits are not shared, so a friend in a fight of their own seems to box the air. Keep the game's window in view while you play: a hidden tab stands still, and the host's tab also moves the computer players.
+
+There is no server. Everybody is connected straight to whoever opened the room (WebRTC), and the room closes when they leave. Two free public services help them find each other: PeerJS passes on the first greeting, and STUN servers of Google and Cloudflare tell each browser its own address. Friends in a room can therefore see each other's internet address. Some networks, mostly at schools, offices and on mobile data, block direct connections; then it says so. See `js/link.js` for the connection, `js/room.js` for the room and `js/squad.js` for raids.
 
 ## Casual races
 

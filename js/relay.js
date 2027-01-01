@@ -5,7 +5,7 @@ import { clamp } from './core.js';
 
 const V = THREE.Vector3, FAR = 15, WAIT = .1, SPEED = 26, HURT = 20; // how far off the next one may be, seconds from the last blow until you have hold of them, metres a second, what it does
 export function createRelay({ me, pl, live, foes, world, aim, grapple, snd, burst, pop, ring, damage, say, freeze, clearShot, off }) {
-  const tmp = new V(), d = new V(), tall = a => a.h * (a.jet ? a.d.size : 1), good = b => foes.includes(b) && live(b) && b.hp > 0 && !b.toss && b.st !== 'led';
+  const tmp = new V(), d = new V(), tall = a => a.h * (a.jet ? a.d.size : 1), good = b => foes.includes(b) && !b.far && live(b) && b.hp > 0 && !b.toss && b.st !== 'led';
   // The nearest one, rather ahead of you than behind.
   function next(a) { let o = null, s = 1e9; for (const b of foes) { if (b === a || !good(b) || b.st === 'fly') continue; const l = b.p.distanceTo(a.p); if (l > FAR || Math.abs(b.p.y - a.p.y) > 9 || !clearShot(a, b.p)) continue; const w = Math.atan2(b.p.x - pl.p.x, b.p.z - pl.p.z) - pl.face, k = l + 2.5 * (1 - Math.cos(w)); if (k < s) { s = k; o = b; } } return o; }
   // The blow that finished them has just landed. True: they are on their way to somebody else, or will be in a moment.

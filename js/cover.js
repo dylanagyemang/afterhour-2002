@@ -12,7 +12,7 @@ const strength = a => a.man ? clamp((a.who.hp - 80) / 700, .1, .85) : HOLDS[a.ki
 
 export function createCover({ me, pl, live, foes, world, grade, snd, burst, pop, ring, crash, damage, say, freeze, hint, cheer }) {
   let now = null, rest = 2, told = 0; const hit = new V(), dir = new V(), to = new V(), tall = a => a.h * (a.jet ? a.d.size : 1);
-  const able = (b, a) => b !== a && live(b) && b.hp > 0 && !isGiant(b) && !b.d.fixed && !b.toss && !b.grip && !b.nova && !b.rise && !b.beam && !b.splat && !b.dodge && !(b.stagger > 0) && !(b.open > .3) && ['chase', 'wind', 'strike'].includes(b.st) && tall(b) < tall(a);
+  const able = (b, a) => b !== a && !b.far && live(b) && b.hp > 0 && !isGiant(b) && !b.d.fixed && !b.toss && !b.grip && !b.nova && !b.rise && !b.beam && !b.splat && !b.dodge && !(b.stagger > 0) && !(b.open > .3) && ['chase', 'wind', 'strike'].includes(b.st) && tall(b) < tall(a);
   // Arms up and crossed, or flung wide.
   function pose(q) { const o = now; q.fill(0); const u = o ? o.u : 1; if (o?.block) { q[0] = q[3] = lerp(-.6, -1.75, u); q[1] = -.38; q[4] = .38; q[2] = q[5] = -2.05; q[11] = .2; q[16] = .15; } else { q[0] = q[3] = lerp(-.4, -1.3, u); q[1] = 1.15; q[4] = -1.15; q[2] = q[5] = -.3; q[11] = -.12; q[25] = .8; } q[6] = -.75; q[7] = 1.1; q[8] = .35; q[9] = .9; q[18] = q[19] = .5; q[20] = q[21] = 1; }
   function free(b, st) { b.lead = b.grip = null; b.st = st; b.t = 0; b.tip = 0; b.move = ''; b.cd = Math.max(b.cd, .7); if (b.jet) b.jet.tilt = 0; if (!b.swat) b.air = b.p.y > world().floor(b.p.x, b.p.z, b.p.y + .5) + .2; }
