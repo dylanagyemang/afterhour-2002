@@ -26,7 +26,7 @@ export function createMenace({ me, pl, live, foes, world, plan, grade, tier, har
   const storms = [new Storm(), new Storm()]; for (const s of storms) add(s.g); const tmp = new V(), F = new V(), S = new V(), C = new V(), mine = { p: null, yaw: 0, tilt: 0, rise: 0, size: 1 }, his = { ...mine };
   let gap = FIRST, tick = 0, chance = false, scene = null, seenN = 0, hop = 3, rest = 0, told = 0, felt = 0, caught = 0, clock = 0; // scene: { kind: 'sense' or 'catch', a, t, ... }
   const who = a => a.man && !hard(a) && !a.who.wild && !a.boss && plan().wits ? null : WHO[a.kind], levelOf = a => a.boss ? 3 : (WHO[a.kind]?.level || 1) + (a.man && a.d.hard ? 1 : 0), tall = a => a.h * (a.jet ? a.d.size : 1);
-  const hue = a => a.who?.wild ? ['#a03cff', '#ecd8ff'] : a.kind === 'stalker' ? ['#4a4cff', '#dfe4ff'] : a.kind === 'captain' || a.man ? ['#ffa51c', '#fff0c0'] : ['#ff2f0c', '#ffd9a0'];
+  const hue = a => a.glow || (a.who?.wild ? ['#a03cff', '#ecd8ff'] : a.kind === 'stalker' ? ['#4a4cff', '#dfe4ff'] : a.kind === 'captain' || a.man ? ['#ffa51c', '#fff0c0'] : ['#ff2f0c', '#ffd9a0']);
 
   /* ---- they power up ---- */
   function starts(a, far) {

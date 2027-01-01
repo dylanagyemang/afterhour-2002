@@ -92,7 +92,7 @@ export function createSurge({ me, pl, foes, live, hard, all, world, base, plan, 
   }
 
   return {
-    full: FULL, tear,
+    full: FULL, tear, pulse,
     // Somebody is about to fill up, so you may as well, for so many seconds.
     free(s) { rest = 0; me.spent = Math.max(me.spent || 0, s); was = true; tipT = s; },
     // Two full powers have met and one of them burst: the widest explosion there is, the fronts all round, and holes in the street. inn: under a roof, where it stays small.

@@ -38,6 +38,7 @@ const PUSH = pose({ aL: -1.5, sL: .3, eL: -.7, aR: -1.5, sR: -.3, eR: -.7, tL: -
 const DRAW = pose({ aL: -.2, sL: .35, eL: -1.5, aR: -1.45, sR: -.1, eR: -.2, tL: -.7, kL: .8, tR: .45, kR: .25, oL: .1, oR: -.1, bob: -.12, lean: .12, turn: .25, nod: -.05, fR: .5, gL: 1, gR: 0 });
 const ARCH = pose({ aL: -2.5, sL: .2, eL: -.5, aR: -2.5, sR: -.2, eR: -.5, tL: .1, kL: 1.2, tR: .1, kR: 1.2, bob: -.1, lean: -.55, turn: 0, nod: -.5, fL: .5, fR: .5, gL: .8, gR: .8, shout: 1 });
 const FIST = pose({ aL: -1.35, sL: .1, eL: -.5, aR: -.7, sR: -.25, eR: -2.1, tL: -.6, kL: .75, tR: .45, kR: .4, bob: -.12, lean: .14, turn: 0, nod: 0, gL: 1, gR: 1, shout: .3 });
+export const HOLDS = { GO, HOLD, LOAD, OVER, WHIRL, LIFT, HEAVE, LIMP, TAKEN, PUSH, ARCH }; // js/spar.js throws with them too
 const FLOAT = { tL: -.5, kL: 1.0, tR: .22, kR: .95, bob: 0, fL: .6, fR: .6 };
 // The arms of a monster or a machine: left and right, shoulder, elbow and wrist. sh: how high the shoulders are, len: how long an arm is. A person has none of these but may use them.
 export function armsOf(a) {
@@ -52,7 +53,7 @@ export function bendArm(a, arms, n, F, to) {
 const mix = (q, A, B, u) => { for (let i = 0; i < 26; i++) q[i] = lerp(A[i], B[i], u); };
 // From one pose through the next without stopping at any of them: only where a joint turns back or holds still does it come to rest.
 const slope = (l, i, j) => { if (i < 1 || i > l.length - 2) return 0; const a = (l[i][1][j] - l[i - 1][1][j]) / (l[i][0] - l[i - 1][0]), b = (l[i + 1][1][j] - l[i][1][j]) / (l[i + 1][0] - l[i][0]); return a * b > 0 ? 2 * a * b / (a + b) : 0; };
-const keys = (q, l, t) => { let i = 1; while (i < l.length - 1 && t > l[i][0]) i++; const A = l[i - 1], B = l[i], d = B[0] - A[0], u = part(t, A[0], B[0]), v = u * u, w = v * u; for (let j = 0; j < 26; j++) q[j] = (2 * w - 3 * v + 1) * A[1][j] + (w - 2 * v + u) * d * slope(l, i - 1, j) + (3 * v - 2 * w) * B[1][j] + (w - v) * d * slope(l, i, j); };
+export const keys = (q, l, t) => { let i = 1; while (i < l.length - 1 && t > l[i][0]) i++; const A = l[i - 1], B = l[i], d = B[0] - A[0], u = part(t, A[0], B[0]), v = u * u, w = v * u; for (let j = 0; j < 26; j++) q[j] = (2 * w - 3 * v + 1) * A[1][j] + (w - 2 * v + u) * d * slope(l, i - 1, j) + (3 * v - 2 * w) * B[1][j] + (w - v) * d * slope(l, i, j); };
 
 export function createGrapple({ me, pl, live, foes, world, grade, hard, focus, snd, soft, films, near3, hint, say, freeze, burst, pop, ring, dent, damage, hurt, nearest, off, wish, add, busy, body, tint, cheer, crash, warped, moved, aim, flat: flatten, outfox }) {
   const flames = [new Flame(), new Flame()], storms = [new Storm(), new Storm()]; for (const f of flames) add(f.g); for (const s of storms) add(s.g);

@@ -1,6 +1,7 @@
 // Dance battle. Someone in the club calls you out: they show four short rounds of moves, you answer each on the beat. The
 // crowd walks over and makes a ring. Whoever has the room behind them at the end wins.
 import * as THREE from 'three';
+import { ink } from './night.js';
 import { Beams, clamp, lerp } from './core.js';
 import { Jet } from './jets.js';
 import { dressed, figure } from './people.js';
@@ -117,7 +118,7 @@ export function createBattle(scene, pl, { hint, store, snd, groove, words }) {
     if (end) return;
     x.save(); x.beginPath(); x.rect(X0 - 4, top, L * 4 + 8, h - top); x.clip();
     for (let i = 0; i < 4; i++) { x.globalAlpha = 1; const g = x.createLinearGradient(0, top, 0, h); g.addColorStop(0, '#04121f00'); g.addColorStop(.35, '#04121fa8'); g.addColorStop(1, '#04121fd8'); plate(X0 + i * L + 2, top, [L - 4, h - top], g, 10); if (flash[i] > 0) { x.globalAlpha = flash[i] * .3; plate(X0 + i * L + 2, hitY - 60, [L - 4, 106], COLOURS[i], 10); } }
-    const arrow = (i, Y, s, fill, line, al) => { x.save(); x.globalAlpha = al; x.translate(X0 + (i + .5) * L, Y); x.rotate([-Math.PI / 2, Math.PI, 0, Math.PI / 2][i]); x.beginPath(); x.moveTo(0, -s); x.lineTo(s * .95, 0); x.lineTo(s * .42, 0); x.lineTo(s * .42, s * .85); x.lineTo(-s * .42, s * .85); x.lineTo(-s * .42, 0); x.lineTo(-s * .95, 0); x.closePath(); x.lineJoin = 'round'; if (fill) { x.fillStyle = fill; x.fill(); } x.lineWidth = 2.5; x.strokeStyle = line; x.stroke(); x.restore(); };
+    const arrow = (i, Y, s, fill, line, al) => { x.save(); x.globalAlpha = al; x.translate(X0 + (i + .5) * L, Y); x.rotate([-Math.PI / 2, Math.PI, 0, Math.PI / 2][i]); x.beginPath(); x.moveTo(0, -s); x.lineTo(s * .95, 0); x.lineTo(s * .42, 0); x.lineTo(s * .42, s * .85); x.lineTo(-s * .42, s * .85); x.lineTo(-s * .42, 0); x.lineTo(-s * .95, 0); x.closePath(); x.lineJoin = 'round'; if (fill) { x.fillStyle = ink(fill); x.fill(); } x.lineWidth = 2.5; x.strokeStyle = line; x.stroke(); x.restore(); };
     const S = L * .29, near = 1 - ((b % 1) + 1) % 1; for (let i = 0; i < 4; i++) arrow(i, hitY, S * (1.06 + .1 * near ** 4 * (soft ? .3 : 1) + flash[i] * .12), null, turn === 0 ? '#ffb4e299' : '#ffffffd0', 1);
     const ahead = 4.2; for (const n of notes) { const d = n.b - b; if (d > ahead || d < -.6 || n.done === 1) continue; const Y = hitY - d / ahead * (hitY - top + 10); arrow(n.lane, Y, S, n.who ? COLOURS[n.lane] : '#c98ab2', n.who ? '#ffffff' : '#ffd9ef', (d < 0 ? 1 + d * 1.6 : clamp((ahead - d) * 2, 0, 1)) * (n.who ? 1 : .75)); }
     x.restore(); if (saidT > 0) T(said, w / 2, hitY - 52, 22, said === 'Perfect' ? '#c9f02e' : said === 'Miss' || said === 'Off beat' ? '#ff8ad0' : '#ffffff'); if (me.streak > 3 && turn === 1) T(me.streak + ' in a row', w / 2, hitY - 78, 14, '#c9f02e');
