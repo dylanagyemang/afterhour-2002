@@ -28,6 +28,11 @@ export function step(a, W, dt, free) {
   const f = W.floor(p.x, p.z, p.y + .5); if (p.y < f || mode === 'run' && !over && p.y - f < .5) p.y = f; if (p.y <= f && v.y < 0) v.y = 0;
   a.way2 = mode; a.hang = mode === 'climb' || mode === 'over' ? 1 : 0; a.stepped = (a.stepped || 0) + (mode === 'climb' ? CLIMB * .55 : Math.hypot(v.x, v.z)) * dt * (Math.hypot(v.x, v.z) > 6 ? 1.75 : 2.9);
 }
+// Somebody who is moved by another player's game (js/room.js): only where they are and how fast is known, and this works out the rest. wall: which way the wall is there, if any.
+export function guess(a, W, dt, wall) {
+  const p = a.p, v = a.v, h = Math.hypot(v.x, v.z), up = p.y - W.floor(p.x, p.z, p.y + .5), climbs = up > .5 && (v.y > 3 && h < 3.2 || wall && Math.abs(v.y) < 1.5 && h < 1.5);
+  a.way2 = climbs ? 'climb' : up > .6 ? h > 4.5 ? 'leap' : 'fall' : 'run'; a.wall = wall; a.hang = climbs ? 1 : 0; a.stepped = (a.stepped || 0) + (climbs ? CLIMB * .55 : h) * dt * (h > 6 ? 1.75 : 2.9);
+}
 // How that looks. Returns the way they face, or null if anything will do.
 export function pose(a, q, t) {
   const sp = Math.hypot(a.v.x, a.v.z), w = a.stepped || 0, run = sp > 6;

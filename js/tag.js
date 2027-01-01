@@ -4,10 +4,11 @@ import * as THREE from 'three';
 import { Beams, clamp } from './core.js';
 import { Jet, flyPose } from './jets.js';
 import { open, outfit, STYLES } from './flyer.js';
-import { aim, pose as onFoot, step } from './afoot.js';
+import { aim, guess, pose as onFoot, step } from './afoot.js';
 import { along, drop, replan, stood } from './route.js';
 import { linger, moved, stays } from './camp.js';
 // Over the city whoever is it flies a tenth faster (CHASER), or nobody would ever be caught.
+// With `card` friends play (js/room.js), over the city and in the Warren.
 // With `maze` it is played inside the Warren: nobody can leave, and they find their way by the net of js/alleys.js. With `foot` nobody
 // flies there either: they run, climb and jump like you do (js/afoot.js).
 
@@ -27,7 +28,7 @@ export function createTag(scene, pl, { hint, chime, tight, alleys, slip, jump })
   let card = null, asked = 0, world = null; // card: a game with friends (js/room.js). live: one of the others is a friend, who moves their own body
   const at = i => i === card.me ? you : others.find(a => a.seat === i), no = a => a === you ? card.me : a.seat, sums = () => card.seats.map((_, i) => at(i).it);
   // A friend has gone: a computer player flies on from there.
-  function manned(a) { const s = card?.seats[a.seat], on = !!s && s.slot >= 0 && !s.out; if (on === a.live) return; const p = a.p; a.live = on; a.jet.scan(false); a.jet = on ? card.who(a.seat).jet : a.own; a.p = a.jet.p; if (!on && p) { a.p.copy(p); a.was ||= new V(); a.was.set(0, -99, 0); } }
+  function manned(a) { const s = card?.seats[a.seat], on = !!s && s.slot >= 0 && !s.out; if (on === a.live) return; const p = a.p; a.live = on; a.jet.scan(false); a.jet = on ? card.who(a.seat).jet : a.own; a.p = a.jet.p; a.prey = null; if (!on && p) { a.p.copy(p); a.was ||= new V(); a.was.set(0, -99, 0); a.goal.copy(p); a.speed = 0; a.way2 = 'run'; drop(a); } }
   function rest() { card = null; for (const a of others) if (a.jet !== a.own) { a.jet.scan(false); a.jet = a.own; a.p = a.jet.p; a.live = false; } }
   let mark = null, told = 0, spoke = 0; // mark: who your arrows lead to while you are it
   // Too long in one small spot: whoever is it goes for you first, then for anybody else who does the same. In a narrow place it takes less.
@@ -159,6 +160,8 @@ export function createTag(scene, pl, { hint, chime, tight, alleys, slip, jump })
     sum() { if (on && card?.host) card.send({ t: 'sum', sum: sums(), clock, it: no(it) }); },
     // Where everybody begins when friends play: round p, each with a clear line to it.
     spots(W, p) { return [0, 1, 2, 3].map(i => { if (!i) return [p.x, p.y, p.z]; for (const d of [15, 10, 6, 3]) for (let k = 0; k < 12; k++) { const w = i * 2.1 + k * 2.4, q = new V(p.x + Math.sin(w) * d, p.y + (i - 2) * 1.5, p.z + Math.cos(w) * d); if (q.y > 1 && free(W, q) && open(W, p, q)) return [q.x, q.y, q.z]; } return [p.x, p.y, p.z]; }); },
+    // The same in the Warren: p, and three places a little way off in the net n.
+    nooks(W, n, p, walk) { const d = n.sweep(n.find(p)), out = [p.clone()]; for (const gap of [5, 3, 0]) for (let k = 0; k < 500 && out.length < 4; k++) { const m = n.any(), q = n.points[m]; if (d[m] > 2 && d[m] < 8 && (!walk || q.stand) && free(W, q) && out.every(o => o.distanceTo(q) >= gap)) out.push(q.clone()); } while (out.length < 4) out.push(p.clone()); return out.map(q => [q.x, q.y, q.z]); },
     launch(W, friend, inside, friends) { // inside: { pay, foot } for the game in the Warren
       rest(); card = friends || null; world = W; asked = 0; if (card) pl.p.set(...card.at[card.me]); maze = !!inside; foot = !!inside?.foot; prize = inside?.pay; field = aid = null; fieldAt = -1; if (maze) { alleys.ready(W); net = foot ? alleys.foot : alleys; } on = true; clock = -3; mark = null; told = spoke = 0; for (const a of all) { moved(a); a.hot = a.idle = 0; a.prey = null; } bye = safe = trip = 0; out = 0; fuel = 1; dry = false; last = null; tail.length = 0; card ? mid.set(...card.mid) : mid.copy(pl.p); hud.hidden = false; const names = [...NAMES].sort(() => Math.random() - .5), kinds = Object.keys(STYLES).sort(() => Math.random() - .5);
       you.it = 0; you.trail.length = 0;
@@ -168,7 +171,8 @@ export function createTag(scene, pl, { hint, chime, tight, alleys, slip, jump })
           a.jet.wear(outfit(kinds[i])); a.p.copy(pl.p); let found = false;
           for (const d of [17, 11, 6, 3]) for (let k = 0; k < 12 && !found; k++) { const w = pl.yaw + Math.PI + (i - 1) * .7 + k * 2.4, q = tmp.set(pl.p.x + Math.sin(w) * d, pl.p.y + (Math.random() - .3) * d * .3, pl.p.z + Math.cos(w) * d); if (q.y > 1 && open(W, pl.p, q)) { a.p.copy(q); found = true; } }
         }
-        if (maze) { const d = net.sweep(net.find(pl.p)), P = net.points; let n = net.any(); for (let k = 0; k < 400; k++) { const m = net.any(); if (d[m] > 3 && d[m] < 9 && (!foot || P[m].stand) && all.every(b => b === a || b.p.distanceTo(P[m]) > 3)) { n = m; break; } } a.p.copy(P[n]); a.was.copy(a.p); a.goal.copy(a.p); a.speed = 0; a.way2 = 'run'; }
+        if (maze && card) { a.was.copy(a.p); a.goal.copy(a.p); a.speed = 0; a.way2 = 'run'; } // the host has chosen the places
+        else if (maze) { const d = net.sweep(net.find(pl.p)), P = net.points; let n = net.any(); for (let k = 0; k < 400; k++) { const m = net.any(); if (d[m] > 3 && d[m] < 9 && (!foot || P[m].stand) && all.every(b => b === a || b.p.distanceTo(P[m]) > 3)) { n = m; break; } } a.p.copy(P[n]); a.was.copy(a.p); a.goal.copy(a.p); a.speed = 0; a.way2 = 'run'; }
         a.jet.face = Math.atan2(pl.p.x - a.p.x, pl.p.z - a.p.z);
       });
       it = card ? at(card.it) : all[Math.random() * 4 | 0]; for (const a of others) sign(a);
@@ -179,7 +183,7 @@ export function createTag(scene, pl, { hint, chime, tight, alleys, slip, jump })
       standing(dt); since += dt; it.it += dt; if (maze) for (const a of all) linger(a, dt);
       for (const a of all) if (!a.trail.length || a.trail[0].distanceToSquared(a.p) > 9) { a.trail.unshift(a.p.clone()); if (a.trail.length > 24) a.trail.pop(); }
       if (card) for (const a of others) manned(a); asked -= dt;
-      for (const a of others) { if (a.live) { a.v.copy(card.who(a.seat).v); continue; } if (card && !card.host) { const c = card.cpu[a.seat]; if (c) { const k = Math.min(.3, performance.now() / 1000 - c.at); a.v.set(...c.v); tmp.set(...c.q).addScaledVector(a.v, k); if (tmp.distanceTo(a.p) > 14) a.p.copy(tmp); else a.p.addScaledVector(a.v, dt).lerp(tmp, 1 - Math.exp(-dt * 10)); } continue; } if ((a.think -= dt) <= 0) { a.think = (maze ? .14 : .1) + Math.random() * .05; think(W, a, t); } if (a === it && trip > 0) { trip -= dt; a.speed = 0; a.want.set(0, 0, 0); } fly(W, a, dt); }
+      for (const a of others) { if (a.live) { a.v.copy(card.who(a.seat).v); continue; } if (card && !card.host) { const c = card.cpu[a.seat]; if (c) { const k = Math.min(.3, performance.now() / 1000 - c.at); a.v.set(...c.v); tmp.set(...c.q).addScaledVector(a.v, k); if (tmp.distanceTo(a.p) > 14) a.p.copy(tmp); else a.p.addScaledVector(a.v, dt).lerp(tmp, 1 - Math.exp(-dt * 10)); if (foot) guess(a, W, dt, net.points[net.find(a.p)].n); } continue; } if ((a.think -= dt) <= 0) { a.think = (maze ? .14 : .1) + Math.random() * .05; think(W, a, t); } if (a === it && trip > 0) { trip -= dt; a.speed = 0; a.want.set(0, 0, 0); } fly(W, a, dt); }
       safe -= dt; if (since > 2) for (const a of all) if (a !== it && !(a === last && since < 5) && a.p.distanceTo(it.p) < (it === you ? REACH + .6 : REACH)) { if (card) { if (it === you && !card.host) { if (asked <= 0) { asked = .5; card.send({ t: 'tag', to: a.seat }); } } else if (card.host && !it.live) { deal(a, it, W); break; } continue; } if (a === you && (safe > 0 || slip?.(it.p))) { if (safe <= 0) { safe = 1.6; trip = 1.1; } continue; } pass(a, it, W); break; }
       const away = indoors || !maze && pl.p.distanceTo(mid) > WIDE + 35; out = away ? out + dt : 0;
       if (away && it !== you) { if (out - dt === 0) hint(indoors ? 'No hiding indoors! Come back out.' : 'Too far out! Come back or you are it.', 3); if (out > 6) { if (card) { out = 0; return card.host ? deal(you, it, W) : card.send({ t: 'tag', to: card.me }); } pass(you, it, indoors ? null : W); hint('You left the game area. You are it!', 3); out = 0; } }

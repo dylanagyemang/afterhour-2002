@@ -13,7 +13,7 @@ const KEYS = [['KeyQ', 'dash', 'dash'], ['KeyF', 'fly', 'kick'], ['KeyR', 'shock
 export function createFocus({ hint, snd, near3, usingPad, held, button }) {
   const box = document.getElementById('qte'), badge = box.querySelector('b'), word = box.querySelector('span'), hoop = box.querySelector('i');
   const RUN = [['KeyE', 'punch', 'punch'], ['KeyG', 'kick', 'kick'], ['KeyQ', 'dash', 'dash'], ['KeyT', 'rubble', 'rubble'], ['KeyB', 'blast', 'blast']]; // a combo is made of moves
-  let field = 1, store = 1, mode = null, slip = 0, glide = 0, ask = null, wait = 5, after = 0, rate = 1, self = 1, told = {}, on = true, wins = 0, tries = 0;
+  let field = 1, store = 1, mode = null, slip = 0, glide = 0, ask = null, wait = 5, after = 0, rate = 1, self = 1, even = false, told = {}, on = true, wins = 0, tries = 0;
   const push = { v: new THREE.Vector3(), t: 0 };
   function end(word) { if (!mode) return; const was = mode; mode = null; snd.tick?.(false); if (word) hint(word, 2.2); return was; }
   function close(ok, how) {
@@ -25,11 +25,13 @@ export function createFocus({ hint, snd, near3, usingPad, held, button }) {
     get mode() { return mode; }, get store() { return store; }, get prompt() { return ask; }, get rate() { return rate; }, get self() { return self; }, get cloaked() { return mode === 'sloth'; }, get wins() { return wins; }, get tries() { return tries; }, push, set wait(v) { wait = v; }, set store(v) { store = v; },
     get prompts() { return on; }, set prompts(v) { on = v; if (!v) close(false); },
     // How fast the city runs just now, or null to leave it alone.
-    get pace() { return field < 1 || ask || slip > 0 || glide > 0 || mode === 'slow' ? 'slow' : mode === 'sloth' ? 'fast' : null; },
+    get pace() { return even ? null : field < 1 || ask || slip > 0 || glide > 0 || mode === 'slow' ? 'slow' : mode === 'sloth' ? 'fast' : null; },
     toggle(kind, words) {
       if (mode) return end(mode === 'sloth' ? 'You are back in step with everyone.' : ''); if (store < .3) return hint('Not enough focus yet. It fills with time, hits and dodges.', 2.2);
       mode = kind; snd.tick?.(true); hint(words || (kind === 'slow' ? 'Time slows for everyone but you.' : 'Sloth time. Keep still and they will look straight past you.'), 2.6);
     },
+    // With friends nobody's time may run differently: the moves and prompts stay, the slowing down does not.
+    get even() { return even; }, set even(v) { even = v; if (v) rate = self = 1; },
     // Time drags for so many seconds, also a little for you: a near miss (js/nearmiss.js).
     glide(s) { glide = s; },
     fill(k) { store = Math.min(1, store + k); },
@@ -61,7 +63,7 @@ export function createFocus({ hint, snd, near3, usingPad, held, button }) {
       if (mode && mode !== kind) end(); if (mode === 'sloth') { if (!still) end('You moved. They can notice you again.'); else if (seen) end('Someone walked right into you!'); }
       if (mode) { store -= dt / (LAST[mode] * gear.focus); if (store <= 0) { store = 0; end(mode === 'slow' ? 'Time catches up.' : 'You cannot hold it any longer.'); } } else store = Math.min(1, store + dt / REFILL * (fight ? 1 : .8));
       if (ask) { ask.t += dt; if (ask.t >= ask.long) close(false); else hoop.style.transform = `scale(${1 + 1.25 * (1 - ask.t / ask.long)})`; box.classList.toggle('now', !!ask && ask.t > ask.long * .55); } else if (after > 0 && (after -= dt) <= 0) box.hidden = true;
-      const k = 1 - Math.exp(-dt * 12), to = ask ? ask.save ? .1 : ask.combo ? .14 : .3 : glide > 0 ? .1 : slip > 0 ? .35 * (field < 1 ? .7 : 1) : mode === 'slow' ? field < 1 ? .18 : .3 : mode === 'sloth' ? 2.4 : field, me = ask ? ask.save ? .3 : ask.combo ? .5 : .42 : glide > 0 ? .24 : slip > 0 ? .85 : 1; rate += (to - rate) * k; self += (me - self) * k; if (Math.abs(rate - 1) < .01 && to === 1) rate = 1; if (Math.abs(self - 1) < .01 && me === 1) self = 1;
+      const k = 1 - Math.exp(-dt * 12), to = even ? 1 : ask ? ask.save ? .1 : ask.combo ? .14 : .3 : glide > 0 ? .1 : slip > 0 ? .35 * (field < 1 ? .7 : 1) : mode === 'slow' ? field < 1 ? .18 : .3 : mode === 'sloth' ? 2.4 : field, me = even ? 1 : ask ? ask.save ? .3 : ask.combo ? .5 : .42 : glide > 0 ? .24 : slip > 0 ? .85 : 1; rate += (to - rate) * k; self += (me - self) * k; if (Math.abs(rate - 1) < .01 && to === 1) rate = 1; if (Math.abs(self - 1) < .01 && me === 1) self = 1;
     },
     reset() { end(); ask = null; box.hidden = true; slip = glide = after = push.t = 0; rate = self = 1; wait = 5; }
   };

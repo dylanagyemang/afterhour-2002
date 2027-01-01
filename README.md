@@ -90,7 +90,7 @@ Traffic is run by `js/traffic.js`. Cars keep their distance, brake for you and s
 
 ## Super time lapse
 
-Press **B**, hold **T** or the **Sky** button for half a second, tap **Era**, or pick a year under **Menu → Play** to run the city through the centuries around you. Day and night roll over while the years count by, which takes 10 to 13 seconds. Each press or hold goes on to the far future, then back to the opening year, then home to 2002.
+Press **B**, hold **T** for half a second, or pick a year on the map (**M**) or under **Menu → Play** to run the city through the centuries around you. Day and night roll over while the years count by, which takes 10 to 13 seconds. Each press or hold goes on to the far future, then back to the opening year, then home to 2002.
 
 - **2602, the far future:** nature has the city. Concrete brutalist blocks, bridges and terraces grow over the old towers, hung with vines, moss and trees. The sea has dropped by 15 metres, so you can climb down and walk out over the dry bed to the wrecks. Cars rust in the streets and the surface clubs are dead. PRISM is a ruin with its lights off. The people who are left live in the Warren and B1, where the lamps and the music are still on. The ringed planet in the sky has broken up: its core is gone, red cracks run through what is left of the crust, and rubble drifts away from it. Midnight brings a thunderstorm with rain.
 - **1982, the opening year:** the same city on the day it opened. Everything is white and spotless with a few blocks of red, yellow and blue, and red pipes and ramps cross the roofs. There is hardly anyone about. It never rains: midnight (**T**, or **Night**) brings a dry storm instead, with fog lying in the streets, forked lightning over the water and the towers, and thunder rolling in after it.
@@ -259,11 +259,20 @@ Every race, police chase, fight, siege and rescue opens with a random fast song,
 
 **Menu → Play → With friends** opens a room for up to four. **Open a room**, then send the link or the six-letter code; friends open the link, or type the code and choose **Join**. You see each other, with names, anywhere in the city, its clubs and the underground, as long as you are in the same year.
 
-**Finding each other.** Whoever is more than about 18 metres off has their name and the distance over them, in first and third person, and an arrow at the edge of the picture when they are out of view. It says *underground* or *on the surface* if only one of you is below. On the small map every friend is a dot in their colour, and an arrow at its edge when they are further away; on the big one (**M**) they have their names. A hollow dot is on the other side of the street. Whoever is in another year, or busy, is named above the small map. **Go there** in the menu, or a click on their dot on the big map, takes you to a friend, also down into B1, the Pit, the lower Warren or CA$H ONLY, and back up. Not while you are in a fight or a race, and not across the years.
+**Finding each other.** Whoever is more than about 18 metres off has their name and the distance over them, in first and third person, and an arrow at the edge of the picture when they are out of view. It says *underground* or *on the surface* if only one of you is below. On the small map every friend is a dot in their colour, and an arrow at its edge when they are further away; on the big one (**M**) they have their names, an initial in their dot and a tip that shows which way they face. The list beside that map begins with your friends: which part of the city or the underground each of them is in, and how far off. Click one to go there. A hollow dot is on the other side of the street. Whoever is in another year, or busy, is named above the small map. **Go there** in the menu, or a click on their name or dot on the big map, takes you to a friend, also down into B1, the Pit, the lower Warren or CA$H ONLY, and back up. Not while you are in a fight or a race, and not across the years.
 
 **Seeing each other's fights.** If a friend fights on their own, whoever is near sees the enemies too, with a health bar in the friend's colour: the possessed from the clubs, Goons, the special unit, monsters, and officers on foot or with a jetpack. It makes no difference when you joined or arrived. You can only watch: you cannot hit them, and they do not notice you. For fighting together there are the raid, the Pit and the siege. See `js/watch.js`.
 
-While somebody is in the room with you, **City tag** and both **casual races** start for everybody. Computer players fill the empty places, take over when somebody drops out, and play on for whoever was busy when it began. The menu does not pause a game with friends, and the short scene with the police is left out.
+While somebody is in the room with you, **tag** (over the city and in the Warren, flying or on foot), the **Warren manhunt** and both **casual races** start for everybody. Computer players fill the empty places, take over when somebody drops out, and play on for whoever was busy when it began. The menu does not pause a game with friends, and the short scene with the police is left out.
+
+**Manhunt with friends.** The same hunters look for all of you, five when there are two of you and six from three on, flying or on foot. Nobody fills the empty places.
+
+- Each of them goes after whoever they see, and the others come to help. Stay in one spot too long and two of them come for you, as on your own.
+- Whoever is caught stays there on their knees. Everybody sees a green sign over them, also through walls. Stand beside them for two seconds and they are free again, with three seconds in which nobody can touch them. The one who caught them goes off to look elsewhere after a few seconds.
+- It lasts two and a half minutes. If one of you is still free at the end, you have won: full pay for whoever is free, half for whoever is caught. If all of you are caught at once, it is over.
+- Camouflage and fast motion work, but time runs the same for everybody, and there are no near-miss films. Your personal best only counts the manhunts on your own.
+
+If whoever opened the room stops, the game ends for all. Anybody else can leave and the others play on.
 
 **One playlist for all of you.** In a room everybody hears the same song at the same moment, wherever they are, clubs, races and fights included. Anybody can skip it with the player, change the station, or pick a song under **Now playing** in the menu, and the others are told who did. If two of you skip at once, it counts once. Under the people in the room:
 
@@ -293,7 +302,7 @@ The level chosen by the host counts. In the fights between friends the things yo
 
 Everything else stays your own: all other fights, police, missions, broken windows, trains, weather and credits are not shared. Keep the game's window in view while you play: a hidden tab stands still, and the host's tab also moves the computer players.
 
-There is no server. Everybody is connected straight to whoever opened the room (WebRTC), and the room closes when they leave. Two free public services help them find each other: PeerJS passes on the first greeting, and STUN servers of Google and Cloudflare tell each browser its own address. Friends in a room can therefore see each other's internet address. Some networks, mostly at schools, offices and on mobile data, block direct connections; then it says so. See `js/link.js` for the connection, `js/room.js` for the room and `js/squad.js` for raids, the Pit and the siege.
+There is no server. Everybody is connected straight to whoever opened the room (WebRTC), and the room closes when they leave. Two free public services help them find each other: PeerJS passes on the first greeting, and STUN servers of Google and Cloudflare tell each browser its own address. Friends in a room can therefore see each other's internet address. Some networks, mostly at schools, offices and on mobile data, block direct connections; then it says so. See `js/link.js` for the connection, `js/room.js` for the room, `js/tag.js` and `js/manhunt.js` for the games in the Warren, and `js/squad.js` for raids, the Pit and the siege.
 
 ## Casual races
 
@@ -399,7 +408,7 @@ Two timed routes cross the rooftops without the float pack. Soles, long climbs, 
 
 ## The loft, heists and courier shifts
 
-The loft is your place on a roof north-east of Halo Plaza. **Enter** outside a club opens its page. To go there, pick it on the map or in the games list (hold **`** or LB on the ground).
+The loft is your place on a roof north-east of Halo Plaza. **Enter** outside a club opens its page. To go there, pick it on the map or in the games list (**Quests** at the top, or hold **`** or LB on the ground).
 
 - **Heists:** nine relics stand on plinths around the city, three each in 1982, 2002 and 2602. Press **E** to take one. That sets off the alarm, and three hits lose it. Break their line of sight, or hide in a club or a train. Bring it to the loft to keep it.
   - **1982 and 2002:** the police come at once, with everything from [their chases](#the-police): drones, officers, motorcycles, a flying patrol car and a cyber cop. They are after the relic, so nobody books or fines you. If they get hold of you, they pull at it. Shake them off and you have about 16 seconds before they find you again.
@@ -417,7 +426,7 @@ It is an old workshop with brick walls, tall windows on to the real city, a kitc
 
 ## The outfitter
 
-Spend credits under **Menu → Play → Outfitter**, or from the loft page. There are four tabs: **Abilities**, **Gear**, **Supplies** and **Looks**. LB and RB step through them. Abilities are a web in four coloured fields round a medallion. Every level is a ring of its own with as many beads as its level, and the last of a path has eight sides. What you have learned glows gold, what you can learn now is white, and the rest is grey. The line below says what the one you picked does, what it costs and what you have to do first. On a phone, push the web sideways. Heists, courier shifts, fights and missions in 2602 earn them.
+Spend credits under **Equip** at the top of the screen, **Menu → Play → Outfitter**, or from the loft page. There are four tabs: **Abilities**, **Gear**, **Supplies** and **Looks**. LB and RB step through them. Abilities are a web in four coloured fields round a medallion. Every level is a ring of its own with as many beads as its level, and the last of a path has eight sides. What you have learned glows gold, what you can learn now is white, and the rest is grey. The line below says what the one you picked does, what it costs and what you have to do first. On a phone, push the web sideways. Heists, courier shifts, fights and missions in 2602 earn them.
 
 - **Fighting styles:** you start with Street and buy Cyclone, Flurry, Titan and Mind. If you played before they were for sale, you keep the one you had chosen.
 - **Fighting skills:** three lessons each. You can do all of this from the start, but not as often as you would like.
@@ -683,7 +692,7 @@ The same list of combos is in the menu under **Fight combos**. The combos are th
 
 A blow starts in the hips and runs through the chest into the arm or leg. The fist or foot goes to the spot that is hit, your standing foot stays on the ground, and whoever is hit gives way at that spot: the head snaps round, the body folds, the knees buckle. Big ones barely move. Where people are hit, the reach, the giving way and the swing of hems and hair are in `js/impact.js`. So is `inside`, which measures how far a big one's body reaches into yours, so that it gives way instead of standing in you. What the air, the dust and the camera do as it lands is `js/crash.js`.
 
-- **Blast (B or the right mouse button):** tap for a bolt, or for whatever [your gun](#the-outfitter) does. With bare hands, tap fast for a storm: from the third tap on every tap throws a handful of bolts from alternate palms, and the tenth is one big one from both. That uses your hands up: blasts and beams are back after six seconds, as after a full beam. Every second of a break gives back one and a half shots, so unhurried taps can go on for ever. Guns have their own limit, the magazine. Hold for up to a second and let go for a beam, which goes through everyone in its way and breaks holes in walls. You can steer it while it burns. You can walk, strafe and fly while you tap and while you reload, but charging and the beam hold you in place until it is over.
+- **Blast (B or the right mouse button):** tap for a bolt, or for whatever [your gun](#the-outfitter) does. With bare hands, tap fast for a storm: from the third tap on every tap throws a handful of bolts from alternate palms, and the tenth is one big one from both. That uses your hands up: blasts and beams are back after six seconds, as after a full beam. Every second of a break gives back one and a half shots, so unhurried taps can go on for ever. Guns have their own limit, the magazine. **At full power** you put the gun away and blast with your bare hands, and nothing wears them out: tap or charge as often as you like until the power runs off. Your gun is back after that, with what was left in it. Hold for up to a second and let go for a beam, which goes through everyone in its way and breaks holes in walls. You can steer it while it burns. You can walk, strafe and fly while you tap and while you reload, but charging and the beam hold you in place until it is over.
 - **Tower (Y):** landing blows fills your power. When it is full, you tear the top off a nearby tower. Keep holding to aim, let go to throw. It comes down on whoever is in front of you, or goes straight through flyers, and the shock never hurts you. The robots put it back afterwards. Indoors, or while another tower is down, you throw a boulder for about half the power.
 - **On a controller:** left bumper for the blast, right stick for the tower, D-pad down for the style. On a phone the three are buttons in the fight panel.
 
@@ -988,7 +997,7 @@ These are the keys you start with. The rest of this page uses them too.
 - Y: start or stop a game of tag
 - K: start or end a conga line in a club
 - V or the touch View button toggles first-person and third-person views, including during jetpack races. You can also select **Menu → Settings → First-person view**. The browser remembers your choice.
-- T: cycle blue hour, midnight rain, sunrise, and clear noon, or hold it to change the era; direct Day/Night buttons select noon or midnight
+- T: cycle blue hour, midnight rain, sunrise, and clear noon, or hold it to change the era; the map (**M**) has a button for each, and for the three years
 - P: drift camera (hands-off). Choose the city in its current sky, by day or by night, the underground or the sewer in **Menu → Play → Drift camera**, or press V while drifting to change place. Your own sky returns when you stop
 - I: ride the Ferris wheel in a hands-free skyline view, also available from **Menu → Play → Ferris wheel view**. Press I again or tap the scene to return to your previous location.
 - M: map, quick-travel to venues and landmarks
