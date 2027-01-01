@@ -412,7 +412,9 @@ Two timed routes cross the rooftops without the float pack. Soles, long climbs, 
 
 The loft is your place on a roof north-east of Halo Plaza. **Enter** outside a club opens its page. To go there, pick it on the map or in the games list (**Quests** at the top, or hold **`** or LB on the ground).
 
-- **Heists:** nine relics stand on plinths around the city, three each in 1982, 2002 and 2602. Press **E** to take one. That sets off the alarm, and three hits lose it. Break their line of sight, or hide in a club or a train. Bring it to the loft to keep it.
+- **Heists:** nine relics stand on plinths around the city, three each in 1982, 2002 and 2602. Press **E** to take one. That sets off the alarm, and three hits lose it. Relics are too fragile for flight boost or Mach boost. Run or fly at normal speed. Break line of sight or hide in a club or train. Lose the pursuit before returning to the loft.
+  - **Calling for help:** at 10 popularity, open **Heists and jobs** during pursuit (default **Enter**). Once per heist, allies can distract pursuers for 12 seconds or the Goons for 9 seconds.
+  - **Interception:** one in three ally calls gets intercepted. After escaping, take the relic to the marked Goon drop in 2002. Open **Heists and jobs** to track or start the three jobs in any order. Catch a bounty, win a Pit 1v1 and deliver a Goon package. The Goons return the relic to your loft after the last job.
   - **1982 and 2002:** the police come at once, with everything from [their chases](#the-police): drones, officers, motorcycles, a flying patrol car and a cyber cop. They are after the relic, so nobody books or fines you. If they get hold of you, they pull at it. Shake them off and you have about 16 seconds before they find you again.
   - **Once you have four relics or more**, and when they find you again, the 2002 police bring flying robots along.
   - **2602:** three or four armed robots. A red line shows where one takes aim: change direction before it fires. A bolt costs you speed and boost, their claws cost you a grip.
@@ -443,7 +445,7 @@ Spend credits under **Equip** at the top of the screen, **Menu → Play → Outf
 
   The police cannot take styles or skills from you.
 - **Fighting:** power gloves, a plated vest, a shock coil, a throwing arm, an energy cell for blasts, a psi amplifier for tower power and a focus chip, three levels each.
-- **Boost:** a bigger tank and a faster charger, three levels each, for chases, heists and courier shifts.
+- **Boost:** a bigger tank and a faster charger, three levels each, for chases and courier shifts. Relics still prevent flight boost.
 - **Vitality booster shot:** health comes back slowly by itself, one point a second once nobody has hit you for six seconds, and a wave you win gives back less than it used to. Three levels make it up to three times as fast, sooner after a blow, and give back up to twice as much between waves.
 - **Supplies:** Medi-gel gives back 50 health, Adrenaline fills focus and boost and makes you hit harder for 10 seconds, and a Smoke flare blinds everyone after you for 5 seconds. Carry up to five of each and use them in a fight or a chase with **1**, **2** and **3**, a tap, or left, up and right on the D-pad.
 - **Jetpacks:** Kestrel wings turn faster, Twin turbines and Comet are faster. Each has its own shape and its own exhaust: two clean cones for the Float pack, fine lines off every feather for the wings, shock rings and a twisted wake for the turbines, and a broad tail full of sparks for the Comet. It comes in thirteen colours and is drawn in `js/exhaust.js`. **No pack, just aura** has you fly on your own power, with a flame round you and a trail behind you when you charge, warp or vanish. Races and tag ignore the pack, so your times stay comparable.

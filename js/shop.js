@@ -71,7 +71,7 @@ export const GLOWS = [{ id: 'city', name: 'City light', what: 'As the sky has it
 // Hats that come with no outfit. What you have to do first is in js/deeds.js.
 export const LIDS_SOLD = [{ id: 'helmet', name: 'Glitch\u2019s helmet', what: 'Black glass and two long strips of light in the colour of your exhaust. Goes with everything you wear', cost: 300 }];
 const PAINT = { shell: 'Body', band: 'Stripes and fins', lamp: 'Lights' }; // the parts of a jetpack you can colour, for nothing
-const TITLES = { fight: ['Fighting', 'Works against monsters and SWAT.'], boost: ['Boost', 'For chases, heists and Goon jobs, where boost runs out.'], foot: ['On foot', 'Roof runs stay fair: everyone runs the same there.'] };
+const TITLES = { fight: ['Fighting', 'Works against monsters and SWAT.'], boost: ['Boost', 'For chases and Goon jobs. Fragile relics disable flight boost.'], foot: ['On foot', 'Roof runs stay fair: everyone runs the same there.'] };
 const TABS = ['Abilities', 'Gear', 'Supplies', 'Looks'];
 // The ability web: everything you learn and keep, in four fields round a medallion. Every level is a ring of its own, further out on the same path. Where they
 // hang is in percent of the web, [kind, id, where its name stands, then each level]. The lines only sort them: nothing but the levels has to be learned in order.

@@ -31,7 +31,7 @@ export const LADDER = { hp: [2.5, 2.1], hit: [2.8, 2.5], wait: [.4, .35], might:
 const nth = n => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'), esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 
 // world, scene, at: where the ring is, once B1 exists. out: put the player back outside the cage.
-export function createPit(store, pl, { hint, snd, xeno, pay, purse, room, out, start, dance, fame, famed, crew = null }) {
+export function createPit(store, pl, { hint, snd, xeno, pay, purse, room, out, start, dance, fame, famed, wonDuel, crew = null }) {
   const box = document.getElementById('rankBody'), looks = new Map(), read = (k, d) => { const v = store.get(k, d); return Number.isInteger(v) ? clamp(v, 1, PLACES + 1) : d; }; let now = null, deal = Math.max(0, Math.round(+store.get('fixed', 0)) || 0), level = /* deal: what the Goons pay you for losing your next match, 0 if nothing is agreed */ clamp(Math.round(+store.get('pitLevel', 0)) || 0, 0, 2); const L = () => LEVELS[level], worth = n => Math.round(n * L().pays);
   const open = k => renown(store) >= OPENS[k][0], shut = k => open(k) ? '' : `Opens at popularity ${OPENS[k][0]}. Yours is ${fame()}`; if (level > 1 && !open('brutal')) level = 1;
   const rank = { fight: read('pitRank', PLACES + 1), dance: read('danceRank', PLACES + 1) }, cups = Object.assign({ fight: 0, dance: 0 }, store.get('cups', {})), keep = k => store.set(k === 'fight' ? 'pitRank' : 'danceRank', rank[k]);
@@ -109,6 +109,7 @@ export function createPit(store, pl, { hint, snd, xeno, pay, purse, room, out, s
     else if (o.what === 'duel') hint(how === 'won' ? `You win ${got} credits.${rise('fight', o.place) || (rank.fight === 1 ? ' The title stays yours.' : ' Your place stays yours.')}${famed(3)}${o.fixed ? settled(false) : ''}` : `${how === 'down' ? 'Down and out.' : 'You walk away.'}${(o.risk ? fall(o.place) : '') || ' Your place on the list stays the same.'}${!o.fixed ? '' : how === 'down' ? settled(true) : crew?.on() ? ' The Goons say that does not count. They want to see you go down.' : ''}`, o.fixed ? 8 : 6);
     else if (o.what === 'all') { const cut = how === 'down' && left === 1 ? Math.round(FFA[o.n] * o.L.pays / 3) : 0; if (cut) pay(cut); hint(how === 'won' ? `Last one standing! ${got} credits.` : how === 'down' ? cut ? `Second place. ${cut} credits.` : `You come ${nth(left + 1)} out of ${o.n + 1}.` : 'You leave them to it.', 6); }
     else if (how === 'won') { cups.fight++; store.set('cups', cups); hint(`You win the tournament and ${got} credits!`, 7); } else { const cut = how === 'down' && o.round === 2 ? Math.round(CUP.fight.second * o.L.pays) : 0; if (cut) pay(cut); hint(`Out in the ${ROUND[o.round].toLowerCase()}.${cut ? ` ${cut} credits for coming second.` : ''}`, 6); }
+    if (how === 'won' && o.what === 'duel') wonDuel?.();
     if (how !== 'won') out(); brief(); if (!box.closest('.sheet').hidden) write();
   }
 
