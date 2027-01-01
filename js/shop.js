@@ -63,8 +63,8 @@ export const TRAILS = [
   { id: 'sunset', name: 'Sunset', cost: 70, c: [[.95, .06, .36], [1, .82, .3]] }, { id: 'moon', name: 'Moonlight', cost: 80, c: [[.5, .58, .74], [1, 1, 1]] }, { id: 'shadow', name: 'Shadow', cost: 90, c: [[.13, 0, .24], [.62, .16, .9]] },
   { id: 'rainbow', name: 'Rainbow', cost: 150, c: RAIN.c, css: 'linear-gradient(90deg,#ff5a5a,#ffb03a,#f4ee4a,#54e070,#4ac8ff,#6a7bff,#d868ff)' }
 ];
-// The light over the whole city. What it does is in js/main.js (hazed, and mFin).
-export const GLOWS = [{ id: 'city', name: 'City light', what: 'As the sky has it', cost: 0, css: 'linear-gradient(90deg,#06163a,#135a8c,#5fb0c2)' }, { id: 'violet', name: 'Ultraviolet', what: 'Black streets, a violet sky and pink windows', cost: 180, css: 'linear-gradient(90deg,#0a0414,#5e2699,#db8adb,#fff0f6)' }];
+// The light over the whole city. What it does is in js/main.js (dimmed) and js/core.js (uViolet).
+export const GLOWS = [{ id: 'city', name: 'City light', what: 'As the sky has it', cost: 0, css: 'linear-gradient(90deg,#06163a,#135a8c,#5fb0c2)' }, { id: 'violet', name: 'Night City', what: 'It never gets light. Black streets, neon on every tower, and fog by day', cost: 180, css: 'linear-gradient(90deg,#06040c,#2b1133,#ff1230,#ff4fb0,#9e78ff)' }];
 // Hats that come with no outfit. What you have to do first is in js/deeds.js.
 export const LIDS_SOLD = [{ id: 'helmet', name: 'Glitch\u2019s helmet', what: 'Black glass and two long strips of light in the colour of your exhaust. Goes with everything you wear', cost: 300 }];
 const PAINT = { shell: 'Body', band: 'Stripes and fins', lamp: 'Lights' }; // the parts of a jetpack you can colour, for nothing

@@ -23,19 +23,22 @@ export const G = {
   uTall: U(null), uEnvA: U(null), uEnvB: U(null), uEnvPA: U(v3()), uEnvPB: U(v3()), uEnvMix: U(1), uEnvOn: U(0),
   uRelief: U(null), uReal: U(0), uPour: U(0), // surfaces with depth and rain on them, see js/relief.js. uPour: how hard it rains
   uMist: U(0), uFlash: U(0), uBolt: U(v3(0, .3, 1)), // the storm of 1982: fog in the streets, the light of a strike and where it came from
-  uEra: U(0), uOld: U(0), uBio: U(0), uClose: U(0), uSolid: U(0), // the super time lapse: -1 the clean past, 0 now, 1 the far future. uOld is the same for rooms, which only change if they ask to. uBio: how much the visor shows of the light in the overgrowth
+  uEra: U(0), uOld: U(0), uBio: U(0), uClose: U(0), uSolid: U(0), uViolet: U(0), /* Night City: blue turns violet (grape), neon runs along the walls and the streets shine like the floor of PRISM */ // the super time lapse: -1 the clean past, 0 now, 1 the far future. uOld is the same for rooms, which only change if they ask to. uBio: how much the visor shows of the light in the overgrowth
 };
 
 // Who is about in the streets, from 0 to 1. The time lapse changes these, and the city reads them every frame.
 export const life = { people: 1, cars: 1, air: 1, show: 1, sound: 1 }; // air: flying traffic, ferries and couriers. show, sound: club lights and music
 
+const GRAPE = /* glsl */`uniform float uViolet;vec3 grape(vec3 c){if(uViolet<.003)return c;float m=max(max(c.r,c.g),c.b)+1e-4,k=smoothstep(.1,.55,(c.b-c.r)/m)*smoothstep(-.3,-.05,(c.b-c.g)/m);return mix(c,dot(c,vec3(.3,.59,.11))*vec3(1.02,.7,2.55),k*uViolet);}
+vec3 tubeCol(float h){return h<.46?vec3(1.,.07,.17):h<.68?vec3(1.,.24,.66):h<.86?vec3(.62,.44,1.):vec3(.86,.9,1.);}
+`; // Night City: what is blue or cyan turns violet and stays as bright. Warm colours, greens and greys are left alone
 export const COMMON = /* glsl */`
 uniform float uDetail,uTime,uWorld,uLamp,uWin,uFog,uWet,uStars,uCloud,uBeat,uPulse,uNight,uEra,uMist,uFlash,uBio,uClose,uSolid; uniform vec3 uBolt;
 uniform vec3 uSkyTop,uSkyMid,uSkyHor,uSunDir,uSunCol,uAmbSky,uAmbGnd,uKey;
 float hash(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
-vec3 skyCol(vec3 d){float h=max(d.y,0.);
+${GRAPE}vec3 skyCol(vec3 d){float h=max(d.y,0.);
  vec3 c=mix(uSkyHor,uSkyMid,smoothstep(0.,.24,h));c=mix(c,uSkyTop,smoothstep(.12,.8,h));
  float s=max(dot(d,uSunDir),0.);c+=uFlash*vec3(.42,.54,.8)*(.16+.75*pow(max(dot(d,uBolt),0.),7.));return c+uSunCol*(pow(s,5.)*.35+pow(s,40.)*.35);}
 vec3 chromeCol(vec3 r){
@@ -557,7 +560,7 @@ void main(){
   L=(mix(uAmbGnd,uAmbSky,N.y*.5+.5)+uKey*max(dot(N,uSunDir),0.)*sunSh+uFlash*vec3(.5,.62,.88)*(.2+.8*max(dot(N,uBolt),0.)))*(1.-.78*deep);
   vec3 lm=texture2D(uLM,vW.xz/${LM_SIZE.toFixed(1)}+.5).rgb;
   lm=mix(lm,vec3(lm.r*.24+lm.g*.08,lm.g*.7+lm.r*.32,max(lm.b,lm.r*.85)),uNight*(1.-kin)); // the city turns blue at night, the walled city keeps its own lamps
-  lm*=1.-fut; lm=mix(lm,vec3(dot(lm,vec3(.33)))*vec3(.92,1.,1.08),past);
+  lm=mix(lm,mix(lm,vec3(dot(lm,vec3(.33)))*vec3(1.05,.78,1.02),.72)*.4,uViolet*(1.-kin));lm*=1.-fut; lm=mix(lm,vec3(dot(lm,vec3(.33)))*vec3(.92,1.,1.08),past);
   L+=(1.-exp(-lm*1.5))*mix(uLamp,max(uLamp,.95),kin)*exp(-max(vW.y-.2,0.)*mix(.13,.055,kin))*1.05;
   if(under>0.)L=mix(L,underLight(vW,N),under);
   float real=realAt(dist);vec2 toLight=vec2(0.); // toLight: which way the lamps, the shop windows or the sun are
@@ -600,6 +603,8 @@ void main(){
   on=mix(on,occupied,uNight*.82*(1.-smoothstep(.25,.95,fw)));
   vec3 lc=h2<.45?vec3(1.,.74,.42):h2<.78?vec3(.86,.95,1.):h2<.93?vec3(.35,.85,1.):vec3(.75,1.,.45);
   lc=mix(lc,mix(vec3(.025,.42,.94),vec3(.40,1.12,1.32),smoothstep(.15,.94,h2)),uNight);
+  float tower=hash(floor(vUv/64.)+11.); // one number for each building
+  if(uViolet>0.)lc=mix(lc,mix(tubeCol(fract(tower*5.+step(.7,h2)*.37)),vec3(.95,.88,1.),step(.5,fract(h2*13.))*.75)*1.05,uViolet);
   on*=1.-fut;
   vec3 room=lc*(.35+.65*f.y)*(.55+.6*h2)*(1.+uNight*.48); room*=1.-.55*step(.5,fract(h*31.))*step(f.x,.5)*step(fw,.3);
   // Offset the back wall behind the glass as the viewer moves.
@@ -643,6 +648,11 @@ void main(){
       c*=1.-.55*nd*t.a*(1.-up);
       c+=L*base*.13*nd*wall*up;
     }
+  }
+  if(uViolet>0.&&abs(N.y)<.5&&tower<.8){ // neon tubes along the floors, and their light on the wall
+    float n=3.+floor(tower*8.),y=vUv.y-n*floor(vUv.y/n+.5),w=max(fwidth(vUv.y),.004);vec3 tube=tubeCol(fract(tower*17.+step(.72,hash(vec2(floor(vUv.y/n+.5),tower)))*.3));
+    float lit=step(.22,hash(vec2(floor(vUv.y/n+.5)+4.,tower*9.)))*step(.5,abs(vUv.y));
+    c+=tube*lit*(smoothstep(.05+w*1.1,.0,abs(y))*min(1.7,.10/w+.4)+exp(-abs(y)*2.6)*.15*(1.-smoothstep(.1,.8,w)))*uViolet*(1.-fut);
   }
   if(fut>0.){ // the glass is long gone: deep empty openings in raw concrete, and creepers over all of it
     float bid=hash(floor(vUv/64.)+.7);vec2 cs=bid<.34?vec2(2.,1.):bid<.62?vec2(1.,3.):bid<.8?vec2(4.,1.):vec2(1.,1.),z=fract(vUv/cs)*cs,rim=bid<.34||bid>.8?vec2(.2,.24):vec2(.17,.3);
@@ -767,6 +777,9 @@ void main(){
   vec3 c=base*L+glow*base;
   float fr=clamp(mix(.1,.8,pow(1.-max(V.y,0.),4.))*mix(.3,1.,pud)*uWet*(kind>2.5?.15:1.),0.,.94);
   vec2 r=vR.xy/vR.w; float j=(n-.5)*.02*(1.-pud*.8); vec3 rf=vec3(0.); float sp=mix(.02,.006,pud);
+  #ifndef INTERIOR
+  if(kind<2.5){c*=1.-.35*uViolet;if(uViolet>0.&&kind>.5){vec2 e=abs(fract(g/8.+.5)-.5)*8.;float w=fwidth(g.x)+fwidth(g.y)+.004,d=min(e.x,e.y),id=hash(floor(g/40.)+3.);c+=tubeCol(id)*(smoothstep(.035+w,.0,d)*min(1.,.07/w)+exp(-d*5.)*.07*(1.-smoothstep(.2,1.2,w)))*.85*uViolet*(1.-max(fut,0.));}fr=mix(fr,max(fr,.30+.6*pow(1.-max(V.y,0.),3.)),uViolet*(1.-max(fut,0.)));} // Night City: streets as polished as a mall floor
+  #endif
   if(real>0.&&kind<2.5){ // puddles are mirrors with sharp edges, the stones between them only glint
     fr*=mix(1.,mix(1.,.72+.7*stone*stone,dry),real);fr=min(.95,fr+pud*real*(.16+.1*uNight));sp*=1.-.8*pud*real;
     vec2 view=vec2(dot(tilt,normalize(vec2(-V.z,V.x))),dot(tilt,normalize(V.xz)));r+=view*vec2(.05,.085)*real*(1.-smoothstep(20.,60.,dist));
@@ -996,7 +1009,7 @@ void main(){
   vec3 fd=-V; fd.y=max(fd.y,.0)*.6; float fg=1.-exp(-pow(dist*uFog,1.35)*mix(1.,.55,smoothstep(0.,140.,vW.y))); vec3 haze=skyCol(normalize(fd));
   if(uDetail>0.){
     float layer=exp(-abs(vW.y-14.)*.033);
-    haze+=vec3(.015,.067,.17)*layer*uNight;
+    haze+=mix(vec3(.015,.067,.17),vec3(.045,.012,.04),uViolet)*layer*uNight;
     fg=clamp(fg*(1.+layer*.24*uNight),0.,1.);
   }
   if(uMist>.01){ // fog that lies in the streets, thinner higher up, and drifts
@@ -1007,6 +1020,9 @@ void main(){
   vec2 ke=abs(cameraPosition.xz-vec2(${WARREN.x.toFixed(1)},${WARREN.z.toFixed(1)}));
   float inside=(1.-smoothstep(66.,72.,max(ke.x,ke.y)))*(1.-smoothstep(70.,150.,cameraPosition.y))*kin;
   inside=max(inside,under); fg*=1.-under;
+#ifndef PERSON
+  if(kin<.99)c=mix(grape(c),c,kin); // people keep the colours they wear, and the walled city its own lamps
+#endif
   c=mix(c,haze,fg);
   c=mix(c,vec3(.045,.062,.05)+uSkyHor*.05,inside*(1.-exp(-dist*.017))); // cooking smoke and damp
  #endif
@@ -1115,7 +1131,7 @@ export function glows(list, era = { value: 0 }) { // era: G.uEra for lights that
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aCol', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(s, 2));
   const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...G, uH: glows.h, uEra: era },
     vertexShader: `uniform float uTime,uH,uLamp,uEra;attribute vec3 aCol;attribute vec2 aS;varying vec3 vC;void main(){vec4 v=modelViewMatrix*vec4(position,1.);float d=-v.z;float b=aS.y>0.?smoothstep(.3,.8,sin(uTime*2.2+aS.y*6.)):1.;vC=aCol*b*(abs(position.x-(${WARREN.x.toFixed(1)}))<76.&&abs(position.z-${WARREN.z.toFixed(1)})<76.?1.:1.-max(uEra,0.))*exp(-d*.0022)*max(uLamp,.25)*smoothstep(.5,4.,d);gl_Position=projectionMatrix*v;gl_PointSize=min(aS.x*uH/max(d,.1),180.);}`,
-    fragmentShader: `varying vec3 vC;void main(){float r=length(gl_PointCoord-.5)*2.;float a=pow(max(1.-r,0.),2.6);gl_FragColor=vec4(vC*(a*.75+smoothstep(.2,.0,r)*.5),1.);}` }));
+    fragmentShader: `${GRAPE}varying vec3 vC;void main(){float r=length(gl_PointCoord-.5)*2.;float a=pow(max(1.-r,0.),2.6);gl_FragColor=vec4(grape(vC)*(a*.75+smoothstep(.2,.0,r)*.5),1.);}` }));
   m.frustumCulled = false; m.renderOrder = 6; return m;
 }
 glows.h = { value: 500 };

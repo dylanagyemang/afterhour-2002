@@ -46,7 +46,7 @@ const material = era => new THREE.ShaderMaterial({
         if(vI.x<2.5||vI.x>3.5)c=mix(c,w*l,-e);glow*=mix(1.,.5,-e);}
       float haze=min(.78+.19*uMist,1.-exp(-dist*uFog*(.55+.6*uMist)));
       c=mix(c,skyCol(normalize(vec3(toEye.x,max(toEye.y,0.)*.6,toEye.z))),haze)+glow*(1.-haze*.65);
-      gl_FragColor=vec4(c,1.);
+      gl_FragColor=vec4(grape(c),1.);
     }`
 });
 
