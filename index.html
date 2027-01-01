@@ -273,6 +273,19 @@ select{appearance:none;-webkit-appearance:none;min-height:40px;max-width:100%;pa
 </div></div>
 <script>if(location.protocol==='file:'){document.getElementById('load').textContent='Open RUN-LOCAL.bat (Windows), or run python -m http.server 8000 here and visit http://localhost:8000. The city cannot load from file://.';}</script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="js/main.js"></script>
+<script type="module">
+/* The browser may hold some files from before an update and some from after it, which mixes old screens with new styles. So ask about each of them first: what has not changed costs next to nothing. */
+const seen = new Set(), fresh = async url => {
+  if (seen.has(url)) return; seen.add(url);
+  const text = await (await fetch(url, { cache: 'no-cache' })).text();
+  await Promise.allSettled([...text.matchAll(/(?:from|import)\s*'(\.\.?\/[^']+\.js)'/g)].map(m => fresh(new URL(m[1], url).href)));
+};
+const page = async () => { // this page itself can be the old one: then once more, with the new one
+  const at = Date.parse((await fetch(location.pathname, { cache: 'no-cache' })).headers.get('last-modified')), mine = Date.parse(document.lastModified);
+  if (at > mine + 2000 && sessionStorage.getItem('ps2city-page') !== String(at)) { sessionStorage.setItem('ps2city-page', at); location.reload(); return new Promise(() => {}); }
+};
+await Promise.race([Promise.allSettled([page(), fresh(new URL('js/main.js', document.baseURI).href)]), new Promise(r => setTimeout(r, 6000))]);
+import('./js/main.js').catch(e => { console.error(e); if (!window.__up) document.getElementById('load').textContent = 'The city could not load here. Try a current desktop browser with graphics acceleration on.'; });
+</script>
 <script>addEventListener('error',e=>{const l=document.getElementById('load');if(l&&!window.__up&&location.protocol!=='file:')l.textContent='The city could not load here. Try a current desktop browser with graphics acceleration on.'},true)</script>
 </body></html>

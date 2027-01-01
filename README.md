@@ -169,6 +169,13 @@ Inside: a low ceiling, bare bulbs, dancers in cages, red and green light, and a 
 
 The eighth club is a brick cellar in the lower Warren, and it belongs to the Goons. It plays the Underground songs. Kids in hoodies, baggy jeans, puffers and starter caps stand round a ring painted on the floor and take turns in it, between a wall of boomboxes behind chain link, shelves of records and a wall with the crew's logo. **M → CA$H ONLY** takes you to its door, and **Enter** starts a dance battle inside. The room is in `js/cash.js`.
 
+No spirit gets into this club, but its owners do. Now and then, in every year, the music sinks, the whole crowd steps back from the ring and looks at you, and three Goons come forward to **challenge you to a fight**.
+
+- **E** (**X** on a controller) takes the fight. After the first three more of them come through the door, and then The Collector. The crowd stays round you and cheers. All of it pays 150 credits on Normal, up to 240 on Brutal, and 9 popularity, and each win makes the next lot tougher.
+- **Q** (**B**) says no. They laugh, and you lose 2 popularity. Leave them waiting and you lose 1. You can also just walk out.
+
+Start it yourself with **The house fight** under **Fights**. The **Goons** switch in the menu turns it off as well. It lives in `js/house.js`.
+
 ### The Goons
 
 A crew holds the Warren, above and below ground, and the tunnels. Their mark, **H R $**, is on the alley walls, the tunnel blocks, the walls of the Pit and the side of the old train.
@@ -717,7 +724,7 @@ A one against one you win gives 3 popularity, in the cage or in the street. Boun
 - **Free for all:** four, five or six others, who fight each other as well. The last one standing gets 50, 70 or 95 credits.
 - **Tournament:** three rounds. It costs 30 credits to enter and pays 200, or 60 for second place.
 - **Survival:** waves of the possessed without end. The first brings four, later ones up to ten, and each wave is tougher and hits harder than the last. Skitters, spitters, stalkers and hybrids of xenoform and machine join in as you go. A boss comes with every fifth wave, and now and then in between: an elder, a warden, a hybrid walker or blade, and from the eleventh wave a colossus. [Drain it](#fighting) when it is weak, if you have learned all four levels. A wave pays 6 credits, and each one after it 3 more. You keep what you earned when you go down, and your best wave stays on the board.
-- **Bet on a fight:** two from the list go at each other while you watch from outside the cage. Put 10, 25, 50 or 100 credits on one of them, or nothing. The odds only go by the list, and the house keeps about 8%. But everybody has better and worse days, and their aura shows it: the bigger, the stronger they are tonight. With no **Danger sense** the auras are blurred and can mislead you; each lesson from [the outfitter](#the-outfitter) makes them clearer, and with all three you read the exact chance and can find the bets that pay. Win too much and [the Goons](#the-goons) notice. Look round to turn the camera. **E** skips to the end. This is `js/bets.js`; change a fighter's style and the odds at its top need measuring again.
+- **Bet on a fight:** two from the list go at each other while you watch from outside the cage. Put 10, 25, 50 or 100 credits on one of them, or nothing. The odds only go by the list, and the house keeps about 8%. But one of the two always has a good night and the other a bad one, and that counts for more than the list. Only their aura shows it. With no **Danger sense** both auras look the same and you are guessing. Each lesson from [the outfitter](#the-outfitter) shows more: backing the bigger aura wins about 6, 7 and then 9 times in 10, and with all three you read the exact chance. Win too much and [the Goons](#the-goons) notice. Look round to turn the camera. **E** skips to the end. This is `js/bets.js`; change a fighter's style and the odds at its top need measuring again.
 - **Called out:** fighters from the list may walk up to you in the street, about one try in ten while you are unknown and more than half the time once you are number one. They try every minute and a half or so. Those above you fight on the spot (**E**), for half as much again as the Pit pays and for their place; lose and you keep yours. Once you are on the list, those right below you come as well, the more often the higher you stand. They want it in the ring: win and you keep your place, lose and you are below them. Walk away (**Q**) and you are a little less popular. Switch it off with **Fighters calling you out** in the menu. It lives in `js/rivals.js`.
 - **How hard:** pick it above the fights. This is for the Pit only; for all other fights see [How hard the other fights are](#how-hard-the-other-fights-are).
 
@@ -828,7 +835,7 @@ Outside, knock it out of them. Five come after you, then five more, and then wha
 
 In 2602 the clubs have been dark for centuries, but in one of the five people are standing, facing the stage. You get a warning at the door. Go in and wait a moment, and it begins. More of them come than in 2002, the last one brings skitters, and it pays 150 credits. A few minutes later it is another club.
 
-Start one yourself with **Possessed club** under **Fights**, or switch them off with **Possession in clubs**. With **Softer light shows** on, the film has no blur. It lives in `js/possessed.js`.
+CA$H ONLY has [a fight of its own](#cah-only) instead. Start a possessed club yourself with **Possessed club** under **Fights**, or switch them off with **Possession in clubs**. With **Softer light shows** on, the film has no blur. It lives in `js/possessed.js`.
 
 ## Siege of the Warren
 

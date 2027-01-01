@@ -8,7 +8,7 @@ import { figure } from './people.js';
 const V = THREE.Vector3, C = 4, X0 = -364, Z0 = 140, REACH = 9, WIDE = REACH * 2 + 1, DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]], STAY = 22;
 const INK = { top: '#141416', bot: '#1c1d21', shoe: '#c08a4e', trim: '#c4180f' }, SKINS = ['#6b432c', '#8a5a3c', '#c58f6b', '#4c2f20', '#a9714b', '#3a2318'];
 // Hoodies, jerseys, puffers and baggy trousers in black, grey and red. Three sets for each kind.
-const KINDS = {
+export const KINDS = {
   lookout: { name: 'Lookout', style: 'flurry', hp: 74, hit: .5, speed: 7.4, pace: 1.02, wait: 1, wind: .46, len: 3, guard: .08, size: .98,
     wear: [{ head: 'hood', top: 'hoodie', bot: 'baggy', extra: ['marks2', 'colours'] }, { head: 'hood', top: 'hoodie', bot: 'baggy', extra: ['marks1', 'chain'], ink: { top: '#7f8286', bot: '#17181b', shoe: '#f0ede4' } }, { head: 'hood', top: 'track', bot: 'track', extra: ['marks3'], ink: { top: '#1a1a1d', bot: '#1a1a1d', trim: '#e9e5da', shoe: '#f0ede4' } }] },
   bruiser: { name: 'Bruiser', style: 'street', hp: 128, hit: .72, speed: 5.9, pace: .95, wait: 1.1, wind: .5, len: 4, guard: .14, size: 1.06, form: { build: .5, muscle: .7, shoulders: .5 },
