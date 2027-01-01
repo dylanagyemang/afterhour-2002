@@ -26,7 +26,7 @@ export function createLink(on, seats = 3) {
     p.talk = pc.createDataChannel('talk', { negotiated: true, id: 0 }); p.fast = pc.createDataChannel('fast', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 }); p.fast.binaryType = 'arraybuffer';
     p.talk.onopen = () => { if (peers.get(key) !== p) return; p.up = true; p.heard = performance.now(); if (!host) { alive = true; const s = ws; ws = null; s?.close(); } on.came(p); };
     p.talk.onmessage = e => { p.heard = performance.now(); if (typeof e.data !== 'string' || e.data.length > MAX) return; let m; try { m = JSON.parse(e.data); } catch { return; } if (m && typeof m === 'object' && m.t !== 'beat') on.text(p, m); };
-    p.fast.onmessage = e => { p.heard = performance.now(); if (e.data instanceof ArrayBuffer && e.data.byteLength < 400) on.bytes(p, new DataView(e.data)); };
+    p.fast.onmessage = e => { p.heard = performance.now(); if (e.data instanceof ArrayBuffer && e.data.byteLength < 600) on.bytes(p, new DataView(e.data)); };
     p.talk.onclose = () => drop(p); pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) drop(p); }; return p;
   }
   function drop(p) { if (peers.get(p.key) !== p) return; peers.delete(p.key); const was = p.up; p.up = false; p.talk.onclose = null; p.pc.onconnectionstatechange = null; p.pc.close(); if (host) { if (was) on.left(p); } else if (alive) { shut(); on.lost(); } else fail('Could not connect. One of your networks may block direct connections.'); }

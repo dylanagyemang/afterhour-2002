@@ -268,9 +268,17 @@ While somebody is in the room with you, **City tag** and both **casual races** s
 - Whoever has no health left stays down, and their enemies go to whoever is nearest. Stand beside them for two and a half seconds to help them up. Everybody gets up when a wave is over. When all of you are down, the raid is lost.
 - Nothing slows time and the short films are left out, because the others fight on. You cannot taunt either.
 
+**The Pit** (Menu → Play → Fights → With friends) has three fights for the room. Everybody is brought to the cage, from wherever they are:
+
+- **Free for all together:** everybody against everybody, filled up to six with fighters who also go for each other. There is no helping up. Last one standing wins.
+- **Team tournament:** all of you against as many fighters, so four against four with a full room. Quarter-final, semi-final and final, each harder. Friends can help each other up.
+- **2 v 2:** friends against friends, the first team to win two rounds. Teams are drawn afresh every time. With two or three of you a fighter fills the empty place. A round is over when all the players of one side are down.
+
+The level chosen by the host counts. Between friends the things you have bought make no difference to how hard you hit or how much you take, one blow can take no more than 45 of your 100, and nobody can be grabbed. You do not get better by waiting, and only blows that land keep you in the air. The fights open to everybody, however popular you are, and do not count for the ranking list.
+
 Everything else stays your own: all other fights, police, missions, broken windows, trains, weather and credits are not shared, so a friend in a fight of their own seems to box the air. Keep the game's window in view while you play: a hidden tab stands still, and the host's tab also moves the computer players.
 
-There is no server. Everybody is connected straight to whoever opened the room (WebRTC), and the room closes when they leave. Two free public services help them find each other: PeerJS passes on the first greeting, and STUN servers of Google and Cloudflare tell each browser its own address. Friends in a room can therefore see each other's internet address. Some networks, mostly at schools, offices and on mobile data, block direct connections; then it says so. See `js/link.js` for the connection, `js/room.js` for the room and `js/squad.js` for raids.
+There is no server. Everybody is connected straight to whoever opened the room (WebRTC), and the room closes when they leave. Two free public services help them find each other: PeerJS passes on the first greeting, and STUN servers of Google and Cloudflare tell each browser its own address. Friends in a room can therefore see each other's internet address. Some networks, mostly at schools, offices and on mobile data, block direct connections; then it says so. See `js/link.js` for the connection, `js/room.js` for the room and `js/squad.js` for raids and the Pit.
 
 ## Casual races
 

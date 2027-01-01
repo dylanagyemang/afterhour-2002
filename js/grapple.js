@@ -250,7 +250,7 @@ export function createGrapple({ me, pl, live, foes, world, grade, hard, focus, s
   /* ---- what you look like, and them with you ---- */
   function step(dt) {
     const h = now, a = h.a, t = h.t; F.set(Math.sin(h.f), 0, Math.cos(h.f)); me.buf = 0;
-    if (h.st === 'reach') { const l = a ? Math.hypot(a.p.x - pl.p.x, a.p.z - pl.p.z) : 0; if (a && can(a) && l < rim(a) + .95 && Math.abs(a.p.y - pl.p.y) < Math.max(1.6, tall(a) * .7)) return caught(a); if (t > REACH) { const no = h.no; now = null; me.stun = Math.max(me.stun, .12); if (no?.far) hint('A friend is busy with that one.', 1.6); else if (no?.d.fixed) hint('That is bolted to the ground.', 1.6); } return; }
+    if (h.st === 'reach') { const l = a ? Math.hypot(a.p.x - pl.p.x, a.p.z - pl.p.z) : 0; if (a && can(a) && l < rim(a) + .95 && Math.abs(a.p.y - pl.p.y) < Math.max(1.6, tall(a) * .7)) return caught(a); if (t > REACH) { const no = h.no; now = null; me.stun = Math.max(me.stun, .12); if (no?.pal) hint('Friends cannot be grabbed.', 1.6); else if (no?.far) hint('A friend is busy with that one.', 1.6); else if (no?.d.fixed) hint('That is bolted to the ground.', 1.6); } return; }
     if (!foes.includes(a) || a.hp <= 0 && a.st !== 'led') { now = null; if (a.grip) free(a); return; } me.safe = Math.max(me.safe, .3);
     const mid = pivot(a), far = near2(a);
     if (h.st === 'hold') { const u = flat(t / .14), s = h.fate ? Math.sin(h.real * 33) * .05 : 0; pl.face = h.f; c0.copy(pl.p).addScaledVector(F, far + s).setY(pl.p.y + mid + .12 * u); c0.lerp(h.at, 1 - u); place(a, c0, a.face + near(h.f + PI - a.face) * u, 0);
