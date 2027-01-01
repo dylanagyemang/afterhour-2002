@@ -25,6 +25,10 @@ const ASKS = ['I saw you on the news. %n credits and I never did.', 'They are lo
 export const officer = () => officer.made ||= figure({ head: 'modular', top: 'suit', bot: 'cargo', visor: true, ink: { top: '#16264e', bot: '#0d1424', shoe: '#0a0c12', trim: '#dfe9f2', glass: '#58c8ff', skin: '#8a5a3c', hair: '#15110f' } }); // what an officer looks like, also in the city race
 export function createHeat(scene, pl, store, { hint, snd, purse, pay, seize, go, near3, focus, special, puff = () => { }, halt = () => { }, fair = () => 1, heist = null }) {
   const hud = document.getElementById('race'), panel = document.getElementById('deal'), tmp = new V(), dir = new V(), eye = new V(), chest = new V(), skin = mat({ side: THREE.DoubleSide });
+  // Keep the first dodge at its usual duration. Each success trims 15% of
+  // the remaining margin above 420 ms, even if they lose sight of you.
+  let dodges = 0;
+  const dodgeWindow = () => .42 + (1.012 - .42) * .85 ** dodges;
   let on = store.get('police', true), mode = null, stars = 0, fast = 0, warned = 0, smashed = 0, swat = false, swatT = 1e9, unseen = 0, cold = 0, grab = 0, long = 0, fuel = 1, dry = false, slowed = 0, sirenT = 0, level = false, arrive = 0, deal = null, nosy = null, nosyT = 0, W = null, place = scene, env = null, hidden = false, soft = false, spin = 0, clock = 0, told = '', nearT = 0, found = 0, grace = 0, playing = false, under = false, cover = '', raid = null, snag = null, stolen = false; // stolen: you have a relic on your back, and they want that and not you (js/loot.js). snag: the one who has hold of you after a dodge that failed. raid: somebody gave you away and the special unit is coming: { t, p, told }
 
   /* ---- what you broke, and what that costs ---- */
@@ -70,7 +74,7 @@ export function createHeat(scene, pl, store, { hint, snd, purse, pay, seize, go,
     const fresh = !mode || mode === 'seek'; stars = clamp(Math.max(stars, n), 1, 3); mode = 'chase'; unseen = cold = grab = 0; if (fresh) { long = 0; sirenT = 0; } if (stars > 1 && swatT > 1e8) swatT = 26 + Math.random() * 18; level = under; if (fresh && !ready) radio = [...RADIO]; known = id; hud.hidden = false; fast = 0; send();
     if (why) hint(why, 6); if (nosy) nosy.leave = true;
   }
-  function off(quiet) { mode = null; stolen = false; snag = null; swat = squad = false; raid = null; swatT = 1e9; stars = 0; fast = grab = cold = unseen = 0; deal = null; panel.hidden = true; ready = 0; held = 0; line.clear(); for (const u of units) { u.see = false; if (u.on) level ? quit(u) : u.gone = .01; } if (quiet) clear(); hud.hidden = true; if (nosy) nosy.leave = true; grace = 12; told = ''; none(); }
+  function off(quiet) { dodges = 0; mode = null; stolen = false; snag = null; swat = squad = false; raid = null; swatT = 1e9; stars = 0; fast = grab = cold = unseen = 0; deal = null; panel.hidden = true; ready = 0; held = 0; line.clear(); for (const u of units) { u.see = false; if (u.on) level ? quit(u) : u.gone = .01; } if (quiet) clear(); hud.hidden = true; if (nosy) nosy.leave = true; grace = 12; told = ''; none(); }
   function clear() { for (const u of units) quit(u); if (nosy) { nosy.jet.hide(); nosy = null; } beams.mesh.visible = false; }
 
   /* ---- being caught, and being asked for money ---- */
@@ -137,7 +141,9 @@ export function createHeat(scene, pl, store, { hint, snd, purse, pay, seize, go,
       if (rig && cover && u.kind !== 'cyber' && !u.see) to = null; u.want.set(0, 0, 0); if (to && u.stun <= 0) { u.want.copy(to).sub(u.p); if (!u.fly && !rig) u.want.y = 0; const l = u.want.length(); u.want.multiplyScalar(l > .2 ? Math.min(sp, l * 3) / l : 0); } if (rig) rig.steer(W, to, pl.p.y - W.floor(pl.p.x, pl.p.z, pl.p.y + .4) < 3); else if (!drone) { const gap = (to ? to.y : pl.p.y) - u.p.y, floor = u.p.y - W.floor(u.p.x, u.p.z, u.p.y + .4); u.fly = level ? gap > 2.2 || (u.fly && floor > .3 && gap > -.5) : pl.fly && chase || Math.abs(gap) > 1.6 || floor > 2.5 || far > 30 && chase; }
     }
     if (chase && u.see && u.stun <= 0 && !deal && !snag && !u.asked && (drone ? far < 4.6 && slowed <= 0 : u.kind !== 'car' && far < 4.4)) { u.asked = true; focus.offer(.33, best => { // slip out of their hands
-      if (mode !== 'chase') return; const s = Math.random() < .5 ? -1 : 1; dir.copy(pl.p).sub(u.p).setY(0).normalize(); focus.shove(dir.x * .7 + dir.z * s, dir.z * .7 - dir.x * s, pl.fly ? 36 : 14, .34); grab = 0; slowed = 0; fuel = Math.min(1, fuel + .4); dry = false; for (const e of units) if (e.on && (e === u || e.p.distanceTo(pl.p) < 12)) e.stun = best ? 3.4 : 2.5; }, { calm: .2, lose: () => missed(u, drone) }); } else if (far > 9) u.asked = false;
+      if (mode !== 'chase') return;
+      dodges++;
+      const s = Math.random() < .5 ? -1 : 1; dir.copy(pl.p).sub(u.p).setY(0).normalize(); focus.shove(dir.x * .7 + dir.z * s, dir.z * .7 - dir.x * s, pl.fly ? 36 : 14, .34); grab = 0; slowed = 0; fuel = Math.min(1, fuel + .4); dry = false; for (const e of units) if (e.on && (e === u || e.p.distanceTo(pl.p) < 12)) e.stun = best ? 3.4 : 2.5; }, { real: dodgeWindow(), calm: .2, lose: () => missed(u, drone) }); } else if (far > 9) u.asked = false;
     if (slowed <= 0 && !focus.prompt && drone && chase && far < 2.6 && u.see && !deal) { slowed = 1.1; u.stun = 2.4; pl.v.multiplyScalar(.35); snd.zap?.(); }
     if (rig) { if (u.kind === 'car' && chase && u.see && u.stun <= 0 && far < 14 && !deal) { held = .3; if (!saidBeam) { saidBeam = true; hint('A patrol car has you in its beam, and that slows you down. Put a wall between you.', 4); } } rig.move(W, pl, dt, boom); rig.part(W, units, dt); if (u.kind === 'car' || far > 1.6) return away(u, far); } else {
     u.v.lerp(u.stun > 0 ? tmp.set(0, 0, 0) : u.want, 1 - Math.exp(-dt * 3.4)); const y0 = u.p.y;
