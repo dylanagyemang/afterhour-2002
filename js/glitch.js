@@ -116,7 +116,7 @@ export function createGlitch(scene, pl, store, { hint, snd, xeno, ready, pay, ke
 
   const api = {
     get now() { return now; }, get job() { return job; }, get done() { return done; }, get asking() { return asking; }, get film() { return film(); }, get vhs() { return vhs; }, get rip() { return rip; }, get wait() { return wait; }, set wait(v) { wait = v; }, machines, get him() { return jet?.p; }, get himFace() { return jet?.face; }, scatter, choose, gone, skip, leave, drop,
-    come(kind, m, w) { W = w || W; return come(kind, MISSIONS.find(q => q.id === m)); },
+    come(kind, m, w) { W = w || W; if (job) return false; return come(kind, MISSIONS.find(q => q.id === m)); },
     get on() { return on; }, set on(v) { on = v; store.set('visits', v); if (!v) { gone(); drop(); } },
     ended(how) { if (!job?.step || job.step.do !== 'fight') return; if (how === 'won') job.g.won = true; else { job.g.rest = 6; bit(0).g.visible = true; if (how === 'down') hint('They have you down. Get up and go back, the light is still there.', 5); } },
     goal() { if (!here()) return null; const p = STEPS[job.step.do].goal(job.step, job.g); return p ? { p: q2.copy(p).setY(p.y + 1.2), name: job.step.do === 'fight' ? 'SIGNAL' : 'PIECE' } : null; },

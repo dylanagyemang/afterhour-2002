@@ -124,8 +124,8 @@ export function createBattle(scene, pl, { hint, store, snd, groove, words }) {
     x.restore(); if (saidT > 0) T(said, w / 2, hitY - 52, 22, said === 'Perfect' ? '#c9f02e' : said === 'Miss' || said === 'Off beat' ? '#ff8ad0' : '#ffffff'); if (me.streak > 3 && turn === 1) T(me.streak + ' in a row', w / 2, hitY - 78, 14, '#c9f02e');
   }
   function finish() {
-    end = 1e-6; won = me.score > them.score; if (won) { wins[club.id] = (wins[club.id] || 0) + 1; store.set('battles', wins); } best = store.get('battleBest', 0); if (me.score > best) store.set('battleBest', me.score); snd.cheer?.(won ? 1 : .55); const more = who?.done?.(won, me.score) || '';
-    const mineAll = notes.filter(n => n.who).length; hint(`${won ? 'The room is yours' : name + ' takes this one'}. You hit ${me.hit} of ${mineAll}, ${me.top} in a row.${me.score > best && best ? ' Your best score yet!' : ''}${more}`, 7);
+    end = 1e-6; won = me.score > them.score; if (won) { wins[club.id] = (wins[club.id] || 0) + 1; store.set('battles', wins); } best = store.get('battleBest', 0); if (me.score > best) store.set('battleBest', me.score); snd.cheer?.(won ? 1 : .55); const mineAll = notes.filter(n => n.who).length, more = who?.done?.(won, me.score, me.hit / Math.max(1, mineAll)) || '';
+    hint(`${won ? 'The room is yours' : name + ' takes this one'}. You hit ${me.hit} of ${mineAll}, ${me.top} in a row.${me.score > best && best ? ' Your best score yet!' : ''}${more}`, 7);
   }
   function stop(slow) { if (!on) return; on = false; box.hidden = true; document.body.classList.remove('battling'); if (slow) { home = true; bye = WALK; spots.mesh.visible = false; } else { ring(0); room = null; home = null; spots.mesh.visible = false; rival.hide(); } }
   box.addEventListener('pointerdown', e => { if (!on) return; e.preventDefault(); if (e.target.tagName === 'BUTTON') return; const w = cv.getBoundingClientRect(), L = Math.min(76, (w.width - 24) / 4); step(clamp(Math.floor((e.clientX - (w.left + w.width / 2 - L * 2)) / L), 0, 3)); });

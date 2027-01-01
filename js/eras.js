@@ -42,7 +42,7 @@ function blend(a, b, k) {
 function clearings(extra) {
   const g = new Map(), id = (x, z) => Math.floor(x / 12) * 4096 + Math.floor(z / 12);
   const add = (x, y, z, r) => { const k = id(x, z); g.has(k) || g.set(k, []); g.get(k).push([x, y, z, r]); };
-  for (const r of RUNS) { for (let i = 0; i < r.path.length; i += 3) { const p = r.path[i]; add(p.x, p.y, p.z, r.wide + 3); } add(r.pad.x, r.pad.y + 2, r.pad.z, 5); }
+  for (const r of RUNS) { for (let i = 0; i < r.path.length; i += 3) { const p = r.path[i]; add(p.x, p.y, p.z, r.w[i] + (r.w[i] < 1.5 && r.wide > 3 ? 1.2 : 3)); } add(r.pad.x, r.pad.y + 2, r.pad.z, 5); }
   const o = {}; for (let t = 0; t < 420; t += .35) { carriage(t, 0, 0, o); add(o.x, o.y + 2, o.z, 6); oldCarriage(t, 0, 0, o); if (!o.under) add(o.x, o.y + 1.5, o.z, 5); }
   for (const [x, y, z, r] of extra) add(x, y, z, r);
   return (x0, x1, y0, y1, z0, z1) => {

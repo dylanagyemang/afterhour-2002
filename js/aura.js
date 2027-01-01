@@ -25,7 +25,7 @@ export class Flame {
       vertexShader: 'uniform vec3 o;varying vec2 q,e;void main(){e=position.xy;q=position.xy*o.z+o.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', // q: metres from the middle of the body
       fragmentShader: NOISE + HUES + `uniform float k,run,r,t;uniform vec2 a,w,n;uniform vec3 c0,c1;varying vec2 q,e;
         float body(vec2 p){float l=dot(a,a);return length(p-a*(l>1e-5?clamp(dot(p,a)/l,-1.,1.):0.));}
-        float at(vec2 v,float s){return body(q-v*s)/(r*(.16+.84*pow(1.-s,.8)));}
+        float at(vec2 v,float s){return body(q-v*s)/(r*(.16+.84*pow(max(0.,1.-s),.8)));}
         void main(){float side=dot(q,vec2(n.y,-n.x)),L=length(w),g=mix(length(q),dot(q,n),smoothstep(.15,.8,L)); // side: across the wind, g: along it
           vec2 v=w*(.5+.42*ns(vec2(side*2.6+7.,t*.9))+.3*ns(vec2(side*6.5,t*1.6))); // every tongue has a length of its own
           float f=1e3,S=0.;for(int i=0;i<9;i++){float s=float(i)/8.,d=at(v,s);if(d<f){f=d;S=s;}}
@@ -80,7 +80,7 @@ export class Fire {
     this.t = this.long = 0; this.m = new THREE.Mesh(ballG, new THREE.ShaderMaterial({ ...MIX, uniforms: { ...RB(), u: { value: 0 }, k: { value: 1 }, c0: { value: new THREE.Color() }, c1: { value: new THREE.Color() } },
       vertexShader: 'uniform float u;varying vec3 q,n,e;float w(vec3 p){return sin(p.x*3.1+p.y*2.3)*sin(p.y*3.7-p.z*2.9)*sin(p.z*3.3+p.x*1.7);}void main(){q=position;vec3 p=position*(1.+.12*w(position*1.7+u*2.)+.07*w(position*4.-u*3.));vec4 m=modelViewMatrix*vec4(p,1.);n=normalMatrix*normal;e=-m.xyz;gl_Position=projectionMatrix*m;}',
       fragmentShader: NOISE + HUES + `uniform float u,k;uniform vec3 c0,c1;varying vec3 q,n,e;float n3(vec3 p){vec3 a=abs(normalize(q));a/=a.x+a.y+a.z;return ns(p.yz)*a.x+ns(p.xz+5.)*a.y+ns(p.xy+11.)*a.z;}
-        void main(){vec3 p=q*4.-vec3(0.,u*2.4,0.);float f=n3(p)*.55+n3(p*2.3+3.)*.3+n3(p*5.3+u*3.)*.15,h=smoothstep(u*.72,u*.72+.2,f+.14),rim=pow(1.-abs(dot(normalize(n),normalize(e))),1.2),a=h*(.2+.75*rim)*pow(1.-u,.7)*k;
+        void main(){vec3 p=q*4.-vec3(0.,u*2.4,0.);float f=n3(p)*.55+n3(p*2.3+3.)*.3+n3(p*5.3+u*3.)*.15,h=smoothstep(u*.72,u*.72+.2,f+.14),rim=pow(max(0.,1.-abs(dot(normalize(n),normalize(e)))),1.2),a=h*(.2+.75*rim)*pow(max(0.,1.-u),.7)*k;
           vec3 lo=c0,hi=c1;if(rain>.5){lo=hue(q.y*.45+f*.35-rt);hi=mix(lo,vec3(1.),.5);}vec3 c=mix(lo*.6,lo*1.1,smoothstep(.3,.5,f));c=mix(c,hi,smoothstep(.5,.72,f-u*.18));gl_FragColor=vec4(c*a*1.7,a*.75);}` })); this.m.frustumCulled = false; this.m.visible = false; this.m.renderOrder = 7;
   }
   go(p, R, long, c0, c1, rain = false) { this.t = 0; this.long = long; this.R = R; this.m.position.copy(p); this.m.rotation.y = Math.random() * 6; dye(this.m.material.uniforms, c0, c1, rain); }
@@ -93,10 +93,10 @@ const coilG = new THREE.CylinderGeometry(1, 1, 1, 64, 24, true).translate(0, .5,
 export class Storm {
   constructor() {
     const u = this.u = { ...RB(), k: { value: 0 }, t: { value: 0 }, c0: { value: new THREE.Color() }, c1: { value: new THREE.Color() } }, make = (g, vertexShader, main) => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...MIX, uniforms: u, vertexShader, fragmentShader: NOISE + HUES + 'uniform float k,t;uniform vec3 c0,c1;varying vec2 q;varying vec3 n,e;void main(){vec3 lo=c0,hi=c1;float a=0.,w=0.;' + main + 'if(rain>.5){lo=hue(q.x+q.y*.3-rt);hi=mix(lo,vec3(1.),.45);}a=clamp(a,0.,.95);gl_FragColor=vec4(mix(lo,hi,w)*a*1.6,a*.55);}' })); m.renderOrder = 6; m.frustumCulled = false; return m; };
-    this.coil = make(coilG, 'uniform float t;varying vec2 q;varying vec3 n,e;void main(){q=uv;vec3 p=position;float r=.62+.5*pow(1.-uv.y,2.)+.3*uv.y*uv.y+.05*sin(uv.y*9.-t*2.+uv.x*12.566);p.xz*=r;vec4 m=modelViewMatrix*vec4(p,1.);n=normalMatrix*normal;e=-m.xyz;gl_Position=projectionMatrix*m;}',
-      'float s=q.x*3.+q.y*1.35-t*.55,b=abs(fract(s)-.5)*2.,h=ns(vec2(q.x*24.,q.y*5.-t*1.6)),th=.16+.16*h;w=smoothstep(th*.5,0.,1.-b);a=(smoothstep(th*2.,0.,1.-b)*.75+smoothstep(.62,.9,ns(vec2(q.x*40.,q.y*2.2-t*2.4)))*.28)*smoothstep(0.,.1,q.y)*pow(1.-q.y,.9)*k;');
+    this.coil = make(coilG, 'uniform float t;varying vec2 q;varying vec3 n,e;void main(){q=uv;vec3 p=position;float r=.62+.5*pow(max(0.,1.-uv.y),2.)+.3*uv.y*uv.y+.05*sin(uv.y*9.-t*2.+uv.x*12.566);p.xz*=r;vec4 m=modelViewMatrix*vec4(p,1.);n=normalMatrix*normal;e=-m.xyz;gl_Position=projectionMatrix*m;}',
+      'float s=q.x*3.+q.y*1.35-t*.55,b=abs(fract(s)-.5)*2.,h=ns(vec2(q.x*24.,q.y*5.-t*1.6)),th=.16+.16*h;w=smoothstep(th*.5,0.,1.-b);a=(smoothstep(th*2.,0.,1.-b)*.75+smoothstep(.62,.9,ns(vec2(q.x*40.,q.y*2.2-t*2.4)))*.28)*smoothstep(0.,.1,q.y)*pow(max(0.,1.-q.y),.9)*k;');
     this.pool = make(poolG, 'varying vec2 q;varying vec3 n,e;void main(){q=position.xz;n=e=vec3(0.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      'float r=length(q),g=atan(q.y,q.x),f=ns(vec2(g*4.5+20.,r*3.+t*1.7))*.6+ns(vec2(g*13.+60.,r*5.+t*2.6))*.4,j=smoothstep(3.1,2.7,abs(g));w=smoothstep(.45,.8,f)*(1.-r);a=(pow(1.-r,1.6)*.5+smoothstep(.42,.75,f)*(1.-r)*mix(.4,.7,j))*k;'); this.g = new THREE.Group(); this.g.add(this.coil, this.pool); this.g.visible = false; this.k = 0; this.near = 0;
+      'float r=length(q),g=atan(q.y,q.x),f=ns(vec2(g*4.5+20.,r*3.+t*1.7))*.6+ns(vec2(g*13.+60.,r*5.+t*2.6))*.4,j=smoothstep(3.1,2.7,abs(g));w=smoothstep(.45,.8,f)*(1.-r);a=(pow(max(0.,1.-r),1.6)*.5+smoothstep(.42,.75,f)*(1.-r)*mix(.4,.7,j))*k;'); this.g = new THREE.Group(); this.g.add(this.coil, this.pool); this.g.visible = false; this.k = 0; this.near = 0;
   }
   tint(c0, c1, rain = false) { dye(this.u, c0, c1, rain); }
   // floor: how far below the feet the ground is
@@ -115,7 +115,7 @@ export class Dome {
     this.k = 0; const u = this.u = { ...RB(), k: { value: 0 }, t: { value: 0 }, R: { value: 1 }, n: { value: new THREE.Vector3() }, at: { value: new THREE.Vector3() }, c0: { value: new THREE.Color() }, c1: { value: new THREE.Color() } };
     this.g = new THREE.Mesh(shellG, new THREE.ShaderMaterial({ ...MIX, uniforms: u, vertexShader: 'varying vec3 q,w,m,e;void main(){q=position;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;m=normalize(mat3(modelMatrix)*normal);e=cameraPosition-p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
       fragmentShader: NOISE + HUES + `uniform float k,t,R;uniform vec3 n,at,c0,c1;varying vec3 q,w,m,e;void main(){float s=dot(at-w,n);if(s<0.)discard;
-        vec3 a3=abs(q);vec2 c=vec2(q.x+q.z*.7,q.y);float f=ns(c*4.5+vec2(t*.5,-t*1.3))*.6+ns(c*11.+vec2(-t*.8,-t*2.1))*.4,rim=pow(1.-abs(dot(normalize(m),normalize(e))),2.2),edge=exp(-s*3.4/max(.5,R*.5)),line=smoothstep(.46,.5,f)*smoothstep(.58,.52,f);
+        vec3 a3=abs(q);vec2 c=vec2(q.x+q.z*.7,q.y);float f=ns(c*4.5+vec2(t*.5,-t*1.3))*.6+ns(c*11.+vec2(-t*.8,-t*2.1))*.4,rim=pow(max(0.,1.-abs(dot(normalize(m),normalize(e)))),2.2),edge=exp(-s*3.4/max(.5,R*.5)),line=smoothstep(.46,.5,f)*smoothstep(.58,.52,f);
         float a=clamp(.05+rim*(.42+.5*f)+edge*(.35+.75*f)+line*(.16+.4*edge),0.,.92)*k;vec3 lo=c0,hi=c1;if(rain>.5){lo=hue(q.y*.4+f*.25-rt);hi=mix(lo,vec3(1.),.5);}
         gl_FragColor=vec4(mix(lo,hi,clamp(edge*.75+line*.6+rim*f*.4,0.,1.))*a*1.35,a*.42);}` })); this.g.frustumCulled = false; this.g.renderOrder = 7; this.g.visible = false;
   }

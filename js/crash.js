@@ -8,7 +8,7 @@ const V = THREE.Vector3, FRONTS = 14, PUFFS = 90, Z = new V(0, 0, 1);
 const VERT = 'varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
 // kind 0: the front, seen square to the blow. kind 1: strokes along the blow, from the left edge to the right.
 const FRAG = `uniform float u,kind,pale,seed;uniform vec3 col;varying vec2 q;float h(float n){return fract(sin(n*78.23+seed)*4375.5);}
- void main(){float a=0.,grow=1.-pow(1.-u,3.),in_=smoothstep(0.,.1,u),go=pow(1.-u,1.5);
+ void main(){float a=0.,grow=1.-pow(max(0.,1.-u),3.),in_=smoothstep(0.,.1,u),go=pow(max(0.,1.-u),1.5);
   if(kind<.5){float r=length(q),w=atan(q.y,q.x)/6.2832+.5,j=floor(w*26.),k=h(j),R=grow*.9,edge=mix(.05,.16,u);a=smoothstep(edge,0.,abs(r-R))*(.55+.45*h(floor(w*60.)))*.7;a+=smoothstep(R,R*.3,r)*.1;float l=abs(fract(w*26.)-.5);a+=smoothstep(.32,0.,l)*step(.45,k)*smoothstep(R*(.35+.3*k),R*.75,r)*smoothstep(R*(1.02+.1*k),R*.8,r)*.8;}
   else{float x=q.x+.5,y=q.y*2.,n=floor((y*.5+.5)*15.),k=h(n),l=abs(fract((y*.5+.5)*15.)-.5),spread=mix(.25,1.,x),head=grow*(.45+.55*k),tail=max(0.,u*1.35-.3)*(.5+.5*k);a=smoothstep(.45,.08,l)*step(.3,k)*smoothstep(head,head-.16,x)*smoothstep(tail-.05,tail+.12,x)*smoothstep(spread,spread*.6,abs(y))*.9;}
   a*=in_*go*pale;if(a<.004)discard;gl_FragColor=vec4(col*a,1.);}`;

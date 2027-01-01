@@ -15,7 +15,7 @@ const BEAM_F = `${HEAD}${NOISE}varying float vX,vS,vL,vW,vY;void main(){
   if(vW<${THIN}){float a=exp(-x*x*1.3)*(.6+.4*sin(vS*2.4-uT*6.))*step(0.,vS)*step(vS,vL);gl_FragColor=vec4(mix(c0,c1,.35)*a*1.2,a*.4);return;}
   float n1=noise(vec2(S*.5-T*13.,x*1.3)),n2=noise(vec2(S*1.4-T*24.,x*3.1+7.)),n=n1*.62+n2*.38,gone=uGone;
   float open=smoothstep(-1.3,2.2,S),tip=smoothstep(-1.1,.5,(vL-vS)/vW),wide=mix(.3,1.,open)*(1.+.09*sin(S*.7-T*10.))*mix(1.,.1,gone*gone);
-  float r=abs(x+(n1-.5)*.55*open)/wide,core=smoothstep(.54,.12,r),body=exp(-r*r*1.25)*(.12+1.1*n),fil=pow(1.-abs(2.*n2-1.),6.)*exp(-r*r*.8),halo=exp(-r*1.45)*.3;
+  float r=abs(x+(n1-.5)*.55*open)/wide,core=smoothstep(.54,.12,r),body=exp(-r*r*1.25)*(.12+1.1*n),fil=pow(max(0.,1.-abs(2.*n2-1.)),6.)*exp(-r*r*.8),halo=exp(-r*1.45)*.3;
   float wind=0.;for(int i=0;i<3;i++){float k=float(i),p=S*(.62+.13*k)-T*(8.+1.7*k)+k*2.1,y=sin(p)*(1.1+.27*k)*open;wind+=exp(-abs(x-y)/wide*(9.+S*.0))*(.3+.7*smoothstep(-.6,1.,cos(p)))*(1.-.18*k);}
   float cut=1.;if(uCalm<.5&&gone>0.){float h=h1(vec2(floor(vS*2.6),3.));cut=smoothstep(0.,.18,h+.12-gone*1.1);}
   float k=tip*smoothstep(-1.4,-.4,S)*cut*(1.-gone*gone)*(vY<uFloor-1.?1.:smoothstep(.02,.6,vY-uFloor)); /* it fades where it meets the street */ vec3 mid=mix(c0,c1,.55),hot=mix(c1,vec3(1.),.7);

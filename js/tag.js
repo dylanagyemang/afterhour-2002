@@ -7,10 +7,11 @@ import { open, outfit, STYLES } from './flyer.js';
 import { aim, pose as onFoot, step } from './afoot.js';
 import { along, drop, replan, stood } from './route.js';
 import { linger, moved, stays } from './camp.js';
+// Over the city whoever is it flies a tenth faster (CHASER), or nobody would ever be caught.
 // With `maze` it is played inside the Warren: nobody can leave, and they find their way by the net of js/alleys.js. With `foot` nobody
 // flies there either: they run, climb and jump like you do (js/afoot.js).
 
-const V = THREE.Vector3, TIME = 120, WIDE = 115, REACH = 2.6, NAMES = ['Juno', 'Pixel', 'Dex', 'Mika', 'Zed', 'Nova', 'Rio', 'Kit', 'Sora', 'Bex', 'Ty', 'Lux'];
+const V = THREE.Vector3, TIME = 120, WIDE = 115, REACH = 2.6, CHASER = 1.1, NAMES = ['Juno', 'Pixel', 'Dex', 'Mika', 'Zed', 'Nova', 'Rio', 'Kit', 'Sora', 'Bex', 'Ty', 'Lux'];
 const COLOURS = ['#22d8ff', '#ff4fd0', '#c9f02e'], IT = '#ff8a1a';
 function label(name, colour) { // name over the head, seen through walls
   const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 256; c.height = 96;
@@ -109,7 +110,7 @@ export function createTag(scene, pl, { hint, chime, tight, alleys, slip, jump })
       const d = a.p.distanceTo(it.p); speed = d > 75 ? 12 : burst && d < 40 ? 31 : 22.5;
       steer(W, a, (q, dd) => Math.min(q.distanceTo(it.p), 80) * .8 + Math.random() * 5 - Math.max(0, q.distanceTo(mid) - WIDE * .75) * 1.6 - Math.max(0, q.y - mid.y - 45) * .8 - Math.max(0, 8 - q.y) * .8);
     }
-    a.want.multiplyScalar(speed * slow);
+    a.want.multiplyScalar(speed * slow * (a === it ? CHASER : 1));
   }
   function fly(W, a, dt) {
     if (maze) alleys.keep(a.p, a.v); if (foot) return step(a, W, dt, q => free(W, q));
@@ -132,7 +133,7 @@ export function createTag(scene, pl, { hint, chime, tight, alleys, slip, jump })
     dots: () => on ? others.map(a => ({ p: a.p, col: a === it ? IT : COLOURS[a.n] })) : [],
     stop() { if (!on) return; on = false; hud.hidden = true; bye = 0; hide(); if (maze) alleys.show(false); },
     // Shift gives a burst that runs dry, so nobody can simply outrun the rest.
-    speed(run, dt, slow) { if (foot) return 11; const go = run && !dry; fuel = clamp(fuel + (go ? -dt / (maze ? 3.2 : 2.9) : dt / (maze ? 5 : 5.6)), 0, 1); if (fuel <= 0) dry = true; else if (fuel > .35) dry = false; return (go ? 36 : 23) * (slow ? .55 : 1); },
+    speed(run, dt, slow) { if (foot) return 11; const go = run && !dry; fuel = clamp(fuel + (go ? -dt / (maze ? 3.2 : 2.9) : dt / (maze ? 5 : 5.6)), 0, 1); if (fuel <= 0) dry = true; else if (fuel > .35) dry = false; return (go ? 36 : 23) * (slow ? .55 : 1) * (it === you && !maze ? CHASER : 1); },
     // friend: whoever asked you, already here.
     launch(W, friend, inside) { // inside: { pay, foot } for the game in the Warren
       maze = !!inside; foot = !!inside?.foot; prize = inside?.pay; field = aid = null; fieldAt = -1; if (maze) { alleys.ready(W); net = foot ? alleys.foot : alleys; } on = true; clock = -3; mark = null; told = spoke = 0; for (const a of all) { moved(a); a.hot = a.idle = 0; a.prey = null; } bye = safe = trip = 0; out = 0; fuel = 1; dry = false; last = null; tail.length = 0; mid.copy(pl.p); hud.hidden = false; const names = [...NAMES].sort(() => Math.random() - .5), kinds = Object.keys(STYLES).sort(() => Math.random() - .5);

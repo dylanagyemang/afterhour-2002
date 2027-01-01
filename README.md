@@ -259,14 +259,16 @@ Every race, police chase, fight, siege and rescue opens with a random fast song,
 
 Three others with jetpacks wait by a glowing pad, ready for two laps. Press **E** on the pad, or choose a race in the menu:
 
-- **City loop:** 1.5 km between the towers, starting in Halo Plaza.
+- **City loop:** 1.7 km, starting in Halo Plaza. It winds through the alleys inside the blocks, hardly wider than you are, and through a hall of columns, with stretches of avenue between them.
 - **Warren loop:** 630 metres through the alleys, over the roofs and back, starting at the Warren's north side.
 
 A see-through path of light shows the way. Hold forward and it does most of the steering. **Shift** boosts. Press **V** for first person and the path closes round you like the sewer run. The others race about as fast as your boost: flat out on the straights, a little slower in the bends. They go wide before a bend and cut close past the inside, use slipstreams too, and fly round whoever is in the way, so the bends are where you catch them. Fly close behind one of them and their slipstream makes you up to 13% faster. They ease off only a little if you fall behind. Your best time stays in this browser.
 
+In the alleys of the City loop, let go of Boost before a sharp corner. Without it the path takes you round; with it you fly wide and into the glass. The first window is a warning. After the second, two officers hang on your heels and slow you down while the others get away. On the next open stretch you share a look with two of them, peel off and shake the police: boost round a few corners and stay out of sight. Then fly back to the light and carry on. The others wait for you a little. **Space** skips the scene, and **Short films** off leaves it out. No police come in 2602, or with the police turned off. See `js/racelaw.js`.
+
 ## Tag
 
-Press **Y** or choose **Menu → Play → Tag** to play against three other flyers, right where you are if you are out in the open and over Halo Plaza if not. Whoever is it glows orange and has to touch someone else. After two minutes, the one who was it for the shortest time wins. Whoever is it likes to go for you and for whoever is winning, aims ahead of you, and gets faster the longer nobody is caught.
+Press **Y** or choose **Menu → Play → Tag** to play against three other flyers, right where you are if you are out in the open and over Halo Plaza if not. Whoever is it glows orange and has to touch someone else. After two minutes, the one who was it for the shortest time wins. Whoever is it likes to go for you and for whoever is winning, aims ahead of you, and gets faster the longer nobody is caught. Over the city whoever is it, you included, flies 10% faster than the rest (`CHASER` in `js/tag.js`).
 
 Names float over the others, even behind buildings, and dots on the small map show where they are. **Shift** gives a short burst that needs time to recharge. Stay in the air, within about 150 metres of the start and out of the clubs, or you become it. Press **Y** again to stop.
 
@@ -304,6 +306,8 @@ Dancing also follows what happens inside a song. In a quiet intro or a breakdown
 ## Dance battles
 
 Press **Enter** in any club, SUMP or NINE DRAGONS. The crowd walks over and makes a ring, and someone steps up. They show a round of moves, then you repeat it: press **W A S D** or the arrow keys as each arrow reaches the line (tap the lanes on a phone; D-pad or the four buttons on a controller). There are five rounds, and each win brings a better rival, up to the fourth level. The arrows follow the beat of the song that is playing. **Enter** or **Esc** leaves.
+
+A win makes you more popular: 4 for an easy rival up to 7 for the best, and 2 more if you hit nine moves out of ten. In the dance tournament every round you win gives 3 and the final 12.
 
 ## Parkour and roof runs
 
@@ -642,6 +646,8 @@ When you are spent, press **B** twice and hold it. The fight panel says **Power 
 
 **Full power** then lasts 14 seconds, and a bar in the fight panel counts them down. Your blows, your blasts and your speed get 15% better, and combos against anything bigger than you end on its head. The flame dies down over the last three seconds.
 
+**Overdrive blast:** at full power, hold **B** and press **Punch** (hold Blast and press Punch on a controller, or hold **Blast** and tap **Punch**). You cup the light in your hands while a red fire swells round you in four steps, the ground breaks and stones rise. Then it goes out as one beam. Whoever you aimed at braces against it, and strong people answer with a beam of their own, until you put in the rest: the beam doubles, carries them off and bursts. It does 230 damage to them, 150 to anybody else in its way and up to 85 to those near the burst, plus what your Energy cell adds, and a fifth less in the Pit. Nothing hurts you meanwhile. It uses up your full power, and the blast needs six seconds. **Space** skips to the shot, **Short films** off keeps the camera where it is, and with **Softer light shows** on nothing shakes. It lives in `js/overdrive.js`.
+
 The outfitter sells the **explosion**. Below 35 health, or for 14 seconds after powering up all the way, press **6**, or **Kick** while you hold **Blast**, or tap **Explode**. It hits everyone within 17 metres, tears open the fronts around you and can bring down a tower. It uses up your tower power, and it takes 25 seconds until the next one.
 
 Wardens, elders, colossi, SWAT captains, super soldiers and the hardest fighters in the Pit can do it as well, mostly once they are badly hurt. A red circle shows how far it reaches. Get out of it, get behind a wall, dash just as it goes off, or hit them hard enough to stop it. Afterwards they are worn out for a moment. It lives in `js/surge.js`, and the flames in `js/aura.js`. **Short films** turns the shots off.
@@ -718,7 +724,7 @@ The bigger fights open as people get to know you:
 | 35 | Tournament |
 | 50 | Brutal |
 
-A one against one you win gives 3 popularity, in the cage or in the street. Bounties, sieges, freed clubs and flyers you help give more. What is open stays open, even if people like you less later on. If you fought in the Pit before there were locks, you keep what you had. The list is `OPENS` in `js/pit.js`.
+A one against one you win gives 3 popularity, in the cage or in the street. Dance battles, bounties, sieges, freed clubs and flyers you help give more. What is open stays open, even if people like you less later on. If you fought in the Pit before there were locks, you keep what you had. The list is `OPENS` in `js/pit.js`.
 
 - **One against one:** beat whoever stands one place above you and their place is yours. Ten named fighters, each with a style.
 - **Free for all:** four, five or six others, who fight each other as well. The last one standing gets 50, 70 or 95 credits.
@@ -874,6 +880,8 @@ In first person (**V**) your visor shows the way during deliveries, heists, roof
 Out in the street, now and then, what you see goes bad like an old video tape. For a few seconds you look through your own eyes and stand still, then a tear opens and **Glitch** comes through: on a white and red fighter, a long grey and green one, or a broad black bike with light in its wheels. Space, Enter or **E** (A or X) skips it. He first turns up after about two minutes in the open, later every 7 to 12 minutes. You have to be on the ground with nothing else going on.
 
 He asks one thing of you, in turn: something here in 2002, in 1982, or in 2602. **E** (X) accepts, **Q** (B) declines. If it is another year, the years go by first and the mission begins when you are there. You collect loose pieces under a violet beam, or fight what came after them. The map and the visor show where, the line at the top left shows how far you are and how much of the seven minutes is left, and **Give up** ends it. They pay 150, 200 and 250 credits, and the first one you finish unlocks his helmet.
+
+**Calling him:** the outfitter sells a **dimension crystal** for 350 credits, under **Gear**. Every time you drain somebody it drinks along: a seventh for small ones, a quarter for the strong, a third for big ones and half for bosses. Once it is full, pick **Call Glitch** in the games menu (or **Menu → Play**) while you stand on the ground out in the open. He comes at once, and the crystal starts again from empty. It also works with **Visits from Glitch** switched off.
 
 With **Softer light shows** on, the picture only fades into soft snow, and nothing in it jumps. **Visits from Glitch** in the menu switches him off. To call him at once, for a test, stand in the street and type `__city.glitch.come()` in the browser's console, or for one kind and mission `__city.glitch.come('bike', 'past')` (`bike`, `fighter`, `hauler`; `now`, `past`, `later`).
 
