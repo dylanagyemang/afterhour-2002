@@ -15,7 +15,7 @@ const REACH = 75, STRONG = 270; // how far away somebody can be, and how much he
 
 export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, near3, era, broke, done, gear, fly, cars, place, deep, off }) {
   const tmp = new V(), dir = new V(), look = new V(), side = new V(), Q = new THREE.Quaternion(), M4 = new THREE.Matrix4(), S = new V();
-  let on = null, charge = 1, rest = REFILL, tapped = -9, clock = 0, told = false, cone = 0, dark = 0; // on: { kind: 'free' or 'strike', ... }
+  let on = null, charge = 1, rest = REFILL, told = false, cone = 0, dark = 0; // on: { kind: 'free' or 'strike', ... }
 
   /* ---- what it looks like ---- */
   const veil = new THREE.Mesh(new THREE.CylinderGeometry(.25, 3.4, 5.2, 28, 6, true).rotateX(Math.PI / 2).translate(0, 0, -1.4), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { k: { value: 0 }, t: { value: 0 } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -172,8 +172,6 @@ export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, nea
     // Jump: off the surface, and once more to take off. now: at once
     leap(now) { const o = on; if (o?.kind !== 'run' || o.inside) return; if (shot) shot = null; if (o.air || now) { if (deep()) { stop(); off(); } else rise(); } else { feet.leap(o); snd.whoosh?.(true); ring(o.c, o.n, 4, .4); } },
     get on() { return on; }, get charge() { return on ? on.kind === 'run' ? on.left : 0 : charge; }, set charge(v) { charge = v; }, get eye() { return on?.eye || null; }, get focus() { return on?.q; }, REST,
-    // Boost was pressed. The second time in a row it goes off.
-    tap(can) { if (clock - tapped > .34) { tapped = clock; return false; } tapped = -9; return api.go(can); },
     // can: true, or the reason why not ('' to say nothing).
     go(can) {
       if (on) return false; if (can !== true) { if (can) hint(can, 2.4); return false; } if (charge < 1) { hint(`Mach boost is still charging. ${Math.ceil((1 - charge) * rest)} seconds.`, 1.6); return false; }
@@ -183,7 +181,7 @@ export function createMach(scene, world, pl, { hint, snd, soft, xeno, wreck, nea
     // x: how far you push to the side, up: jump is down
     step(dt, held, x = 0, up = false) { if (!on) return false; if (on.kind === 'run') { if (xeno().active) { stop(); return false; } const s = shot?.set ? shot.t / shot.long : 1; if (s < .62) { pl.v.set(0, 0, 0); pl.ground = true; } else dash1(dt, held, x, up); return true; } if (shot?.kind === 'burst') { pl.v.copy(on.d).multiplyScalar(4); pl.p.addScaledVector(pl.v, dt); return true; } if (shot?.kind === 'hit' && on.from) { hold(dt); return true; } if (on.kind === 'free') cruise(dt, held); else charge1(dt); return true; },
     cancel() { shot = null; if (on) { on.inside = false; stop(); } bore.visible = false; },
-    update(dt) { clock += dt; if (!on && charge < 1) { charge = Math.min(1, charge + dt / rest); if (charge === 1) snd.tick?.(true); } },
+    update(dt) { if (!on && charge < 1) { charge = Math.min(1, charge + dt / rest); if (charge === 1) snd.tick?.(true); } },
     draw(dt, t, cam) {
       const p = pl.p, fast = !!on; cone += ((fast ? 1 : 0) - cone) * Math.min(1, dt * (fast ? 14 : 5)); veil.visible = cone > .02 && !on?.eye && !shot;
       shell.visible = skirt.visible = wave.on; if (wave.on) { const f = wave.k * (1 - wave.t / wave.long) ** .8 * (soft() ? .55 : 1); shell.position.copy(wave.p); shell.scale.setScalar(wave.r); shell.material.uniforms.k.value = f; const h = wave.p.y - wave.ground, low = h < wave.r; skirt.position.copy(wave.p); if (low) skirt.position.y = wave.ground + .15; skirt.scale.setScalar(Math.max(.1, low ? Math.sqrt(wave.r * wave.r - h * h) : wave.r)); skirt.visible = low; skirt.material.opacity = f * .7; } if (veil.visible) { const d = on ? on.air ? tmp.copy(on.v).normalize() : on.d : tmp.copy(pl.v).normalize(); veil.material.uniforms.k.value = cone * (soft() ? .6 : 1) * (on?.kind === 'run' ? on.alley ? .12 : .34 : 1); veil.material.uniforms.t.value = t; veil.position.copy(p).setY(p.y + 1); if (d.lengthSq() > .1) veil.quaternion.setFromUnitVectors(S.set(0, 0, 1), d); }

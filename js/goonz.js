@@ -57,8 +57,8 @@ export function merchLock(store, tier) {
     `Defeat ${tier * 3} Goons (${defeats}/${tier * 3}) or deliver ${tier} packages (${packages}/${tier})`;
 }
 
-export function rankBoard(store, loot, challenge, hint) {
-  const panel = document.getElementById('goonRanks');
+export function rankBoard(store, loot, challenge, hint, house = false) {
+  const panel = document.getElementById(house ? 'cashRanks' : 'goonRanks');
   function draw() {
     const { rank, open, stats, next, ready } = standings(store);
     panel.innerHTML = '<h3>GOONZ · ' + (ranks[rank - 1]?.name || 'Unranked') + '</h3>';
@@ -72,7 +72,7 @@ export function rankBoard(store, loot, challenge, hint) {
     }
     const canBuy = ready && loot.save.credits >= next.cost;
     panel.innerHTML += `<p>${ranks.map((r,i) => i < rank ? '✓ ' + r.name : r.name).join(' → ')}</p>
-      <div class="shop"><button data-challenge><b>Ranked Goon fight</b><small>${stats.wins} wins · Two waves in the Warren</small></button></div>
+      <div class="shop"><button data-challenge><b>Ranked Goon fight</b><small>${stats.wins} wins · ${house ? 'Three waves at CA$H ONLY' : 'Two waves in the Warren'}</small></button></div>
       ${next ? `<h4>Earn ${next.name}</h4>
       <p>Ranked wins ${stats.wins}/${next.wins} · Goon deliveries ${stats.packages}/${next.packages} · Bounties ${stats.bounties}/${next.bounties} · Popularity ${stats.fame}/${next.fame}</p>
       <p>Use Heists and jobs for deliveries and Fights for bounties. Progress carries forward.</p>

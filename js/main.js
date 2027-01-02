@@ -54,6 +54,7 @@ import { createInvasion } from './invasion.js';
 import { createMach } from './mach.js';
 import { SUPPLIES, createShop, gear } from './shop.js';
 import { Loose } from './impact.js';
+import { groundGait, strideRate, strideLift } from './gait.js';
 import { createMotion } from './motion.js';
 import { Flame, HUES, RAIN, Wake } from './aura.js';
 import { gunGeo } from './guns.js';
@@ -76,6 +77,7 @@ import { createCores } from './cores.js';
 import { createVisor } from './visor.js';
 import { createMirror, tallMap } from './mirror.js';
 import { PIPE, SEA, buildOcean, buoy, inPipe, openSea, pipeOutdoors } from './ocean.js';
+import { runInput } from './runInput.js';
 import { createPad } from './gamepad.js';
 import { btn, codeFor, key, keyOf, keys as keyWords, loadBinds, mouseFor, moveKeys, onBinds, padFor, padOf, ACTIONS } from './binds.js';
 import { createControls } from './controls.js';
@@ -437,8 +439,7 @@ function pressed(c, e, src) {
   if (xeno?.beckon > 0 && codeFor(src, 'fight') === 'KeyU') { if (once) callOut(); return; }
   const dose = SUPPLIES.find(s => s.id === c); if (dose) { if (once && mode === 'play') shop.take(dose.id); return; }
   if (once && c === 'ShiftLeft' && mode === 'play' && !keys[c]) {
-    runPressed = performance.now();
-    if (!xeno.active) machTap();
+    keyRun.press(performance.now());
   }
   if (xeno?.active) { // your hands are busy
     const move = FIGHT[c]; if (/^(Space|Arrow|Enter|Numpad)/.test(src)) e.preventDefault();
@@ -454,7 +455,7 @@ function pressed(c, e, src) {
   if (e.target.tagName === 'BUTTON' && (src === 'Space' || src === 'Enter')) return; if (/^(Space|Arrow|Enter|NumpadEnter)/.test(src)) e.preventDefault();
   if (once) act[c]?.(); hold1(src, c);
 }
-addEventListener('keyup', e => releaseRunKey(e.code)); addEventListener('blur', () => { runPressed = -Infinity; streetDash.left = 0; held.clear(); skyHold.t = modeHold.t = -1; skyHold.on = sinkHold.ok = false; for (const k in keys) keys[k] = false; xeno?.press(false); for (const k of ['blast', 'tower']) xeno?.hold(k, false); });
+addEventListener('keyup', e => releaseRunKey(e.code)); addEventListener('blur', () => { keyRun.reset(); padRun.reset(); touchRun.reset(); streetDash.left = 0; held.clear(); skyHold.t = modeHold.t = -1; skyHold.on = sinkHold.ok = false; for (const k in keys) keys[k] = false; xeno?.press(false); for (const k of ['blast', 'tower']) xeno?.hold(k, false); });
 /* Sitting down. While seated, time can run slow, normal or fast. Moving, jumping, dancing or travelling stands you up. */
 /* On your feet the same three speeds are bullet time and sloth time: only the city changes, you move and fly as always. */
 const PACE = { slow: .2, normal: 1, fast: 9 }, TIMING = { slow: 'Slow time', normal: 'Normal time', fast: 'Fast time' }, ROAMING = { slow: 'Bullet time. The city all but stops around you.', normal: 'Normal time', fast: 'Sloth time. The city races past you.' };
@@ -840,6 +841,7 @@ function use() {
   if (perch) return stand();
   stand(); if (runs.astray) { race.stop(); return hint('You have left the race.', 3); }
   if (race.active || fadeFn) return;
+  if (atCashRing()) { drawCashRanks(); return sheet('cashS'); }
   if (atPit()) return heat.busy() || sheet('rankS'); if (flyer.asking) { danceOn = false; return flyer.accept(W); }
   if (!ride && !below && siege.near(pl.p)) return toggleSiege(); if (!ride && !below && rifts.near(pl.p)) return toggleRifts(); if (!ride && !pl.fly && wastes.near(below)) return startMission();
   if (lift) { const s = lift.press(); return hint(s.name, 1.6); }
@@ -947,6 +949,9 @@ function enterPit(what, n) {
   flash(() => { changeLevel(true); ready4it(); const c = basement.pit; pl.fly = false; $('t-fly').classList.remove('on'); pl.p.set(c.x - 9, B1, c.z); pl.v.set(0, 0, 0); pl.ground = true; pl.yaw = -Math.PI / 2; pl.pitch = -.06; pl.face = Math.PI / 2; if (what === 'bet') { outOfPit(); bets.begin(); } else { pit.begin(what, n); snapCam(); } });
 }
 function outOfPit() { const c = basement.pit; if (!below) return; pl.p.set(c.gate.x - 4.4, B1, c.z); pl.v.set(0, 0, 0); pl.yaw = -Math.PI / 2; pl.face = Math.PI / 2; snapCam(); }
+const atCashRing = () => below && !ride && club === cash && !fadeFn && !race.active &&
+  !sitting && !house.now && !goons.now && !heat.active && !loot.active && !quest().now &&
+  !bets.on && !conga.active && !mach.on && !eras.on && goons.on && pl.p.distanceTo(house.ring) < 6;
 const atPit = () => below && !ride && basement.pit.near(pl.p);
 let poss = null, siege = null, crowd = null; // when something gets into a club; the Warren under attack; and the friends who come when you call
 let rifts = null; // tears all over the map, and what comes out of them at the Halo
@@ -971,16 +976,18 @@ function togglePossession() {
 // The club you are in, also when it has long been shut.
 // Where the Goons walk about: the alleys of the Warren, the streets below it and the tunnels, but not in a club or the Pit. In every year.
 const onFoot = () => { const p = pl.p; return mode === 'play' && !fadeFn && !race.active && !eras.on && !ride && !club && !swimming && !loot.active && !xeno.active && !loot.inside(p) && (below ? !basement.pit.inside(p) && !basement.inside(p) && !(channel?.active) : eraNow() !== null); }, onTurf = () => { const p = pl.p; return onFoot() && (below ? Math.max(Math.abs(p.x), Math.abs(p.z)) > 44 : inWarren(p, -2) && p.y < 9); };
-let drawRanks;
+let drawRanks, drawCashRanks;
 function toggleGoons(ranked = false) { // from the menu: down to the door of their club, or right here if you are among them already
   closeSheets(); if (goons.fight) return xeno.stop('You back off.');
   if (!standings(store).open) return hint('Reach the Pit top 3 to challenge the Goons.', 3);
   if (tied() || hunted() || xeno.active || quest().now) return hint(BUSY, 3); const call = () => { if (race.active || mode !== 'play' || loot.active || heat.active) return; if (!(ranked ? goons.ranked(W) : goons.call(W))) hint('Nobody comes. Try it where there is more room.', 3); };
   if (race.active) return hint(BUSY, 3); if (onTurf()) return call(); stand(); danceOn = false; go([cash.spawn.x, cash.spawn.y, cash.spawn.z], Math.PI / 2, null, true, call);
 }
-function toggleHouse() { // from the menu: into CA$H ONLY, and the crew steps forward
+function toggleHouse(ranked = false) {
+  if (ranked === true && (!atCashRing() || !standings(store).open)) return hint('Return to the CA$H ONLY ring to challenge the Goons.', 3);
+  // from the menu: into CA$H ONLY, and the crew steps forward
   closeSheets(); if (xeno.active) return toggleFight(); if (mode !== 'play' || fadeFn || house.now) return; if (race.active || battle.active || bets.on || tied() || hunted() || quest().now || poss.now || glitch.job) return hint(BUSY, 3); if (eras.on) return hint('The years are still going by.', 2); if (sunk) return hint('Come out of the water first.', 2); if (!goons.on) return hint('The Goons are switched off in the menu.', 3);
-  if (club === cash) { ready4it(); if (pl.fly) setFly(false); return house.begin(W); } flash(() => { changeLevel(true); ready4it(); pl.fly = false; $('t-fly').classList.remove('on'); pl.p.copy(house.ring); pl.p.z -= 3.4; pl.v.set(0, 0, 0); pl.ground = true; pl.yaw = Math.PI; pl.pitch = -.05; pl.face = 0; W = basement.world; club = cash; house.begin(W); snapCam(); });
+  if (club === cash) { ready4it(); if (pl.fly) setFly(false); return house.begin(W, ranked === true); } flash(() => { changeLevel(true); ready4it(); pl.fly = false; $('t-fly').classList.remove('on'); pl.p.copy(house.ring); pl.p.z -= 3.4; pl.v.set(0, 0, 0); pl.ground = true; pl.yaw = Math.PI; pl.pitch = -.05; pl.face = 0; W = basement.world; club = cash; house.begin(W); snapCam(); });
 }
 const roomNow = () => club || (eraNow() === 1 && !below && !ride ? CLUBS.find(c => c.inside(pl.p)) : null);
 let wastes = null; // the dangers of 2602
@@ -998,7 +1005,7 @@ function canMach() {
   if (mode !== 'play' || fadeFn || openSheet() || battle.active || heat.deal || (race.active && !xeno.active) || eras.on) return '';
   if (loot.active) return 'Not with something fragile on your back.'; if (below && !ride && gear.stride && !pl.fly && (pl.ground || mach.run) && warren.lower.inside(pl.p)) return true; if (below || ride || swimming || sunk || (club && !club.roof)) return 'You need open sky for a mach boost.'; return true;
 }
-const machTap = () => mach?.tap(canMach());
+
 const afloat = f => { stand(); danceOn = false; pl.fly = f; pl.ground = !f; if (!xeno.active) $('t-fly').classList.toggle('on', f); };
 // A bounty's shockwave: down, back, and nothing that carries you.
 function knock(way) { mach.cancel(); if (pl.fly) setFly(false); stand(); moves.stop(); leap.long = 0; focus.shove(way.x, way.z, 15, .2); pl.v.copy(way).multiplyScalar(15).setY(3); pl.ground = false; pl.face = Math.atan2(-way.x, -way.z); }
@@ -1031,7 +1038,7 @@ function surviving(dt) {
     floor: freeForRival && club && !ride && !race.active && !fadeFn && !tied() && !house?.asking ? club : null
   });
   goons.update(dt * focus.rate, { W, out: p.y < 9 && roomToFight() && onFoot() && !glitch.now && !glitch.job && !rivals.now && !bets.on && !quest().now && !quest().asking && !poss.now && !siege.now && !rifts.now && !trouble.now && !raids.active && !wastes.goal() && !heat.deal && !battle.active && !conga.active && !flyer.asking && !danceOn && !mach.on, street: onFoot() && !heat.active && !battle.active && !poss.now && !siege.now && !rifts.now, still: pl.ground && !pl.fly && !sitting, open: onTurf() && !bets.on && !quest().now && !quest().asking && !poss.now && !siege.now && !rifts.now && !trouble.now && !raids.active && !heat.active && !heat.deal && !battle.active && !conga.active && !danceOn && !mach.on && !tied() });
-  house.update(dt * focus.rate, { W, here: below && club === cash, shown: mode === 'play' && below && !ride && !fadeFn && cash.door.distanceTo(p) < 60, still: pl.ground && !pl.fly && !sitting, open: !ride && !fadeFn && !race.active && !xeno.active && !battle.active && !loot.active && !heat.active && !heat.deal && !eras.on && !conga.active && !bets.on && !quest().now && !mach.on && !goons.now });
+  house.update(dt * focus.rate, { W, here: below && club === cash, shown: mode === 'play' && below && !ride && !fadeFn && cash.door.distanceTo(p) < 60, still: pl.ground && !pl.fly && !sitting, open: $('cashS').hidden && !ride && !fadeFn && !race.active && !xeno.active && !battle.active && !loot.active && !heat.active && !heat.deal && !eras.on && !conga.active && !bets.on && !quest().now && !mach.on && !goons.now });
   bets.update(dt, mode === 'play' && below && !ride && !fadeFn && !race.active && !battle.active && Math.hypot(p.x - PIT.x, p.z - PIT.z) < 40); ideas.update(dt, { home: !below && Math.hypot(p.x - LOFT.x, p.z - LOFT.z) < 24 && Math.abs(p.y - LOFT.y) < 5, free: mode === 'play' && !ride && !fadeFn && !xeno.active && !heat.active && !battle.active && !bets.on, off: race.active && !xeno.active && !heat.active || eras.on || loot.active });
   trouble.update(dt * focus.rate, { W, era: eraNow(), open: out && !glitch.now && !glitch.job && !rivals.now && !quest().now && !poss.now && !siege.now && !rifts.now && !below && !race.active && !loot.active && !heat.active && !heat.deal && !fadeFn && !swimming && !sitting && !conga.active && !flyer.asking && !raids.active && p.y < 90 && Math.abs(p.x) < 370 && Math.abs(p.z) < 285 });
   wastes.update(dt * focus.rate, { W, era: eraNow(), sky: sunless(), below, out: out && !siege.on && !rifts.now && !cores.now, open: out && !quest().now && !poss.now && !siege.now && !rifts.now && !race.active && !loot.active && !fadeFn && Math.abs(p.x) < 385 && Math.abs(p.z) < 300 });
@@ -1427,7 +1434,7 @@ document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheets);
 $('b-map').onclick = $('mini').onclick = () => sheet('mapS'); $('keysStart').onclick = () => sheet('keysS'); $('b-menu').onclick = () => sheet('menuS'); $('b-equip').onclick = () => sheet('shopS'); $('b-quests').onclick = questMenu; $('b-pic').onclick = nextPic; $('prev').onclick = () => skip(-1); $('next').onclick = () => skip(1); $('b-wheel').onclick = () => { closeSheets(); setMode('wheel'); }; $('b-drift').onclick = () => { closeSheets(); startDrift(); };
 $('vol').value = store.get('vol', 80); snd.vol = $('vol').value / 100; $('vol').oninput = e => { snd.setVol(e.target.value / 100); store.set('vol', +e.target.value); }; $('sens').value = sens * 100; $('sens').oninput = e => { sens = e.target.value / 100; store.set('sens', sens); }; $('inv').checked = inv; $('inv').onchange = e => { inv = e.target.checked; store.set('inv', inv); }; $('calm').checked = calm; $('calm').onchange = e => { calm = e.target.checked; store.set('calm', calm); };
 $('disc').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('discn').textContent = 'Reading ' + f.name; try { if (!snd.c) startSound(); const b = await snd.c.decodeAudioData(await f.arrayBuffer()); snd.addDisc(b, f.name.replace(/\.[^.]+$/, '')); if (playlist) restoreMusic(); stations.disc = { name: 'Your track', list: ['disc'] }; listStations(); setStation('disc'); $('discn').textContent = 'Now playing ' + f.name; } catch { $('discn').textContent = 'That file could not be read as audio. Try an MP3 or WAV.'; } };
-const hold = (id, k, tap) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); keys[k] = true; tap?.(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => keys[k] = false); }; hold('t-up', 'Space', () => act.Space()); hold('t-down', 'KeyC'); hold('t-run', 'ShiftLeft', () => machTap()); $('t-fly').onclick = () => fighting() ? xeno.dash() : act.KeyF(); $('t-act').onclick = () => xeno.active || act.KeyE(); $('t-act').addEventListener('pointerdown', () => xeno.active && xeno.press(true)); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('t-act').addEventListener(n, () => xeno?.press(false)); $('t-view').onclick = () => fighting() ? xeno.shock() : act.KeyV();
+const hold = (id, k, tap) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); keys[k] = true; tap?.(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => keys[k] = false); }; hold('t-up', 'Space', () => act.Space()); hold('t-down', 'KeyC'); bindTouchRun(); $('t-fly').onclick = () => fighting() ? xeno.dash() : act.KeyF(); $('t-act').onclick = () => xeno.active || act.KeyE(); $('t-act').addEventListener('pointerdown', () => xeno.active && xeno.press(true)); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('t-act').addEventListener(n, () => xeno?.press(false)); $('t-view').onclick = () => fighting() ? xeno.shock() : act.KeyV();
 { const s = $('stick'), n = s.firstElementChild; let id = null; const mv = e => { if (e.pointerId !== id) return; const r = s.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stick.x = x; stick.y = y; n.style.transform = `translate(${x * 40}px,${y * 40}px)`; }; s.addEventListener('pointerdown', e => { id = e.pointerId; s.setPointerCapture(id); mv(e); }); s.addEventListener('pointermove', mv); for (const k of ['pointerup', 'pointercancel']) s.addEventListener(k, () => { id = null; stick.x = stick.y = 0; n.style.transform = ''; }); }
 if (touch) $('touch').hidden = false;
 // The hidden club joins the map only once the player has walked in.
@@ -1640,11 +1647,14 @@ const say3 = (tap, key, button) => touch && !pad.using ? tap : pad.using ? butto
 // Runs every frame in every mode, so a controller also works on the title screen and in menus.
 function padInput(now) {
   pad.poll();
-  if (!pad.connected) return;
+  if (!pad.connected) { padRun.reset(); return; }
+  if (mode !== 'play' || openSheet() || controls.waiting) padRun.reset();
+  else if (pad.pressed.has(padOf('run'))) padRun.press(performance.now());
+  else if (padRun.pressed && !padHeld('run')) padRun.release(performance.now());
   if (!pad.pressed.size && !openSheet()) return;
   const hit = i => pad.pressed.has(i), sheetOpen = openSheet(), on = id => hit(padOf(id));
   if (controls.waiting) { for (const i of pad.pressed) { controls.press(i); break; } return; }
-  if (on('run') && !sheetOpen) machTap();
+
   if (mode === 'title') {
     if ((hit(0) || hit(9)) && !$('enter').disabled) {
       $('enter').click();
@@ -1729,22 +1739,39 @@ const phase = { top: 0, on: false, k: 0, in: null, step(dt) {
   const hs = Math.hypot(pl.v.x, pl.v.z); this.on = dashing > 0 && !pl.fly && !race.waiting && this.top >= 29 && hs > this.top * .88; W.ghost = this.on; const c = this.on ? W.through(pl.p) : null;
   if (c && c !== this.in) { snd.whoosh?.(false); tip('phase', 'At full sprint you vibrate straight through cars, lamp posts and other small things. Walls and people still stop you.', 6); } this.in = c; this.k += ((c ? 1 : this.on ? .22 : 0) - this.k) * Math.min(1, dt * (c ? 40 : 9)); if (this.k < .01) this.k = 0;
 } };
-const RUN_HOLD_MS = 180;
-let runPressed = -Infinity;
+function bindTouchRun() {
+  const button = $('t-run');
+  button.addEventListener('pointerdown', e => { e.preventDefault(); touchRun.press(performance.now()); });
+  button.addEventListener('pointerup', () => touchRun.release(performance.now()));
+  for (const event of ['pointercancel', 'pointerleave']) button.addEventListener(event, () => touchRun.reset());
+}
+function startMach() {
+  if (!runAllowed()) return;
+  if (mach.go(canMach())) streetDash.left = 0;
+}
+const keyRun = runInput(() => tapDash(0, 0), startMach);
+const padRun = runInput(() => tapDash(pad.x, pad.y), startMach);
+const touchRun = runInput(() => tapDash(stick.x, stick.y), startMach);
 const streetDash = { left: 0, ready: 0, dir: v3() };
 function releaseRunKey(src) {
   const runKey = held.get(src) === 'ShiftLeft' && keys.ShiftLeft;
   letGo(src);
   if (!runKey || keys.ShiftLeft) return;
-  const now = performance.now(), tap = now - runPressed < RUN_HOLD_MS;
-  runPressed = -Infinity;
-  if (!tap || mode !== 'play' || openSheet() || fadeFn || mach.on || battle.active || heat.frozen ||
+  keyRun.release(performance.now());
+}
+function runAllowed() {
+  return !(mode !== 'play' || openSheet() || fadeFn || mach.on || battle.active || heat.frozen ||
       bets?.on || gang?.film || glitch?.film || runs.film || poss?.film || quest()?.scene ||
-      bounty?.stun > 0 || xeno.film || xeno.scene) return;
+      bounty?.stun > 0 || xeno.film || xeno.scene);
+}
+function tapDash(x, y) {
+  if (!runAllowed()) return;
+  const now = performance.now();
   if (xeno.active) return xeno.dash();
   if (now < streetDash.ready || sitting || swimming || race.waiting || (pl.fly && (loot.relic || bounty?.jam > 0))) return;
-  const side = +(!!(keys.KeyD || keys.ArrowRight)) - +(!!(keys.KeyA || keys.ArrowLeft));
-  const forward = +(!!(keys.KeyW || keys.ArrowUp)) - +(!!(keys.KeyS || keys.ArrowDown)) || (side ? 0 : 1);
+  const analog = Math.hypot(x, y) > .1;
+  const side = analog ? x : +(!!(keys.KeyD || keys.ArrowRight)) - +(!!(keys.KeyA || keys.ArrowLeft));
+  const forward = analog ? -y : +(!!(keys.KeyW || keys.ArrowUp)) - +(!!(keys.KeyS || keys.ArrowDown)) || (side ? 0 : 1);
   const s = Math.sin(pl.yaw), c = Math.cos(pl.yaw);
   streetDash.dir.set(c * side - s * forward, 0, -s * side - c * forward).normalize();
   streetDash.left = .16;
@@ -1783,7 +1810,11 @@ function sidestep(q, w, hs, f, x) {
 function move(dt) {
   const dazed = bets?.on || gang?.film || glitch?.film || runs.film || bounty?.stun > 0 || quest()?.scene, open = dazed || battle.active || heat.frozen || !!document.querySelector('.sheet:not([hidden])'), g = open || !pad.connected ? null : { x: pad.x, y: pad.y, up: padHeld('up'), dn: padHeld('down') || !xeno.active && !padFor(4, 'city') && pad.down(4), run: padHeld('run') }, K = c => !open && keys[c];
   if (g && !(xeno.active && xeno.aim.flick(pad.lookX, dt))) turn(pad.lookX * 1020 * dt, pad.lookY * 780 * dt);
-  let ix = (K('KeyD') || K('ArrowRight') ? 1 : 0) - (K('KeyA') || K('ArrowLeft') ? 1 : 0) + (dazed ? 0 : stick.x) + (g?.x || 0), iz = (K('KeyS') || K('ArrowDown') ? 1 : 0) - (K('KeyW') || K('ArrowUp') ? 1 : 0) + (dazed ? 0 : stick.y) + (g?.y || 0); const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; } const run = !(pl.fly && loot.relic) && ((K('ShiftLeft') && (mach.on || performance.now() - runPressed >= RUN_HOLD_MS)) || K('ShiftRight') || g?.run), moving = l > .1; if (moving && !pl.fly && !conga.active) danceOn = false; if (conga.active && !danceOn && !sitting) danceOn = true; if (sitting && (moving || K('Space') || K('KeyC') || g?.up || g?.dn)) stand();
+  const runNow = performance.now();
+  const keyboardSprint = K('ShiftLeft') && keyRun.sprint(runNow);
+  const controllerSprint = g?.run && padRun.sprint(runNow);
+  const touchSprint = !open && touchRun.sprint(runNow);
+  let ix = (K('KeyD') || K('ArrowRight') ? 1 : 0) - (K('KeyA') || K('ArrowLeft') ? 1 : 0) + (dazed ? 0 : stick.x) + (g?.x || 0), iz = (K('KeyS') || K('ArrowDown') ? 1 : 0) - (K('KeyW') || K('ArrowUp') ? 1 : 0) + (dazed ? 0 : stick.y) + (g?.y || 0); const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; } const run = !(pl.fly && loot.relic) && (keyboardSprint || controllerSprint || touchSprint), moving = l > .1; if (moving && !pl.fly && !conga.active) danceOn = false; if (conga.active && !danceOn && !sitting) danceOn = true; if (sitting && (moving || K('Space') || K('KeyC') || g?.up || g?.dn)) stand();
   const sy = Math.sin(pl.yaw), cy = Math.cos(pl.yaw); rgt.set(cy, 0, -sy); const p = pl.p, v = pl.v, jumpHeld = !dazed && !!(K('Space') || g?.up), rush = runs.drive(dt) || poss.drive(dt) || mach.step(dt, !!run, ix, jumpHeld);
   if (pl.fly && !rush) { const cp = Math.cos(pl.pitch); fwd.set(-sy * cp, Math.sin(pl.pitch), -cy * cp); const s = Math.min(loot.limit(run && moving, dt), xeno.limit(run && moving), heat.limit(run && moving, dt), quest().limit(), runs.active ? runs.speed(run) : tag.active ? tag.speed(run && moving, dt, tag.maze || tight(p)) : hunt.active ? hunt.speed(run && moving, dt) : tight(p) ? (run ? 23 : 10) : swimming ? (run ? 30 : 11) : run ? race.active ? 62 : gear.top : club ? 7 : 21); want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s * .7); if (K('Space') || g?.up) want.y += s * .55; if (K('KeyC') || K('ControlLeft') || g?.dn) want.y -= s * .55; v.lerp(want, 1 - Math.exp(-dt * (moving ? runs.active ? runs.grip(true) : race.active && !xeno.active ? 2.3 : gear.turn : runs.active ? runs.grip(false) : race.active && !xeno.active ? 1.5 : gear.turn * .65))); }
   phase.step(dt); const fall = !pl.fly && !pl.ground && v.y <= 0 ? Math.min(1, pace) : 1; // bullet time slows a fall too, but not the jump before it
@@ -1807,7 +1838,7 @@ function move(dt) {
   if (perch) { p.copy(perch.at); v.set(0, 0, 0); pl.ground = true; }
   if (tag.maze || hunt.active) { alleys.keep(p, v); if (p.y < .1) { p.y = .15; v.y = Math.max(0, v.y); if (!pl.fly) pl.ground = true; } } // these two stay inside the Warren and above the street
   W.ghost = false; free.step(dt, { run: !!run, moving, on: legs() && !rush, fixed: steady(), first, ground: below || tight(p) ? 'hall' : p.y > 3 ? 'roof' : rainV > .3 ? 'wet' : 'street' }); // pose
-  const hs = Math.hypot(v.x, v.z), sp = v.length(); let dF = pl.face; const foe = facing(v, hs, !!run && moving, !!rush); if (foe) dF = Math.atan2(foe.p.x - p.x, foe.p.z - p.z); else if (moves.facing) dF = Math.atan2(-moves.facing.nx, -moves.facing.nz); else if (hs > .6) dF = Math.atan2(v.x, v.z); else if (danceOn && club?.djSpot) dF = Math.atan2(club.djSpot.x - p.x, club.djSpot.z - p.z); let da = ((dF - pl.face + Math.PI) % 6.28318 + 6.28318) % 6.28318 - Math.PI; pl.face += da * Math.min(1, dt * (foe ? 15 : 9)); const go = foe ? v.x * Math.sin(pl.face) + v.z * Math.cos(pl.face) : hs, off = foe ? v.x * Math.cos(pl.face) - v.z * Math.sin(pl.face) : 0, ahead = foe ? Math.max(0, go) : hs, sf = foe ? Math.hypot(ahead, v.y) : sp; pl.go = go; pl.off = off; pl.walk += Math.min(hs, 14) * dt * (hs > 7 ? 1.75 : 2.9); const q = poseT; let spin = 0, lift = 0, hips = 0; q.fill(0); q[1] = .12; q[4] = -.12; const wv = pl.walk;
+  const hs = Math.hypot(v.x, v.z), sp = v.length(); let dF = pl.face; const foe = facing(v, hs, !!run && moving, !!rush); if (foe) dF = Math.atan2(foe.p.x - p.x, foe.p.z - p.z); else if (moves.facing) dF = Math.atan2(-moves.facing.nx, -moves.facing.nz); else if (hs > .6) dF = Math.atan2(v.x, v.z); else if (danceOn && club?.djSpot) dF = Math.atan2(club.djSpot.x - p.x, club.djSpot.z - p.z); let da = ((dF - pl.face + Math.PI) % 6.28318 + 6.28318) % 6.28318 - Math.PI; pl.face += da * Math.min(1, dt * (foe ? 15 : 9)); const go = foe ? v.x * Math.sin(pl.face) + v.z * Math.cos(pl.face) : hs, off = foe ? v.x * Math.cos(pl.face) - v.z * Math.sin(pl.face) : 0, ahead = foe ? Math.max(0, go) : hs, sf = foe ? Math.hypot(ahead, v.y) : sp; pl.go = go; pl.off = off; pl.walk += dt * strideRate(hs); const q = poseT; let striding = false, spin = 0, lift = 0, hips = 0; q.fill(0); q[1] = .12; q[4] = -.12; const wv = pl.walk;
   if (battle.active) { const o = battle.pose(q); spin = o.spin; lift = o.lift; }
   else if (sitting) { q[0] = q[3] = dangle ? -.35 : .55; q[1] = .28; q[4] = -.28; q[2] = q[5] = dangle ? -.35 : -.05; const swing = dangle && !perch?.feet ? Math.sin(t * 1.4) * .12 : 0; q[6] = q[8] = dangle ? -1.5 : -2; q[7] = (dangle ? 1.45 : 1.3) + swing; q[9] = (dangle ? 1.45 : 1.45) - swing; q[10] = pl.fly ? -.3 : -.74; q[11] = dangle ? .02 : -.14; }
   else if (conga.active) congaPose(q, congaBeat(), pl.fly, true);
@@ -1817,7 +1848,7 @@ function move(dt) {
   else if (moves.pose(q, wv)) { }
   else if (!pl.ground) { const deep = p.y - W.floor(p.x, p.z, p.y); motion.air(q, { vy: v.y, hs: ahead, left: v.y < -.5 ? deep / -v.y : 9, walk: wv }, t); }
   else if (foe && hs > .5) hips = sidestep(q, wv, hs, go / hs, off / hs);
-  else if (hs > .5) { const a = hs > 7 ? .95 : .58, s = Math.sin(wv), c = Math.cos(wv); /* positive hip angles swing back; each knee bends as its leg comes forward */ q[6] = -s * a; q[8] = s * a; q[7] = Math.max(0, c) * a * 1.5 + .05; q[9] = Math.max(0, -c) * a * 1.5 + .05; q[0] = s * a * .9; q[3] = -s * a * .9; q[2] = q[5] = hs > 7 ? -1.5 : -.35; q[10] = Math.abs(c) * .05 - .03; q[11] = hs > 7 ? .22 : .05; const g = hs > 7 ? 1 : .5; q[12] = -s * .16 * g; q[13] = c * .035 * g; q[16] = -.12 * g; q[18] = Math.max(0, -s) * .55 * g; q[19] = Math.max(0, s) * .55 * g; q[14] = .03; q[15] = -.03; q[20] = q[21] = hs > 7 ? .9 : .3; const z = clamp((hs - 24) / 22, 0, 1); if (z && !foe) { q[0] = lerp(q[0], 1, z); q[3] = lerp(q[3], 1, z); q[1] = lerp(q[1], .3, z); q[4] = lerp(q[4], -.3, z); q[2] = q[5] = lerp(q[2], -.22, z); q[11] = lerp(q[11], .36, z); q[16] = lerp(q[16], -.4, z); } } // hips and shoulders against each other, up on the toes behind
+  else if (hs > .5) { striding = true; groundGait(q, wv, hs); }
   else if (danceOn) spin = dancePose(q, false);
   else { q[0] = Math.sin(t * 1.3) * .04 - .05; q[3] = -q[0] - .1; q[2] = q[5] = -.2; q[7] = q[9] = .04; q[20] = q[21] = .1; q[13] = Math.sin(t * .45) * .025; q[17] = Math.sin(t * .31) * Math.sin(t * .83) * .5; q[14] = .05; q[15] = -.05; }
   if (inBody() && !xeno.active) free.arms(q, hs, wv);
@@ -1826,7 +1857,9 @@ function move(dt) {
 if (pl.ground) motion.foot(); if (hunt?.held) lift += hunt.sink(pose); else if (!battle.active && !sitting && !pl.fly && ram === null && !(xeno.active && xeno.swinging)) lift += motion.crouch(q, clamp((hs - 1) / 4, 0, 1), dt);
   if (pl.fly || hs > 7) q[20] = q[21] = Math.max(q[20], .75); q[26] = clamp(sp / 26, 0, 1.2); blink = t > blink + .13 ? t + 1.6 + Math.random() * 3.4 : blink; q[27] = t > blink ? 1 : 0; motion.ease(pose, q, dt, pl.fly && !danceOn ? 'fly' : pl.ground || pl.fly ? 'ground' : 'air', xeno.active ? 1 - Math.exp(-dt * (xeno.stiff ? 1e5 : 34)) : bounty.throwing || hunt?.held ? 1 - Math.exp(-dt * 30) : close.now ? 1 - Math.exp(-dt * 40) : 0); loose.move(pose, dt, p, pl.face + spin + pose[12]);
   motion.lean(pl, { fly: pl.fly, air: !pl.ground && !pl.fly && !moves.state, sp: sf, hs: ahead, vy: v.y, turn: da, roll: moves.roll, dance: danceOn, still: !!rush, go, off }, dt);
-  { const k = xeno.active ? xeno.thin : 1; heroMesh.scale.set(k, 1 + (1 - k) * .3, k); } hero.position.copy(p); hero.position.y += lift; if (pl.fly) hero.position.y += Math.sin(t * 1.7) * .06; heroMesh.position.y = -.95; hero.position.y += .95; hero.rotation.set(0, 0, 0); hero.rotation.order = 'YXZ'; hero.rotation.y = pl.face + spin; if (moves.rolling) { hero.position.y -= Math.sin(moves.rolling * Math.PI) ** .6 * .48; } if (ram !== null) { pl.tilt = ram; pl.face = Math.atan2(v.x, v.z); hero.rotation.y = pl.face; if (mach.shot) pose.set(q); } hero.rotation.x = pl.tilt + (moves.rolling ? moves.rolling * Math.PI * 2 : 0) + (xeno.active && ram === null ? xeno.flip : 0); hero.rotation.z = pl.roll + close.roll; if (mach.run) { pl.roll = 0; mach.place(hero, ram); } if (!sitting && !pl.fly && hero.scale.y !== 1) hero.position.addScaledVector(tmp.set(0, 1, 0).applyQuaternion(hero.quaternion), .95 * (hero.scale.y - 1)); // feet on the ground, however tall you are
+  { const k = xeno.active ? xeno.thin : 1; heroMesh.scale.set(k, 1 + (1 - k) * .3, k); } hero.position.copy(p); hero.position.y += lift;
+  if (striding && !xeno.active && !rush && !hunt?.held && !close.now) hero.position.y += strideLift(pose, hs);
+  if (pl.fly) hero.position.y += Math.sin(t * 1.7) * .06; heroMesh.position.y = -.95; hero.position.y += .95; hero.rotation.set(0, 0, 0); hero.rotation.order = 'YXZ'; hero.rotation.y = pl.face + spin; if (moves.rolling) { hero.position.y -= Math.sin(moves.rolling * Math.PI) ** .6 * .48; } if (ram !== null) { pl.tilt = ram; pl.face = Math.atan2(v.x, v.z); hero.rotation.y = pl.face; if (mach.shot) pose.set(q); } hero.rotation.x = pl.tilt + (moves.rolling ? moves.rolling * Math.PI * 2 : 0) + (xeno.active && ram === null ? xeno.flip : 0); hero.rotation.z = pl.roll + close.roll; if (mach.run) { pl.roll = 0; mach.place(hero, ram); } if (!sitting && !pl.fly && hero.scale.y !== 1) hero.position.addScaledVector(tmp.set(0, 1, 0).applyQuaternion(hero.quaternion), .95 * (hero.scale.y - 1)); // feet on the ground, however tall you are
   { const fl = pl.ground ? p.y : W.floor(p.x, p.z, p.y), up = p.y - fl, k = 1 + up * .3; heroShade.visible = (!first || inBody()) && !sunk && !swimming && !perch && up < 5; if (heroShade.visible) { if (heroShade.parent !== hero.parent) hero.parent.add(heroShade); heroShade.position.set(p.x, fl, p.z); heroShade.scale.set(k, 1, k); } }
   if (phase.k && !calm) { const a = .008 + .05 * phase.k * phase.k, u = Math.sin(t * 171) * a, w = Math.sin(t * 233 + 1) * a * .5; hero.position.x += Math.cos(pl.face) * u; hero.position.z -= Math.sin(pl.face) * u; hero.position.y += w; }
   hero.updateMatrixWorld(); trail.show(dt, hero, { pack: gear.pack, on: (pl.fly || !!mach.run) && !sunk && !swimming, gas: mach.run || mach.on ? 1 : clamp(sp / gear.top * .85 + (rush ? .3 : 0) + clamp(v.y / 30, 0, .3), 0, 1), vel: v, cam, seen: heroVis, soft: calm, high: rt?.height || 900 });
@@ -2140,11 +2173,12 @@ function step(dt) {
     const seat = resting && !sitting && !lift && !(club?.lift && club.lift.some(q => pl.p.distanceTo(q) < 3.2));
     const prize = !ride && !below && loot.near(pl.p), contest = !ride && !below && (runs.near(pl.p) || (!pl.fly && roofs.near(pl.p))), nest = !ride && !pl.fly && wastes.near(below), siren = !ride && !below && siege.near(pl.p), beacon = !ride && !below && rifts.near(pl.p);
     $('congaButton').hidden = !(conga.active || (danceOn && club && !ride)) || race.active; $('congaButton').textContent = (pad.using ? btn('conga', true) || btn('sky', true) : key('conga')) + (conga.active ? ' / End the line' : ' / Conga line');
-    $('hatchAction').hidden = !(flyer.asking || (ride ? door || seat : siren || beacon || prize || nest || contest || lift || calling || seat || hatch || atPit() || stop || old || tubeStop || atRunner())) || race.active; const grip = moves.near(W); if (grip) $('hatchAction').hidden = false;
+    $('hatchAction').hidden = !(flyer.asking || (ride ? door || seat : siren || beacon || prize || nest || contest || lift || calling || seat || hatch || atCashRing() || atPit() || stop || old || tubeStop || atRunner())) || race.active; const grip = moves.near(W); if (grip) $('hatchAction').hidden = false;
     if (runs.astray) { $('hatchAction').hidden = false; $('hatchAction').textContent = press + ' / Quit the race'; }
     else if (grip) { $('hatchAction').textContent = press + ' / Grab the wall'; tip('grab', say3('Tap the button to grab a wall while you fall. The stick climbs it, Up jumps off.', `Press ${key('use')} to grab a wall while you fall. Push towards it to climb. ${key('up')} jumps off.`, `Press ${btn('use')} to grab a wall while you fall. Push towards it to climb. ${btn('up')} jumps off.`), 5); }
     else if (flyer.asking) $('hatchAction').textContent = press + (flyer.trip.kind === 'tag' ? ' / Play tag' : flyer.trip.kind === 'race' ? ' / Race the ' + flyer.trip.c.name : ' / Follow to ' + flyer.trip.name);
     else if (siren) $('hatchAction').textContent = press + ' / Start the siege'; else if (beacon) $('hatchAction').textContent = press + ' / Seal the rifts';
+    else if (atCashRing()) $('hatchAction').textContent = press + ' / Fight the Goons at CA$H ONLY';
     else if (atPit()) $('hatchAction').textContent = press + ' / Fight in the Pit';
     else if (lift) { const i = lift.want; $('hatchAction').textContent = lift.moving ? 'Going to: ' + lift.stops[lift.to].name : press + (i >= 0 ? ' / ' + lift.stops[i].name : ' / Pick a floor'); tip('car', say3('Tap a floor to go there.', `Press ${key('use')} until the floor you want lights up, or click it.`, `Press ${btn('use')} until the floor you want lights up.`), 6); }
     else if (prize) $('hatchAction').textContent = press + ' / ' + prize.label;
@@ -2251,6 +2285,8 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
   rivals = createRivals(pl, store, { hint, snd, xeno, pit, dance: (rival, floor) => { if (club === floor && !battle.active) toggleBattle(false, rival); }, ready: ready4it, keys: answers, famed: n => trouble.famed(n) }); $('rivals').checked = rivals.on; $('rivals').onchange = e => { rivals.on = e.target.checked; };
   glitch = createGlitch(scene, pl, store, { hint, snd, xeno, ready: ready4it, pay: n => loot.pay(n), keys: answers, soft: () => calm, eyes: ownEyes, travel: way => { timeLapse(way); return eras.to === way; } }); $('visits').checked = glitch.on; $('visits').onchange = e => { glitch.on = e.target.checked; };
   house = createHouse(cash, pl, store, { hint, snd, xeno, ready: ready4it, keys: answers, famed: n => trouble.famed(n), place: () => ({ world: basement.world, scene: basement.scene, inside: true }), on: () => goons.on });
+  $('cashHouse').onclick = () => toggleHouse();
+  drawCashRanks = rankBoard(store, loot, () => toggleHouse(true), hint, true);
   drawRanks = rankBoard(store, loot, () => toggleGoons(true), hint);
   goons = createGoons(pl, store, { hint, snd, xeno, ready: ready4it, keys: answers, famed: n => trouble.famed(n), pay: n => loot.pay(n), purse: () => loot.save.credits, fame: () => trouble?.fame ?? 0, ring: { ok: () => pit.rank.fight <= 10 && !pit.deal, worth: () => Math.round(pit.calls(Math.max(1, pit.rank.fight - 1)) * 1.2), take: n => pit.deal = n, cut: () => { const n = Math.max(20, Math.round(bets.hot / 2)); bets.hot = 0; return n; } }, hire: { ok: () => !below && !loot.active && !heat.active, take: () => lootHome('shift') }, below: () => below ? { world: basement.world, scene: basement.scene, env: null, inside: true } : null }); $('goons').checked = goons.on; $('goons').onchange = e => { goons.on = e.target.checked; };
   ideas = createIdeas({ snd, near3: say3, keys: answers, hint, eyes: () => first, look: () => { setFirstPerson(true); canvas.focus(); }, view: () => say3('', key('view'), btn('view')), far: p => p.distanceTo(pl.p), list: () => {

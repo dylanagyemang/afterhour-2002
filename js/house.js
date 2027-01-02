@@ -59,14 +59,16 @@ export function createHouse(room, pl, store, { hint, snd, xeno, ready, keys, fam
   }
   // From the fight: how it went.
   function ended(how) {
-    if (!now) return; const won = how === 'won', pays = xeno.earned; over(); if (won) { store.set('houseWins', ++wins); snd.cheer?.(1); snd.chime(); hint(`The Goons' own club is shouting for you. ${pays} credits.${famed(9)}`, 7); }
+    if (!now) return; const won = how === 'won', pays = xeno.earned;
+    if (won && now.ranked) store.set('goonChallenges', store.get('goonChallenges', 0) + 1);
+    over(); if (won) { store.set('houseWins', ++wins); snd.cheer?.(1); snd.chime(); hint(`The Goons' own club is shouting for you. ${pays} credits.${famed(9)}`, 7); }
     else if (how === 'down') hint(`They carry you to the edge of the floor and go on dancing.${famed(-1)}`, 5);
   }
 
   const api = {
     get now() { return now; }, get asking() { return asking; }, get wins() { return wins; }, get hush() { return hush; }, get crowd() { return now?.folk || back; }, set wait(v) { wait = v; }, ring, choose, ended,
     gone() { if (now) over(.4); if (back) settle(back); },
-    begin(world) { if (now || !room.folk) return false; W = world || W; if (back) settle(back); now = { stage: 'hush', t: 0, folk: part(), says: some(wins && Math.random() < .6 ? AGAIN : SAYS), cheer: 0 }; snd.notes?.([[74, 55, 0, 2.6]], 'sawtooth', .05); return true; },
+    begin(world, ranked = false) { if (now || !room.folk) return false; W = world || W; if (back) settle(back); now = { ranked, stage: 'hush', t: 0, folk: part(), says: some(wins && Math.random() < .6 ? AGAIN : SAYS), cheer: 0 }; snd.notes?.([[74, 55, 0, 2.6]], 'sawtooth', .05); return true; },
     // here: you are in there. open: with nothing else going on. still: on the ground. shown: you can see the room at all.
     update(dt, { W: w, here, open, still, shown }) {
       W = w; const o = now, want = o && o.stage !== 'fight' ? 1 : 0; hush += (want - hush) * (1 - Math.exp(-dt * (want ? 1.8 : 1.2))); if (hush < .004 && !want) hush = 0; if (back) { back.t += dt; if (!shown || herd(back, back.t, dt, 'home') || back.t > 12) settle(back); } if (here !== inside) { inside = here; if (here) wait = Math.max(wait, 25); }
