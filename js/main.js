@@ -82,7 +82,7 @@ import { createPad } from './gamepad.js';
 import { btn, codeFor, key, keyOf, keys as keyWords, loadBinds, mouseFor, moveKeys, onBinds, padFor, padOf, ACTIONS } from './binds.js';
 import { createControls } from './controls.js';
 import { createSaves, store } from './save.js';
-import { beside, createMenu, neighbour } from './menu.js';
+import { beside, createMenu, neighbour, categories, trapTab } from './menu.js';
 import { createExhaust } from './exhaust.js';
 import { pace as danced } from './tempo.js';
 import { createTakeover } from './takeover.js';
@@ -313,9 +313,11 @@ const listed = e => e.target.closest?.('select'); // an open list gives the keys
 addEventListener('keydown', e => {
   if (mode === 'title' || e.ctrlKey || e.metaKey || e.altKey) return; const open = document.querySelector('.sheet:not([hidden])');
   if (open) {
+    if (e.code === 'Tab') return trapTab(open, e);
+    if (e.code === 'Escape') return backSheet();
     if (e.target.tagName === 'OPTION') return; // Esc closes the list, not the page
     if (e.target.matches?.('#playlistLink,#roomBox input') && e.code !== 'Escape') return; const c = /^(Space|Enter|NumpadEnter|Arrow)/.test(e.code) || e.target.tagName === 'SELECT' ? '' : codeFor(e.code, place());
-    if (e.code === 'Escape' || (c === 'KeyM' && open.id === 'mapS') || (c === 'KeyH' && open.id === 'menuS')) closeSheets(); return;
+    if ((c === 'KeyM' && open.id === 'mapS') || (c === 'KeyH' && open.id === 'menuS')) closeSheets(); return;
   }
   if (!e.repeat && focus.prompt && focus.key(codeFor(e.code, 'fight'))) return; // a dodge comes before anything else
   if (mode === 'play' && !battle.active && !heat?.deal && e.target.tagName !== 'BUTTON' && listed(e) !== $('station') && keyUsed(e.code)) e.preventDefault(); // Slash and the like would open the browser's search
@@ -1425,11 +1427,62 @@ function selectSky(i, announce=true) { skyI=i; store.set('mergedSky', i); docume
 const skies = () => { for (const b of document.querySelectorAll('.when [data-sky-choice]')) b.textContent = skyName(+b.dataset.skyChoice); }; // they have other names in other years and in Night City
 function nextSky() { skyBefore = null; selectSky((skyI+1)%4); }
 document.querySelectorAll('[data-sky-choice]').forEach(b=>b.onclick=()=>{selectSky(+b.dataset.skyChoice); if(mode==='play' && !openSheet()) canvas.focus();}); selectSky(skyI,false); function nextPic() { pic = (pic + 1) % PICS.length; scale = 1; frames = slow = fast = 0; store.set('quality', pic); size(); hint('Picture: ' + PICS[pic].name, 2); }
-const saves = createSaves(), menu = createMenu(); function sheet(id) { closeSheets(); saves.quiet(); document.exitPointerLock?.(); $(id).hidden = false; $(id).querySelector('[data-close]').focus(); if (id === 'mapS') { skies(); listMates(); drawMap(); } if (id === 'menuS') { room?.write(); $('quitGame').hidden = !canQuit(); } if (id === 'loftS') loot.write(); if (id === 'shopS') { shop.write(); shop.focus(); } if (id === 'lookS') myLook.write(); if (id === 'rankS') pit.write(); if (id === 'betS') bets.write(); if (id === 'modesS') games.show(); if (id === 'fightS') { $('joinMonsters').hidden = !room?.on || race.active; drawRanks?.();
+const saves = createSaves(), menu = createMenu();
+$('worldMap').onclick = () => sheet('mapS');
+const fightGroups = $('fightGroups'), [friends, pitGroup, street] = fightGroups.querySelectorAll('.mapg > section');
+const fightPages = categories(fightGroups, ['Pit', 'Goonz', 'City', 'Friends'], i => {
+  [pitGroup, $('goonGroup'), street, friends].forEach((group, n) => group.hidden = i !== n);
+});
+const lookPages = categories($('lookS').querySelector('.looks'), ['Outfits', 'Hair & skin', 'Body', 'Face', 'Clothes', 'Colours', 'Saved'], i => {
+  let group = -1;
+  for (const el of $('lookBody').children) {
+    if (el.tagName === 'H3' && el.textContent !== 'Body') group++;
+    el.hidden = group !== i;
+  }
+});
+$('lookBody').addEventListener('lookrefresh', lookPages.refresh);
+const parents = [];
+for (const id of ['menuS', 'fightS', 'lookS', 'shopS', 'modesS']) {
+  const help = document.createElement('small');
+  help.className = 'padHelp';
+  $(id).querySelector('header').after(help);
+}
+function backSheet() {
+  const prev = parents.pop();
+  if (!prev) return closeSheets();
+  sheet(prev.id, true);
+  for (const [el, top] of prev.scroll) el.scrollTop = top;
+  if (prev.focus?.getClientRects().length) prev.focus.focus({preventScroll:true});
+  else if (prev.id === 'shopS') $('shopBody').querySelector('[data-look]')?.focus();
+}
+function sheet(id, returning = false) {
+  const before = openSheet();
+  if (!returning && before && before.id !== id && ['menuS','shopS','fightS','loftS'].includes(before.id)) {
+    parents.push({id: before.id, focus: document.activeElement, scroll: [...before.querySelectorAll('.card,.page,.in,#fightGroups')].map(el => [el, el.scrollTop])});
+  }
+  closeSheets(true);
+  const header = $(id).querySelector('header');
+  if (header) {
+    let back = header.querySelector('[data-back]');
+    if (!back) {
+      back = document.createElement('button');
+      back.dataset.back = '';
+      back.textContent = 'Back';
+      back.onclick = backSheet;
+      header.querySelector('h2')?.after(back);
+    }
+    back.hidden = !parents.length;
+  }
+  saves.quiet(); document.exitPointerLock?.(); $(id).hidden = false; $(id).querySelector('[data-close]').focus(); if (id === 'mapS') { skies(); listMates(); drawMap(); } if (id === 'menuS') { room?.write(); $('quitGame').hidden = !canQuit(); } if (id === 'loftS') loot.write(); if (id === 'shopS') { shop.write(); shop.focus(); } if (id === 'lookS') myLook.write(); if (id === 'rankS') pit.write(); if (id === 'betS') bets.write(); if (id === 'modesS') games.show(); if (id === 'fightS') { $('joinMonsters').hidden = !room?.on || race.active; drawRanks?.();
     const locked = !standings(store).open && !goons.fight;
     $('goonStart').disabled = locked;
     $('goonStart').querySelector('small').textContent = locked ? 'Reach the top 3 in Pit combat' : 'Meet the Goons in the Warren';
-    pit.brief(); $('siegeStart').querySelector('b').textContent = siege.on ? 'Leave the siege' : 'Siege of the Warren'; $('riftStart').querySelector('b').textContent = rifts.now ? 'Leave the rift siege' : 'Rift siege'; } } function closeSheets() { controls.close(); document.querySelectorAll('.sheet').forEach(s => s.hidden = true); canvas.focus(); }
+    pit.brief(); $('siegeStart').querySelector('b').textContent = siege.on ? 'Leave the siege' : 'Siege of the Warren'; $('riftStart').querySelector('b').textContent = rifts.now ? 'Leave the rift siege' : 'Rift siege'; }
+  if (pad.using && id !== 'shopS') {
+    $(id).querySelector('.groupNav [aria-pressed=true], [role=tab][aria-selected=true]')?.focus();
+  }
+}
+function closeSheets(keepHistory = false) { if (keepHistory !== true) parents.length = 0; controls.close(); document.querySelectorAll('.sheet').forEach(s => s.hidden = true); canvas.focus(); }
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheets); document.querySelectorAll('.sheet').forEach(s => s.addEventListener('pointerdown', e => e.target === s && closeSheets()));
 $('b-map').onclick = $('mini').onclick = () => sheet('mapS'); $('keysStart').onclick = () => sheet('keysS'); $('b-menu').onclick = () => sheet('menuS'); $('b-equip').onclick = () => sheet('shopS'); $('b-quests').onclick = questMenu; $('b-pic').onclick = nextPic; $('prev').onclick = () => skip(-1); $('next').onclick = () => skip(1); $('b-wheel').onclick = () => { closeSheets(); setMode('wheel'); }; $('b-drift').onclick = () => { closeSheets(); startDrift(); };
 $('vol').value = store.get('vol', 80); snd.vol = $('vol').value / 100; $('vol').oninput = e => { snd.setVol(e.target.value / 100); store.set('vol', +e.target.value); }; $('sens').value = sens * 100; $('sens').oninput = e => { sens = e.target.value / 100; store.set('sens', sens); }; $('inv').checked = inv; $('inv').onchange = e => { inv = e.target.checked; store.set('inv', inv); }; $('calm').checked = calm; $('calm').onchange = e => { calm = e.target.checked; store.set('calm', calm); };
@@ -1623,6 +1676,7 @@ document.addEventListener('visibilitychange', () => { if (snd.c) document.hidden
 const fwd = v3(), rgt = v3(), want = v3(), tgt = v3(), off = v3(), tmp = v3();
 const pad = createPad({
   onChange(on, name) {
+    if (!on) document.body.classList.remove('padnav');
     $('padStatus').textContent = on ? name + ' connected.' : 'No controller found. Connect one, then press any button on it.';
     if (mode === 'title') $('padTitle').textContent = on ? `${name} connected. Press ${pad.face(0)} to enter.` : '';
     else hint(on ? `${name} connected. ${btn('menu')} opens the menu and controls.` : `${name} disconnected.`, 5);
@@ -1636,6 +1690,9 @@ const controls = createControls({ store, touch, pad }), keyUsed = c => ACTIONS.s
 // Wherever the page names a key: data-key always the keyboard, data-k whatever is in use. A list of ids is joined up.
 function showKeys() {
   const pads = pad.using;
+  for (const help of document.querySelectorAll('.padHelp')) {
+    help.textContent = `${pad.label(4,true)} / ${pad.label(5,true)}  Categories   |   ${pad.face(0)}  Select   |   ${pad.face(1)}  Back`;
+  }
   for (const e of document.querySelectorAll('[data-key]')) e.textContent = e.dataset.key.split(' ').map(e.dataset.mouse === '' ? keyWords : key).join(' ');
   for (const e of document.querySelectorAll('[data-btn]')) e.textContent = btn(e.dataset.btn) || 'No button';
   for (const e of document.querySelectorAll('[data-k]')) { const id = e.dataset.k, s = pads ? btn(id, true) : key(id); const own = e.parentNode.firstChild; e.textContent = id === 'mach' ? (pads ? btn('run') : key('run') === 'Shift' ? '\u21e7' : key('run')).replace(/.+/, '$& \u00d72') : e.dataset.pre && s ? e.dataset.pre + s : s; e.hidden = !s || own !== e && own.textContent.trim() === s; }
@@ -1661,7 +1718,9 @@ function padInput(now) {
       setTimeout(() => { if (snd.c?.state === 'suspended') hint('Your browser is holding the sound back. Click or press any key once to hear it.', 10); }, 900);
     }
   } else if (sheetOpen) { // in here A and B always choose and go back
-    if (hit(1) || hit(8) || hit(9) || on('menu') && !hit(0) || sheetOpen.id === 'modesS' && on('modes') && ![0, 4, 5].some(hit)) closeSheets();
+    if (hit(1)) backSheet();
+    else if (['fightS', 'lookS'].includes(sheetOpen.id) && (hit(4) || hit(5))) (sheetOpen.id === 'fightS' ? fightPages : lookPages).step(hit(5) ? 1 : -1);
+    else if (hit(8) || hit(9) || on('menu') && !hit(0) || sheetOpen.id === 'modesS' && on('modes') && ![0, 4, 5].some(hit)) closeSheets();
     else if (sheetOpen.id === 'modesS' && (hit(4) || hit(5))) games.step(hit(5) ? 1 : -1);
     else if (sheetOpen.id === 'menuS' && (hit(4) || hit(5))) menu.step(hit(5) ? 1 : -1);
     else if (sheetOpen.id === 'shopS' && (hit(4) || hit(5))) shop.step(hit(5) ? 1 : -1);
@@ -1703,19 +1762,32 @@ function padInput(now) {
   }
 }
 function padMenu(box, now, click) {
-  const list = box.id === 'modesS', items = [...(list ? $('modesBody') : box).querySelectorAll('button,summary,select,input:not([type=text]):not([type=file])')].filter(e => !e.disabled && e.getClientRects().length);
-  const at = items.indexOf(document.activeElement), el = items[at];
-  const [x, y] = pad.step(now); if (list && x) return games.step(x);
+  const [x, y] = pad.step(now);
+  if (!x && !y && !click) return;
+  const list = box.id === 'modesS';
+  if (list && x) return games.step(x);
+  const root = list ? $('modesBody') : box;
+  const choices = () => [...root.querySelectorAll('button,summary,select,input:not([type=text]):not([type=file])')]
+    .filter(e => !e.disabled && e.getClientRects().length);
+  const items = choices(), at = items.indexOf(document.activeElement), el = items[at];
   if (x && el?.matches('select,input[type=range]')) {
     if (el.tagName === 'SELECT') el.selectedIndex = clamp(el.selectedIndex + x, 0, el.options.length - 1);
     else for (let i = 0; i < 5; i++) x > 0 ? el.stepUp() : el.stepDown();
     for (const type of ['input', 'change']) el.dispatchEvent(new Event(type, { bubbles: true }));
-  } else if ((x || y) && el?.dataset.node && beside(el, items.filter(e => e.dataset.node), x, y)) beside(el, items.filter(e => e.dataset.node), x, y).focus();
+  } else if ((x || y) && el?.dataset.node && !matchMedia('(max-width:760px)').matches && beside(el, items.filter(e => e.dataset.node), x, y)) beside(el, items.filter(e => e.dataset.node), x, y).focus();
   else if (x || y) {
     const col = y && el?.dataset.col, row = col && items.filter((e, i) => e.dataset.col === col && (y > 0 ? i > at : i < at)); // in a table up and down keep to the column
     const next = row?.length ? row.at(y > 0 ? 0 : -1) : at < 0 ? items[0] : neighbour(el, items, x, y);
     if (next) { next.focus(); next.scrollIntoView({ block: 'nearest' }); } else if (y) { let c = el; while (c && c !== box && !(c.scrollHeight > c.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(c).overflowY))) c = c.parentElement; c?.scrollBy(0, y * 120); } // nothing further that way: show the text that is left
-  } else if (click) el?.click();
+  } else if (click) {
+    if (!el) return items[0]?.focus();
+    el.click();
+    // A purchase or promotion can replace or disable the focused button.
+    if (!box.hidden && (!root.contains(document.activeElement) || document.activeElement.disabled)) {
+      const next = choices();
+      next[Math.min(at, next.length - 1)]?.focus();
+    }
+  }
 }
 // Fills in a dance pose on the beat. In the air the legs kick free and every fourth phrase ends in a spin.
 const congaBeat = () => { const id = activeTrack(heard()); return danced(id, TRACKS[id].bpm, snd.beat(id)).at % 4096; };
@@ -1904,6 +1976,32 @@ function tunnelLoop(p) {
 }
 // In first person you have a body: not while something else has hold of the view, or at speeds where it would only be in the way.
 const eyes = { value: 0, on: 0 }, inBody = () => first && mode === 'play' && !battle.active && !mach.on && !poss.film && !ride && !close.now;
+// A blocked chase camera can end up inside the fighter. Look over a
+// shoulder or down from above while keeping the fighter in the frame.
+const combatEye = v3(), combatAim = v3();
+function combatView(dt, hx, hz) {
+  const cramped = camera.d < 1.45;
+  camera.clearance = cramped ? 1 : Math.max(0, (camera.clearance || 0) - dt * 6);
+  if (!camera.clearance) return;
+  const sideX = Math.cos(pl.yaw), sideZ = -Math.sin(pl.yaw);
+  let best = 0;
+  for (const side of [0, 1, -1]) {
+    const x = sideX * side * .85 - hx * .08, z = sideZ * side * .85 - hz * .08;
+    const y = side ? .48 : 1;
+    let d = .2;
+    for (; d < 2.65; d += .15) {
+      if (W.blocks(tgt.x + x*d, tgt.y + y*d, tgt.z + z*d)) break;
+    }
+    d -= .22;
+    if (d <= best) continue;
+    best = d;
+    combatEye.set(tgt.x + x*d, tgt.y + y*d, tgt.z + z*d);
+  }
+  if (best < .5) return;
+  cam.position.lerp(combatEye, camera.clearance);
+  combatAim.set(tgt.x + hx * .65, tgt.y - .48, tgt.z + hz * .65);
+  tmp.lerp(combatAim, camera.clearance);
+}
 function camera(dt) {
   eyes.on = 0;
   if (bets?.on) { camera.film = true; heroVis = true; bets.frame(cam, dt); return xeno.shake(cam, now2002); }
@@ -1920,8 +2018,15 @@ function camera(dt) {
     const f = mach.focus, new_ = !camera.away; camera.away = true; heroVis = true; if (new_) { cam.position.copy(mach.eye); camera.at = f.clone(); } camera.at.lerp(tmp.copy(f).setY(f.y + 5), 1 - Math.exp(-dt * 17)); cam.up.set(0, 1, 0); cam.lookAt(camera.at); if (Math.abs(cam.fov - 66) > .1) { cam.fov = 66; cam.updateProjectionMatrix(); } wreck.jar(cam, now2002); return;
   }
   const p = pl.p, sp = pl.v.length(), cp = Math.cos(pl.pitch), hx = -Math.sin(pl.yaw) * cp, hy = Math.sin(pl.pitch), hz = -Math.cos(pl.yaw) * cp; const fov = 62 + (pl.fly ? clamp(sp / 62, 0, 1) * (calm ? 6 : 22) : 0) + (mach.on && !calm ? 12 : 0) + (!pl.fly && legs() && !roofs.active ? clamp((Math.hypot(pl.v.x, pl.v.z) - 8) / 6, 0, 1) * (first ? 8 : 3) * (calm || !sway.k ? .3 : 1) : 0) + (cam.aspect < .8 ? 10 : 0) + (first && xeno.active && !restful ? 7 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix(); }
-  camera.h = lerp(camera.h ?? 1.6, sitting ? (pl.fly ? 1.25 : .95) : pl.fly ? 1.25 : 1.6 * hero.scale.y, sitting || camera.low ? Math.min(1, dt * 5) : 1); camera.low = sitting || (camera.low && Math.abs(camera.h - (pl.fly ? 1.25 : 1.6 * hero.scale.y)) > .02); camera.duck = lerp(camera.duck ?? 0, moves.down, Math.min(1, dt * 12)); tgt.set(p.x, p.y + camera.h - camera.duck, p.z); const feet = mach.run; if (feet) mach.eyes(feet, tgt); if (slide.lengthSq() > 1e-4) { slide.multiplyScalar(Math.exp(-dt * 11)); if (!first) tgt.add(slide); } heroVis = !first; if (first) { cam.position.copy(tgt); if (danceOn) cam.position.y += pose[10]; } else { const D = Math.min(xeno.view(cd), (club && !club.roof) || tight(p) ? 4.2 : 99) + (pl.fly ? clamp(sp / 62, 0, 1) * 3.5 : 0); off.set(-hx, -hy + xeno.lift(), -hz); if (feet) off.addScaledVector(feet.up, feet.up.y > .9 ? .08 : .5); off.normalize(); const sx = Math.cos(pl.yaw) * .5, sz = -Math.sin(pl.yaw) * .5; const least = xeno.active ? .05 : .6; let d = xeno.active ? .1 : .5; for (; d < D; d += .18) { const x = tgt.x + off.x * d + sx * d / D, y = tgt.y + off.y * d, z = tgt.z + off.z * d + sz * d / D; if ((feet?.alley || !mach.on) && !wreck.breaches.last && W.blocks(x, y, z) || y < W.base(x, z, y) + .22) break; } d = Math.max(least, d - .25); camera.d = camSnap || d < camera.d ? d : lerp(camera.d, d, Math.min(1, dt * 4)); d = camera.d; tmp.set(tgt.x + off.x * d + sx * d / D, tgt.y + off.y * d, tgt.z + off.z * d + sz * d / D); if (camSnap) camP.copy(tmp); else camP.lerp(tmp, 1 - Math.exp(-dt * (mach.on ? 75 : 26))); cam.position.copy(camP); if (d < 1.1) heroVis = false; } camSnap = false;
-  if (xeno.active && !first) xeno.past(cam.position); tmp.set(cam.position.x + hx, cam.position.y + hy + xeno.tilt(), cam.position.z + hz); cam.up.set(0, 1, 0); if (first && feet && !calm) cam.up.copy(feet.up); cam.lookAt(tmp); if (!calm) cam.rotateZ(-pl.roll * (moves.state === 'wall' && first && sway.k ? .3 : .16)); if (first && !feet && !close.now) free.view(cam); if (inBody()) { heroVis = true; eyes.on = xeno.active || pl.fly || moves.rolling ? 2 : 1; eyes.on += 10 * Math.round(16 * Math.max(xeno.loom.away, free.wear(hero, cam, pose, { dt, fixed: xeno.active || sitting, dance: danceOn, hs: Math.hypot(pl.v.x, pl.v.z) }))); if (xeno.active) xeno.eyes(cam, dt); } xeno.loom.pan(cam); G.uSolid.value = first && $('solid').checked ? 1 : 0; G.uClose.value = inBody() && xeno.active ? 3.4 : 0; if (close.now) { const away = close.frame(cam, W, first, calm); heroVis = !first || away > .9; if (first) G.uClose.value = 0; } xeno.shake(cam, now2002); wreck.jar(cam, now2002);
+  camera.h = lerp(camera.h ?? 1.6, sitting ? (pl.fly ? 1.25 : .95) : pl.fly ? 1.25 : 1.6 * hero.scale.y, sitting || camera.low ? Math.min(1, dt * 5) : 1); camera.low = sitting || (camera.low && Math.abs(camera.h - (pl.fly ? 1.25 : 1.6 * hero.scale.y)) > .02); camera.duck = lerp(camera.duck ?? 0, moves.down, Math.min(1, dt * 12)); tgt.set(p.x, p.y + camera.h - camera.duck, p.z); const feet = mach.run; if (feet) mach.eyes(feet, tgt); if (slide.lengthSq() > 1e-4) { slide.multiplyScalar(Math.exp(-dt * 11)); if (!first) tgt.add(slide); } heroVis = !first; if (first) { cam.position.copy(tgt); if (danceOn) cam.position.y += pose[10]; } else { const D = Math.min(xeno.view(cd), (club && !club.roof) || tight(p) ? 4.2 : 99) + (pl.fly ? clamp(sp / 62, 0, 1) * 3.5 : 0); off.set(-hx, -hy + xeno.lift(), -hz); if (feet) off.addScaledVector(feet.up, feet.up.y > .9 ? .08 : .5); off.normalize(); const sx = Math.cos(pl.yaw) * .5, sz = -Math.sin(pl.yaw) * .5; const least = xeno.active ? .05 : .6; let d = xeno.active ? .1 : .5; for (; d < D; d += .18) { const x = tgt.x + off.x * d + sx * d / D, y = tgt.y + off.y * d, z = tgt.z + off.z * d + sz * d / D; if ((feet?.alley || !mach.on) && !wreck.breaches.last && W.blocks(x, y, z) || y < W.base(x, z, y) + .22) break; } d = Math.max(least, d - .25); camera.d = camSnap || d < camera.d ? d : lerp(camera.d, d, Math.min(1, dt * 4)); d = camera.d; tmp.set(tgt.x + off.x * d + sx * d / D, tgt.y + off.y * d, tgt.z + off.z * d + sz * d / D); if (camSnap) camP.copy(tmp); else camP.lerp(tmp, 1 - Math.exp(-dt * (mach.on ? 75 : 26))); cam.position.copy(camP); if (d < 1.1 && !xeno.active) heroVis = false; } camSnap = false;
+  const combat = xeno.active && !first;
+  tmp.set(cam.position.x + hx, cam.position.y + hy + xeno.tilt(), cam.position.z + hz);
+  if (combat) {
+    combatView(dt, hx, hz);
+    xeno.past(cam.position);
+    if (!camera.clearance) tmp.set(cam.position.x + hx, cam.position.y + hy + xeno.tilt(), cam.position.z + hz);
+  } else camera.clearance = 0;
+  cam.up.set(0, 1, 0); if (first && feet && !calm) cam.up.copy(feet.up); cam.lookAt(tmp); if (!calm) cam.rotateZ(-pl.roll * (moves.state === 'wall' && first && sway.k ? .3 : .16)); if (first && !feet && !close.now) free.view(cam); if (inBody()) { heroVis = true; eyes.on = xeno.active || pl.fly || moves.rolling ? 2 : 1; eyes.on += 10 * Math.round(16 * Math.max(xeno.loom.away, free.wear(hero, cam, pose, { dt, fixed: xeno.active || sitting, dance: danceOn, hs: Math.hypot(pl.v.x, pl.v.z) }))); if (xeno.active) xeno.eyes(cam, dt); } xeno.loom.pan(cam); G.uSolid.value = first && $('solid').checked ? 1 : 0; G.uClose.value = inBody() && xeno.active ? 3.4 : 0; if (close.now) { const away = close.frame(cam, W, first, calm); heroVis = !first || away > .9; if (first) G.uClose.value = 0; } xeno.shake(cam, now2002); wreck.jar(cam, now2002);
 }
 camera.d = 4; let driftT = .055; const path = [[-42, 34, 140, 0, 60, 0], [-42, 10, 62, -4, 20, -10], [-14, 7, 42, 4, 24, -10], [38, 8, 34, 10, 30, -60], [42, 9, -30, 0, 20, -150], [38, 24, -108, 0, 16, -168], [-20, 27, -126, -10, 16, -168], [-42, 22, -112, -70, 10, -84], [-42, 9, -50, -84, 12, -84], [-42, 8, 26, -66, 8, 84], [-42, 30, 100, -90, 40, 84], [-42, 112, 190, -168, 60, 344], [-110, 130, 262, -100, 50, 200], [0, 150, 275, 0, 70, 0], [-30, 100, 210, 0, 70, 0]];
 const cPos = new THREE.CatmullRomCurve3(path.map(a => v3(a[0], a[1], a[2])), true, 'centripetal'), cLook = new THREE.CatmullRomCurve3(path.map(a => v3(a[3], a[4], a[5])), true, 'centripetal');

@@ -116,7 +116,7 @@ export function createShop(store, { purse, pay, hint, snd, worn, picked, picture
     const line = (a, b, c = '') => `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" class="${c}"/>`, at = ([x, y]) => `style="left:${x}%;top:${y}%"`, lines = [], rings = [], where = {};
     for (const b of WEB) for (const [k, id, name, ...l] of b.nodes) {
       const spots = l.filter(Array.isArray), from = where[l.find(q => typeof q === 'string')] || [50, 50]; where[id] = spots[0];
-      spots.forEach((p, i) => { const key = `${k}:${id}:${i + 1}`, a = about(key), poor = !a.full && purse() < a.cost; lines.push(line(i ? spots[i - 1] : from, p, a.full ? 'got' : '')); rings.push(`<button ${data(key)} data-node="${key}" ${at(p)} aria-label="${a.name}, ${a.on ? 'in use' : a.full ? 'yours' : a.no ? 'locked. First: ' + a.no : a.cost + ' credits'}" class="${a.full ? 'known' : a.no ? 'far' : poor ? 'poor' : 'open'}${a.on ? ' on' : ''}${pick === key ? ' pick' : ''}">${ringed(id, spots.length > 1 ? i + 1 : 0, i === spots.length - 1)}</button>`); });
+      spots.forEach((p, i) => { const key = `${k}:${id}:${i + 1}`, a = about(key), poor = !a.full && purse() < a.cost; lines.push(line(i ? spots[i - 1] : from, p, a.full ? 'got' : '')); rings.push(`<button ${data(key)} data-node="${key}" data-label="${a.name}${spots.length > 1 ? ' ' + (i + 1) : ''}" ${at(p)} aria-label="${a.name}, ${a.on ? 'in use' : a.full ? 'yours' : a.no ? 'locked. First: ' + a.no : a.cost + ' credits'}" class="${a.full ? 'known' : a.no ? 'far' : poor ? 'poor' : 'open'}${a.on ? ' on' : ''}${pick === key ? ' pick' : ''}">${ringed(id, spots.length > 1 ? i + 1 : 0, i === spots.length - 1)}</button>`); });
       rings.push(`<span class="${about(`${k}:${id}:1`).full ? 'known' : ''}" ${at(name)}>${k === 'up' ? UPGRADES.find(u => u.id === id).name : (k === 'forms' ? FORMS : ARTS).find(q => q.id === id).name}</span>`);
     }
     return `<div class="over"><div class="web"><svg class="fields" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs>${WEB.map((b, i) => `<radialGradient id="field${i}" gradientUnits="userSpaceOnUse" cx="50" cy="50" r="62"><stop offset="0" stop-color="${b.hue}" stop-opacity=".62"/><stop offset=".55" stop-color="${b.hue}" stop-opacity=".26"/><stop offset="1" stop-color="${b.hue}" stop-opacity=".05"/></radialGradient>`).join('')}</defs>${WEB.map((b, i) => `<polygon points="${b.field}" fill="url(#field${i})"/>`).join('')}${[[0, 3.7], [100, 3.7], [97, 100], [3, 100]].map(p => line([50, 50], p, 'ray')).join('')}${lines.join('')}${line(BOND, BOND.slice(2), level('hold') && level('warp') ? 'got bond' : 'bond')}</svg>${MEDAL}${WEB.map(b => `<h4 ${at(b.at)}>${b.name}</h4>`).join('')}${rings.join('')}<p class="sum">Learned <b>${RINGS.filter(k => about(k).full).length}</b> of ${RINGS.length}</p></div></div><div class="told" aria-live="polite">${told()}</div>`;
@@ -165,7 +165,12 @@ export function createShop(store, { purse, pay, hint, snd, worn, picked, picture
     for (const [kind, list] of [['packs', PACKS], ['trails', TRAILS], ['glows', GLOWS], ['guns', GUNS], ['clothes', clothes]]) if (d[kind]) { const q = list.find(q => q.id === d[kind]); sel = `[data-${kind}=${q.id}]`; if (!has(kind, q)) { if (q.goonTier || merchLock(store, q.merch) || !buy(q.cost)) break; save[kind].push(q.id); } if (kind === 'clothes') { outfit = q.id; store.set('outfit', q.id); picked(); } else save[{ packs: 'pack', trails: 'trail', glows: 'glow', guns: 'gun' }[kind]] = q.id; apply(); worn(); }
     if (d.hats) { const q = LIDS_SOLD.find(q => q.id === d.hats); sel = `[data-hats=${q.id}]`; if (!has('hats', q)) { if (missing(store, q.id) || !buy(q.cost)) return; save.hats.push(q.id); } keep(); hat?.(q.id); }
     if (tab === 'Abilities') sel = `[data-node="${pick}"]`;
-    apply(); keep(); api.write(); page.querySelector(sel)?.focus();
+    const scroll = page.querySelector('.in').scrollTop;
+    apply(); keep(); api.write();
+    page.querySelector('.in').scrollTop = scroll;
+    const target = page.querySelector(sel);
+    if (target && !target.disabled) target.focus({ preventScroll: true });
+    else api.focus();
   });
   page.addEventListener('pointerdown', e => { peek = e.pointerType !== 'mouse' && e.target.closest('[data-node]')?.dataset.node !== pick; });
   page.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') look(e.target.closest('[data-node]')?.dataset.node); });

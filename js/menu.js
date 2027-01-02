@@ -1,5 +1,54 @@
+// Secondary menus use the same category controls for clicks and bumpers.
+export function categories(parent, names, show) {
+  const nav = document.createElement('div');
+  nav.className = 'groupNav';
+  nav.setAttribute('role', 'group');
+  nav.setAttribute('aria-label', 'Categories');
+  parent.before(nav);
+  let at = 0;
+  function select(i, focus = false) {
+    at = (i + names.length) % names.length;
+    for (const b of nav.children) b.setAttribute('aria-pressed', String(b === nav.children[at]));
+    show(at);
+    parent.scrollTop = 0;
+    if (focus) nav.children[at].focus();
+  }
+  names.forEach((name, i) => {
+    const button = document.createElement('button');
+    button.textContent = name;
+    button.onclick = () => select(i);
+    nav.append(button);
+  });
+  nav.onkeydown = e => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    e.preventDefault();
+    select([...nav.children].indexOf(e.target) + (e.key === 'ArrowLeft' ? -1 : 1), true);
+  };
+  select(0);
+  return { step: d => select(at + d, true), refresh: () => show(at) };
+}
+
+export function trapTab(box, e) {
+  const items = [...box.querySelectorAll('button,select,input,summary,textarea,a[href],[tabindex]')]
+    .filter(b => b.tabIndex >= 0 && !b.disabled && b.getClientRects().length);
+  const i = items.indexOf(document.activeElement);
+  if (!items.length || i >= 0 && (e.shiftKey ? i > 0 : i < items.length - 1)) return;
+  e.preventDefault();
+  items[e.shiftKey ? items.length - 1 : 0]?.focus();
+}
+
 // The menu's tabs: one short page at a time instead of everything in one long list. It opens on the tab you used last.
 export function createMenu() {
+  for (const section of document.querySelectorAll('#pageSettings > .set')) {
+    const heading = section.querySelector('h3');
+    if (!heading) continue;
+    const details = document.createElement('details'), summary = document.createElement('summary');
+    details.open = true;
+    summary.textContent = heading.textContent;
+    heading.remove();
+    details.append(summary, ...section.childNodes);
+    section.append(details);
+  }
   const box = document.getElementById('menuS'), tabs = [...box.querySelectorAll('[role=tab]')], page = t => document.getElementById(t.getAttribute('aria-controls')); let at = 0;
   function show(i, focus) {
     at = (i + tabs.length) % tabs.length;

@@ -65,6 +65,7 @@ export function createLook(store, { owned, outfit, changed, paint, snap, soft, c
       `<h3>Colours</h3>${INKS.map(([k, n]) => `<h4>${n}</h4>${dots(`data-ink="${k}" data-c`, DYES, ink[k] || (k === 'glass' ? '#ff8a2a' : ''))}`).join('')}` +
       `<h3>Saved looks</h3><div class="slots">${slots.map((s, i) => `<div><b>Look ${i + 1}</b><button data-wear="${i}" ${s ? '' : 'disabled'}>${s ? 'Wear' : 'Empty'}</button><button data-save="${i}">Save</button></div>`).join('')}</div>`;
     hang();
+    body.dispatchEvent(new Event('lookrefresh'));
   }
   body.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset; rest = 0; close = d.face || d.eye || d.skull ? 1 : d.style || d.hair ? .84 : 0; comb = !!(d.style || d.hair);
