@@ -123,9 +123,56 @@ export function createShop(store, { purse, pay, hint, snd, worn, picked, picture
     return `<div class="over"><div class="web"><svg class="fields" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs>${WEB.map((b, i) => `<radialGradient id="field${i}" gradientUnits="userSpaceOnUse" cx="50" cy="50" r="62"><stop offset="0" stop-color="${b.hue}" stop-opacity=".62"/><stop offset=".55" stop-color="${b.hue}" stop-opacity=".26"/><stop offset="1" stop-color="${b.hue}" stop-opacity=".05"/></radialGradient>`).join('')}</defs>${WEB.map((b, i) => `<polygon points="${b.field}" fill="url(#field${i})"/>`).join('')}${[[0, 3.7], [100, 3.7], [97, 100], [3, 100]].map(p => line([50, 50], p, 'ray')).join('')}${lines.join('')}${line(BOND, BOND.slice(2), level('hold') && level('warp') ? 'got bond' : 'bond')}</svg>${MEDAL}${WEB.map(b => `<h4 ${at(b.at)}>${b.name}</h4>`).join('')}${rings.join('')}<p class="sum">Learned <b>${RINGS.filter(k => about(k).full).length}</b> of ${RINGS.length}</p></div></div><div class="told" aria-live="polite">${told()}</div>`;
   }
   function look(key) { if (!key || key === pick) return; pick = key; page.querySelector('.told').innerHTML = told(); for (const b of page.querySelectorAll('[data-node]')) b.classList.toggle('pick', b.dataset.node === key); }
+  // Track the item, since maxed upgrades move to the end of their section.
+  let lastGear = '';
+  const gearKey = b => ['clothes', 'art', 'up', 'guns', 'packs'].map(k => b.dataset[k] && k + ':' + b.dataset[k]).find(Boolean);
+  const gearCards = () => [...page.querySelectorAll('.in .shop button')];
+  function focusGear(card) {
+    if (!card) return;
+    lastGear = gearKey(card);
+    card.focus({ preventScroll: true });
+    const view = page.querySelector('.in'), grid = card.closest('.shop');
+    const box = view.getBoundingClientRect(), r = card.getBoundingClientRect();
+    let top = r.top;
+    if (card.offsetTop === grid.firstElementChild.offsetTop) {
+      const heading = grid.previousElementSibling.closest('h3') || grid.previousElementSibling.previousElementSibling;
+      const start = heading.getBoundingClientRect().top;
+      if (r.bottom - start < view.clientHeight - 16) top = start;
+    }
+    if (top < box.top + 8) view.scrollTop += top - box.top - 8;
+    else if (r.bottom > box.bottom - 8) view.scrollTop += r.bottom - box.bottom + 8;
+  }
+  function resumeGear() {
+    const cards = gearCards();
+    focusGear(cards.find(b => gearKey(b) === lastGear) || cards[0]);
+  }
   const api = {
+    get gearOpen() { return tab === 'Gear'; },
+    jumpGear(dir) {
+      const grids = [...page.querySelectorAll('.in .shop')].filter(g => g.querySelector('button'));
+      if (!grids.length) return;
+      const at = grids.indexOf(document.activeElement.closest('.shop'));
+      const next = at < 0 ? (dir > 0 ? 0 : grids.length - 1) : (at + dir + grids.length) % grids.length;
+      focusGear(grids[next].querySelector('button'));
+    },
+    moveGear(x, y, neighbour) {
+      const el = document.activeElement;
+      if (el.matches('[data-tab]') && y > 0) { resumeGear(); return true; }
+      const cards = gearCards();
+      if (!cards.includes(el)) return false;
+      const next = neighbour(el, cards, x, y);
+      if (next) focusGear(next);
+      else if (y < 0) page.querySelector('[aria-selected=true]').focus();
+      return true;
+    },
     // The tabs, for the shoulder buttons.
-    step(d) { tab = TABS[(TABS.indexOf(tab) + d + TABS.length) % TABS.length]; api.write(); api.focus(); }, focus() { (page.querySelector('.pick') || page.querySelector('.in button:not(:disabled)') || page.querySelector('[role=tab]')).focus(); },
+    step(d) {
+      if (tab === 'Gear' && page.contains(document.activeElement)) lastGear = gearKey(document.activeElement) || lastGear;
+      tab = TABS[(TABS.indexOf(tab) + d + TABS.length) % TABS.length];
+      api.write();
+      api.focus();
+    },
+    focus() { if (tab === 'Gear') return resumeGear(); (page.querySelector('.pick') || page.querySelector('.in button:not(:disabled)') || page.querySelector('[role=tab]')).focus(); },
     // For the look page: what stands between you and a hat that is sold by itself.
     barred(id) { const q = LIDS_SOLD.find(q => q.id === id); return !q || has('hats', q) ? '' : missing(store, id) || `${q.cost} credits`; },
     save, get outfit() { return outfit; }, wear, level, get glow() { return save.glow; }, owns: id => !!OUTFITS[id] && has('clothes', { id, cost: OUTFITS[id].cost, goonTier: OUTFITS[id].goonTier }), get trail() { return TRAILS.find(q => q.id === save.trail) || TRAILS[0]; }, get wardrobe() { return clothes.filter(c => has('clothes', c)); }, count: id => save.bag[id] | 0,
@@ -142,7 +189,7 @@ export function createShop(store, { purse, pay, hint, snd, worn, picked, picture
     // The small row of supplies beside a fight or a chase.
     show(on) { const s = on && SUPPLIES.some(s => api.count(s.id)) ? SUPPLIES.filter(s => api.count(s.id)).map(s => { const b = near3('', key(s.id), btn(s.id, true)); return `<button data-use="${s.id}">${b ? `<kbd>${b}</kbd>` : ''}${s.short}<b>${api.count(s.id)}</b></button>`; }).join('') : ''; if (s === kitWas) return; kitWas = s; kit.innerHTML = s; kit.hidden = !s; },
     write() {
-      const cr = purse(), card = (data, name, sub, { on = false, off = false, pic = '', pips = '' } = {}) => `<button ${data} ${off ? 'disabled' : ''} ${on === null ? '' : `aria-pressed="${on}"`}>${pic}<span>${name}</span>${pips}<small>${sub}</small></button>`;
+      const cr = purse(), card = (data, name, sub, { on = false, off = false, pic = '', pips = '' } = {}) => `<button ${data} ${off ? tab === 'Gear' ? 'aria-disabled="true"' : 'disabled' : ''} ${on === null ? '' : `aria-pressed="${on}"`}>${pic}<span>${name}</span>${pips}<small>${sub}</small></button>`;
       const raise = u => { const n = level(u.id), top = u.cost.length, full = n >= top, no = full ? '' : missing(store, u.id, n + 1); return card(`data-up="${u.id}"`, `${u.name}${full ? '' : ' ' + RISING[n]}`, `${u.what(full ? top : n + 1)}. ${full ? 'All yours' : u.cost[n] + ' credits'}${no ? `. <b>${no}</b>` : ''}`, { on: full, off: !full && (!!no || cr < u.cost[n]), pips: `<em aria-label="Level ${n} of ${top}">${'\u25cf'.repeat(n)}${'\u25cb'.repeat(top - n)}</em>` }); };
       const pic = (kind, id) => { const p = picture(kind, id); return p ? `<img src="${p}" alt="" width="96" height="120">` : ''; }, choose = (kind, list, now, sub) => list.map(q => { const own = has(kind, q), on = own && now === q.id, lock = queenLock(q) || !own && (q.goonTier ? 'Unlock at ' + ranks[q.goonTier - 1].name : merchLock(store, q.merch)); return card(`data-${kind}="${q.id}"`, q.name, `${sub ? sub(q) + '. ' : ''}${lock || (on ? kind === 'clothes' ? 'Wearing it' : 'In use' : own ? 'Yours' : q.cost + ' credits')}`, { on, off: !!lock || !own && cr < q.cost, pic: kind === 'trails' || kind === 'glows' ? `<i class="stripe" style="background:${q.css || `linear-gradient(90deg,${css(q.c[1])},${css(q.c[0])})`}"></i>` : kind === 'forms' ? '' : pic(kind, q.id) }); }).join('');
       const parts = {
@@ -155,7 +202,7 @@ export function createShop(store, { purse, pay, hint, snd, worn, picked, picture
     }
   };
   page.addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return; const d = b.dataset; let sel = '';
+    const b = e.target.closest('button'); if (!b || b.getAttribute('aria-disabled') === 'true') return; const d = b.dataset; let sel = '';
     if (d.look !== undefined) return; if (d.tab) { tab = d.tab; api.write(); page.querySelector('[role=tab][aria-selected=true]').focus(); return; }
     if (d.node) { const a = about(d.node), first = peek && d.node !== pick; look(d.node); if (first || a.no || !a.act) { peek = false; return; } } peek = false; // a finger reads first and buys with the second tap
     if (d.up) { const u = UPGRADES.find(u => u.id === d.up), n = level(u.id); if (n < u.cost.length && !missing(store, u.id, n + 1) && buy(u.cost[n])) save.up[u.id] = n + 1; sel = `[data-up=${d.up}]`; }
@@ -170,12 +217,15 @@ export function createShop(store, { purse, pay, hint, snd, worn, picked, picture
     apply(); keep(); api.write();
     page.querySelector('.in').scrollTop = scroll;
     const target = page.querySelector(sel);
-    if (target && !target.disabled) target.focus({ preventScroll: true });
+    if (tab === 'Gear' && target) focusGear(target);
+    else if (target && !target.disabled) target.focus({ preventScroll: true });
     else api.focus();
   });
   page.addEventListener('pointerdown', e => { peek = e.pointerType !== 'mouse' && e.target.closest('[data-node]')?.dataset.node !== pick; });
   page.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') look(e.target.closest('[data-node]')?.dataset.node); });
-  page.addEventListener('focusin', e => { if (!peek) look(e.target.closest('[data-node]')?.dataset.node); });
+  page.addEventListener('focusin', e => {
+    if (tab === 'Gear' && e.target.matches('.shop button')) lastGear = gearKey(e.target);
+    if (!peek) look(e.target.closest('[data-node]')?.dataset.node); });
   page.addEventListener('keydown', e => {
     const x = { ArrowLeft: -1, ArrowRight: 1 }[e.code] || 0, y = { ArrowUp: -1, ArrowDown: 1 }[e.code] || 0; if (!x && !y) return;
     if (x && e.target.closest('[role=tab]')) { e.preventDefault(); tab = TABS[(TABS.indexOf(tab) + x + TABS.length) % TABS.length]; api.write(); page.querySelector('[role=tab][aria-selected=true]').focus(); }

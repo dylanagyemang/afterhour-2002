@@ -3,7 +3,7 @@
 const dead = v => Math.abs(v || 0) < .16 ? 0 : v;
 const FACES = {
   xbox: ['A', 'B', 'X', 'Y', 'Menu', 'View'],
-  playstation: ['Cross', 'Circle', 'Square', 'Triangle', 'Options', 'Create'],
+  playstation: ['\u00d7', '\u25cb', '\u25a1', '\u25b3', 'Options', 'Create'],
   nintendo: ['B', 'A', 'Y', 'X', '+', '-']
 };
 

@@ -1701,7 +1701,8 @@ const controls = createControls({ store, touch, pad }), keyUsed = c => ACTIONS.s
 function showKeys() {
   const pads = pad.using;
   for (const help of document.querySelectorAll('.padHelp')) {
-    help.textContent = `${pad.label(4,true)} / ${pad.label(5,true)}  Categories   |   ${pad.face(0)}  Select   |   ${pad.face(1)}  Back`;
+    const sections = help.closest('#shopS') ? `   |   ${pad.label(6,true)} / ${pad.label(7,true)}  Gear sections` : '';
+    help.textContent = `${pad.label(4,true)} / ${pad.label(5,true)}  Categories${sections}   |   ${pad.face(0)}  Select   |   ${pad.face(1)}  Back`;
   }
   for (const e of document.querySelectorAll('[data-key]')) e.textContent = e.dataset.key.split(' ').map(e.dataset.mouse === '' ? keyWords : key).join(' ');
   for (const e of document.querySelectorAll('[data-btn]')) e.textContent = btn(e.dataset.btn) || 'No button';
@@ -1734,6 +1735,7 @@ function padInput(now) {
     else if (sheetOpen.id === 'modesS' && (hit(4) || hit(5))) games.step(hit(5) ? 1 : -1);
     else if (sheetOpen.id === 'menuS' && (hit(4) || hit(5))) menu.step(hit(5) ? 1 : -1);
     else if (sheetOpen.id === 'shopS' && (hit(4) || hit(5))) shop.step(hit(5) ? 1 : -1);
+    else if (sheetOpen.id === 'shopS' && shop.gearOpen && (hit(6) || hit(7))) shop.jumpGear(hit(7) ? 1 : -1);
     else padMenu(sheetOpen, now, hit(0));
   } else if (mode === 'play' && (xeno?.film || xeno?.scene)) { if (hit(0) || hit(9)) xeno.skip();
   } else if (mode === 'play' && runs.film) { if (hit(0) || hit(2) || hit(9)) runs.skip();
@@ -1775,6 +1777,7 @@ function padInput(now) {
 function padMenu(box, now, click) {
   const [x, y] = pad.step(now);
   if (!x && !y && !click) return;
+  if (box.id === 'shopS' && shop.gearOpen && (x || y) && shop.moveGear(x, y, neighbour)) return;
   const list = box.id === 'modesS';
   if (list && x) return games.step(x);
   const root = list ? $('modesBody') : box;
