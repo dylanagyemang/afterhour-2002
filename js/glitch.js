@@ -15,9 +15,9 @@ const YEAR = { '-1': '1982', 0: '2002', 1: '2602' }, ease = x => { x = clamp(x, 
 const DRESS = { head: 'helmet', top: 'tee', bot: 'cargo', extra: ['cyber'], visor: true, pack: false, ink: { top: '#1d2126', bot: '#1a1d21', shoe: '#0d0f12', trim: '#3a4047', glow: '#ff1c34', skin: '#e9dcd2', hair: '#0d0d10', lamp: [1, .035, .09] } };
 // era: where it takes you. They come round in this order, one after the other. pays: credits.
 export const MISSIONS = [
-  { id: 'now', era: 0, pays: 150, says: 'Your 2002 is coming off the reel. Three pieces are loose already. Get them before something else does.', does: 'Collect the pieces', steps: [{ do: 'collect', n: 3, what: 'Pieces' }, { do: 'fight', waves: [{ mite: 4 }, { skitter: 3, mite: 2 }], name: 'What came after them' }], ends: 'It holds. For now. Keep looking over your shoulder.' },
-  { id: 'past', era: -1, pays: 200, says: 'Somebody is recording over opening year. Come back to 1982 with me and take the tape off them.', does: 'Go to 1982', steps: [{ do: 'collect', n: 3, what: 'Reels' }, { do: 'fight', waves: [{ skitter: 4 }, { stalker: 1, mite: 4 }], name: 'Whoever holds the tape' }], ends: 'Opening year is as it was. Nobody will ever know, so I am telling you.' },
-  { id: 'later', era: 1, pays: 250, says: 'In 2602 they still play our tape. It is nearly worn through, and I know what is chewing on it.', does: 'Go to 2602', steps: [{ do: 'fight', waves: [{ mite: 6 }, { skitter: 4, spitter: 1 }], name: 'The first of them' }, { do: 'collect', n: 4, what: 'Pieces' }, { do: 'fight', waves: [{ ram: 1, skitter: 3 }], name: 'The last of them' }], ends: 'Six hundred years, and it still plays. You did that.' }
+  { id: 'now', era: 0, pays: 150, says: 'Your 2002 is coming off the reel. Three pieces are loose already. Get them before something else does.', does: 'Collect the pieces', steps: [{ do: 'collect', n: 3, what: 'Pieces' }, { do: 'fight', waves: [{ mite: 4 }, { skitter: 4, mite: 2 }, { stalker: 1, skitter: 3 }], name: 'What came after them' }], ends: 'It holds. For now. Keep looking over your shoulder.' },
+  { id: 'past', era: -1, pays: 200, says: 'Somebody is recording over opening year. Come back to 1982 with me and take the tape off them.', does: 'Go to 1982', steps: [{ do: 'collect', n: 3, what: 'Reels' }, { do: 'fight', waves: [{ skitter: 4 }, { stalker: 1, mite: 4 }, { stalker: 2, spitter: 1 }], name: 'Whoever holds the tape' }], ends: 'Opening year is as it was. Nobody will ever know, so I am telling you.' },
+  { id: 'later', era: 1, pays: 250, says: 'In 2602 they still play our tape. It is nearly worn through, and I know what is chewing on it.', does: 'Go to 2602', steps: [{ do: 'fight', waves: [{ mite: 6 }, { skitter: 4, spitter: 1 }], name: 'The first of them' }, { do: 'collect', n: 4, what: 'Pieces' }, { do: 'fight', waves: [{ ram: 1, skitter: 4 }, { ram: 1, stalker: 2, spitter: 2 }], name: 'The last of them' }], ends: 'Six hundred years, and it still plays. You did that.' }
 ];
 const NOISE = 'float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*4375.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}';
 const flat = 'varying vec2 u;void main(){u=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
@@ -68,10 +68,17 @@ export function createGlitch(scene, pl, store, { hint, snd, xeno, ready, pay, ke
   function filmEnds() { eyes(false); tape.hidden = true; }
   function skip() { if (!film()) return; now.st = 'come'; now.t = COME; vhs = Math.min(vhs, .2); now.k = 1; }
   function ask(v) {
-    asking = v; panel.hidden = !v; if (!v) return; const [a, b] = panel.querySelectorAll('button'), [y, n] = keys(), k = s => s ? `<kbd>${s}</kbd>` : ''; panel.querySelector('b').textContent = 'Glitch'; panel.querySelector('p').textContent = `\u201c${now.m.says}\u201d`; a.innerHTML = `${k(y)}${now.m.does}, ${now.m.pays} credits`; b.innerHTML = `${k(n)}Not now`; snd.warn?.();
+    asking = v; panel.hidden = !v; if (!v) return; const [a, b] = panel.querySelectorAll('button'), [y, n] = keys(), k = s => s ? `<kbd>${s}</kbd>` : ''; panel.querySelector('b').textContent = 'Glitch'; panel.querySelector('p').textContent = `\u201c${now.m.says}\u201d`; a.innerHTML = now.m.king ? `${k(y)}Accept King mission` : `${k(y)}${now.m.does}, ${now.m.pays} credits`; b.innerHTML = `${k(n)}Not now`; snd.warn?.();
   }
   function choose(yes) {
-    if (!asking || !now) return; const m = now.m; if (yes && m.era !== era && !travel(m.era)) return; ask(false); leave(); if (!yes) return hint('\u201cThen not. I will find you again.\u201d', 4);
+    if (!asking || !now) return; const m = now.m;
+    if (m.king) {
+      ask(false); leave();
+      if (!yes) return hint('Summon Glitch again when you are ready for the King mission.', 5);
+      store.set('kingQuest', 1);
+      return hint('King mission saved in Fights. Equip the GOONZ Gun and start the King challenge in 1982.', 8);
+    }
+    if (yes && m.era !== era && !travel(m.era)) return; ask(false); leave(); if (!yes) return hint('\u201cThen not. I will find you again.\u201d', 4);
     job = { m, i: -1, left: LAST, step: null }; hint(m.era === era ? '\u201cGood. Look for the light.\u201d' : `\u201cHold on. ${YEAR[m.era]} is not far.\u201d`, 5);
   }
   function leave() { if (!now || now.st === 'go') return; ask(false); now.st = 'go'; now.t = 0; }
@@ -116,7 +123,12 @@ export function createGlitch(scene, pl, store, { hint, snd, xeno, ready, pay, ke
 
   const api = {
     get now() { return now; }, get job() { return job; }, get done() { return done; }, get asking() { return asking; }, get film() { return film(); }, get vhs() { return vhs; }, get rip() { return rip; }, get wait() { return wait; }, set wait(v) { wait = v; }, machines, get him() { return jet?.p; }, get himFace() { return jet?.face; }, scatter, choose, gone, skip, leave, drop,
-    come(kind, m, w) { W = w || W; if (job) return false; return come(kind, MISSIONS.find(q => q.id === m)); },
+    come(kind, m, w) { W = w || W; if (job) return false; const calls = store.get('kingCalls', 0);
+      const queen = !m && store.get('goonRank', 0) === 4 && !store.get('kingQuest', 0);
+      const mission = queen && calls >= 2 ? { king: true, says: 'Queen, the crown is still in 1982. Buy the GOONZ Gun for 3000 credits. Go back and take the King challenge in Fights. Break both shields before they recharge.' } : MISSIONS.find(q => q.id === m);
+      if (!come(kind, mission)) return false;
+      if (queen && calls < 3) store.set('kingCalls', calls + 1);
+      return true; },
     get on() { return on; }, set on(v) { on = v; store.set('visits', v); if (!v) { gone(); drop(); } },
     ended(how) { if (!job?.step || job.step.do !== 'fight') return; if (how === 'won') job.g.won = true; else { job.g.rest = 6; bit(0).g.visible = true; if (how === 'down') hint('They have you down. Get up and go back, the light is still there.', 5); } },
     goal() { if (!here()) return null; const p = STEPS[job.step.do].goal(job.step, job.g); return p ? { p: q2.copy(p).setY(p.y + 1.2), name: job.step.do === 'fight' ? 'SIGNAL' : 'PIECE' } : null; },

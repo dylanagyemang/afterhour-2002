@@ -14,6 +14,7 @@ export const GUNS = [HANDS,
   { id: 'twins', name: 'Twin pistols', what: 'One in each hand: two bolts a tap. 10 taps', mag: 10, load: 1.1, cost: 240, shots: 2, gap: .09, hurt: 11, rest: .3, spread: .012, speed: 56, far: 1.3, size: .23, two: true },
   { id: 'burst', name: 'Burst rifle', what: 'Four quick bolts a tap. 8 taps', mag: 8, load: 1.15, cost: 380, shots: 4, gap: .07, hurt: 9, rest: .5, spread: .014, speed: 66, far: 1.3, size: .2, both: true },
   { id: 'scatter', name: 'Scatter gun', what: 'Eight bolts in a wide cone. Best up close. 6 taps', mag: 6, load: 1.35, cost: 420, shots: 8, gap: 0, hurt: 8.5, rest: .75, spread: .12, speed: 44, far: .4, size: .18, both: true },
+  { id: 'goonz', name: 'GOONZ Gun', what: 'Break a King guard shield with three shots. 12 shots per reload', mag: 12, load: 1.25, cost: 3000, shots: 1, gap: 0, hurt: 32, rest: .29, spread: .003, speed: 85, far: 1, size: .25, both: true, pit: .55 },
   { id: 'rail', name: 'Rail cannon', what: 'One charged beam through everyone in its path. 1 shot per reload', mag: 1, load: 1.6, cost: 650, shots: 1, gap: 0, hurt: 60, rest: .85, spread: 0, speed: 95, far: 1, size: .4, through: true, both: true, pit: .36 }
 ];
 export const gunOf = id => GUNS.find(g => g.id === id) || HANDS;
@@ -30,7 +31,7 @@ function reach(q, id, to, w) {
   const miss = limb(q, id, off).distanceTo(to); if (w < 0) { if (miss > .05) at.forEach((k, i) => { q[k] = was[i]; }); return miss; } // below 0: only if it gets there
   at.forEach((k, i) => { q[k] = was[i] + (q[k] - was[i]) * w; }); return miss;
 }
-const made = new Map(), DARK = [.05, .055, .07], STEEL = [.30, .33, .38], PALE = [.74, .77, .8], GRIP = [.10, .09, .085], BRASS = [.62, .42, .16], MUZZLE = { spark: .3, twins: .31, burst: .62, scatter: .5, rail: .8 }; // MUZZLE: how far in front of the grip the shot comes out
+const made = new Map(), DARK = [.05, .055, .07], STEEL = [.30, .33, .38], PALE = [.74, .77, .8], GRIP = [.10, .09, .085], BRASS = [.62, .42, .16], MUZZLE = { spark: .3, twins: .31, burst: .62, scatter: .5, goonz: .62, rail: .8 }; // MUZZLE: how far in front of the grip the shot comes out
 // Two pieces, barrel along +z and the grip at the origin: the gun, and what glows on it.
 export function gunGeo(id) {
   if (made.has(id)) return made.get(id); const g = new GB(), l = new GB(), W = [1, 1, 1], turn = new THREE.Matrix4();
@@ -45,7 +46,8 @@ export function gunGeo(id) {
     g.box(0, .072, -.055, .018, .012, .012, DARK).box(0, .072, .17, .006, .01, .012, DARK); tube(g, 0, .047, .18, .235, .0135, DARK); tube(g, 0, .047, .225, .3, .017, STEEL, .015); rings(g, 0, .047, .238, 3, .018, .0185, DARK, .006); tube(l, 0, .047, .294, .302, .009, W);
     if (two) { g.box(0, -.022, .15, .022, .022, .1, DARK); l.box(0, -.017, .202, .01, .01, .005, W); g.box(0, .074, .02, .014, .016, .05, DARK); l.box(0, .081, .047, .008, .006, .003, W); } else { tube(g, 0, -.006, .1, .2, .011, BRASS); g.box(0, -.01, .19, .018, .012, .02, DARK); } // a light under the twins, a power cell under the other
     lean(g, 0, -.128, -.043, .2, .03, .014, .048, shell);
-  } else if (id === 'burst') {
+  } else if (id === 'burst' || id === 'goonz') {
+    if (id === 'goonz') for (const x of [-.046, .046]) g.box(x, .02, .18, .012, .06, .37, [.94, .02, .04]);
     grip(-.12); guard(.03); g.box(0, .004, .05, .05, .046, .34, DARK).box(0, .046, .03, .046, .036, .36, PALE); // lower and upper receiver
     lean(g, 0, -.13, .1, -.18, .03, .14, .056, STEEL); for (let i = 0; i < 3; i++) lean(g, 0, -.115 + i * .03, .097 - i * .0054, -.18, .034, .006, .058, DARK); // magazine
     g.box(0, .01, -.16, .03, .04, .08, DARK).box(0, .0, -.27, .036, .07, .16, PALE).box(0, -.03, -.345, .04, .12, .022, DARK).box(0, .07, -.26, .03, .014, .11, DARK); // stock
@@ -70,7 +72,7 @@ export function gunGeo(id) {
 export function createHolster(skin) {
   const glow = new THREE.MeshBasicMaterial(), one = () => { const g = new THREE.Group(), a = new THREE.Mesh(new THREE.BufferGeometry(), skin), b = new THREE.Mesh(a.geometry, glow); g.add(a, b); a.frustumCulled = b.frustumCulled = false; g.visible = false; return g; }, held = [one(), one()], tip = new THREE.Vector3(), back = new THREE.Vector3(), up = new THREE.Vector3(), x = new THREE.Vector3(), M = new THREE.Matrix4(), roll = new THREE.Quaternion(), lean = new THREE.Euler(), about = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI); let now = '', full = 1;
   const dress = (gun, colour) => { if (gun.id !== now) { now = gun.id; if (gun.cost) { const [a, b] = gunGeo(gun.id); for (const h of held) { h.children[0].geometry = a; h.children[1].geometry = b; } } } glow.color.copy(colour).multiplyScalar(.12 + .88 * full); };
-  const inv = new THREE.Matrix4(), goal = new THREE.Vector3(), RIGHT = new THREE.Vector3(0, -.1, -.03), LEFT = { spark: new THREE.Vector3(.035, -.125, .0), burst: new THREE.Vector3(0, -.06, .35), scatter: new THREE.Vector3(0, -.04, .27), rail: new THREE.Vector3(0, -.13, .3) };
+  const inv = new THREE.Matrix4(), goal = new THREE.Vector3(), RIGHT = new THREE.Vector3(0, -.1, -.03), LEFT = { spark: new THREE.Vector3(.035, -.125, .0), burst: new THREE.Vector3(0, -.06, .35), scatter: new THREE.Vector3(0, -.04, .27), goonz: new THREE.Vector3(0, -.06, .35), rail: new THREE.Vector3(0, -.13, .3) };
   const sway = new THREE.Vector2(), last = new THREE.Vector2(); let seenAt = 0;
   return {
     // Where the shot leaves it, or null if it is not out. i: 0 right, 1 left.

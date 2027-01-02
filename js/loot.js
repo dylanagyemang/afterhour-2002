@@ -3,6 +3,7 @@
 // Goon jobs: packages against the clock, in any era. The first is a quiet ride. From the second on somebody has talked, and the police come for what you
 // carry (robots in 2602). With the Goons switched off it is an ordinary courier shift, and thieves come instead. All of it pays credits, and credits furnish the loft.
 import * as THREE from 'three';
+import { heistHelp, standings } from './goonz.js';
 import { gear } from './shop.js';
 import { opened } from './deeds.js';
 import { btn, key } from './binds.js';
@@ -34,7 +35,7 @@ const STOPS = [[-34, 40, .15, 'Halo Plaza'], [-168, 306, .15, 'the pier'], [-252
 export function words(text, colour, w, h, px, glow = 0) { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 512; c.height = Math.round(512 * h / w); x.font = `400 ${px}px Michroma,sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; if (glow) { x.shadowColor = colour; x.shadowBlur = glow; } x.fillStyle = colour; for (let i = 0; i < (glow ? 3 : 1); i++) x.fillText(text, 256, c.height / 2, 480); const m = new THREE.CanvasTexture(c); m.colorSpace = THREE.SRGBColorSpace; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: m, transparent: true, depthWrite: false, side: THREE.DoubleSide })); }
 export const sees = (W, a, b) => { const d = a.distanceTo(b), n = Math.ceil(d / 1.4); for (let i = 1; i < n; i++) { const k = i / n; if (W.solid(lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k))) return false; } return true; };
 
-export function createLoot(scene, world, pl, hero, store, { hint, snd, eras, tight, open, home, near3, focus, police, crew = null }) {
+export function createLoot(scene, world, pl, hero, store, { hint, snd, eras, tight, open, home, near3, focus, police, helpButton, crew = null }) {
   const hud = document.getElementById('race'), page = document.getElementById('loftBody'), save = store.get('loft', { credits: 0, got: [], own: [], hide: [], best: 0, heists: 0 }), keep = () => store.set('loft', save), tmp = new V(), dir = new V(), base = new THREE.Group(), stuff = new THREE.Group(), fresh = mat({ side: THREE.DoubleSide, uniforms: { uEra: { value: 0 } } }), { x: LX, z: LZ, w: LW, d: LD, h: LH } = LOFT, LY = world.floor(LX + 14, LZ, LOFT.y + 1), back = LX - LW / 2;
   base.position.set(back, LY, LZ); base.add(stuff); scene.add(base);
   const place = buildLoft(base, world, { back, LY, LZ, LW, LD, LH, dots: DOTS }); // js/loft.js
@@ -83,12 +84,25 @@ export function createLoot(scene, world, pl, hero, store, { hint, snd, eras, tig
   const chased = () => law || hot || police()?.active;
   const canCall = () => (crew?.fame?.() ?? 0) >= 10;
   const goalText = () => at() !== 0 ? 'Return to 2002' : drop ? 'Goon drop at ' + drop.name + ' ' + meters(drop.at) : 'Loft ' + meters(door);
-  const helpText = () => diversion > 0 ? 'Diversion ' + Math.ceil(diversion) + 's' : called ? 'Help used' : canCall() ? near3('Jobs for help', key('jobs') + ' for help', 'Jobs for help') : 'Help at 10 popularity';
+  const helpText = () => diversion > 0 ? 'Diversion ' + Math.ceil(diversion) + 's' : called ? 'Help used' : canCall() ? near3('Jobs for help', key('jobs') + ' for help', (helpButton?.() || 'Jobs') + ' for help') : 'Help at 10 popularity';
+  // A successful dodge costs grip even during the cooldown for enemy hits.
+  function dodged() {
+    if (!relic || mode !== 'carry') return;
+    grip--;
+    if (grip > 0) {
+      hint('Dodge cost 1 grip. ' + grip + ' left.', 2);
+      return;
+    }
+    const name = relic.name;
+    stop(true);
+    hint('You lost your grip. The ' + name + ' is back on its plinth.', 5);
+  }
   function callHelp(side) {
     if (!relic || !chased() || called || !canCall()) return;
     called = true;
-    diversion = side === 'allies' ? 12 : 9;
-    if (side === 'allies' && Math.random() < 1 / 3) {
+    const help = heistHelp(standings(store).rank);
+    diversion = side === 'allies' ? 12 : help.seconds;
+    if (side === 'allies' && Math.random() < help.intercept) {
       const [x, z, y, name] = STOPS[Math.hypot(pl.p.x + 34, pl.p.z - 40) < 85 ? 2 : 0];
       drop = { name, at: settle({ near: [x, y, z] }).clone() };
       hint(`The Goons intercepted your call! Lose the pursuit and leave the relic at ${name} in 2002. They want three jobs for its return.`, 8);
@@ -178,7 +192,7 @@ export function createLoot(scene, world, pl, hero, store, { hint, snd, eras, tig
         const sp = d.stun > 0 ? 0 : foot ? 8.9 + clamp(far * .13, 0, 10) : d.robot ? 21.5 + clamp((far - 16) * .3, 0, 17) : 21 + clamp((far - 18) * .28, 0, 16); if (to) d.want.copy(to).sub(d.p).normalize().multiplyScalar(d.sees ? sp : sp * .8); else d.want.multiplyScalar(.6);
       }
       if (d.robotic) shoot(d, dt, far, hidden); if (d.stun > 0) d.stun -= dt; any = any || d.sees; d.v.lerp(d.want, 1 - Math.exp(-dt * 2.6)); let hit = false; for (const k of ['x', 'y', 'z']) { tmp.copy(d.p); tmp[k] += d.v[k] * dt; if (free(W, tmp)) d.p[k] = tmp[k]; else { d.v[k] = 0; hit = true; } } if (hit) { d.v.y += 14 * dt; tmp.copy(d.p); tmp.y += d.v.y * dt; if (free(W, tmp)) d.p.y = tmp.y; }
-      if (d.sees && far < 4.4 && hitT <= 0 && d.stun <= 0 && !d.asked) { d.asked = true; focus.offer(.33, best => { if (!hot) return; const s = Math.random() < .5 ? -1 : 1; dir.copy(pl.p).sub(d.p).setY(0).normalize(); focus.shove(dir.x * .7 + dir.z * s, dir.z * .7 - dir.x * s, pl.fly ? 34 : 14, .34); hitT = Math.max(hitT, 1); for (const e of drones) { e.stun = best ? 3.2 : 2.3; e.v.multiplyScalar(-.4); e.want.copy(e.v); } }, { calm: .2, lose: () => missed(d, W) }); } else if (far > 9) d.asked = false;
+      if (d.sees && far < 4.4 && hitT <= 0 && d.stun <= 0 && !d.asked) { d.asked = true; focus.offer(.33, best => { if (!hot) return; const s = Math.random() < .5 ? -1 : 1; dir.copy(pl.p).sub(d.p).setY(0).normalize(); focus.shove(dir.x * .7 + dir.z * s, dir.z * .7 - dir.x * s, pl.fly ? 34 : 14, .34); hitT = Math.max(hitT, 1); for (const e of drones) { e.stun = best ? 3.2 : 2.3; e.v.multiplyScalar(-.4); e.want.copy(e.v); } dodged(); }, { calm: .2, lose: () => missed(d, W) }); } else if (far > 9) d.asked = false;
       if (!hidden && !focus.prompt && hitT <= 0 && d.stun <= 0 && d.p.distanceTo(tmp.copy(pl.p).setY(pl.p.y + 1)) < 1.5) {
         if (struck(d)) return;
       }
@@ -195,7 +209,7 @@ export function createLoot(scene, world, pl, hero, store, { hint, snd, eras, tig
     get destination() { return relic && !chased() && at() === 0 ? drop?.at || door : null; },
     get active() { return !!mode; }, get mode() { return mode; }, get hot() { return hot; }, get wanted() { return law; }, bolts,
     // What the police do with it: one pull costs a grip. True if it is gone.
-    heist: { pulled() { if (hitT > 0) return false; grip--; hitT = 2.4; snd.zap?.(); if (grip > 0) { hint(grip === 2 ? 'They pull at it! Two more and they have it.' : 'Again! Hold on tight.', 2.5); return false; } law = false; if (mode === 'shift') { endShift('The police have the package', true); return true; } const r = relic; stop(true); hint(`The police have the ${r.name.toLowerCase()}. It is back on its plinth${eras.to === r.era ? '' : ' in ' + YEAR[r.era]}.`, 6); return true; }, line: () => mode === 'shift' ? job() : !relic ? '' : `${relic.name}  \u00b7  Escape - ${helpText()}  \u00b7  grip ${bar(grip / 3, 3)}` }, get seen() { return hot && drones.some(d => d.on && d.sees); }, get relic() { return relic; }, get holding() { return !!relic || !!shift?.holding; }, get grip() { return grip; }, get shift() { return shift; }, get drop() { return drop; }, relics, drones, save, goods, door, inside, room: place.room, stop, take, courier, arrive, settle, base,
+    heist: { dodged, pulled() { if (hitT > 0) return false; grip--; hitT = 2.4; snd.zap?.(); if (grip > 0) { hint(grip === 2 ? 'They pull at it! Two more and they have it.' : 'Again! Hold on tight.', 2.5); return false; } law = false; if (mode === 'shift') { endShift('The police have the package', true); return true; } const r = relic; stop(true); hint(`The police have the ${r.name.toLowerCase()}. It is back on its plinth${eras.to === r.era ? '' : ' in ' + YEAR[r.era]}.`, 6); return true; }, line: () => mode === 'shift' ? job() : !relic ? '' : `${relic.name}  \u00b7  Escape - ${helpText()}  \u00b7  grip ${bar(grip / 3, 3)}` }, get seen() { return hot && drones.some(d => d.on && d.sees); }, get relic() { return relic; }, get holding() { return !!relic || !!shift?.holding; }, get grip() { return grip; }, get shift() { return shift; }, get drop() { return drop; }, relics, drones, save, goods, door, inside, room: place.room, stop, take, courier, arrive, settle, base,
     // Nothing else can start while your hands are full.
     busy() { if (!mode) return false; hint(mode === 'shift' ? 'Finish the job first, or end it from the loft page in the menu.' : drop ? 'The Goons want the relic. Lose pursuit and reach the drop in 2002.' : 'Your hands are full. Take it home first, or let go of it from the loft page in the menu.', 3.5); return true; },
     limit(run, dt, low) { if (!mode) return 1e9; if (relic && pl.fly) return shock > 0 ? 12 : 21; if (law && !shock) return run ? 54 : 1e9; const go = run && !dry; fuel = clamp(fuel + (go ? -dt / (3.4 * gear.tank) : dt / 4.5 * gear.refill), 0, 1); if (fuel <= 0) dry = true; else if (fuel > .35) dry = false; return shock > 0 ? 12 : go ? 38 : 23; }, get slow() { return mode && shock > 0 ? .5 : 1; },
@@ -247,7 +261,9 @@ export function createLoot(scene, world, pl, hero, store, { hint, snd, eras, tig
       const deal = heldRelic();
       const tasks = deal ? `<h3>Goons holding ${deal.name} - ${save.deal.done.length}/3</h3><p>Finish all three in any order. They will return it to the loft.</p><div class="row">${Object.entries(jobs).map(([k, label]) => owes(k) ? `<button class="btn" data-loft="${k === 'courier' ? 'shift' : k}" ${mode ? 'disabled' : ''}>${label}</button>` : `<span>Done: ${label}</span>`).join('')}</div>` : '';
       const help = relic ? `<p>${drop && chased() ? goalText() + '. ' : ''}${chased() ? 'Lose the pursuit first.' : goalText()}${called ? ' Help already called.' : ''}</p>` : '';
-      const calls = relic && chased() && !called ? !canCall() ? '<p>Reach 10 popularity to call for help.</p>' : '<p>One call per heist. Goons may intercept an ally call and demand three jobs.</p><div class="row"><button class="btn" data-help="allies">Call allies (12s)</button><button class="btn" data-help="goons">Call Goons (9s)</button></div>' : '';
+      const perks = heistHelp(standings(store).rank);
+      const risk = perks.intercept ? `Goons have a ${Math.round(perks.intercept * 100)}% chance to intercept an ally call and demand three jobs.` : 'Goons will never intercept your ally calls.';
+      const calls = relic && chased() && !called ? !canCall() ? '<p>Reach 10 popularity to call for help.</p>' : `<p>One call per heist. ${risk}</p><div class="row"><button class="btn" data-help="allies">Call allies (12s)</button><button class="btn" data-help="goons">Call Goons (${perks.seconds}s)</button></div>` : '';
       page.innerHTML = `<p class="cr"><b>${save.credits}</b> credits${save.best ? ` · longest run ${save.best} ${save.best === 1 ? 'package' : 'packages'}` : ''}</p>${tasks}${help}${calls}<div class="row">${mode ? `<button class="btn" data-loft="stop">${mode === 'shift' ? 'End the job' : 'Let go of the ' + relic.name.toLowerCase()}</button>` : `<button class="btn" data-loft="shift">${owes('courier') || crew?.on() ? 'Run packages for the Goons' : 'Start a courier shift'}</button><button class="btn" data-loft="go">Go to the loft</button>`}<button class="btn" data-loft="shop">Outfitter: upgrades, jetpacks, clothes</button></div><h3>Relics</h3>${[-1, 0, 1].map(e => `<div class="era"><b>${YEAR[e]}</b><ul>${relics.filter(r => r.era === e).map(r => `<li class="${got(r.id) ? 'got' : ''}"><span>${r.name}</span><small>${got(r.id) ? 'On the shelf' : r === deal ? 'Held by the Goons' : r.where[0].toUpperCase() + r.where.slice(1)}</small></li>`).join('')}</ul></div>`).join('')}<h3>For the loft</h3><div class="shop">${goods.map(q => { const own = save.own.includes(q.id), hid = save.hide.includes(q.id); return `<button data-good="${q.id}" ${!own && save.credits < q.cost ? 'disabled' : ''} aria-pressed="${own && !hid}"><span>${q.name}</span><small>${own ? hid ? 'Put away' : 'On show' : q.cost + ' credits'}</small></button>`; }).join('')}</div>`;
     }
   };

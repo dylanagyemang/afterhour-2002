@@ -67,7 +67,7 @@ import { createBets } from './bets.js';
 import { createRivals } from './rivals.js';
 import { createGlitch } from './glitch.js';
 import { createHouse } from './house.js';
-import { rankBoard, standings } from './goonz.js';
+import { kingReady, rankBoard, standings } from './goonz.js';
 import { createGoons } from './goons.js';
 import { markLoaded } from './goonmark.js';
 import { planCash } from './cash.js';
@@ -980,6 +980,15 @@ function togglePossession() {
 // Where the Goons walk about: the alleys of the Warren, the streets below it and the tunnels, but not in a club or the Pit. In every year.
 const onFoot = () => { const p = pl.p; return mode === 'play' && !fadeFn && !race.active && !eras.on && !ride && !club && !swimming && !loot.active && !xeno.active && !loot.inside(p) && (below ? !basement.pit.inside(p) && !basement.inside(p) && !(channel?.active) : eraNow() !== null); }, onTurf = () => { const p = pl.p; return onFoot() && (below ? Math.max(Math.abs(p.x), Math.abs(p.z)) > 44 : inWarren(p, -2) && p.y < 9); };
 let drawRanks, drawCashRanks;
+function kingChallenge() {
+  if (!kingReady(store)) return;
+  if (eraNow() !== -1) return hint('Travel to 1982 for the King challenge.', 4);
+  if (gear.gun.id !== 'goonz') return hint('Equip the GOONZ Gun in the Outfitter first.', 4);
+  closeSheets();
+  if (mode !== 'play' || fadeFn || race.active || xeno.active || loot.active || hunted() || tied() || quest().now || glitch.now || glitch.job || goons.now || club || ride || below || pl.fly || !pl.ground || swimming || sitting)
+    return hint('Stand on an open street in 1982 with no activity running.', 5);
+  if (!goons.ranked(W, true)) hint('Find a wider street for the King challenge.', 4);
+}
 function toggleGoons(ranked = false) { // from the menu: down to the door of their club, or right here if you are among them already
   closeSheets(); if (goons.fight) return xeno.stop('You back off.');
   if (!standings(store).open) return hint('Reach the Pit top 3 to challenge the Goons.', 3);
@@ -1758,6 +1767,7 @@ function padInput(now) {
     else if (squad.lull && ['view', 'fly', 'map', 'prevSong', 'nextSong'].includes(padFor(i, 'city')?.id)) act[padFor(i, 'city').code]();
     else if (xeno.active) { const move = FIGHT[c]; if (move === 'style' && xeno.callable && !btn('taunt')) longZ = 0; else if (move) move === 'leave' ? toggleFight() : xeno[move](); else if (c === 'KeyX') useFocus(); else if (c !== 'Space' || !xeno.swinging) act[c](); }
     else if (a.id === 'sky') skyHeld(club || conga.active ? act.KeyK : nextSky);
+    else if (a.id === 'drift' && loot.relic && hunted()) sheet('loftS');
     else act[club && !race.active && a.id === 'drift' ? 'Enter' : c]();
     if (openSheet() || mode !== 'play') break;
   }
@@ -2411,7 +2421,7 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
     for (const s of OLD_STOPS) if (!s.under && !s.py) { for (const e of [-14, -7, 0, 7, 14]) open.push(Math.abs(s.z) > 299 ? [s.x + e, 8, s.z, 7] : [s.x, 8, s.z + e, 7]); open.push([s.px, 2, s.pz, 6]); }
     open.push(...roofPoints(), ...lootPoints(), ...nestPoints()); for (const [x, z] of shafts) open.push([x, 2, z, 4]); for (const p of PLACES) if (!p.down) open.push([p.p[0], p.p[1] + 2, p.p[2], 4]);
     noFall = open; dressing = furnishCity(scene, city, { open, home: [LOFT.x, LOFT.z] }); eras = createEras(scene, city, { clear: open, sinks: [float], prepare(root) { const at = rd.getRenderTarget(); rd.setRenderTarget(rt); const p = rd.compileAsync(root, cam, scene); rd.setRenderTarget(at); return p; } }); markEra(); }
-  loot = createLoot(scene, city.world, pl, hero, store, { hint, snd, eras, open: () => sheet('loftS'), home: lootHome, near3: say3, focus, police: () => heat, crew: { fame: () => trouble?.fame ?? 0, on: () => !!goons?.on || standings(store).open, done: (n, runs) => { goons.worked(n); return runs ? trouble.famed(runs) : ''; }, lost: () => { goons.owed(); return ` The Goons will want a word.${trouble.famed(-2)}`; } } });
+  loot = createLoot(scene, city.world, pl, hero, store, { hint, snd, eras, open: () => sheet('loftS'), home: lootHome, near3: say3, helpButton: () => btn('jobs', true) || btn('drift', true), focus, police: () => heat, crew: { fame: () => trouble?.fame ?? 0, on: () => !!goons?.on || standings(store).open, done: (n, runs) => { goons.worked(n); return runs ? trouble.famed(runs) : ''; }, lost: () => { goons.owed(); return ` The Goons will want a word.${trouble.famed(-2)}`; } } });
   heat = createHeat(scene, pl, store, { halt() { mach.cancel(); moves.stop(); leap.long = 0; }, hint, snd, purse: () => loot.save.credits, pay: n => loot.pay(n), seize: (all, look) => shop.seize(all, look), near3: say3, focus, heist: loot.heist, special: sendSwat, puff: (p, r) => mach.puff(p, r), fair: () => trouble ? trouble.fair() : 1, go: s => { const h = PLACES[1]; go(h.p, h.y, h.n); hint(s, 7); } });
   $('police').checked = heat.on; $('police').onchange = e => { heat.on = e.target.checked; };
   mach = createMach(scene, city.world, pl, { hint, snd, soft: () => calm, xeno: () => xeno, wreck: () => wreck, near3: say3, era: eraNow, broke: () => { if (xeno.active) broken('front'); }, done: machDone, gear, fly: afloat, place: () => W, deep: () => below, off: () => setFly(true), cars: () => city.cars }); mach.films = $('films').checked;
@@ -2426,9 +2436,9 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
   glitch = createGlitch(scene, pl, store, { hint, snd, xeno, ready: ready4it, pay: n => loot.pay(n), keys: answers, soft: () => calm, eyes: ownEyes, travel: way => { timeLapse(way); return eras.to === way; } }); $('visits').checked = glitch.on; $('visits').onchange = e => { glitch.on = e.target.checked; };
   house = createHouse(cash, pl, store, { hint, snd, xeno, ready: ready4it, keys: answers, famed: n => trouble.famed(n), place: () => ({ world: basement.world, scene: basement.scene, inside: true }), on: () => goons.on });
   $('cashHouse').onclick = () => toggleHouse();
-  drawCashRanks = rankBoard(store, loot, () => toggleHouse(true), hint, true);
-  drawRanks = rankBoard(store, loot, () => toggleGoons(true), hint);
-  goons = createGoons(pl, store, { hint, snd, xeno, ready: ready4it, keys: answers, famed: n => trouble.famed(n), pay: n => loot.pay(n), purse: () => loot.save.credits, fame: () => trouble?.fame ?? 0, ring: { ok: () => pit.rank.fight <= 10 && !pit.deal, worth: () => Math.round(pit.calls(Math.max(1, pit.rank.fight - 1)) * 1.2), take: n => pit.deal = n, cut: () => { const n = Math.max(20, Math.round(bets.hot / 2)); bets.hot = 0; return n; } }, hire: { ok: () => !below && !loot.active && !heat.active, take: () => lootHome('shift') }, below: () => below ? { world: basement.world, scene: basement.scene, env: null, inside: true } : null }); $('goons').checked = goons.on; $('goons').onchange = e => { goons.on = e.target.checked; };
+  drawCashRanks = rankBoard(store, loot, () => toggleHouse(true), hint, true, null, eraNow);
+  drawRanks = rankBoard(store, loot, () => toggleGoons(true), hint, false, kingChallenge, eraNow);
+  goons = createGoons(pl, store, { era: eraNow, hint, snd, xeno, ready: ready4it, keys: answers, famed: n => trouble.famed(n), pay: n => loot.pay(n), purse: () => loot.save.credits, fame: () => trouble?.fame ?? 0, ring: { ok: () => pit.rank.fight <= 10 && !pit.deal, worth: () => Math.round(pit.calls(Math.max(1, pit.rank.fight - 1)) * 1.2), take: n => pit.deal = n, cut: () => { const n = Math.max(20, Math.round(bets.hot / 2)); bets.hot = 0; return n; } }, hire: { ok: () => !below && !loot.active && !heat.active, take: () => lootHome('shift') }, below: () => below ? { world: basement.world, scene: basement.scene, env: null, inside: true } : null }); $('goons').checked = goons.on; $('goons').onchange = e => { goons.on = e.target.checked; };
   ideas = createIdeas({ snd, near3: say3, keys: answers, hint, eyes: () => first, look: () => { setFirstPerson(true); canvas.focus(); }, view: () => say3('', key('view'), btn('view')), far: p => p.distanceTo(pl.p), list: () => {
     const gateIn = v3(-320, 1, 131), at = (x, y, z) => v3(x, y, z), close2 = (p, r, h = 9) => Math.hypot(p.x - pl.p.x, p.z - pl.p.z) < r && Math.abs(p.y - pl.p.y) < h, nearest = (l, f = q => q) => l.map(f).sort((a, b) => a.distanceToSquared(pl.p) - b.distanceToSquared(pl.p))[0];
     // Down there you first have to find a way up, and up here a way down. The hatches are the same ones, 24 metres apart.

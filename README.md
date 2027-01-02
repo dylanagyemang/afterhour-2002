@@ -954,6 +954,11 @@ In first person (**V**) your visor shows the way during deliveries, heists, roof
 
 ## Glitch
 
+**King of the GOONZ** unlocks when you accept the mission Glitch offers on your third successful Dimension Crystal summon after reaching Queen. If you miss or decline it, summon him again. Random visits do not count. Buy and equip the **GOONZ Gun** for 3,000 credits in Gear. Travel to 1982, stand on an open street and select **Fights > King challenge**. You can retry from Fights without summoning Glitch again.
+
+In the third wave, Rook and Castle each have a shield. Tap Blast to land three GOONZ Gun shots on the same shield. Once it breaks, you have six seconds to damage that guard with any attack. Watch for the shield flashing just before it recharges. Defeat both guards to earn King.
+
+
 Out in the street, now and then, what you see goes bad like an old video tape. For a few seconds you look through your own eyes and stand still, then a tear opens and **Glitch** comes through: on a white and red fighter, a long grey and green one, or a broad black bike with light in its wheels. Space, Enter or **E** (A or X) skips it. He first turns up after about two minutes in the open, later every 7 to 12 minutes. You have to be on the ground with nothing else going on.
 
 He asks one thing of you, in turn: something here in 2002, in 1982, or in 2602. **E** (X) accepts, **Q** (B) declines. If it is another year, the years go by first and the mission begins when you are there. You collect loose pieces under a violet beam, or fight what came after them. The map and the visor show where, the line at the top left shows how far you are and how much of the seven minutes is left, and **Give up** ends it. They pay 150, 200 and 250 credits, and the first one you finish unlocks his helmet.

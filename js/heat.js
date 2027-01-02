@@ -153,7 +153,8 @@ export function createHeat(scene, pl, store, { hint, snd, purse, pay, seize, go,
     if (chase && u.see && u.stun <= 0 && !deal && !snag && !u.asked && (drone ? far < 4.6 && slowed <= 0 : u.kind !== 'car' && far < 4.4)) { u.asked = true; focus.offer(.33, best => { // slip out of their hands
       if (mode !== 'chase') return;
       dodges++;
-      const s = Math.random() < .5 ? -1 : 1; dir.copy(pl.p).sub(u.p).setY(0).normalize(); focus.shove(dir.x * .7 + dir.z * s, dir.z * .7 - dir.x * s, pl.fly ? 36 : 14, .34); grab = 0; slowed = 0; fuel = Math.min(1, fuel + .4); dry = false; for (const e of units) if (e.on && (e === u || e.p.distanceTo(pl.p) < 12)) e.stun = best ? 3.4 : 2.5; }, { real: dodgeWindow(), calm: .2, lose: () => missed(u, drone) }); } else if (far > 9) u.asked = false;
+      const s = Math.random() < .5 ? -1 : 1; dir.copy(pl.p).sub(u.p).setY(0).normalize(); focus.shove(dir.x * .7 + dir.z * s, dir.z * .7 - dir.x * s, pl.fly ? 36 : 14, .34); grab = 0; slowed = 0; fuel = Math.min(1, fuel + .4); dry = false; for (const e of units) if (e.on && (e === u || e.p.distanceTo(pl.p) < 12)) e.stun = best ? 3.4 : 2.5;
+      heist.dodged(); }, { real: dodgeWindow(), calm: .2, lose: () => missed(u, drone) }); } else if (far > 9) u.asked = false;
     if (slowed <= 0 && !focus.prompt && drone && chase && far < 2.6 && u.see && !deal) { slowed = 1.1; u.stun = 2.4; pl.v.multiplyScalar(.35); snd.zap?.(); }
     if (rig) { if (u.kind === 'car' && chase && u.see && u.stun <= 0 && far < 14 && !deal) { held = .3; if (!saidBeam) { saidBeam = true; hint('A patrol car has you in its beam, and that slows you down. Put a wall between you.', 4); } } rig.move(W, pl, dt, boom); rig.part(W, units, dt); if (u.kind === 'car' || far > 1.6) return away(u, far); } else {
     u.v.lerp(u.stun > 0 ? tmp.set(0, 0, 0) : u.want, 1 - Math.exp(-dt * 3.4)); const y0 = u.p.y;
