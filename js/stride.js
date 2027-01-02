@@ -70,7 +70,7 @@ export function createStride(W, pl, deep) {
     if (c) {
       for (let k = .25; k <= 1.05; k += .2) if (!at(q.copy(b).addScaledVector(o.n, k)) && !at(t.copy(a).addScaledVector(o.n, k))) { shift(o, () => o.c.addScaledVector(o.n, k + .5)); c = null; break; } // a kerb, a box, an awning
       if (c) {
-        entry(c, a, b); if (o.d.dot(m) > -.02) m.copy(o.d).negate(); if (o.n.y > .9 && Math.abs(m.y) < .5 && !maze(o.c, 6) && height(c, m, b) >= TALL) { o.bore = 4; o.d.setY(0).normalize(); o.c.addScaledVector(o.d, -.5); return; }
+        entry(c, a, b); if (o.d.dot(m) > -.02) m.copy(o.d).negate(); if (!o.soles && o.n.y > .9 && Math.abs(m.y) < .5 && !maze(o.c, 6) && height(c, m, b) >= TALL) { o.bore = 4; o.d.setY(0).normalize(); o.c.addScaledVector(o.d, -.5); return; }
         for (let i = 0; i < 5; i++) { q.lerpVectors(a, b, .5); (at(q) ? b : a).copy(q); } o.c.copy(a); corner(o, ev); return;
       }
     }
@@ -91,11 +91,37 @@ export function createStride(W, pl, deep) {
   const look = out => { const c = Math.cos(pl.pitch); return out.set(-Math.sin(pl.yaw) * c, Math.sin(pl.pitch), -Math.cos(pl.yaw) * c); };
 
   return {
-    // o: the run, kept by js/mach.js. sp: how fast you set off
+    // Sweep the sprint before the ordinary player collision stops it.
+    wallStart(dt, top) {
+      const speed = Math.hypot(pl.v.x, pl.v.z);
+      if (speed < top * .95) return null;
+      t.copy(pl.v).setY(0).normalize();
+      a.copy(pl.p).y += .55;
+      const reach = speed * dt + .55;
+      for (let k = 1; k <= Math.ceil(reach / .2); k++) {
+        b.copy(a).addScaledVector(t, Math.min(reach, k * .2));
+        const c = at(b);
+        if (!c) continue;
+        if (c.ground || c.y1 < pl.p.y + 2.4 || t.dot(entry(c, a, b)) > -.72) return null;
+        for (let i = 0; i < 8; i++) {
+          q.lerpVectors(a, b, .5);
+          (at(q) ? b : a).copy(q);
+        }
+        const o = { soles: true, d: t.clone(), start: a.clone(), normal: m.clone() };
+        this.begin(o, Math.min(speed, top));
+        o.delay = Math.max(0, o.c.distanceTo(o.start) - .65) / o.sp;
+        o.c.copy(o.start);
+        m.copy(o.normal);
+        corner(o, () => {});
+        return o;
+      }
+      return null;
+    },
+    // sp: how fast you set off
     begin(o, sp = 30) { Object.assign(o, { c: pl.p.clone(), n: new V(0, 1, 0), v: new V(), slip: new V(), look: look(new V()), q: new THREE.Quaternion(), sp, air: false, on: null, turns: 0, calm: 0, bore: 0, span: 0, lift: 0, hang: 0, fell: 0, ph: 0, up: new V(0, 1, 0) }); o.d.setY(0); if (o.d.lengthSq() < .01) o.d.set(-Math.sin(pl.yaw), 0, -Math.cos(pl.yaw)); o.d.normalize(); if (o.c.y < base(o.c)) o.c.y = base(o.c); settle(o, 1.4); this.turn(o, 1); },
     // One frame. x: how far you push to the side, held: jump is still down, ev: what happens on the way, through: one step inside a building
     step(o, dt, x, held, quick, ev, through) {
-      o.held = held; if ((o.calm += dt) > .3) { o.calm = 0; o.turns = 0; } const on = maze(o.c, 1.5); o.alley = on; o.sp = lerp(o.sp, (on ? ALLEY : PACE) * quick, 1 - Math.exp(-dt * (on ? 9 : 2.6)));
+      o.held = held; if ((o.calm += dt) > .3) { o.calm = 0; o.turns = 0; } const on = maze(o.c, 1.5); o.alley = on; if (!o.soles) o.sp = lerp(o.sp, (on ? ALLEY : PACE) * quick, 1 - Math.exp(-dt * (on ? 9 : 2.6)));
       // You turn by what you move the view, so left stays left on any wall. Pushing to the side does the same, and against a wall it is up and down.
       look(L).sub(o.look); side.set(Math.cos(pl.yaw), 0, -Math.sin(pl.yaw)); if (!o.inside && !o.bore) { L.addScaledVector(side, x * dt * 1.7); const n = o.n; if (Math.abs(n.y) < .5) L.addScaledVector(UP, -side.dot(n) * x * dt * 2.6); if (o.air) { const s = Math.hypot(o.v.x, o.v.z); t.copy(o.v).setY(0).addScaledVector(L.setY(0), s); if (t.lengthSq() > .1) { t.setLength(s); o.v.x = t.x; o.v.z = t.z; } } else flat(o, t.copy(o.d).add(L)); }
       if (o.air) aloft(o, dt, ev); else { const go = o.sp * dt, n = Math.max(1, Math.ceil(go / STEP)), h = go / n; for (let i = 0; i < n && !o.air; i++) { if (o.bore > 0 || o.inside) { a.copy(o.c); o.c.addScaledVector(o.d, h); o.c.y = Math.max(o.c.y, base(o.c)); through(o, a.clone(), o.c); if (o.inside) o.bore = .01; else if ((o.bore -= o.bore <= .01 ? 1 : h) <= 0) o.bore = 0; } else onward(o, h, ev); } }
