@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 
 // Only a deciding knockout can break the arena. Survival has no final round.
-export function flightPath({ pit, survival, dead, final, direct }) {
+export function flightPath({ pit, house, survival, dead, final, direct }) {
   if (!direct) return null;
+  if (house) return dead ? 'cash' : null;
   if (!pit) return 'street';
   if (!dead) return null;
   return survival ? 'roof' : final ? 'wall' : null;
@@ -83,14 +84,28 @@ export function createBlastFlight({ scene, world, snd, soft, pierce, finish }) {
   function start(a, path, dir, room, home, film) {
     const from = a.p.clone(), to = from.clone(), roof = path === 'roof';
     if (roof) {
-      // Pick a clear street opening above the ring, even under a city block.
-      let found = false;
-      for (let r = 0; r <= 42 && !found; r += 3) for (let i = 0; i < 16; i++) {
-        const x = from.x + r * Math.sin(i * Math.PI / 8), z = from.z + r * Math.cos(i * Math.PI / 8);
-        if (world.solid(x, 2, z) || world.solid(x, 12, z)) continue;
-        to.set(x, 16, z); found = true; break;
+      // Sample upward rays for a building we can enter and exit on camera.
+      to.y = 26;
+      let best = 0;
+      for (const slope of [0, .25, .5, .75]) for (let i = 0; i < (slope ? 12 : 1); i++) {
+        const dx = slope * Math.sin(i * Math.PI / 6), dz = slope * Math.cos(i * Math.PI / 6);
+        let depth = 0;
+        for (let y = 2; y <= 64; y += 2) {
+          const x = from.x + dx * (y - from.y), z = from.z + dz * (y - from.y);
+          if (world.solid(x, y, z)) { depth += 2; continue; }
+          if (!depth) continue;
+          const score = Math.min(depth, 16) + 18 - slope * 5 - y * .16;
+          if (score > best) {
+            best = score;
+            to.set(x + dx * 10, y + 10, z + dz * 10);
+          }
+          break;
+        }
       }
-      if (!found) to.set(room.x + 42, 16, room.z);
+    } else if (path === 'cash') {
+      // The Warren street runs across the front of the club, beyond the brickwork.
+      to.set(room.x + (from.x < room.x - 2 ? -8 : 4), room.y + .5, room.z - 18);
+      room.scatter(from, to);
     } else if (path === 'wall') {
       // The east and north walls have no exits. Aim between the support columns.
       const east = dir.x > -dir.z;
@@ -114,9 +129,10 @@ export function createBlastFlight({ scene, world, snd, soft, pierce, finish }) {
     side.set(heading.z, 0, -heading.x);
     if (side.lengthSq() < .01) side.set(1, 0, 0);
     side.normalize();
-    const city = film && path === 'street';
+    const city = !!film;
     shot = { a, path, from, to, dir: heading, room, film, time: 0, surface: false, city,
-      safe: from.clone(), long: city ? 3.25 : film ? 1.65 : .85, hits: 0 };
+      safe: from.clone(), long: city ? 3.25 : .85, hits: 0 };
+    if (path === 'cash') shot.time = -.6;
     if (city) {
       home.add(rays, ring, wake); wake.visible = ring.visible = rays.visible = false;
       rays.quaternion.setFromUnitVectors(new V(0, 0, 1), heading);
@@ -141,20 +157,33 @@ export function createBlastFlight({ scene, world, snd, soft, pierce, finish }) {
   function update(dt) {
     const h = shot, { a, room, path, from, to } = h;
     h.time += dt;
+    if (path === 'cash') room.evacuate(dt);
+    if (h.time < 0) return;
     const u = Math.min(1, h.time / h.long);
     const t = h.city ? u < .23 ? u * .32 : 1 - .9264 * ((1 - u) / .77) ** 1.45 : u * (1.45 - .45 * u);
     a.t = h.time;
     const prev = a.p.clone();
     a.p.lerpVectors(from, to, t);
-    a.p.y += h.city ? 4 * Math.sin(Math.PI * t) : (path === 'street' ? 16 : path === 'roof' ? 12 : 5) * t * (1 - t);
+    const arc = path === 'street' ? 4 : path === 'roof' ? 0 : path === 'cash' ? 1 : 1.8;
+    a.p.y += arc * Math.sin(Math.PI * t);
     point.copy(a.p); point.y += 1;
-    if (path === 'wall') {
+    if (path === 'cash') {
+      if (!h.wall && point.z <= room.z - 11.5) {
+        h.wall = true;
+        room.breakAt(0, point, 2.5);
+        breakAt(point);
+      }
+      if (!h.finale && point.z <= room.z - 16) {
+        h.finale = true;
+        breakAt(point);
+      }
+    } else if (path === 'wall') {
       const r = Math.max(Math.abs(a.p.x - room.x), Math.abs(a.p.z - room.z));
       if (!h.cage && r >= room.r - .5) {
         h.cage = true; room.breakAt(0, point, 4.2); breakAt(point, true);
       }
       if (!h.wall && r >= 34) {
-        h.wall = true; room.breakAt(1, point, 4.5); breakAt(point);
+        h.wall = h.finale = true; room.breakAt(1, point, 4.5); breakAt(point);
       }
     } else if (path === 'roof') {
       if (!h.roof && point.y >= room.y + 8) {
@@ -162,13 +191,16 @@ export function createBlastFlight({ scene, world, snd, soft, pierce, finish }) {
       }
       if (!h.surface && a.p.y >= 0) {
         h.surface = true; debris.clear(); scene.add(debris);
+        if (h.city) scene.add(rays, ring, wake);
         breakAt(point.setY(.2));
       }
-    } else {
+    }
+    if (path === 'street' || h.surface) {
       // Sweep between frames so thin fronts still break at low frame rates.
       const steps = Math.ceil(prev.distanceTo(a.p) / .35);
       for (let i = 1; i <= steps; i++) {
         point.lerpVectors(prev, a.p, i / steps); point.y += 1;
+        if (h.surface && point.y < 1) continue;
         const solid = world.solid(point.x, point.y, point.z);
         if (solid !== !!h.inside && h.hits < (h.city ? 10 : 4)) {
           h.hits++; normal.copy(h.dir).multiplyScalar(solid ? -1 : 1);
@@ -211,6 +243,14 @@ export function createBlastFlight({ scene, world, snd, soft, pierce, finish }) {
     const h = shot, p = h.a.p;
     look.copy(p); look.y += 1;
     if (h.city) {
+      if (h.time < 0) {
+        // Show the escape lane opening up before cutting to the tumbling fighter.
+        look.lerp(h.to, .27);
+        cam.position.copy(look).addScaledVector(side, 4.6).addScaledVector(h.dir, -4);
+        cam.position.y = h.room.y + 4.25;
+        cam.lookAt(look);
+        return;
+      }
       const u = h.time / h.long, launch = u < .23;
       const width = launch ? 3.3 : 6 + 4 * Math.sin(Math.PI * u);
       const kick = soft() ? 0 : Math.max(0, 1 - (h.time - (h.impact ?? -1)) * 4);
@@ -223,13 +263,13 @@ export function createBlastFlight({ scene, world, snd, soft, pierce, finish }) {
           .addScaledVector(h.dir, h.finale ? 5 : launch ? -.55 : -3 * factor);
         cam.position.y += lift;
         framed = !h.inside;
-        for (let i = 1; framed && i <= 14; i++) {
+        for (let i = 1; framed && (h.surface || h.path === 'street') && i <= 14; i++) {
           point.lerpVectors(look, cam.position, i / 14);
           framed = !world.solid(point.x, point.y, point.z);
         }
         if (framed) break;
       }
-      if (!framed) cam.position.copy(look).addScaledVector(h.dir, h.finale ? 4 : -4).addScaledVector(up, .55);
+      if (!framed) cam.position.copy(look).addScaledVector(side, 3).addScaledVector(h.dir, h.finale ? 2 : -2);
       // Cut away room partitions between the tracking camera and the fighter.
       // Interior walls aren't all represented in the collision grid.
       if (!h.cam) { h.cam = cam; h.near = cam.near; }

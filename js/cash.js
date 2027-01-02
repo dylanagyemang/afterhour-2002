@@ -2,7 +2,7 @@
 // crates, a ring on the floor with somebody dancing in the middle of it, boomboxes to the ceiling and a till that never gives change.
 // Room coordinates: x right, z away from the door, y up from the floor. The door is on the street side (-z), the DJ at the far end (+z).
 import * as THREE from 'three';
-import { GB, circPts, col, glows, mat, rgb, rng, v3 } from './core.js';
+import { G, GB, circPts, col, glows, mat, rgb, rng, v3 } from './core.js';
 import { FONTS, cv, tex, wall } from './textures.js';
 import { crowd } from './people.js';
 import { smoke } from './den.js';
@@ -31,6 +31,7 @@ export function planCash(site) {
   const inside = p => p.y > y - 1 && p.y < y + H && (Math.abs(p.x - x) < I && Math.abs(p.z - z) < I + .4 || Math.abs(p.x - x - dx) < 2 && p.z > z - out + .1 && p.z < z - I);
   return {
     id: 'cash', deep: true, name: 'CA$H ONLY', trim: '#ff5a2a', what: 'Underground hip hop and bass, at the bottom of the Warren', x, z, rot: 2, span: 12, door: v3(x + dx, y + 1.6, z - out), spawn: v3(x + dx, y + .05, z - out - 2), djSpot: v3(x, y + .5, z + 9.8), inside,
+    breach(p, r) { G.uClubBreach.value.set(p?.x ?? x, p?.y ?? y, z - 13.75, r); },
     get env() { return room?.env; }, get beat() { return room?.beat; }, get folk() { return room?.folk; }, build(scene, world) { room ||= build(scene, world, site); }, update(...a) { room?.update(...a); }
   };
 }
@@ -104,7 +105,7 @@ function build(scene, world, { x: SX, y: SY, z: SZ, dx, gap, high, out }) {
   const two = THREE.DoubleSide, pic = art(), cone = new GB(); cone.mtx(new THREE.Matrix4().makeRotationX(Math.PI / 2)).lathe([[0, -.1], [.32, -.14], [.4, -.12], [.86, .03], [.95, .06], [1, .02]], 16, [[.4, .4, .38], [.4, .4, .38], black, dark, steel, steel]);
   const cm = new THREE.InstancedMesh(cone.geo(), mat({ env, side: two }), cones.length), haze = smoke(env), outside = new THREE.Group(); cm.frustumCulled = false; haze.position.set(0, .4, 0);
   outside.add(O.mesh(mat({ side: two })), S.mesh(mat({ defs: ['MAP', 'CUT'], map: pic, side: two })), glows([[dx, 3.7, R - .5, '#ff5a2a', 3], [dx - half - .32, 2.1, R - .3, '#ff8a3c', .8], [dx + half + .32, 2.1, R - .3, '#ff8a3c', .8]])); root.add(outside);
-  inner.add(N.mesh(mat({ defs: ['GRIT'], env, side: two })), B.mesh(mat({ defs: ['MAP', 'GRIT'], map: wall('brick'), env, side: two })), C.mesh(mat({ defs: ['MAP', 'GRIT'], map: wall('concrete'), env, side: two })), F.mesh(mat({ defs: ['GRIT'], env })), Q.mesh(mat({ env, side: two })), M.mesh(markMat({ env })), P.mesh(mat({ defs: ['MAP', 'CUT'], map: pic, env, side: two })), folk, cm, glows(bulbs), haze);
+  inner.add(N.mesh(mat({ defs: ['GRIT', 'CLUB_WALL'], env, side: two })), B.mesh(mat({ defs: ['MAP', 'GRIT', 'CLUB_WALL'], map: wall('brick'), env, side: two })), C.mesh(mat({ defs: ['MAP', 'GRIT'], map: wall('concrete'), env, side: two })), F.mesh(mat({ defs: ['GRIT'], env })), Q.mesh(mat({ env, side: two })), M.mesh(markMat({ env })), P.mesh(mat({ defs: ['MAP', 'CUT'], map: pic, env, side: two })), folk, cm, glows(bulbs), haze);
   const red = col(RED), violet = col(VIOLET), amber = col(AMBER), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = v3(0, 1, 0), p3 = v3(), s3 = v3();
   function update(t, b, sec, calm, eye) {
     const dX = Math.abs(eye.x - SX), dZ = Math.abs(eye.z - SZ), dY = Math.abs(eye.y - SY - 2); outside.visible = dX < 70 && dZ < 70 && dY < 9; inner.visible = dX < 40 && dZ < 34 && dY < 7; if (!inner.visible) return;

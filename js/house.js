@@ -27,8 +27,8 @@ export function createHouse(room, pl, store, { hint, snd, xeno, ready, keys, fam
   function herd(folk, t, dt, mood) {
     const f = room.folk, A = f.userData.iA, m = f.instanceMatrix.array, cx = pl.p.x - room.x, cz = pl.p.z - room.z; let there = true;
     for (const p of folk) {
-      const home = mood === 'home', [tx, tz] = home ? [p.hx, p.hz] : p.to || [p.hx, p.hz], dx = tx - p.x, dz = tz - p.z, l = Math.hypot(dx, dz), go = t > p.lag && l > .03, look = home ? l > .3 ? Math.atan2(dx, dz) : p.hw : Math.atan2(cx - p.x, cz - p.z); if (l > .03) there = false;
-      if (go) { const s = Math.min(l, dt * Math.min(2.6, l * 3 + .5)), ahead = (dx * Math.sin(p.w) + dz * Math.cos(p.w)) / l; p.x += dx / l * s; p.z += dz / l * s; p.walk += s * 2.7 * (ahead < 0 ? -1 : 1); }
+      const home = mood === 'home', [tx, tz] = home ? [p.hx, p.hz] : p.to || [p.hx, p.hz], dx = tx - p.x, dz = tz - p.z, l = Math.hypot(dx, dz), go = t > p.lag && l > .03, look = p.flee && go ? Math.atan2(dx, dz) : home ? l > .3 ? Math.atan2(dx, dz) : p.hw : Math.atan2(cx - p.x, cz - p.z); if (l > .03) there = false;
+      if (go) { const s = Math.min(l, dt * (p.flee && !home ? 8 : Math.min(2.6, l * 3 + .5))), ahead = (dx * Math.sin(p.w) + dz * Math.cos(p.w)) / l; p.x += dx / l * s; p.z += dz / l * s; p.walk += s * 2.7 * (ahead < 0 ? -1 : 1); }
       if (p.y < .2 && t > p.lag * .6) { const k = look - p.w; p.w += Math.atan2(Math.sin(k), Math.cos(k)) * (1 - Math.exp(-dt * 5)); }
       A.setX(p.i, p.walk); A.setY(p.i, go && l > .08 ? 0 : home || p.y > .2 && mood !== 'look' ? p.st : mood === 'cheer' ? p.i % 3 ? 1 : 4 : -1); M.makeRotationY(p.w).scale(S.setScalar(p.s)).setPosition(p.x, p.y, p.z).toArray(m, p.i * 16);
     } f.instanceMatrix.needsUpdate = A.needsUpdate = true; return there;
@@ -50,9 +50,27 @@ export function createHouse(room, pl, store, { hint, snd, xeno, ready, keys, fam
   function over(rest = 1) { const o = now; if (!o) return; ask(false); for (const a of o.gang || []) xeno.dismiss(a); if (o.folk) { back = o.folk; back.t = 0; } now = null; wait = (REST[0] + Math.random() * REST[1]) * rest; }
   function choose(yes) { if (!asking || !now) return; if (yes) return fight(); over(); snd.cheer?.(.3); hint(`The whole room laughs, and the music comes back up.${famed(-2)}`, 4.5); }
   panel.addEventListener('click', e => { const k = e.target.closest('[data-plea]')?.dataset.plea; if (k) choose(k === 'yes'); });
+  const arena = {
+    x: room.x, y: ring.y, z: room.z,
+    scatter(from, to) {
+      const dx = to.x - from.x, dz = to.z - from.z, len = Math.hypot(dx, dz);
+      for (const p of now.folk) {
+        const x = p.x + room.x - from.x, z = p.z + room.z - from.z;
+        const along = (x * dx + z * dz) / len, side = (z * dx - x * dz) / len;
+        if (p.y > .2 || along < -1 || Math.abs(side) > 2.75) continue;
+        const shift = (side < 0 ? -1 : 1) * (3 + .28 * (p.i % 4)) - side;
+        p.to = [Math.max(-9, Math.min(9, p.x - dz / len * shift)),
+          Math.max(-10, Math.min(8, p.z + dx / len * shift))];
+        p.flee = true;
+      }
+    },
+    evacuate(dt) { if (now) herd(now.folk, 9, dt, 'look'); },
+    breakAt(i, p, r) { room.breach(p, r); },
+    repair() { room.breach(null, 0); }
+  };
   function fight() {
     const o = now, gang = o.gang, more = MORE[wins < 1 ? 0 : wins < 3 ? 1 : 2]; ask(false); ready(); o.stage = 'fight'; o.t = 0; o.gang = null; for (const a of gang) a.show = null; snd.cheer?.(.8); const door = room.door.clone().setY(ring.y); door.z = room.z - 10.2;
-    xeno.launch('house', 2, { mute: true, at: ring.clone(), start: gang, door, cast: [...more, 'boss'].map(k => goon(k, serial++, tough())), waves: [{}, { man: more.length }, { man: 1 }], wages: WAGES, reach: 18, warn: 2, leash: 10, lead: .7, rest: 2.4, ...place(), env: room.env, cheer: n => snd.cheer?.(Math.min(1, n * .3)), label: () => xeno.wave > 1 ? 'The Collector' : 'The house', stay: 'Out of the door, and you have lost.', left: '\u201cThat way, yes. And keep walking.\u201d',
+    xeno.launch('house', 2, { arena, mute: true, at: ring.clone(), start: gang, door, cast: [...more, 'boss'].map(k => goon(k, serial++, tough())), waves: [{}, { man: more.length }, { man: 1 }], wages: WAGES, reach: 18, warn: 2, leash: 10, lead: .7, rest: 2.4, ...place(), env: room.env, cheer: n => snd.cheer?.(Math.min(1, n * .3)), label: () => xeno.wave > 1 ? 'The Collector' : 'The house', stay: 'Out of the door, and you have lost.', left: '\u201cThat way, yes. And keep walking.\u201d',
       begin(n) { o.cheer = 3; if (!n) return; hint(n === 1 ? 'The crowd opens at the door. More of them.' : 'It goes quiet at the door. The Collector has heard the noise.', 3.5); snd.warn?.(); if (n > 1) snd.boom?.(.8); },
       hatched(a) { if (!a.man) return; a.name = a.who.name; a.env = room.env; if (a.who.big) a.bar.visible = true; }, fell() { store.set('goonDefeats', store.get('goonDefeats', 0) + 1); o.cheer = 2.2; snd.cheer?.(.35); } });
     hint('The crowd closes round you. Put them down.', 3.5);
@@ -72,7 +90,7 @@ export function createHouse(room, pl, store, { hint, snd, xeno, ready, keys, fam
     // here: you are in there. open: with nothing else going on. still: on the ground. shown: you can see the room at all.
     update(dt, { W: w, here, open, still, shown }) {
       W = w; const o = now, want = o && o.stage !== 'fight' ? 1 : 0; hush += (want - hush) * (1 - Math.exp(-dt * (want ? 1.8 : 1.2))); if (hush < .004 && !want) hush = 0; if (back) { back.t += dt; if (!shown || herd(back, back.t, dt, 'home') || back.t > 12) settle(back); } if (here !== inside) { inside = here; if (here) wait = Math.max(wait, 25); }
-      if (!o) { if (on() && here && open && still && (wait -= dt) <= 0) { wait = 15; api.begin(W); } return; } o.t += dt; if (!shown) return api.gone(); o.cheer = Math.max(0, o.cheer - dt); herd(o.folk, o.stage === 'hush' ? o.t : 9, dt, o.stage === 'fight' && o.cheer > 0 ? 'cheer' : 'look'); if (o.stage === 'fight') { if (!xeno.active) over(); return; }
+      if (!o) { if (on() && here && open && still && (wait -= dt) <= 0) { wait = 15; api.begin(W); } return; } o.t += dt; if (!shown) return api.gone(); o.cheer = Math.max(0, o.cheer - dt); if (!o.folk.some(p => p.flee) || !xeno.scene) herd(o.folk, o.stage === 'hush' ? o.t : 9, dt, o.stage === 'fight' && o.cheer > 0 ? 'cheer' : 'look'); if (o.stage === 'fight') { if (!xeno.active) over(); return; }
       if (!on()) return over(); if (!here) { over(); return hint('The music comes back on behind you. You can hear them laugh.', 4); } o.shut = open ? 0 : (o.shut || 0) + dt; if (o.shut > 1) return over(.3);
       if (o.stage === 'hush') { if (!o.told && o.t > .5) { o.told = true; hint('The music sinks. Everybody steps back and looks at you.', 4); } if (o.t > HUSH) { o.stage = 'come'; o.t = 0; gather(); } return; } let near = 1e9; for (const a of o.gang) near = Math.min(near, walk(a, dt));
       if (o.stage === 'come') { if (near < 3.4 || o.t > 9) { o.stage = 'ask'; o.t = 0; o.gang[1].show = 'call'; ask(true); } } else if (o.t > STAY) { over(); hint(`They get tired of waiting, and somebody turns the music up.${famed(-1)}`, 4); }

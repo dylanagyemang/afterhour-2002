@@ -409,7 +409,7 @@ export function buildWarren(scene, city) {
 
   /* ---- meshes ---- */
   const noticeMesh = notices.mesh(signStuff()); noticeMesh.layers.set(1); scene.add(noticeMesh);
-  const wallMat = mat({ defs: ['FLATS'], map: panels() }), signMat = mat({ defs: ['MAP'], map: signs(), side: THREE.DoubleSide }), solidMat = mat({ defs: ['GRIT', 'FOUL'], side: THREE.DoubleSide });
+  const wallMat = mat({ defs: ['FLATS', 'CLUB_WALL'], map: panels() }), signMat = mat({ defs: ['MAP'], map: signs(), side: THREE.DoubleSide }), solidMat = mat({ defs: ['GRIT', 'FOUL', 'CLUB_WALL'], side: THREE.DoubleSide });
   const lower = buildLower(scene, city, { panelUV, stairs, lifts: LIFTS, main, X0, Z0, G0, C, F, N, hits, hit, flights, wire, wideUV, tallUV, NEON, wallMat, signMat, solidMat, relics: { kit, scrapMat, OFFWHITE }, fittings: { cage, ac, wash, tube, plain, cloth }, bands });
   const lifts = LIFTS.map(l => new Lift(l, { x: cx(l.i), z: cz(l.k), y0: G0, F, top: l.lot.h, walks: WALKS, streets: lower.stops(l), K, S, W, U: lower.G, US: lower.S, UW: lower.W, wideUV, panelUV, add: c => hits.push(c), light, lamp: lower.lamp, material: solidMat }));
   lower.finish(lifts);

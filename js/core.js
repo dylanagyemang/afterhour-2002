@@ -16,6 +16,7 @@ export const UNDER = { x: -366, z: 126, size: 160, deck: 6, top: .15 }; // light
 export const TALL = { size: 860, high: 200 }; // height map of the city for reflections
 const U = v => ({ value: v });
 export const G = {
+  uClubBreach: { value: new THREE.Vector4(0, 0, 0, 0) },
   uDetail: U(0), uTime: U(0), uWorld: U(0), uSkyTop: U(col('#04122e')), uSkyMid: U(col('#0d4a78')), uSkyHor: U(col('#5fb4c4')),
   uSunDir: U(v3(-.5, .12, -.85).normalize()), uSunCol: U(col('#ff9a4a')), uAmbSky: U(col('#456')), uAmbGnd: U(col('#234')),
   uKey: U(col('#000')), uNight: U(0), uLamp: U(1), uWin: U(.4), uFog: U(.0023), uStars: U(1), uCloud: U(.5), uWet: U(1),
@@ -363,7 +364,16 @@ varying vec3 vB; uniform vec3 uHot; uniform float uFire;
 vec3 hash3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
 vec2 scales(vec3 p){vec3 i=floor(p-.5),f=p-i;float a=9.,b=9.;for(int k=0;k<8;k++){vec3 o=vec3(k&1,(k>>1)&1,(k>>2)&1),q=o+.15+.7*hash3(i+o)-f;float d=dot(q,q);if(d<a){b=a;a=d;}else b=min(b,d);}return sqrt(vec2(a,b));}
 #endif
+#ifdef CLUB_WALL
+uniform vec4 uClubBreach;
+#endif
 void main(){
+ #ifdef CLUB_WALL
+ if(uClubBreach.w>0.){
+   vec3 gap=vW-uClubBreach.xyz;
+   if(abs(gap.z)<3.4 && length(gap.xy)<uClubBreach.w+.13*sin(gap.x*19.+gap.y*12.)) discard;
+ }
+ #endif
  #ifdef AVATAR // see-through the old way: every other dot is missing
  float gone=floor(uEyes/10.),seen=uEyes-gone*10.;gone=max(gone/16.,uGhost);if(seen>1.5&&vT.w<-.5&&vT.w>-1.5){float near=distance(cameraPosition,vW);gone=max(gone,1.-smoothstep(.13,.24,near));if(vP.y>1.24)gone=max(gone,(1.-smoothstep(.62,.8,near))*smoothstep(1.24,1.28,vP.y));} // an arm right in front of your eyes: rather gone than cut open. The shoulders go sooner uEyes: 1 or 2, and 10 for every 16th that the body has faded while you look over your shoulder
  if(seen>.5&&vT.w>-.5&&(seen>1.5||vP.y>1.38||!gl_FrontFacing))discard;
