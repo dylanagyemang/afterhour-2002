@@ -38,9 +38,17 @@ export function createStride(W, pl, deep) {
   // Down on to the surface under your feet. Says whether there is one.
   function settle(o, deep) {
     let c = at(o.c), k = 0; if (c) { while (c && k < 1.4) { k += .1; c = at(q.copy(o.c).addScaledVector(o.n, k)); } if (c) return false; shift(o, () => o.c.copy(q)); }
-    for (k = .1; k <= deep; k += .1) { c = at(q.copy(o.c).addScaledVector(o.n, -k)); if (c) { o.on = c; if (k > .11) shift(o, () => o.c.addScaledVector(o.n, .1 - k)); return true; } } return false;
+    for (k = .1; k <= deep; k += .1) { c = at(q.copy(o.c).addScaledVector(o.n, -k)); if (c) { o.on = c; if (k > .11) shift(o, () => o.c.addScaledVector(o.n, .1 - k));
+        // Carry the sideways component around each facet of a rounded facade.
+        if (c.clubWall && c.sides && Math.abs(o.n.y) < .5) {
+          const { nx, nz } = facing(c, o.c.x, o.c.z);
+          const tangent = o.d.x * o.n.z - o.d.z * o.n.x;
+          o.n.set(nx, 0, nz);
+          o.d.set(tangent * nz, o.d.y, -tangent * nx).normalize();
+        }
+        return true; } } return false;
   }
-  const loose = (o, v, hang = 0) => { middle(o, o.c).y -= WAIST; o.air = true; o.span = 0; o.fell = 0; o.hang = hang; o.last = o.n.clone(); o.v.copy(v); o.n.copy(UP); };
+  const loose = (o, v, hang = 0) => { middle(o, o.c).y -= WAIST; o.air = true; o.arc = null; o.span = 0; o.fell = 0; o.hang = hang; o.last = o.n.clone(); o.v.copy(v); o.n.copy(UP); };
   // Round an inside corner: on to the wall, or from a wall on to the floor. What you had along it you keep.
   function corner(o, ev) { const into = -o.d.dot(m), was = o.n.clone(); shift(o, () => { o.n.copy(m); o.d.addScaledVector(m, into).addScaledVector(was, into).normalize(); }); if (o.alley && m.y < -.5 && was.y < .5) under(o, was); if (++o.turns > 7) { o.turns = 0; loose(o, t.copy(o.n).multiplyScalar(9).addScaledVector(UP, 6)); } else ev('turn', o); }
   // Straight up against an underside in the Warren: on along the passage, whichever way is longer.
@@ -64,13 +72,44 @@ export function createStride(W, pl, deep) {
     const out = d.dot(m), way = -Math.sign(n.y); if (out < .05) return loose(o, t.copy(d).multiplyScalar(o.sp)); shift(o, () => { if (face) o.c.addScaledVector(m, .05 - face.d); else if (S.r) { o.c.x = S.x + m.x * (S.r + .05); o.c.z = S.z + m.z * (S.r + .05); } else if (m.x) o.c.x = S.x + m.x * (S.hx + .05); else o.c.z = S.z + m.z * (S.hz + .05); o.c.y += way * .5; o.n.copy(m); d.addScaledVector(m, -out).addScaledVector(UP, way * out).normalize(); });
     if (!settle(o, 1.5)) return loose(o, t.copy(d).multiplyScalar(Math.min(o.sp, 40)).addScaledVector(o.n, 3)); ev('edge', o);
   }
+  // ORBITAL is hollow. Follow the underside of its lip and then the
+  // elliptical roof, without putting a solid cylinder through the dance floor.
+  function domeStep(o, h, ev) {
+    const dome = o.on?.dome;
+    if (!o.arc && dome && o.d.y > .5 && o.c.y >= dome.base && Math.abs(o.n.y) < .5) {
+      const radial = new V(o.c.x - dome.x, 0, o.c.z - dome.z).normalize();
+      if (radial.dot(o.n) < .5) return false;
+      o.arc = { dome, radial, angle: 0 };
+      shift(o, () => { o.c.y = dome.base; o.n.set(0, -1, 0); o.d.copy(radial); });
+      ev('turn', o);
+    }
+    if (!o.arc) return false;
+    const arc = o.arc, { radial, dome: roof } = arc;
+    if (!arc.angle) {
+      const gap = roof.radius - Math.hypot(o.c.x - roof.x, o.c.z - roof.z);
+      o.d.copy(radial);
+      if (gap > h) { o.c.addScaledVector(radial, h); return true; }
+      h -= gap;
+      shift(o, () => o.n.copy(radial));
+    }
+    const { radius, rise } = roof;
+    arc.angle += h / Math.hypot(radius * Math.sin(arc.angle), rise * Math.cos(arc.angle));
+    const angle = Math.min(arc.angle, Math.PI / 2), s = Math.sin(angle), c = Math.cos(angle);
+    o.c.copy(radial).multiplyScalar(radius * c);
+    o.c.x += roof.x; o.c.z += roof.z; o.c.y = roof.base + rise * s;
+    o.n.copy(radial).multiplyScalar(rise * c).setY(radius * s).normalize();
+    o.d.copy(radial).multiplyScalar(-radius * s).setY(rise * c).normalize();
+    if (angle === Math.PI / 2) { o.arc = null; settle(o, 1); ev('top', o); }
+    return true;
+  }
   function onward(o, h, ev) {
+    if ((o.arc || o.on?.dome) && domeStep(o, h, ev)) return;
     if (o.span > 0) { a.copy(o.c).addScaledVector(o.d, h); a.y += o.climb * h; o.span -= h; if (!at(q.copy(a).addScaledVector(o.n, .6)) && !at(a)) { o.c.copy(a); if (o.span < .5 && settle(o, .5)) o.span = 0; return; } o.span = 0; }
     a.copy(o.c).addScaledVector(o.n, .55); b.copy(a).addScaledVector(o.d, h + .3); let c = at(b);
     if (c) {
       for (let k = .25; k <= 1.05; k += .2) if (!at(q.copy(b).addScaledVector(o.n, k)) && !at(t.copy(a).addScaledVector(o.n, k))) { shift(o, () => o.c.addScaledVector(o.n, k + .5)); c = null; break; } // a kerb, a box, an awning
       if (c) {
-        entry(c, a, b); if (o.d.dot(m) > -.02) m.copy(o.d).negate(); if (!o.soles && o.n.y > .9 && Math.abs(m.y) < .5 && !maze(o.c, 6) && height(c, m, b) >= TALL) { o.bore = 4; o.d.setY(0).normalize(); o.c.addScaledVector(o.d, -.5); return; }
+        entry(c, a, b); if (o.d.dot(m) > -.02) m.copy(o.d).negate(); if (!o.soles && !c.clubWall && o.n.y > .9 && Math.abs(m.y) < .5 && !maze(o.c, 6) && height(c, m, b) >= TALL) { o.bore = 4; o.d.setY(0).normalize(); o.c.addScaledVector(o.d, -.5); return; }
         for (let i = 0; i < 5; i++) { q.lerpVectors(a, b, .5); (at(q) ? b : a).copy(q); } o.c.copy(a); corner(o, ev); return;
       }
     }
@@ -102,7 +141,7 @@ export function createStride(W, pl, deep) {
         b.copy(a).addScaledVector(t, Math.min(reach, k * .2));
         const c = at(b);
         if (!c) continue;
-        if (c.ground || c.y1 < pl.p.y + 2.4 || t.dot(entry(c, a, b)) > -.72) return null;
+        if (c.ground || c.y1 < pl.p.y + 2.4 || t.dot(entry(c, a, b)) > (c.clubWall && c.sides ? -.6 : -.72)) return null;
         for (let i = 0; i < 8; i++) {
           q.lerpVectors(a, b, .5);
           (at(q) ? b : a).copy(q);
@@ -135,7 +174,7 @@ export function createStride(W, pl, deep) {
     // Off the surface you are on.
     leap(o) { const n = o.n.clone(); o.c.addScaledVector(n, .15); loose(o, t.copy(o.d).multiplyScalar(o.sp * (n.y > .5 ? 1 : .8)).addScaledVector(n, n.y > .5 ? 0 : 13)); o.v.y += n.y > .5 ? 13 : n.y > -.5 ? 8 : 0; o.lift = .5; },
     // Back to your own feet.
-    end(o) { pl.p.copy(o.c); if (o.n.y < .5 && !o.air) { middle(o, pl.p); pl.p.y -= WAIST; pl.v.copy(o.d).multiplyScalar(Math.min(o.sp, 13)).addScaledVector(o.n, 4); } else pl.v.copy(o.air ? o.v : o.d).setLength(o.air ? Math.min(30, o.v.length()) : 24); pl.ground = !o.air && o.n.y > .5; },
+    end(o) { pl.p.copy(o.c); if ((o.arc || o.n.y < .5) && !o.air) { middle(o, pl.p); pl.p.y -= WAIST; pl.v.copy(o.d).multiplyScalar(Math.min(o.sp, 13)).addScaledVector(o.n, 4); } else pl.v.copy(o.air ? o.v : o.d).setLength(o.air ? Math.min(30, o.v.length()) : 24); pl.ground = !o.air && o.n.y > .5; },
     pose(q, o, k) { // k: 0 to 1 through the start, or null once you run
       const s = Math.sin(o.ph), c = Math.cos(o.ph), run = i => { q[6] = -.3 - s * 1.1; q[8] = -.3 + s * 1.1; q[7] = .3 + Math.max(0, c) * 1.75; q[9] = .3 + Math.max(0, -c) * 1.75; q[0] = 1.0 + s * .14; q[3] = 1.0 - s * .14; q[1] = .3; q[4] = -.3; q[2] = q[5] = -.22; q[10] = Math.abs(c) * .05 - .04; q[11] = .34; q[12] = -s * .1; q[16] = -.42; q[18] = Math.max(0, -s) * .6; q[19] = Math.max(0, s) * .6; q[20] = q[21] = .35; q[24] = .7; };
       q.fill(0); if (k !== null) { const u = clamp((k - .62) / .2, 0, 1), w = u * u * (3 - 2 * u), S = { 0: -1.15, 1: .24, 2: -.05, 3: -1.15, 4: -.24, 5: -.05, 6: -1.95, 7: 1.9, 8: -.62, 9: 1.8, 10: -.4 - .03 * k, 11: .78 + .12 * k, 16: -.5 - .2 * k, 18: .2, 19: .8, 20: .2, 21: .2, 24: .8 }; o.ph = 1.2; run(); for (const i in S) q[i] = lerp(S[i], q[i], w); return .06 + .3 * w; }

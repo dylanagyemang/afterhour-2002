@@ -23,7 +23,7 @@ const PURPLE = new THREE.Color('#a45cff'), VIOLET = new THREE.Color('#c79aff'), 
 // The Goons on the run: who they are, how they dress and what they did.
 const GANG = [['Deuce', 'lookout', 'emptied the till at Star Minicabs'], ['Half Dollar', 'trigger', 'held up a jeweller'], ['Razor', 'bottler', 'cleaned out a record shop'], ['Switch', 'lookout', 'lifted a crate of phones off a van'], ['Pockets', 'bottler', 'went through the coats at WERK 9'], ['Big Quarter', 'bruiser', 'walked off with a cash machine']], SOME = .45, HUES = [['#a45cff', '#c79aff', '#a03cff'], ['#ff3a24', '#ff8a6a', '#ff2a14']];
 
-export function createBounty(scene, pl, store, { hint, snd, xeno, knock = () => {}, wreck = () => null, pay, fame, caughtTarget, near3, keys, clubs, plots, city, basement, alleys, shafts, floorOf, no: refuse, use, police, soft, films, cam, inWarren, inMall, focus, first, real, bounce, goons = () => false, crew = () => {} }) {
+export function createBounty(scene, pl, store, { hint, snd, xeno, knock = () => {}, wreck = () => null, pay, fame, caughtTarget, near3, keys, clubs, plots, city, basement, alleys, shafts, floorOf, no: refuse, use, police, soft, films, cam, inWarren, inMall, focus, first, real, bounce, canWarp = () => false, intercept, goons = () => false, crew = () => {} }) {
   const panel = document.getElementById('plea'), box = document.getElementById('chase'), over = document.getElementById('sense'), tmp = new V(), dir = new V(), a3 = new V(), b3 = new V(), eye = new V();
   const jet = new Jet(9), own = { jet, p: jet.p, v: new V(), way2: 'run', stepped: 0, wall: null }; let a = own; const beams = new Beams(8), under = new Beams(8); for (const b of [beams, under]) { b.mesh.visible = false; b.mesh.frustumCulled = false; } scene.add(beams.mesh);
   let on = store.get('bounty', true), wait = 95 + Math.random() * 70, now = null, asking = false, W = null, visor = false, sense = 0;
@@ -147,8 +147,46 @@ export function createBounty(scene, pl, store, { hint, snd, xeno, knock = () => 
   const seen = () => { return !!now && now.under === now.pit && sees(world(), eye.copy(pl.p).setY(pl.p.y + 1.6), tmp.copy(a.p).setY(a.p.y + 1.2)); };
   // A little faster than you are, whatever you are doing. Far ahead they ease off, right in front of you they push.
   function pace(d) { const you = clamp(now.you, 11, TOP); let s = you * PACE + (d < 9 ? 2.6 : 0); if (d > 48) s *= lerp(1, .62, clamp((d - 48) / 60, 0, 1)); if (now.mode === 'pass' || now.mode === 'roam') s = 10.5; if (now.slow > 0) s *= .5; if (now.stumble > 0) s *= .55; return now.bolt ? Math.max(s, 17) : s; }
+  // Roll once at the start of a Mach burst. Use the remaining straight
+  // stretch, never a point past a turn, doorway or drop.
+  function interceptBurst() {
+    const leg = now.legs[0];
+    if (!canWarp() || now.under !== now.pit || now.bolt || me.stun > 0 || me.jam > 0 || leg.enter) return false;
+    const route = leg.to.clone().sub(a.p).setY(0);
+    const lead = Math.min(now.under ? 30 : 42, route.length() - 2);
+    if (lead < 20 || Math.random() >= .5) return false;
+    route.normalize();
+    const w = world();
+    const dest = walk(w, a.p, a.p.x + route.x * lead, a.p.z + route.z * lead);
+    if (!dest || dest.distanceTo(pl.p) < 3 || w.ceil(dest.x, dest.z, dest.y + .1) < dest.y + 2) return false;
+    const test = dest.clone();
+    w.push(test, .4, 1.9);
+    if (test.distanceToSquared(dest) > .0001) return false;
+    if (!now.under) xeno.ring(pl.p, .3, 3, .32, hues[0], false);
+    intercept(dest, Math.atan2(route.x, route.z));
+    if (!now.under) xeno.ring(dest, .3, 3, .32, hues[0], false);
+    snd.zap?.();
+    hint('Warp! You cut them off.', 1.6);
+
+    // Give the runner a moment to react, then take a clear side route.
+    if (Math.random() < .35 && !now.deep) {
+      const turn = walk(w, a.p, a.p.x + route.x * 14, a.p.z + route.z * 14);
+      const side = Math.random() < .5 ? 1 : -1;
+      if (turn) for (const width of [18, 9]) for (const sign of [side, -side]) {
+        const x = turn.x + sign * route.z * width + route.x * 6;
+        const z = turn.z - sign * route.x * width + route.z * 6;
+        if (!now.under && banned(x, z)) continue;
+        const exit = walk(w, turn, x, z);
+        if (!exit) continue;
+        now.legs = [{ kind: 'run', to: turn }, { kind: 'run', to: exit }];
+        begin();
+        return true;
+      }
+    }
+    return true;
+  }
   function burst(d) { // mach speed, along a street with nothing in the way
-    if (wave.st === 'gather' || now.mach > 0 || now.slow > 0 || now.legs[0]?.kind !== 'run' || now.legs[0].loose || now.legs[0].long < 34 || now.cool > 0 || now.mode !== 'chase') return; if (!(d < 13 || Math.random() < .004)) return; now.mach = now.under ? .45 : 1.15; now.cool = 10 + Math.random() * 7; snd.boom?.(.5); snd.whoosh?.(true); if (!now.under) xeno.ring(a.p, .5, 7, .5, hues[0], false); if (!now.told) { now.told = true; hint('They can go at mach speed too. Follow the trail.', 3); }
+    if (wave.st === 'gather' || now.mach > 0 || now.slow > 0 || now.legs[0]?.kind !== 'run' || now.legs[0].loose || now.legs[0].long < 34 || now.cool > 0 || now.mode !== 'chase') return; if (!(d < 13 || Math.random() < .004)) return; now.mach = now.under ? .45 : 1.15; now.cool = 10 + Math.random() * 7; snd.boom?.(.5); snd.whoosh?.(true); if (!now.under) xeno.ring(a.p, .5, 7, .5, hues[0], false); if (interceptBurst()) return; if (!now.told) { now.told = true; hint('They can go at mach speed too. Follow the trail.', 3); }
   }
   function go(dt) {
     const d = a.p.distanceTo(pl.p); if (now.stun > 0) { now.stun -= dt; const w = world(); if (now.trip) { now.trip.t += dt; const x = a.p.x + a.v.x * dt, z = a.p.z + a.v.z * dt; if (!body(w, x, a.p.y, z) && w.floor(x, z, a.p.y + .5) > a.p.y - .6) { a.p.x = x; a.p.z = z; } else a.v.set(0, 0, 0); } a.v.multiplyScalar(Math.exp(-dt * (now.trip ? 3.6 : 7))); const f = w.floor(a.p.x, a.p.z, a.p.y + .5); if (a.p.y > f + .02) { now.fall = (now.fall || 0) + 26 * dt; a.p.y = Math.max(f, a.p.y - now.fall * dt); a.way2 = 'fall'; if (a.p.y > f + .02) now.stun = Math.max(now.stun, .05); else { now.stun = Math.max(now.stun, .9); snd.hit?.(.6); } } else { now.fall = 0; a.way2 = 'run'; } if (now.stun <= 0) { now.legs = []; now.trip = null; } return; }
@@ -288,7 +326,7 @@ export function createBounty(scene, pl, store, { hint, snd, xeno, knock = () => 
     help: () => now?.clue && inDen() && lost(pl.p) && pl.p.distanceTo(now.clue.p) > 4 ? { net: pl.fly ? alleys : net, key: 'den', live: true, now: true, name: 'SEARCH HERE', pick: () => (pl.fly ? alleys : net).find(now.clue.p) } : null,
     update(dt, c) { // c: W, era, open (out in the city, nothing going on), below, club, busy, real, moving
       clock += dt; W = c.W; if (now) now.pit = !!c.below; if (c.busy) me.stun = me.jam = 0; pulse(dt, now ? a.p.distanceTo(pl.p) : 1e9); if (!now) { if (on && c.open && (wait -= dt) <= 0) { wait = 12; start(police() && Math.random() < .55 ? 'police' : 'sight'); } return; }
-      if (c.busy && !(now.gang && now.mode === 'caught') || c.era === null || c.era === 1) return end(now.mode === 'chase' || now.mode === 'hide' ? 'You lose track of them.' : ''); now.t += dt; learn(); const d = a.p.distanceTo(pl.p); now.you += (Math.min(Math.hypot(pl.v.x, pl.v.z) + Math.max(0, Math.abs(pl.v.y) - 3) * .6, TOP) - now.you) * Math.min(1, dt * .7);
+      if (c.busy && !(now.gang && now.mode === 'caught') || c.era === null || c.era === 1) return end(now.mode === 'chase' || now.mode === 'hide' ? 'You lose track of them.' : ''); now.t += dt; learn(); let d = a.p.distanceTo(pl.p); now.you += (Math.min(Math.hypot(pl.v.x, pl.v.z) + Math.max(0, Math.abs(pl.v.y) - 3) * .6, TOP) - now.you) * Math.min(1, dt * .7);
       F.update(focus.mode === 'slow' ? dt / Math.max(.05, focus.rate) : dt, prey, (b, how) => { if (now && !b.away) struck(how); }, () => duck(() => now && F.snap(aimed(), prey[0]))); S.update(real()); if (!now) return; if (now.mode === 'ask') { if (now.t > 16) { ask(false); end(); } return; }
       if (now.mode === 'caught') { if (now.gang && !now.thrown && !now.called && now.t > 5.5) { now.called = true; if (Math.random() < .6) crew(now.name); } const f = world().floor(a.p.x, a.p.z, a.p.y + .5); now.fall = a.p.y > f ? (now.fall || 0) + 26 * dt : 0; a.p.y = Math.max(f, a.p.y - now.fall * dt); a.way2 = a.p.y > f + .3 ? 'fall' : 'run'; if (now.t > 6 && (d > 25 || now.t > 14)) end(); return; }
       for (const k of ['duck', 'sure', 'stumble', 'slow', 'hard', 'mach', 'cool', 'free', 'maze']) now[k] = Math.max(0, (now[k] || 0) - dt);
@@ -299,7 +337,7 @@ export function createBounty(scene, pl, store, { hint, snd, xeno, knock = () => 
         if (clear && d < 1.9 && !now.club) return touch(), now?.mode === 'hide' && flush('You bumped right into them!'); if (now.hid > (now.club ? HIDE + 45 : HIDE) || d > FAR && now.hid > 20) end('They have slipped away for good. Another time.', 5); return;
       }
       const same = now.under === now.pit; if (!same) { now.wait = (now.wait || 0) + dt; if (now.wait > 40) return end('You lost them in the tunnels.'); if (now.under && !now.pit) { a.v.set(0, 0, 0); return; } if (!now.under && now.pit && now.wait > 2) now.legs.length && go(dt); return; } if (now.wait) { now.wait = 0; now.quiet = 0; meet(); }
-      go(dt); if (!now || now.mode !== 'chase') return; const s = seen(); now.quiet = s ? 0 : now.quiet + dt; if (!now.mark || now.quiet < 3 || (now.ping -= dt) <= 0) { (now.mark ||= new V()).copy(a.p); now.ping = PING; } now.away = d > 85 && !s ? now.away + dt : Math.max(0, now.away - dt * 2); if (now.away > 16 || d > FAR) return end('They are too far off. You lose them.'); if (now.t > 300) return end('They have worn you out. They are gone.');
+      go(dt); if (!now || now.mode !== 'chase') return; d = a.p.distanceTo(pl.p); const s = seen(); now.quiet = s ? 0 : now.quiet + dt; if (!now.mark || now.quiet < 3 || (now.ping -= dt) <= 0) { (now.mark ||= new V()).copy(a.p); now.ping = PING; } now.away = d > 85 && !s ? now.away + dt : Math.max(0, now.away - dt * 2); if (now.away > 16 || d > FAR) return end('They are too far off. You lose them.'); if (now.t > 300) return end('They have worn you out. They are gone.');
       if (now.under && now.quiet > 3.2 && d > 14 && now.t > 6) { if (!cower()) now.quiet = 1.5; if (now.mode === 'hide') return; }
       if (net && now.deep && now.quiet > 7 && d > 16 && a.way2 === 'run' && lost(a.p)) { if (!cower()) now.quiet = 4; if (now.mode === 'hide') return; } // in the Warren they lie low as well
       if (now.free <= 0 && d < 1.75 + (pl.fly ? .5 : 0)) touch();

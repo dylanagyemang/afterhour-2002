@@ -1892,7 +1892,7 @@ function runSurface(dt, sprint, steer, rush) {
   const o = surfaceRun;
   soles.step(o, dt, steer, false, 1, () => {});
   o.position.copy(pl.p);
-  if (o.air || o.n.y > .5) {
+  if (o.air || (!o.arc && o.n.y > .5)) {
     if (!o.air) pl.p.copy(o.c);
     surfaceRun = null;
   }
@@ -2317,7 +2317,7 @@ function step(dt) {
     if (race.active && !held) race.update(dt);
     if (!document.querySelector('.sheet:not([hidden])')) loot.update(dt, t, { W, hidden: below || !!ride || !!(club && !club.roof) || swimming || (!loot.relic && loot.inside(pl.p)) }), policing(dt), surviving(dt), shop.show(mode === 'play' && (xeno.active || hunted())), wreck.update(dt * ruin(), pl, cam, glows.h.value);
     camera(dt); if (ride) { outOfCarriage(); redecorate(dt); ride.club.name = ride.car.name(ride.look); }
-    club = ride ? ride.club : below ? (cash.inside(pl.p) ? cash : basement.inside(pl.p) ? basement.club : null) : (mach.on ? null : eras.at < .5 && CLUBS.find(c => c.inside(pl.p))) || (den?.inside(pl.p) ? den : null);
+    club = ride ? ride.club : below ? (cash.inside(pl.p) ? cash : basement.inside(pl.p) ? basement.club : null) : (mach.on || surfaceRun ? null : eras.at < .5 && CLUBS.find(c => c.inside(pl.p))) || (den?.inside(pl.p) ? den : null);
     if (club && club === den && !denFound) { denFound = true; store.set('den', true); seen.add('inden'); listPlaces(); hint('You found NINE DRAGONS. It is on your map now.', 6); }
     const hatch = nearbyHatch(pl.p,below);
     const stop = !ride && !below && padNear(pl.p), door = atDoor(), tubeStop = atMetro(), old = atOld(), press = pad.using ? btn('use', true) || pad.face(2) : key('use');
@@ -2460,7 +2460,20 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
       { t: 'Race the rings', s: 'Jetpacks, all over the city.', name: 'the start', step: street(ring, 'START'), there: m => !below && close2(ring, 14 + m, 40), start: () => toggleRace() },
       { t: 'Run the sewers', s: 'Through the tunnel at full speed.', name: 'the sewer runner', step: () => below ? { p: at(-9.5, B1 + 1.5, 24), name: 'SEWER RUN' } : hatches(), there: m => below && close2(at(-9.5, B1, 24), 4.6 + m), start: () => flash(() => { launch = true; }) }];
   } });
-  bounty = createBounty(scene, pl, store, { caughtTarget: () => loot.complete('bounty'), goons: () => goons.on, crew: n => { if (onFoot()) goons.avenge(W, n); }, hint, snd, xeno, wreck: () => wreck, knock, pay: n => loot.pay(n), fame: n => trouble.famed(n), near3: say3, keys: { key, btn }, clubs: CLUBS, plots: () => city.plots, city: city.world, basement: () => basement, alleys, shafts, floorOf: () => B1, use: () => say3('', key('use'), pad.label(2)), no: () => say3('', key('prevStation'), pad.label(1)), police: () => heat.on, soft: () => calm, films: () => $('films').checked, focus, first: () => first, real: () => tick, cam, bounce: (q, yaw, then) => flash(() => { stand(); danceOn = false; pl.p.copy(q); pl.v.set(0, 0, 0); pl.yaw = yaw; pl.pitch = 0; pl.face = yaw + Math.PI; snapCam(); then(); }), inWarren, inMall: p => inMall(p) || Math.hypot(p.x - LOFT.x, p.z - LOFT.z) < 24 }); $('bounty').checked = bounty.on; $('bounty').onchange = e => { bounty.on = e.target.checked; };
+  bounty = createBounty(scene, pl, store, {
+    canWarp: () => gear.warp === 3 && !fadeFn && !ride && !club && !sitting && !mach.on && !surfaceRun,
+    intercept(dest, yaw) {
+      moves.stop();
+      streetDash.left = leap.long = dashing = 0;
+      pl.p.copy(dest);
+      pl.v.set(0, 0, 0);
+      pl.ground = !pl.fly;
+      pl.yaw = yaw;
+      pl.pitch = 0;
+      pl.face = yaw + Math.PI;
+      snapCam();
+    },
+    caughtTarget: () => loot.complete('bounty'), goons: () => goons.on, crew: n => { if (onFoot()) goons.avenge(W, n); }, hint, snd, xeno, wreck: () => wreck, knock, pay: n => loot.pay(n), fame: n => trouble.famed(n), near3: say3, keys: { key, btn }, clubs: CLUBS, plots: () => city.plots, city: city.world, basement: () => basement, alleys, shafts, floorOf: () => B1, use: () => say3('', key('use'), pad.label(2)), no: () => say3('', key('prevStation'), pad.label(1)), police: () => heat.on, soft: () => calm, films: () => $('films').checked, focus, first: () => first, real: () => tick, cam, bounce: (q, yaw, then) => flash(() => { stand(); danceOn = false; pl.p.copy(q); pl.v.set(0, 0, 0); pl.yaw = yaw; pl.pitch = 0; pl.face = yaw + Math.PI; snapCam(); then(); }), inWarren, inMall: p => inMall(p) || Math.hypot(p.x - LOFT.x, p.z - LOFT.z) < 24 }); $('bounty').checked = bounty.on; $('bounty').onchange = e => { bounty.on = e.target.checked; };
   trouble = createTrouble(scene, pl, store, { hint, snd, xeno, pay: n => loot.pay(n), near3: say3, ready: ready4it, use: () => say3('', key('use'), pad.label(2)), no: () => say3('', key('prevStation'), pad.label(1)), police: () => heat.on, befriend: (name, n) => crowd.befriend(name, n) }); crowd = createCrew(scene, pl, store, { hint, snd, xeno, fame: () => trouble.fame, look: trouble.look, near3: say3, how: () => say3('', key('crew'), btn('crew') ? 'Press ' + btn('crew') : 'Hold ' + btn('rush')) }); siege = createSiege(scene, city.world, pl, store, { hint, snd, xeno, crew: crowd, ready: ready4it, near3: say3, fame: n => trouble.famed(n), soft: () => calm }); rifts = createRifts(scene, city.world, pl, store, { hint, snd, xeno, crew: crowd, ready: ready4it, near3: say3, fame: n => trouble.famed(n), look: trouble.look, soft: () => calm, jolt: (k, p) => wreck.jolt(k, p), view: p => p ? btn('view') || 'the view button' : key('view') }); cores = createCores(scene, pl, store, { focus, hint, snd, xeno, bounty, siege, city: city.world, wreck: () => wreck, near3: say3, keys: { key, btn }, use: () => say3('', key('use'), pad.label(2)), no: () => say3('', key('prevStation'), pad.label(1)), pay: n => loot.pay(n), fame: n => trouble.famed(n), soft: () => calm, cam, me: pose, hero, short: () => { mach.cancel(); if (pl.fly) setFly(false); }, knock, ready: ready4it, real: () => tick,
     // What the sky does to a core at q, 0 to 1, and which sky it is. you: it is on your back.
     air: (q, you) => { const i = wastes.on && eraNow() === 1 ? sunless() : -1, in2 = i < 0 || inMall(q) && q.y < 47 || inWarren(q) && q.y < 180 || you && (below || ride || club || swimming || loot.inside(q)); return { i, k: in2 ? 0 : wastes.air(city.world, q, i)?.k || 0 }; } }); $('trouble').checked = trouble.on; $('trouble').onchange = e => { trouble.on = e.target.checked; };
