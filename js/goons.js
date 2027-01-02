@@ -38,9 +38,42 @@ export const GOONS = Object.keys(KINDS);
 // One who only has to look the part, for js/takeover.js.
 export const crewman = (kind, n, also = '') => body(kind, n, also);
 export const robber = (kind, n) => body(kind, n, 'bag');
-const SAYS = ['This alley is ours. Walking costs.', 'You see the paint on the wall? Then you know the price.', 'Nice shoes. Shame about the toll.', 'H, R, dollar. Read it, then pay it.', 'Nobody walks through here for free.'], AGAIN = ['You again. The price went up.', 'We remember you. So do the ones you put down.', 'The Collector sent us. He counts.'];
+const SAYS = [
+  'You on our turf, you know the deal. Pay the tax.',
+  'You see the paint on the wall? Your taxes pay for that. Pay up or they go to your healthcare.',
+  'Nice jetpack. Shame about the toll.',
+  'Slow down! Moving a bit fast there\u2026may have to pay more for attempted tax evasion.',
+  'You\u2019re out after hours? Ya moms taught you better than that. What you holdin\u2019?'
+], AGAIN = [
+  'Hey there again. The price went up so we\u2019re here to collect.',
+  'We remember you. Now let\u2019s make you a memory.',
+  'The Tax Collector sent us.'
+];
 // What they say to somebody the city talks about, to somebody who lost their package, and to somebody they have work for.
-const DARES = ['So you are the one they all talk about. Prove it.', 'You look smaller than on the flyers. Let us see.', 'Everybody knows your name. After tonight they know ours.', 'The whole city cheers for you. We do not.'], OWED = ['That package was ours. You are going to pay for it.', 'The police have our package. You have a problem.'], FIX = ['Your next fight in the Pit. You lose it. We have money on the other one.', 'Everybody bets on you now. That is why you are going to fall over.', 'You fight well. Next time you do not.'], CUT = ['Nobody is that lucky at the cage. Half of it is ours.', 'We run the bets down there. You are winning our money.', 'You have a good eye. It is going to cost you.'], CROSSED = ['You were supposed to lose.', 'We had money on that fight. Now you have a debt.'], WORK = ['You are quick. We have packages that need to be quick.', 'We need legs. Pick up, drop off, no questions.', 'The police know all our faces. They do not expect yours.'];
+const DARES = [
+  'So you\u2019re the one they all talkin about. Prove it.',
+  'You look smaller than on the flyers. Let\u2019s see it\u2026Pause.',
+  'Everybody knows your name. After tonight they\u2019ll know ours.',
+  'The whole city cheers for you. Let\u2019s put an end to dat.'
+], OWED = [
+  'That package was ours. Now you are going to pay for it.',
+  'The police have our package. You have a problem.'
+], FIX = [
+  'Your next fight in the Pit. You lose it. We have money on the other one.',
+  'Everybody bets on you now. That is why you are going to a fall.',
+  'You fight well. Next time you don\u2019t.'
+], CUT = [
+  'Nobody\u2019s that lucky at the cage. Half of it is ours.',
+  'We the only ones that rig fights around here, there\u2019s no way you\u2019re winning clean.',
+  'You have a good eye. We\u2019re gonna take it.'
+], CROSSED = [
+  'You were supposed to lose. Now you gon\u2019 lose an arm and a leg',
+  'We had money on that fight. Now you have money on your head.'
+], WORK = [
+  'You\u2019re quick. We got packages that need to be quicker.',
+  'We need legs or that fancy pack you got on. Make yourself useful.',
+  'The police know all our faces. Stay low.'
+];
 export const KNOWN = 10, STAR = 30, often = fame => lerp(95, 34, clamp(fame / 100, 0, 1)), town = fame => fame < KNOWN ? 0 : lerp(.16, .55, clamp(fame / 100, 0, 1)); // often: seconds between visits on their own ground. town: how fast that clock runs in the rest of the city
 const r0 = rng(77), some = l => l[Math.random() * l.length | 0]; r0();
 
@@ -81,7 +114,7 @@ export function createGoons(pl, store, { hint, snd, xeno, ready, keys, famed, pa
   function choose(yes) {
     if (!asking || !now) return; ask(false); const leave = () => { now.st = 'go'; now.t = 0; now.gang[0].show = null; };
     if (now.kind === 'work') { leave(); wait = often(fame()) * 1.5; if (yes) hire.take(); else hint('\u201cYour loss.\u201d They walk on.', 3); return; }
-    if (now.kind === 'fix' && !yes) { leave(); wait = often(fame()) * 2; ring.take(now.cost); hint(`\u201cGood.\u201d Lose your next fight one against one in the Pit and ${now.cost} credits are yours. Win it, and they come for you.`, 7); return; }
+    if (now.kind === 'fix' && !yes) { leave(); wait = often(fame()) * 2; ring.take(now.cost); hint(`\u201cThat\u2019s what I thought.\u201d Lose your next fight one against one in the Pit and ${now.cost} credits are yours. Win it, and they come for you.`, 7); return; }
     if (yes) return begin(); if (now.kind === 'dare') { if (Math.random() < .4) return begin(true); leave(); wait = often(fame()); hint(`They laugh, loud enough for the whole street.${famed(-2)}`, 4); return; }
     const poor = purse() < now.cost, got = poor ? Math.floor(purse()) : now.cost; if (got > 0) pay(-got); now.st = 'go'; now.t = 0; now.paid = true; wait = often(fame()) * 2.4; hint(poor ? `They take the ${got} credits you have and shake their heads.${famed(-1)}` : `They count it, twice, and let you through. For now.${famed(-1)}`, 4.5); snd.chime?.();
   }
@@ -146,7 +179,7 @@ export function createGoons(pl, store, { hint, snd, xeno, ready, keys, famed, pa
       if (o.st === 'go') { let near = 1e9; o.gang.forEach(b => { const [i, k] = cell(b.p), n = steps(i, k); let g = null; if (n >= 0) for (const [dx, dz] of DIRS) if (steps(i + dx, k + dz) > n) { g = mid(i + dx, k + dz, to); break; } walk(b, g || tmp.copy(b.p).sub(pl.p).setY(0).normalize().multiplyScalar(9).add(b.p), 3, dt); near = Math.min(near, b.p.distanceTo(pl.p)); }); if (near > 20 || o.t > 12 || o.t > 5 && !clear(a.p.x, a.p.z, pl.p.x, pl.p.z, field.y)) gone(); return; }
       o.gang.forEach((b, i) => { const g = trek(b) || pl.p, l = b.p.distanceTo(pl.p); walk(b, g, o.sneak ? 6.4 : l > 9 ? 4.6 : 2.8, dt, g === pl.p ? 2.5 + (i ? .6 + i * .35 : 0) : 0); });
       if (o.st === 'come') { if (d < (o.sneak ? 6 : 3.6) && high < 1.5 && still && trek(a) === null) { if (o.sneak) return begin(true); o.st = 'ask'; o.t = 0; a.show = 'call'; ask(true); } else if (o.t > 26) { o.st = 'go'; o.t = 0; } }
-      else if (d > 9 || high > 4 || o.t > STAY) { ask(false); a.show = null; if (o.kind === 'work') { o.st = 'go'; o.t = 0; } else if (Math.random() < .55 || o.t > STAY) begin(true); else { o.st = 'go'; o.t = 0; hint('\u201cRun, then.\u201d They let you go. This time.', 3); } }
+      else if (d > 9 || high > 4 || o.t > STAY) { ask(false); a.show = null; if (o.kind === 'work') { o.st = 'go'; o.t = 0; } else if (Math.random() < .55 || o.t > STAY) begin(true); else { o.st = 'go'; o.t = 0; hint('\u201cKeep runnin\u2019 punk.\u201d They let you go. This time.', 3); } }
     },
     draw(dt, t, cam) { if (now) for (const a of now.gang) { a.st = 'chase'; xeno.play(a, dt, t, cam); } }
   };
