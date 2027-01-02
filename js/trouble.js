@@ -6,7 +6,7 @@ import { Beams, clamp, rng } from './core.js';
 import { dressed, figure } from './people.js';
 import { FAME, OPENS, renown } from './pit.js';
 
-const V = THREE.Vector3, NAMES = ['Wren', 'Comet', 'Jinx', 'Halcyon', 'Pip', 'Vesper', 'Dash', 'Oriole'], THANKS = ['I owe you one!', 'You came out of nowhere. Thank you!', 'Drinks are on me at SUMP!', 'I will tell everyone about this!'];
+const V = THREE.Vector3, NAMES = ['Wren', 'Comet', 'Jinx', 'Halcyon', 'Pip', 'Vesper', 'Dash', 'Oriole'], THANKS = ['I owe you one!', 'You came out of nowhere. Thank you!', 'Drinks are on me at SUMP!', 'Wait till I tell everybody who saved me!'];
 
 export function createTrouble(scene, pl, store, { hint, snd, xeno, pay, near3, ready, use, no, police, befriend = () => { } }) {
   const panel = document.getElementById('plea'), beam = new Beams(1), amber = new THREE.Color('#ffc24a'), UP = new V(0, 1, 0), tmp = new V(), to = new V(), looks = []; let now = null, wait = 75 + Math.random() * 60, asking = false, W = null, fame = clamp(Math.round(+store.get('fame', 0)) || 0, -50, 100), on = store.get('trouble', true), lost = 0;

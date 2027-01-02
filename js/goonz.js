@@ -23,7 +23,7 @@ for (const [role, tier, names] of [
   ['bruiser', 2, ['Bruiser black jersey', 'Bruiser red jersey', 'Bruiser cargo set']],
   ['bottler', 3, ['Bottler red puffer', 'Bottler black puffer', 'Bottler open shirt']],
   ['trigger', 4, ['Trigger hooded coat', 'Trigger charcoal coat', 'Trigger burgundy coat']],
-  ['boss', 4, ['The Collector']]
+  ['boss', 4, ['The Tax Collector']]
 ]) {
   uniforms[role].forEach((wear, i) => {
     rankOutfits['goonz_' + role + i] = {
@@ -93,8 +93,8 @@ export function rankBoard(store, loot, challenge, hint, house = false, kingFight
   function kingProgress(store, house) {
     if (!kingReady(store) && store.get('kingCalls', 0) >= 3) return '<p>Accept the King mission from Glitch. Summon him again if you missed his offer.</p>';
     if (!kingReady(store)) return `<p>King mission - Summon Glitch with the Dimension Crystal as Queen (${store.get('kingCalls', 0)}/3).</p>`;
-    if (era() !== -1) return '<p>King mission active. Travel to 1982 to challenge the guards.</p>';
-    return '<p>Glitch wants you in 1982. Equip the GOONZ Gun from Gear and defeat both shielded guards.</p>' +
+    if (era() !== -1) return '<p>Equip the GOONZ Gun in Gear (3,000 credits). Travel to 1982 and open Fights.</p>';
+    return '<p>Equip the GOONZ Gun in Gear (3,000 credits). Defeat both shielded guards.</p>' +
       (house ? '<p>Open Fights on the street for the King challenge.</p>' : '<button class="btn" data-king>King challenge (1982)</button>');
   }
   panel.onclick = e => {

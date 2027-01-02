@@ -21,7 +21,7 @@ const RUSH = [2.5, 7]; // the same after an alarm: they are already on their way
 const REACH = 18, LEAP = .95, ESCAPE = [1.2, 1.05, .9]; // a dodge that failed: how far they still get you from, how long they try, and the seconds you have to break free, by stars
 const RADIO = [6, 11]; // seconds until the motorcycles and cars, and then the cyber cops, are called
 const HARM = { window: 1, front: 4, tower: 12 }, NAMES = { window: ['a window', 'windows'], front: ['a shop front', 'shop fronts'], tower: ['a tower', 'towers'] }, BROKE = 10; // with less than this they take something you bought
-const ASKS = ['I saw you on the news. %n credits and I never did.', 'They are looking for someone just like you. %n credits, and I say nothing.', 'You hide badly. %n credits and I hide it better.', 'My memory gets poor at about %n credits.', 'Nice pack. Shame if I shouted. %n credits?'], KIND = ['They went the other way. Good luck.', 'I saw nothing. I never do.', 'Keep your head down. They hate stairs.'];
+const ASKS = ['I saw you on the news. %n credits and I never did.', 'They are looking for someone just like you. %n credits, and I say nothing.', 'Found you. For %n credits, the cops won\u2019t.', 'For %n credits, I forget faces.', 'Nice pack. Shame if I shouted. %n credits?'], KIND = ['Cops went the other way. Go!', 'I saw nothing. I never do.', 'Keep your head down. They hate stairs.'];
 
 export const officer = () => officer.made ||= figure({ head: 'modular', top: 'suit', bot: 'cargo', visor: true, ink: { top: '#16264e', bot: '#0d1424', shoe: '#0a0c12', trim: '#dfe9f2', glass: '#58c8ff', skin: '#8a5a3c', hair: '#15110f' } }); // what an officer looks like, also in the city race
 export function createHeat(scene, pl, store, { hint, snd, purse, pay, seize, go, near3, focus, special, puff = () => { }, halt = () => { }, fair = () => 1, heist = null }) {
@@ -125,7 +125,7 @@ export function createHeat(scene, pl, store, { hint, snd, purse, pay, seize, go,
   function neighbour(dt) {
     const n = nosy, j = n.jet, d = j.p.distanceTo(pl.p); let sp = 0; dir.copy(pl.p).sub(j.p).setY(0).normalize();
     if (n.leave) { n.out += dt; dir.negate(); sp = 1.9; if (n.out > 6 || d > 24) { j.hide(); nosy = null; return; } }
-    else if (!n.asked) { if (d > 1.9) sp = 2.1; else { n.asked = true; if (n.nice) { hint('\u201c' + KIND[Math.random() * KIND.length | 0] + '\u201d', 4); cold += 7; n.leave = true; } else if (mode === 'seek' && !deal) ask({ who: 'Someone saw you', text: n.line.replace('%n', n.cost), cost: n.cost, no: 'Not a chance', done(yes, enough) { n.leave = true; if (yes && enough) { cold += 6; return hint('\u201cPleasure. Never met you.\u201d', 3); } if (yes ? Math.random() < .5 : Math.random() < .7) shout(yes ? '\u201cIs that all? OVER HERE!\u201d' : '\u201cOVER HERE! They are over here!\u201d'); else hint('They shrug and walk off.', 3); } }); } n.wait += dt; if (d > 20 || n.wait > 14) n.leave = true; }
+    else if (!n.asked) { if (d > 1.9) sp = 2.1; else { n.asked = true; if (n.nice) { hint('\u201c' + KIND[Math.random() * KIND.length | 0] + '\u201d', 4); cold += 7; n.leave = true; } else if (mode === 'seek' && !deal) ask({ who: 'Someone saw you', text: n.line.replace('%n', n.cost), cost: n.cost, no: 'Not a chance', done(yes, enough) { n.leave = true; if (yes && enough) { cold += 6; return hint('\u201cPleasure. Never met you.\u201d', 3); } if (yes ? Math.random() < .5 : Math.random() < .7) shout(yes ? '\u201cIs that all? OVER HERE!\u201d' : '\u201cOVER HERE! I FOUND \u2019EM!\u201d'); else hint('They shrug and walk off.', 3); } }); } n.wait += dt; if (d > 20 || n.wait > 14) n.leave = true; }
     if (sp) { tmp.copy(j.p); j.p.addScaledVector(dir, sp * dt); W.push(j.p, .34, 1.7); const f = W.floor(j.p.x, j.p.z, j.p.y + .5); if (Math.abs(f - j.p.y) > .55) j.p.copy(tmp); else j.p.y = f; } const w = Math.atan2(dir.x, dir.z); j.face += Math.atan2(Math.sin(w - j.face), Math.cos(w - j.face)) * Math.min(1, dt * 7); n.walk += sp * dt * 2.9; stride(j.goal, sp ? n.walk : null, clock);
   }
 
@@ -261,7 +261,7 @@ export function createHeat(scene, pl, store, { hint, snd, purse, pay, seize, go,
     for (let i = 0; i < n; i++) for (const k of ['x', 'y', 'z']) { tmp.copy(u.p); tmp[k] += u.v[k] * l; if (free(tmp, .3)) u.p[k] = tmp[k]; } u.p.y = Math.max(u.p.y, W.floor(u.p.x, u.p.z, u.p.y + .6)); return true;
   }
   // They have you by the pack. One more key to tear yourself loose, and if that fails too it is over.
-  function hold(u) { u.lunge = 0; snag = { u, t: 0, asked: false, side: (u.p.x - pl.p.x) * Math.cos(pl.yaw) - (u.p.z - pl.p.z) * Math.sin(pl.yaw) < 0 ? -1 : 1 }; halt(); pl.v.multiplyScalar(.15); grab = 0; snd.hit?.(.6); if (!focus.prompts) { snag.asked = true; hint('They have hold of you!', 1.5); } }
+  function hold(u) { u.lunge = 0; snag = { u, t: 0, asked: false, side: (u.p.x - pl.p.x) * Math.cos(pl.yaw) - (u.p.z - pl.p.z) * Math.sin(pl.yaw) < 0 ? -1 : 1 }; halt(); pl.v.multiplyScalar(.15); grab = 0; snd.hit?.(.6); if (!focus.prompts) { snag.asked = true; hint('They\u2019ve got you!', 1.5); } }
   function cling(dt) {
     const s = snag, u = s.u; if (mode !== 'chase' || deal || hidden || !u.on || u.gone || u.stun > 0) { snag = null; return focus.drop(); } s.t += dt; pl.v.multiplyScalar(Math.exp(-dt * 14)); u.v.set(0, 0, 0);
     if (!s.asked) s.asked = focus.offer(1, () => {

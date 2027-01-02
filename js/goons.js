@@ -18,7 +18,7 @@ export const KINDS = {
     wear: uniforms.bottler },
   trigger: { name: 'Trigger', style: 'flurry', hp: 92, hit: .5, speed: 5.8, pace: .95, wait: 1.2, wind: .5, len: 3, guard: .1, size: 1.02, arms: 'gun',
     wear: uniforms.trigger },
-  boss: { name: 'The Collector', style: 'titan', hp: 400, hit: .95, speed: 4.6, pace: .88, wait: 1, wind: .6, len: 4, guard: .2, size: 1.22, big: true, hard: true, form: { build: .9, muscle: .9, shoulders: .8 },
+  boss: { name: 'The Tax Collector', style: 'titan', hp: 400, hit: .95, speed: 4.6, pace: .88, wait: 1, wind: .6, len: 4, guard: .2, size: 1.22, big: true, hard: true, form: { build: .9, muscle: .9, shoulders: .8 },
     wear: uniforms.boss }
 };
 const looks = new Map();
@@ -40,12 +40,12 @@ export const crewman = (kind, n, also = '') => body(kind, n, also);
 export const robber = (kind, n) => body(kind, n, 'bag');
 const SAYS = [
   'You on our turf, you know the deal. Pay the tax.',
-  'You see the paint on the wall? Your taxes pay for that. Pay up or they go to your healthcare.',
+  'See that paint? Your taxes paid for it. Don\u2019t pay up, your next bill\u2019s from the hospital.',
   'Nice jetpack. Shame about the toll.',
-  'Slow down! Moving a bit fast there\u2026may have to pay more for attempted tax evasion.',
+  'Slow down! You tryna catch a tax evasion charge?',
   'You\u2019re out after hours? Ya moms taught you better than that. What you holdin\u2019?'
 ], AGAIN = [
-  'Hey there again. The price went up so we\u2019re here to collect.',
+  'Look who\u2019s back. Tax went up.',
   'We remember you. Now let\u2019s make you a memory.',
   'The Tax Collector sent us.'
 ];
@@ -60,24 +60,24 @@ const DARES = [
   'The police have our package. You have a problem.'
 ], FIX = [
   'Your next fight in the Pit. You lose it. We have money on the other one.',
-  'Everybody bets on you now. That is why you are going to a fall.',
+  'Everybody bets on you now. That\u2019s why you\u2019re gonna take a fall.',
   'You fight well. Next time you don\u2019t.'
 ], CUT = [
   'Nobody\u2019s that lucky at the cage. Half of it is ours.',
-  'We the only ones that rig fights around here, there\u2019s no way you\u2019re winning clean.',
+  'We the only ones riggin\u2019 fights around here. How you keep winning?',
   'You have a good eye. We\u2019re gonna take it.'
 ], CROSSED = [
   'You were supposed to lose. Now you gon\u2019 lose an arm and a leg',
   'We had money on that fight. Now you have money on your head.'
 ], WORK = [
-  'You\u2019re quick. We got packages that need to be quicker.',
-  'We need legs or that fancy pack you got on. Make yourself useful.',
+  'You\u2019re quick. How fast can you get a package across town?',
+  'Put that fancy pack to work. We got deliveries.',
   'The police know all our faces. Stay low.'
 ];
 export const KNOWN = 10, STAR = 30, often = fame => lerp(95, 34, clamp(fame / 100, 0, 1)), town = fame => fame < KNOWN ? 0 : lerp(.16, .55, clamp(fame / 100, 0, 1)); // often: seconds between visits on their own ground. town: how fast that clock runs in the rest of the city
 const r0 = rng(77), some = l => l[Math.random() * l.length | 0]; r0();
 
-export function createGoons(pl, store, { hint, snd, xeno, ready, keys, famed, pay, purse, below, era = () => null, fame = () => 0, hire = null, ring = null }) {
+export function createGoons(pl, store, { hint, snd, xeno, ready, keys, famed, pay, purse, below, hasPack = () => true, era = () => null, fame = () => 0, hire = null, ring = null }) {
   const panel = document.getElementById('callout'), tmp = new V(), to = new V(); let on = store.get('goons', true), wins = Math.max(0, Math.round(+store.get('goonWins', 0)) || 0), wait = 35 + Math.random() * 30, now = null, asking = false, W = null, serial = 0, fight = null, due = ''; // due: why they want to see you next: owed (you lost a package of theirs), crossed (you won a match you should have lost) or cut (you win too many bets)
 
   /* ---- how to get from corner to corner: how many cells it is to you from every cell nearby ---- */
@@ -100,7 +100,8 @@ export function createGoons(pl, store, { hint, snd, xeno, ready, keys, famed, pa
   function come(sneak = false, lo = 3, hi = 7, kind = 'toll') { // kind: toll, dare (they want to fight the famous one), work, fix (lose your next match), or what is due
     const at = corner(lo, hi); if (!at) return false; const level = kind === 'ranked' ? standings(store).rank : 0;
     const l = kind === 'ranked' ? ['bruiser', 'lookout', ...(level >= 1 ? ['trigger'] : []), ...(level >= 2 ? ['bottler'] : [])] : party(), gang = l.map((k, i) => { const a = xeno.actor('man', goon(k, serial++, tough() + level * .16)); a.p.copy(at).add(tmp.set((i % 2 - .5) * 1.3 * Math.min(1, i), 0, (i >> 1) * .9 - .6)); if (W.solid(a.p.x, a.p.y + .9, a.p.z)) a.p.copy(at); a.name = KINDS[k].name; a.face = Math.atan2(pl.p.x - at.x, pl.p.z - at.z); a.env = null; return a; });
-    now = { gang, kind, st: 'come', t: 0, sneak, cost: kind === 'fix' ? ring.worth() : kind === 'cut' ? ring.cut() : toll(l.length) * (kind === 'owed' ? 2 : kind === 'crossed' ? 3 : 1), says: some({ dare: DARES, owed: OWED, work: WORK, fix: FIX, cut: CUT, crossed: CROSSED }[kind] || (wins > 2 && Math.random() < .5 ? AGAIN : SAYS)) }; return true;
+    const work = kind === 'work' && !hasPack() ? [WORK[0], 'Put those legs to work. We got deliveries.', WORK[2]] : WORK;
+    now = { gang, kind, st: 'come', t: 0, sneak, cost: kind === 'fix' ? ring.worth() : kind === 'cut' ? ring.cut() : toll(l.length) * (kind === 'owed' ? 2 : kind === 'crossed' ? 3 : 1), says: some({ dare: DARES, owed: OWED, work, fix: FIX, cut: CUT, crossed: CROSSED }[kind] || (wins > 2 && Math.random() < .5 ? AGAIN : SAYS)) }; return true;
   }
   // Who it is this time. The better the city knows you, the more often they want you and not your money, and the less often they ask.
   function visit() {
@@ -133,13 +134,13 @@ export function createGoons(pl, store, { hint, snd, xeno, ready, keys, famed, pa
       waves.push({ man: 2 });
       wages.push(500);
     }
-    xeno.launch('goons', 2, { mute: true, at: pl.p.clone(), start: o.gang, cast, waves, wages: wages.map(n => Math.round(n * (o.kind === 'dare' ? 1.5 : 1))), gang: wins > 5 ? 1 : 0, reach: 54, lead: .7, trek, door: null, ...(room || {}), label: () => king ? 'KING 1982 - Wave ' + (xeno.wave + 1) + '/3' : ranked ? 'GOONZ - ' + ranks[Math.min(level, ranks.length - 1)].name : xeno.wave > 0 && boss ? 'The Collector' : 'The Goons', stay: 'A little further and they let you go.', left: 'You lose them in the alleys. They will know you next time.',
+    xeno.launch('goons', 2, { mute: true, at: pl.p.clone(), start: o.gang, cast, waves, wages: wages.map(n => Math.round(n * (o.kind === 'dare' ? 1.5 : 1))), gang: wins > 5 ? 1 : 0, reach: 54, lead: .7, trek, door: null, ...(room || {}), label: () => king ? 'KING 1982 - Wave ' + (xeno.wave + 1) + '/3' : ranked ? 'GOONZ - ' + ranks[Math.min(level, ranks.length - 1)].name : xeno.wave > 0 && boss ? 'The Tax Collector' : 'The Goons', stay: 'A little further and they let you go.', left: 'You lose them in the alleys. They will know you next time.',
       begin(n) { if (king && n === 2) {
         this.door = corner(4, 8) || pl.p.clone();
         hint('Three GOONZ shots break each shield. You have six seconds before it returns.', 6);
         snd.warn?.(); return;
       }
-      if (n !== 1) return; this.door = corner(3, 6) || pl.p.clone(); hint(boss ? 'The street shakes. The Collector has come for it himself.' : 'A whistle. More of them come round the corner.', 3.5); snd.warn?.(); if (boss) snd.boom?.(.8); },
+      if (n !== 1) return; this.door = corner(3, 6) || pl.p.clone(); hint(boss ? 'The street shakes. The Tax Collector just showed up.' : 'A whistle. More of them come round the corner.', 3.5); snd.warn?.(); if (boss) snd.boom?.(.8); },
       fell(a) { if (KINDS[a.who?.kind]) store.set('goonDefeats', store.get('goonDefeats', 0) + 1); },
       hatched(a) { if (!a.man) return; a.trek = true; a.name = a.who.name; if (a.who.big) a.bar.visible = true; } });
     hint(sneak ? 'Goons! They are not asking this time.' : 'They spread out. Watch for the bottles and the red line.', 3.5); return true;
@@ -147,7 +148,7 @@ export function createGoons(pl, store, { hint, snd, xeno, ready, keys, famed, pa
   function ended(how) {
     const { boss, dare, fix, ranked, king } = fight || {};
     if (king && how === 'won') store.set('goonRank', 5);
-    if (ranked && how === 'won') store.set('goonChallenges', store.get('goonChallenges', 0) + 1); fight = null; wait = often(fame()) + Math.random() * 50; if (how === 'won') { wins++; store.set('goonWins', wins); snd.cheer?.(.6); snd.chime(); hint(king ? `Glitch: You took the crown in 1982. GOONZ King! ${xeno.earned} credits.${famed(15)}` : `${boss ? 'The Collector goes down, and the alley is very quiet.' : 'They pick each other up and limp away.'} ${xeno.earned} credits.${famed((boss ? 10 : 5) + (dare ? 3 : 0))}`, 6); }
+    if (ranked && how === 'won') store.set('goonChallenges', store.get('goonChallenges', 0) + 1); fight = null; wait = often(fame()) + Math.random() * 50; if (how === 'won') { wins++; store.set('goonWins', wins); snd.cheer?.(.6); snd.chime(); hint(king ? `Glitch: You took the crown in 1982. GOONZ King! ${xeno.earned} credits.${famed(15)}` : `${boss ? 'The Tax Collector goes down, and the alley is very quiet.' : 'They pick each other up and limp away.'} ${xeno.earned} credits.${famed((boss ? 10 : 5) + (dare ? 3 : 0))}`, 6); }
     else if (how === 'down') { const got = Math.min(Math.floor(purse()), 15); if (got) pay(-got); hint(got ? `They go through your pockets: ${got} credits. Then they walk off laughing.${dare ? famed(-2) : ''}` : `They go through your pockets, find nothing, and walk off.${dare ? famed(-2) : ''}`, 5); if (fix) { ring.take(1); hint('\u201cThat was the friendly way of asking. You lose your next fight in the Pit.\u201d', 7); } }
   }
   // Nobody stays behind a wall: whoever cannot get to you comes round the nearest corner instead.

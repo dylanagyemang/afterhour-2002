@@ -11,11 +11,11 @@ const V = THREE.Vector3, any = a => a[Math.random() * a.length | 0];
 // What they say, and where the clothes come from. Every visit picks again.
 export const STYLES = {
   ukg: { ask: ['MOTION is going off tonight. Two-step with me?', 'They are playing proper garage at MOTION. Coming?'] },
-  dnb: { ask: ['Can you feel that bass? It is SUB:LEVEL. Come on down.', 'SUB:LEVEL, now. Your chest will thank you.'] },
+  dnb: { ask: ['Feel that bass? That\u2019s SUB:LEVEL. Come down with me.', 'SUB:LEVEL\u2019s shaking the pavement. You coming?'] },
   trance: { ask: ['The big one drops in ten minutes at ORBITAL. Fly with me?', 'ORBITAL. Hands up until sunrise. Are you in?'] },
-  techno: { ask: ['WERK 9. No photos, no talking, just kick drums. Coming?', 'I am off to WERK 9. You look like you could handle it.'] },
+  techno: { ask: ['WERK 9. No photos, no talking, just kick drums. Coming?', 'I\u2019m headed to WERK 9. Think you can keep up?'] },
   house: { ask: ['The floor lights up at PARALLELOGRAM. Come and dance!', 'Disco loops all night at PARALLELOGRAM. Shall we?'] },
-  chill: { ask: ['There is a pool on the roof at SOFT RESET. Come and float about?', 'You look relaxed already. SOFT RESET is even better. Follow me?'] },
+  chill: { ask: ['SOFT RESET\u2019s got a rooftop pool. Wanna float for a bit?', 'You look relaxed already. SOFT RESET is even better. Follow me?'] },
   race: {}
 };
 export const outfit = id => { const o = dressed(id); return figure({ ...o, visor: !['shades', 'mask', 'glasses'].some(e => o.extra.includes(e)), ink: { ...o.ink, glass: o.ink.trim, glow: o.ink.trim } }); };
@@ -72,10 +72,10 @@ export function createFlyer(scene, clubs, { hint, dance, race, tag }) {
   const gone = () => { jet.hide(); glow.mesh.visible = false; trail.length = 0; path = null; set('none'); };
   function face(x, z, dt, k = 6) { const a = Math.atan2(x, z), turn = Math.atan2(Math.sin(a - jet.face), Math.cos(a - jet.face)); jet.face += turn * Math.min(1, dt * k); return turn; }
   function plan(W, p) { // somewhere they can really take you from here
-    const luck = Math.random(); if (luck < .22 && last !== 'tag') return { kind: 'tag', c: { id: 'tag' }, style: any(Object.keys(STYLES)), name: 'tag', say: any(['Tag? Two minutes, three of us and you.', 'We need one more for a game of tag. Are you fast enough?']) };
+    const luck = Math.random(); if (luck < .22 && last !== 'tag') return { kind: 'tag', c: { id: 'tag' }, style: any(Object.keys(STYLES)), name: 'tag', say: any(['Two-minute game of tag. Wanna be our fourth?', 'We need one more for a game of tag. Are you fast enough?']) };
     const all = [...clubs.map(c => ['club', c]), ...RUNS.map(r => ['race', r]).sort((a, b) => Math.hypot(a[1].pad.x - p.x, a[1].pad.z - p.z) - Math.hypot(b[1].pad.x - p.x, b[1].pad.z - p.z)).slice(0, 1)];
     const wantRace = luck < .48, pick = all.filter(([k, c]) => c.id !== last && (k === 'race') === wantRace), [kind, c] = any(pick.length ? pick : all), way = route(W, p, goal(kind, c)); if (!way) return null;
-    const style = kind === 'race' ? 'race' : c.id; return { way, kind, c, style, name: kind === 'race' ? 'the ' + c.name : c.name, say: kind === 'race' ? any([`You, me and two others round the ${c.name}. Are you quick?`, `We are one short for the ${c.name}. Want to race?`]) : any(STYLES[style].ask) };
+    const style = kind === 'race' ? 'race' : c.id; return { way, kind, c, style, name: kind === 'race' ? 'the ' + c.name : c.name, say: kind === 'race' ? any([`Four racers. One spot left. You in for the ${c.name}?`, `We are one short for the ${c.name}. Want to race?`]) : any(STYLES[style].ask) };
   }
   function arrive(W, pl) { // comes in from somewhere open, and in sight when there is room for it
     const f = new V(-Math.sin(pl.yaw), 0, -Math.cos(pl.yaw)), r = new V(-f.z, 0, f.x), p = pl.p;

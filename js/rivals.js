@@ -7,9 +7,9 @@ import { clamp, lerp } from './core.js';
 const V = THREE.Vector3, EVERY = 80, MORE = 40, STAY = 18, LAST = 10; // seconds from one chance to the next, and how long they wait for an answer. LAST: the last place on the list
 export const likely = rank => rank > LAST ? .1 : lerp(.15, .55, (LAST - rank) / (LAST - 1)); // how often somebody comes, by your place
 const SAYS = {
-  below: ['You are in my way up.', 'I have been under you long enough. The Pit. Now.', 'You got lucky. I got better. Come down and show me.', 'Put your place on the line, or are you resting on it?', 'They say you have gone soft up there.'],
+  below: ['I\u2019m climbing the ranks. You\u2019re in my way.', 'I\u2019ve been looking up at your name long enough. Meet me in the Pit.', 'You got lucky. I got better. Come down and show me.', 'You gonna defend that spot or just sit on it?', 'They say you have gone soft up there.'],
   low: ['Never heard of you. Let me see why.', 'They say you want in. Get past me first.', 'You look lost. The Pit is downstairs.'],
-  mid: ['I have watched you fight. I was not impressed.', 'You are standing on my rung.', 'All that climbing, and nobody good has hit you yet.', 'Your luck ends right here.'],
+  mid: ['I\u2019ve seen you fight. That\u2019s why I picked you.', 'That\u2019s my spot on the board.', 'All that climbing, and nobody good has hit you yet.', 'Your luck ends right here.'],
   top: ['You are sitting in my chair.', 'Number one? Not on my street.', 'Everybody down there bets against you. So do I.', 'Enjoy the view from the top. It ends today.']
 };
 

@@ -144,7 +144,7 @@ export function createLoot(scene, world, pl, hero, store, { hint, snd, eras, tig
   function nextStop(from) { const list = STOPS.filter(s => { const d = Math.hypot(s[0] - from.x, s[1] - from.z); return d > 80 && d < 330; }), s = list[Math.random() * list.length | 0], q = settle({ near: [s[0], s[2], s[1]] }).clone(); return { at: q, name: s[3], far: q.distanceTo(from) }; }
   function courier() {
     stop(true); mode = 'shift'; grip = 3; fuel = 1; dry = false; was.copy(pl.p); hitT = shock = 0; soon = 0; hud.hidden = false; drop = nextStop(pl.p); shift = { time: 22 + drop.far / 15, holding: false, n: 0, pay: 0, goons: owes('courier') || !!crew?.on(), told: false, runs: 0 }; parcel.userData.mark.visible = shift.goons;
-    hint(shift.goons ? 'The Goons: \u201cPackage at the blue light, drop it at the next. No questions.\u201d Every drop adds time, a little less each round.' : 'Courier shift. Pick up at the blue light, drop off at the next. Every delivery adds time, a little less each round.', 6);
+    hint(shift.goons ? 'The Goons: \u201cPick up at the blue light. Drop it at the next one. No questions.\u201d Every drop adds time, a little less each round.' : 'Courier shift. Pick up at the blue light, drop off at the next. Every delivery adds time, a little less each round.', 6);
   }
   const pace = () => 21.5 + Math.min(14, shift.n * 1.2); // metres a second you have to keep up: more with every parcel
   // Somebody has talked. How many come depends on how many packages you have run: one star, then two, then three with robots along.
