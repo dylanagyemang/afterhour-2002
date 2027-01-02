@@ -16,12 +16,60 @@ export function createBlastFlight({ scene, world, snd, soft, pierce, finish }) {
   const stone = new THREE.MeshBasicMaterial({color:0x81796f});
   const ember = new THREE.MeshBasicMaterial({color:0xffda82});
   const debris = new THREE.Group();
+  // A close lateral launch, then a wide tracking shot along the actual street.
+  const rays = new THREE.Group(), streaks = [];
+  const light = new THREE.MeshBasicMaterial({ color: 0xfff4d9, transparent: true,
+    opacity: .7, depthWrite: false, blending: THREE.AdditiveBlending });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.93, 1, 48), light);
+  const wake = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 4.8), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 v; void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec2 v;
+      void main(){
+        float r=length(v);
+        float rim=exp(-32.*abs(r-.49));
+        float glow=1.-smoothstep(.1,1.,r);
+        gl_FragColor=vec4(vec3(.37,.67,1.)*(glow*.82+rim*.68),1.);
+      }`
+  }));
+  light.side = THREE.DoubleSide;
+  for (let i = 0; i < 48; i++) {
+    const m = new THREE.Mesh(cube, light);
+    m.scale.set(.008 + i % 4 * .005, .012, 1 + i % 7 * .58);
+    rays.add(m); streaks.push(m);
+  }
+  function streetRoute(from, dir, range) {
+    let best = -Infinity, length = range;
+    const original = dir.clone();
+    for (const angle of [0, .15, -.15, .31, -.31, .46, -.46]) {
+      const d = original.clone().applyAxisAngle(up, angle);
+      let solid = false, entries = 0, last = 0, clear = 0, first = range;
+      for (let i = 1; i <= range; i++) {
+        point.copy(from).addScaledVector(d, i);
+        const hit = world.solid(point.x, point.y + 1 + 4 * Math.sin(Math.PI * i / range), point.z);
+        if (hit && !solid) { entries++; first = Math.min(first, i); }
+        if (!hit) { clear = i; if (solid) last = i; }
+        solid = hit;
+      }
+      const score = Math.min(4, entries) * 8 + clear / range * 4 - Math.abs(angle) * 6
+        - (solid ? 5 : 0) - (first < 6 ? 4 : 0);
+      if (score > best) {
+        best = score; dir.copy(d);
+        length = last > range * .5 ? Math.min(clear, last + 5) : range;
+      }
+    }
+    return length;
+  }
   function breakAt(p, bars = false) {
+    if (shot.city) {
+      shot.impact = shot.time;
+      ring.position.copy(p); ring.quaternion.copy(rays.quaternion); ring.visible = true;
+    }
     snd.boom?.(bars ? .65 : 1);
-    const count = soft() ? 10 : 24;
+    const count = soft() ? 10 : shot.finale ? 48 : 24;
     for (let i = 0; i < count; i++) {
       const m = new THREE.Mesh(cube, i % 4 === 0 ? ember : bars ? metal : stone);
-      const a = i * 2.4, size = .06 + Math.random() * .22;
+      const a = i * 2.4, size = shot.city && i % 3 === 0 ? .45 + Math.random() * (shot.finale ? 1.45 : .8) : .06 + Math.random() * .22;
       const bar = bars && i % 3 === 1;
       m.scale.set(bar ? .07 : size, bar ? 1.6 : size * .8, bar ? .07 : size * .55);
       // Throw fragments out from the rim, keeping the fighter visible in the middle.
@@ -47,6 +95,8 @@ export function createBlastFlight({ scene, world, snd, soft, pierce, finish }) {
       // The east and north walls have no exits. Aim between the support columns.
       const east = dir.x > -dir.z;
       to.set(room.x + (east ? 40 : 6), room.y + 2, room.z - (east ? -6 : 40));
+    } else if (film) {
+      to.addScaledVector(dir, streetRoute(from, dir, a.hp <= 0 ? 96 : 52));
     } else {
       // Prefer a facade close to the line of impact. Never turn the launch back toward the player.
       search: for (const angle of [0, .18, -.18, .35, -.35]) {
@@ -64,8 +114,14 @@ export function createBlastFlight({ scene, world, snd, soft, pierce, finish }) {
     side.set(heading.z, 0, -heading.x);
     if (side.lengthSq() < .01) side.set(1, 0, 0);
     side.normalize();
-    shot = { a, path, from, to, dir: heading, room, film, time: 0, surface: false,
-      safe: from.clone(), long: film ? 1.65 : .85, hits: 0 };
+    const city = film && path === 'street';
+    shot = { a, path, from, to, dir: heading, room, film, time: 0, surface: false, city,
+      safe: from.clone(), long: city ? 3.25 : film ? 1.65 : .85, hits: 0 };
+    if (city) {
+      home.add(rays, ring, wake); wake.visible = ring.visible = rays.visible = false;
+      rays.quaternion.setFromUnitVectors(new V(0, 0, 1), heading);
+      a.face = Math.atan2(-heading.x, -heading.z);
+    }
     a.st = 'fly'; a.air = true; a.t = 0; a.spin = 0; a.v.copy(heading).multiplyScalar(32);
     a.whirl = { at: 0, e: 0, long: shot.long, from: 0, to: Math.PI * (soft() ? .55 : 2.55), twist: .6, roll: -.85 };
     a.bar.visible = false;
@@ -73,6 +129,11 @@ export function createBlastFlight({ scene, world, snd, soft, pierce, finish }) {
     snd.whoosh?.(true);
   }
   function clear() {
+    if (shot?.cam) {
+      shot.cam.near = shot.near;
+      shot.cam.updateProjectionMatrix();
+    }
+    rays.removeFromParent(); ring.removeFromParent(); wake.removeFromParent();
     shot?.room?.repair();
     debris.clear(); debris.removeFromParent();
     shot = null;
@@ -80,11 +141,12 @@ export function createBlastFlight({ scene, world, snd, soft, pierce, finish }) {
   function update(dt) {
     const h = shot, { a, room, path, from, to } = h;
     h.time += dt;
-    const u = Math.min(1, h.time / h.long), t = u * (1.45 - .45 * u);
+    const u = Math.min(1, h.time / h.long);
+    const t = h.city ? u < .23 ? u * .32 : 1 - .9264 * ((1 - u) / .77) ** 1.45 : u * (1.45 - .45 * u);
     a.t = h.time;
     const prev = a.p.clone();
     a.p.lerpVectors(from, to, t);
-    a.p.y += (path === 'street' ? 16 : path === 'roof' ? 12 : 5) * t * (1 - t);
+    a.p.y += h.city ? 4 * Math.sin(Math.PI * t) : (path === 'street' ? 16 : path === 'roof' ? 12 : 5) * t * (1 - t);
     point.copy(a.p); point.y += 1;
     if (path === 'wall') {
       const r = Math.max(Math.abs(a.p.x - room.x), Math.abs(a.p.z - room.z));
@@ -108,14 +170,31 @@ export function createBlastFlight({ scene, world, snd, soft, pierce, finish }) {
       for (let i = 1; i <= steps; i++) {
         point.lerpVectors(prev, a.p, i / steps); point.y += 1;
         const solid = world.solid(point.x, point.y, point.z);
-        if (solid !== !!h.inside && h.hits < 4) {
+        if (solid !== !!h.inside && h.hits < (h.city ? 10 : 4)) {
           h.hits++; normal.copy(h.dir).multiplyScalar(solid ? -1 : 1);
           if (!solid) point.addScaledVector(h.dir, -.35);
+          if (h.city && !solid && point.distanceTo(to) < 10) h.finale = true;
           pierce(point.clone(), normal.clone()); breakAt(point);
           if (!solid) point.addScaledVector(h.dir, .35);
         }
         h.inside = solid;
         if (!solid) h.safe.copy(point).setY(point.y - 1);
+      }
+    }
+    if (h.city) {
+      const age = h.time - (h.impact ?? -1);
+      ring.visible = age < .32; ring.scale.setScalar(1 + age * 21);
+      rays.visible = !soft() && u < .93;
+      rays.position.copy(a.p).y += 1;
+      for (let i = 0; i < streaks.length; i++) {
+        const launch = u < .23;
+        streaks[i].position.set(Math.cos(i * 2.4) * (launch ? 1 : .55),
+          Math.sin(i * 2.4) * (launch ? 1.4 : .55),
+          (launch ? 4 : -3) - (i * 2.63 + h.time * 28) % 12);
+      }
+      for (let i = debris.children.length - 1; i >= 0; i--) {
+        const m = debris.children[i];
+        if (m.position.distanceToSquared(a.p) > 38 * 38) debris.remove(m);
       }
     }
     for (const m of debris.children) {
@@ -131,7 +210,37 @@ export function createBlastFlight({ scene, world, snd, soft, pierce, finish }) {
   function frame(cam) {
     const h = shot, p = h.a.p;
     look.copy(p); look.y += 1;
-    if (h.path === 'roof') {
+    if (h.city) {
+      const u = h.time / h.long, launch = u < .23;
+      const width = launch ? 3.3 : 6 + 4 * Math.sin(Math.PI * u);
+      const kick = soft() ? 0 : Math.max(0, 1 - (h.time - (h.impact ?? -1)) * 4);
+      const lift = (launch ? .18 : 1.4) + kick * Math.sin(h.time * 70) * .48;
+      // Keep the camera on one side of the action. Close up in narrow alleys,
+      // then cut ahead of the exit so the last burst comes toward the lens.
+      let framed = false;
+      for (const factor of [1, .65, .38]) {
+        cam.position.copy(look).addScaledVector(side, width * factor)
+          .addScaledVector(h.dir, h.finale ? 5 : launch ? -.55 : -3 * factor);
+        cam.position.y += lift;
+        framed = !h.inside;
+        for (let i = 1; framed && i <= 14; i++) {
+          point.lerpVectors(look, cam.position, i / 14);
+          framed = !world.solid(point.x, point.y, point.z);
+        }
+        if (framed) break;
+      }
+      if (!framed) cam.position.copy(look).addScaledVector(h.dir, h.finale ? 4 : -4).addScaledVector(up, .55);
+      // Cut away room partitions between the tracking camera and the fighter.
+      // Interior walls aren't all represented in the collision grid.
+      if (!h.cam) { h.cam = cam; h.near = cam.near; }
+      const distance = cam.position.distanceTo(look);
+      cam.near = Math.max(h.near, distance - Math.max(1.25, h.a.r * 1.6));
+      cam.updateProjectionMatrix();
+      wake.visible = !soft();
+      wake.position.copy(look).addScaledVector(normal.subVectors(look, cam.position).normalize(), .95);
+      wake.scale.setScalar(Math.max(.8, h.a.r));
+      look.addScaledVector(h.dir, launch ? .25 : h.finale ? -.65 : .9);
+    } else if (h.path === 'roof') {
       cam.position.copy(look).addScaledVector(side, h.surface ? 7 : 4);
       cam.position.y = h.surface ? Math.max(2, p.y - 3) : Math.min(h.room.y + 6, p.y + 1);
     } else {
@@ -139,6 +248,7 @@ export function createBlastFlight({ scene, world, snd, soft, pierce, finish }) {
       cam.position.y += 1.1;
     }
     cam.lookAt(look);
+    if (h.city) wake.quaternion.copy(cam.quaternion);
   }
   return {
     start, clear, update, frame,

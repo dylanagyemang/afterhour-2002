@@ -8,7 +8,7 @@ export const ACTIONS = [
   ['back', 'Back', 'Moving', 'KeyS', 'KeyS', null, 'all', ''],
   ['left', 'Left', 'Moving', 'KeyA', 'KeyA', null, 'all', ''],
   ['right', 'Right', 'Moving', 'KeyD', 'KeyD', null, 'all', ''],
-  ['run', 'Sprint or boost (twice: mach boost)', 'Moving', 'ShiftLeft', 'ShiftLeft', 7, 'all', 'all'],
+  ['run', 'Tap to dash, hold to sprint or boost', 'Moving', 'ShiftLeft', 'ShiftLeft', 7, 'all', 'all'],
   ['up', 'Jump, or rise', 'Moving', 'Space', 'Space', 0, 'all', 'all'],
   ['down', 'Sink, slide, or roll as you land (hold on foot: jobs, dance battle)', 'Moving', 'KeyC', 'KeyC', 6, 'all', 'all'],
   ['fly', 'Fly, or get off a train', 'Moving', 'KeyF', 'KeyF', 3, 'all', 'city'],

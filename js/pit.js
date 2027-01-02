@@ -42,7 +42,8 @@ export function createPit(store, pl, { hint, snd, xeno, pay, purse, room, out, s
   }
   function duelist(place, tough) { const f = fighter(place, undefined, undefined, tough), k = f.might, q = n => lerp(...LADDER[n], k); return { ...f, hp: Math.round(f.hp * q('hp')), hit: f.hit * q('hit'), wait: f.wait * q('wait'), might: q('might'), guard: q('guard'), patience: q('bear') }; }
   const giant = n => ({ ...fighter(3, GIANTS[(n - 1) % GIANTS.length], 'titan'), hp: Math.round((600 + 140 * Math.min(n, 5)) * L().hp), size: 1.2, hard: true, big: true, pays: worth(60 + 20 * Math.min(n, 5)) }), some = (list, n) => [...list].sort(() => Math.random() - .5).slice(0, n);
-  const skill = place => place > 7 ? 0 : place > 4 ? 1 : place > 1 ? 2 : 3, rise = (k, place) => { if (place >= rank[k]) return ''; rank[k] = place; keep(k); return place === 1 ? ' You are number one!' : ` You are now ${nth(place)}.`; };
+  if (rank.fight <= 3) store.set('goonOpen', 1);
+  const skill = place => place > 7 ? 0 : place > 4 ? 1 : place > 1 ? 2 : 3, rise = (k, place) => { if (place >= rank[k]) return ''; rank[k] = place; keep(k); if (k === 'fight' && place <= 3) store.set('goonOpen', 1); return place === 1 ? ' You are number one!' : ` You are now ${nth(place)}.`; };
 
   // Who stands where: the list leaves you out, so everybody below you is one further down than their number. fall: one of them beat you, and you are below them now.
   const stand = place => place < rank.fight ? place : place + 1, fall = (place, board = 'fight') => {

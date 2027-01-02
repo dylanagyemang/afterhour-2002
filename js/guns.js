@@ -14,7 +14,7 @@ export const GUNS = [HANDS,
   { id: 'twins', name: 'Twin pistols', what: 'One in each hand: two bolts a tap. 10 taps', mag: 10, load: 1.1, cost: 240, shots: 2, gap: .09, hurt: 11, rest: .3, spread: .012, speed: 56, far: 1.3, size: .23, two: true },
   { id: 'burst', name: 'Burst rifle', what: 'Four quick bolts a tap. 8 taps', mag: 8, load: 1.15, cost: 380, shots: 4, gap: .07, hurt: 9, rest: .5, spread: .014, speed: 66, far: 1.3, size: .2, both: true },
   { id: 'scatter', name: 'Scatter gun', what: 'Eight bolts in a wide cone. Best up close. 6 taps', mag: 6, load: 1.35, cost: 420, shots: 8, gap: 0, hurt: 8.5, rest: .75, spread: .12, speed: 44, far: .4, size: .18, both: true },
-  { id: 'rail', name: 'Rail cannon', what: 'One heavy shot that goes through everyone in its way. 4 taps', mag: 4, load: 1.6, cost: 650, shots: 1, gap: 0, hurt: 60, rest: .85, spread: 0, speed: 95, far: 1, size: .4, through: true, both: true, pit: .36 }
+  { id: 'rail', name: 'Rail cannon', what: 'Each tap fires a charged beam through everyone in its path. 4 shots', mag: 4, load: 1.6, cost: 650, shots: 1, gap: 0, hurt: 60, rest: .85, spread: 0, speed: 95, far: 1, size: .4, through: true, both: true, pit: .36 }
 ];
 export const gunOf = id => GUNS.find(g => g.id === id) || HANDS;
 

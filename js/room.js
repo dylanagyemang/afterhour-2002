@@ -27,7 +27,7 @@ export function createRoom(g) {
   const say = m => host() ? (all(m), told(m)) : toHost(m);
 
   // The enemies of whoever fights without you (js/watch.js).
-  const watch = createWatch({ scene: g.scene, below: () => g.below(), xeno: () => g.xeno(), heat: () => g.heat(), people, light: (p, d) => g.light(p, d), colour: s => COLOURS[s], now, say: m => { const w = { ...m, slot: me }; host() ? all(w) : toHost(w); } });
+  const watch = createWatch({ pl: g.pl, scene: g.scene, below: () => g.below(), xeno: () => g.xeno(), heat: () => g.heat(), people, light: (p, d) => g.light(p, d), colour: s => COLOURS[s], now, say: m => { const w = { ...m, slot: me }; host() ? all(w) : toHost(w); } });
   const inGame = slot => { const s = squad(game?.kind) && game.seats[seat(slot)]; return !!s && !s.out && !s.end; }, apart = slot => !(inGame(slot) && inGame(me));
 
   /* ---------- who is here ---------- */
@@ -37,7 +37,7 @@ export function createRoom(g) {
     const key = JSON.stringify(look || {}); if (key !== a.look) { a.look = key; try { a.jet.wear(figure(decent(look))); } catch (e) { console.warn('That look does not fit', e); } } write(); return a;
   }
   function gone(slot) { const a = people.get(slot); if (!a) return; if (host()) all({ t: 'left', slot }); off(slot); if (game) for (const s of game.seats) if (s.slot === slot) s.slot = -1; a.jet.hide(); a.jet.group.removeFromParent(); a.jet.mesh.geometry.dispose(); a.sign.removeFromParent(); a.sign.material.map?.dispose(); people.delete(slot); watch.clear(slot); hint(`${a.name} has left.`, 3); write(); }
-  function leave(quiet) { if (state === 'out') return; const playing = game && !mine()?.out; state = 'out'; game = null; if (playing) g.stop(); for (const a of people.values()) { a.jet.hide(); a.jet.group.removeFromParent(); a.jet.mesh.geometry.dispose(); a.sign.removeFromParent(); a.sign.material.map?.dispose(); } people.clear(); watch.clear(); watch.greet(); me = -1; link.shut(); note = ''; if (!quiet) hint('You have left the room.', 2.5); write(); }
+  function leave(quiet) { if (state === 'out') return; const playing = game && !mine()?.out; state = 'out'; game = null; if (playing) g.stop(); for (const a of people.values()) { a.jet.hide(); a.jet.group.removeFromParent(); a.jet.mesh.geometry.dispose(); a.sign.removeFromParent(); a.sign.material.map?.dispose(); } people.clear(); watch.clear(); watch.syncTargets(); watch.greet(); me = -1; link.shut(); note = ''; if (!quiet) hint('You have left the room.', 2.5); write(); }
   function open() { leave(true); state = 'wait'; note = 'Opening a room...'; write(); link.open(); }
   function join(text) { const c = codeOf(text); if (!c) { note = 'A code has six letters and digits.'; return write(); } leave(true); state = 'wait'; note = 'Connecting...'; write(); link.join(c); }
 
@@ -49,6 +49,14 @@ export function createRoom(g) {
       link.text(p, { t: 'room', slot, list: [{ slot: 0, name: title(), look: g.look() }, ...[...people.values()].filter(b => b !== a).map(b => ({ slot: b.slot, name: b.name, look: JSON.parse(b.look) }))] }); all({ t: 'who', slot, name: a.name, look: JSON.parse(a.look) }, p); const song = g.jam.hello(); if (song) link.text(p, song); return hint(`${a.name} is here.`, 3);
     }
     const from = p.slot; if (!from) return;
+    if (m.t === 'assist') {
+      if (!Number.isInteger(m.owner) || m.owner === from || !Number.isInteger(m.id) ||
+          !Number.isFinite(m.damage) || m.damage <= 0 || typeof m.way !== 'string') return;
+      const hit = { t: 'assist', slot: from, owner: m.owner, id: m.id, damage: m.damage, way: m.way.slice(0, 4) };
+      if (m.owner === me) told(hit);
+      else if (people.get(m.owner)?.peer) link.text(people.get(m.owner).peer, hit);
+      return;
+    }
     if (m.t === 'who') { const a = add(from, m.name, m.look, p); all({ t: 'who', slot: from, name: a.name, look: JSON.parse(a.look) }, p); }
     else if (m.t === 'wear') { const w = { t: 'wear', slot: from, i: m.i | 0, look: m.look }; all(w, p); told(w); } else if (m.t === 'mus') g.jam.asked(m, from); else if (m.t === 'ask') begin(m.kind, m.id, from); else if (!game || m.n !== game.n) return;
     else if (m.t === 'out' || m.t === 'done') { const w = { t: m.t, n: game.n, slot: from, time: num(m.time) ? m.time : 0 }; all(w, p); told(w); }
@@ -57,6 +65,10 @@ export function createRoom(g) {
   const RAID = ['hit', 'give', 'more', 'up', 'wave', 'lost', 'blow', 'bell', 'rift'], squad = k => k === 'raid' || k === 'pit' || k === 'siege';
   // m has been checked by the host, or comes from it.
   function told(m) {
+    if (m.t === 'assist') {
+      if (m.owner === me && apart(m.slot)) watch.receive(m);
+      return;
+    }
     if (m.t === 'old') { leave(true); note = 'One of you has an older version of the game. Reload the page.'; write(); return hint(note, 5); }
     if (m.t === 'room') { if (!Array.isArray(m.list)) return; state = 'in'; me = clamp(m.slot | 0, 1, 3); note = ''; wore = JSON.stringify([title(), g.look()]); for (const a of m.list.slice(0, 3)) add(clamp(a.slot | 0, 0, 3), a.name, a.look); hint(`You are in the room of ${people.get(0)?.name || 'a friend'}.`, 4); return write(); }
     if (m.t === 'who') { const s = clamp(m.slot | 0, 0, 3), fresh = !people.has(s); if (s !== me) { const a = add(s, m.name, m.look); if (fresh) hint(`${a.name} is here.`, 3); } return; }
@@ -130,6 +142,7 @@ export function createRoom(g) {
       if (a.sign.parent !== parent) parent.add(a.sign); a.sign.visible = !a.marked && !(along && game.kind === 'tag'); a.sign.position.set(a.p.x, a.p.y + 2.35, a.p.z);
     }
     watch.draw(dt, g.cam, a => state === 'in' && a.seen && apart(a.slot));
+    watch.syncTargets();
   }
   const tmp = v3();
 

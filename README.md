@@ -12,6 +12,8 @@ New visitors start in **Midnight Rain**. The game remembers your last sky choice
 
 ## Where you start
 
+To leave a game such as Tag, Manhunt or a Pit fight, open the menu and choose **Quit activity**.
+
 You start on the roof just outside [the loft](#the-loft-heists-and-courier-shifts), in first person, looking up between the towers at the planet. **V** switches to third person, and the game remembers which one you chose. A small card has an idea for the night: one of the clubs, the Underground, the Pit, a bet, tag, a manhunt, a race or the sewers. **E** has your visor show you the way and **Q** asks for another one (**X** and **B** on a controller). It goes away by itself after 40 seconds, or when you leave the roof.
 
 You see the way only in first person (**V**); in third person the card says so and has a button for it. The visor leads you step by step: to a hatch before the tunnels, or to the Warren and then along arrows through its alleys. It does so with the display or the visor guide switched off, too. At the Pit, the sewer runner or where a game begins, **E** starts it. **Stop** on the card forgets about it, and so does starting something else. The ideas are `ideas` in `js/main.js`, the card is `js/ideas.js`.
@@ -261,7 +263,7 @@ Every race, police chase, fight, siege and rescue opens with a random fast song,
 
 **Finding each other.** Whoever is more than about 18 metres off has their name and the distance over them, in first and third person, and an arrow at the edge of the picture when they are out of view. It says *underground* or *on the surface* if only one of you is below. On the small map every friend is a dot in their colour, and an arrow at its edge when they are further away; on the big one (**M**) they have their names, an initial in their dot and a tip that shows which way they face. The list beside that map begins with your friends: which part of the city or the underground each of them is in, and how far off. Click one to go there. A hollow dot is on the other side of the street. Whoever is in another year, or busy, is named above the small map. **Go there** in the menu, or a click on their name or dot on the big map, takes you to a friend, also down into B1, the Pit, the lower Warren or CA$H ONLY, and back up. Not while you are in a fight or a race, and not across the years.
 
-**Seeing each other's fights.** If a friend fights on their own, whoever is near sees the enemies too, with a health bar in the friend's colour: the possessed from the clubs, Goons, the special unit, monsters, and officers on foot or with a jetpack. It makes no difference when you joined or arrived. You can only watch: you cannot hit them, and they do not notice you. For fighting together there are the raid, the Pit and the siege. See `js/watch.js`.
+**Seeing each other's fights.** If a friend fights on their own, whoever is near sees the enemies too, with a health bar in the friend's colour: the possessed from the clubs, Goons, the special unit, monsters, and officers on foot or with a jetpack. It makes no difference when you joined or arrived. Choose **Fights / Help fight nearby monsters** within 85 metres to attack them. If you are already fighting nearby, your attacks can hit them too. The encounter owner resolves damage. Separate Pit matches stay isolated. Use a shared Pit mode to fight together. See `js/watch.js`.
 
 While somebody is in the room with you, **tag** (over the city and in the Warren, flying or on foot), the **Warren manhunt** and both **casual races** start for everybody. Computer players fill the empty places, take over when somebody drops out, and play on for whoever was busy when it began. The menu does not pause a game with friends, and the short scene with the police is left out.
 
@@ -408,6 +410,19 @@ Two timed routes cross the rooftops without the float pack. Soles, long climbs, 
 - **South roofs:** 440 metres over roofs, along two facades and up a round tower. Gold: 56 seconds.
 - **West side:** 385 metres, through the gap between two towers. Gold: 50 seconds.
 
+## GOONZ ranks and gear
+
+Reach the top three in Pit combat once to unlock ranked Goon fights under **Fights**. Street encounters remain available. Each ranked challenge has two waves. Buy promotions in order with credits. Mission totals carry forward.
+
+| Rank | Ranked wins | Goon deliveries | Bounties | Popularity | Credits |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Pawn | 1 | 1 | 0 | 20 | 150 |
+| Knight | 3 | 2 | 1 | 30 | 300 |
+| Bishop | 5 | 4 | 2 | 45 | 550 |
+| Queen | 8 | 6 | 3 | 60 | 900 |
+
+The Outfitter sells the GOONZ Block hoodie after 9 Goon defeats or 3 deliveries and the Crown puffer after 18 defeats or 6 deliveries. Open **Change your look** to pick a Male, Female or Androgynous mesh preset and adjust its body and face.
+
 ## The loft, heists and courier shifts
 
 The loft is your place on a roof north-east of Halo Plaza. **Enter** outside a club opens its page. To go there, pick it on the map or in the games list (**Quests** at the top, or hold **`** or LB on the ground).
@@ -452,7 +467,7 @@ Spend credits under **Equip** at the top of the screen, **Menu → Play → Outf
 - **Jetpack colours:** under the jetpacks you pick a colour for the body, the stripes and fins, and the lights. They are free and stay when you change to another jetpack. **Original** brings back how it came.
 - **Exhaust:** its colour is also that of your aura, your blasts and your beam. **Rainbow** runs through all of them, along the trail, the flame and the beam, slowly and without flashing.
 - **Light over the city** (under Looks): **Night City**, 180 credits, makes the whole city look like the inside of PRISM, in every year. It never gets light: the nights are clear or wet, and sunrise and noon become a dark fog, so the **Day** button reads **Fog**. Walls and streets are almost black, neon tubes in crimson, pink, violet and white run along the towers and the pavements, windows glow in the same colours and the streets shine like a polished floor. In 2602 the neon is dead and only the overgrowth glows, and without a sun there is no radiation by day, only the toxic fog. Panels, buttons and maps turn violet and pink with it (`js/night.js`). The radio keeps to its night songs. Clubs and everything underground stay as they are. **City light** brings the days back.
-- **Guns:** they change what a quick tap on Blast does. The Spark pistol hits harder, Twin pistols fire two bolts, the Burst rifle four, the Scatter gun eight in a cone, and one shot from the Rail cannon goes through everyone in its way. Charged blasts still come from your bare hands and use no ammunition. While your hands recover from one you can go on shooting; only the next charged blast has to wait. Every gun runs empty: 12 taps for the Spark pistol, 10 for the Twins, 8 for the Burst rifle, 6 for the Scatter gun and 4 for the Rail cannon. The number stands on the Blast button. When it is empty, tap **B** twice to reload, which takes about one to one and a half seconds. Tap twice and keep holding, and you [power up](#powering-up-and-exploding) instead. In the Pit guns do 40% less damage, the Rail cannon 64% less. Guns kick when you fire, and in first person both hands hold them. The list is `GUNS` in `js/guns.js`.
+- **Guns:** they change what a quick tap on Blast does. The Spark pistol hits harder, Twin pistols fire two bolts, the Burst rifle four, the Scatter gun eight in a cone, and a tap on the Rail cannon fires a charged beam through everyone in its path. Charged blasts still come from your bare hands and use no ammunition. While your hands recover from one you can go on shooting; only the next charged blast has to wait. Every gun runs empty: 12 taps for the Spark pistol, 10 for the Twins, 8 for the Burst rifle, 6 for the Scatter gun and 4 for the Rail cannon. The number stands on the Blast button. When it is empty, tap **B** twice to reload, which takes about one to one and a half seconds. Tap twice and keep holding, and you [power up](#powering-up-and-exploding) instead. In the Pit guns do 40% less damage, the Rail cannon 64% less. Guns kick when you fire, and in first person both hands hold them. The list is `GUNS` in `js/guns.js`.
 - **On foot:** sprung soles, three levels: walk, run and climb faster and jump higher from a run.
 - **Abilities:** the warp and the power drain, see [Fighting](#fighting), the explosion, see [Powering up](#powering-up-and-exploding), and [mach running](#mach-running). The first levels only cost credits. The best of them also take missions you have finished, and the card shows how far you are:
 

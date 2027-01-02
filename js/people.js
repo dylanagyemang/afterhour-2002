@@ -1,3 +1,4 @@
+import { rankOutfits } from './goonz.js';
 // Everyone in the city. One builder makes the bodies and their clothes from smooth rings, and the vertex shader poses them.
 // People far away wear a lighter copy of their outfit. The nearest ones are drawn with faces, fingers and folds.
 import { BODIES, FACES, TUNES, shape } from './shape.js';
@@ -512,6 +513,8 @@ function join(g, need, ink, top, hat, style) { // adds the sculpted pieces, in t
   for (const k in O) g.setAttribute(k, new THREE.BufferAttribute(O[k], O[k].length / N)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.userData.triangles = ix.length / 3;
 }
 export const OUTFITS = { // what you can wear yourself
+  goonzRed: { name: 'GOONZ Block hoodie', cost: 180, merch: 3, head: 'hood', top: 'hoodie', bot: 'baggy', extra: ['marks2', 'colours'], ink: { top: '#17171b', bot: '#212128', shoe: '#c82028', trim: '#ef3135', skin: '#8a5a3c', hair: '#15110f' } },
+  goonzGold: { name: 'GOONZ Crown puffer', cost: 360, merch: 6, head: 'beanie', top: 'puffer', bot: 'cargo', extra: ['marks3', 'chain'], ink: { top: '#811224', bot: '#191921', shoe: '#eed091', trim: '#ffc451', skin: '#8a5a3c', hair: '#15110f' } },
   float: { name: 'Float suit', head: 'crop', extra: 'phones', visor: true, ink: { top: '#eef3f5', bot: '#22303a', shoe: '#ff6410', trim: '#ff6410', skin: '#8a5a3c', hair: '#15110f' } },
   street: { name: 'Hoodie and jeans', head: 'back', top: 'hoodie', bot: 'baggy', extra: 'phones', visor: true, ink: { top: '#ff6410', bot: '#2c4a70', shoe: '#ffffff', trim: '#12343c', skin: '#8a5a3c', hair: '#15110f' } },
   puffer: { name: 'Puffer and tracksuit', head: 'beanie', top: 'puffer', bot: 'track', extra: 'phones', visor: true, ink: { top: '#c9f02e', bot: '#17191c', shoe: '#ffffff', trim: '#1fae9e', skin: '#8a5a3c', hair: '#15110f' } },
@@ -534,7 +537,8 @@ export const OUTFITS = { // what you can wear yourself
   wayfarer: { name: 'Wayfarer', cost: 130, head: 'shag', top: 'guard', bot: 'boot', extra: ['rig'], ink: { top: '#ee8420', bot: '#33463f', shoe: '#2a2a2e', trim: '#f0e2b4', glow: '#9affd0', skin: '#8a5a3c', hair: '#d4dae2' } },
   lancer: { name: 'Lancer', cost: 190, head: 'mane', top: 'wrap', bot: 'boot', extra: ['guard', 'rig'], ink: { top: '#1c6470', bot: '#1d2024', shoe: '#33241e', trim: '#d8b04a', glow: '#8fe8ff', skin: '#8a5a3c', hair: '#1a1512' } },
   gleaner: { name: 'Gleaner', cost: 130, head: 'twins', top: 'wrap', bot: 'boot', extra: ['beads', 'rig'], ink: { top: '#f4d9c6', bot: '#7a4a5c', shoe: '#8a5638', trim: '#d9486a', glow: '#ffd27a', skin: '#8a5a3c', hair: '#c9502a' } },
-  halo: { name: 'Halo', cost: 260, head: 'halo', top: 'suit', bot: 'tech', visor: true, ink: { top: '#ffffff', bot: '#eef4ff', shoe: '#ffffff', trim: '#bfe6ff', glass: '#fff0b0', glow: '#fff0b0', skin: '#8a5a3c', hair: '#f4f0e4' } }
+  halo: { name: 'Halo', cost: 260, head: 'halo', top: 'suit', bot: 'tech', visor: true, ink: { top: '#ffffff', bot: '#eef4ff', shoe: '#ffffff', trim: '#bfe6ff', glass: '#fff0b0', glow: '#fff0b0', skin: '#8a5a3c', hair: '#f4f0e4' } },
+  ...rankOutfits
 };
 export const heroMat = (env, P, ghost = { value: 0 }, eyes = { value: 0 }) => { const m = mat({ defs: ['PERSON', 'AVATAR'], side: THREE.DoubleSide, env, uniforms: { uP: { value: P }, uGhost: ghost, uEyes: eyes, uWear, uFist, uFace, uSkin, uBumps, ...shadeOf(P).uniforms } }); m.onBeforeRender = (rd, scene, cam, geometry, mesh) => drawn(P, mesh); return m; };
 

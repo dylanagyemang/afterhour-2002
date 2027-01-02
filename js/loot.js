@@ -141,7 +141,10 @@ export function createLoot(scene, world, pl, hero, store, { hint, snd, eras, tig
   function arrive() {
     if (!shift.holding) { shift.holding = true; hero.add(parcel); parcel.position.set(0, -.12, .5); parcel.visible = true; drop = nextStop(pl.p); shift.time += drop.far / pace(); snd.chime(); if (shift.goons) { const cops = shift.n > 0 && tipped(); if (shift.told) snd.alarm?.(); hint(!shift.n ? `Package for ${drop.name}. Nobody is looking for this one.` : cops ? `Package for ${drop.name}. Somebody talked: the police want it! Three pulls and they have it.` : `Package for ${drop.name}. Somebody talked: armed robots are after it!`, shift.n ? 4.5 : 3); return; }
       hint(`Parcel for ${drop.name}.${shift.n === 1 ? ' Watch out, thieves about.' : ''}`, 3); if (shift.n >= 1) send(Math.min(4, shift.n), 34); return; }
-    const cops = law, chased = law || shift.told && hot, extra = chased ? 12 + Math.min(4, shift.n) * 4 : 0; shift.n++; const pay = Math.round((14 + drop.far / 12 + shift.n * 5) * (shift.goons ? 1.25 : 1)) + extra; shift.pay += pay; if (shift.told) shift.runs++; shift.told = false; shift.holding = false; parcel.visible = false; clear();
+    const cops = law, chased = law || shift.told && hot, extra = chased ? 12 + Math.min(4, shift.n) * 4 : 0; shift.n++;
+    store.set('courierDrops', store.get('courierDrops', 0) + 1);
+    if (shift.goons) store.set('goonPackages', store.get('goonPackages', 0) + 1);
+    const pay = Math.round((14 + drop.far / 12 + shift.n * 5) * (shift.goons ? 1.25 : 1)) + extra; shift.pay += pay; if (shift.told) shift.runs++; shift.told = false; shift.holding = false; parcel.visible = false; clear();
     if (shift.goons && owes('courier')) { endShift('Goon delivery complete'); complete('courier'); return; }
     drop = nextStop(pl.p); shift.time += 4 + drop.far / pace(); snd.chime(); hint(shift.goons ? `${chased ? `They take it, and it was never here. The ${cops ? 'police have' : 'robots have'} nothing on you.` : 'The Goons take it without a word.'} ${pay} credits. Next package: ${drop.name}.` : `Delivered. ${pay} credits. Next parcel is at ${drop.name}.`, 4);
   }
@@ -188,7 +191,7 @@ export function createLoot(scene, world, pl, hero, store, { hint, snd, eras, tig
   const at = () => eras.on ? null : eras.to, meters = p => Math.round(pl.p.distanceTo(p)) + ' m', door = new V(back + LW + 1, LY, LZ), desk = new V(back + 13.6, LY, LZ - 4.9), bar = (v, n) => '\u25ae'.repeat(Math.round(v * n)) + '\u25af'.repeat(n - Math.round(v * n));
   const clock = () => `${Math.floor(shift.time / 60)}:${String(Math.floor(shift.time % 60)).padStart(2, '0')}`, job = () => `${shift.holding ? 'To' : shift.goons ? 'Package at' : 'Parcel at'} ${drop.name}  \u00b7  ${meters(drop.at)}  \u00b7  ${clock()}${law ? `  \u00b7  grip ${bar(grip / 3, 3)}` : ''}  \u00b7  ${shift.n} done, ${shift.pay} cr`;
   const api = {
-    complete,
+    complete, quit() { mode === 'shift' ? endShift('You call it a day') : stop(); },
     get destination() { return relic && !chased() && at() === 0 ? drop?.at || door : null; },
     get active() { return !!mode; }, get mode() { return mode; }, get hot() { return hot; }, get wanted() { return law; }, bolts,
     // What the police do with it: one pull costs a grip. True if it is gone.
@@ -251,7 +254,7 @@ export function createLoot(scene, world, pl, hero, store, { hint, snd, eras, tig
   page.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const id = b.dataset.good; if (id) { const q = goods.find(g => g.id === id); if (save.own.includes(id)) save.hide = save.hide.includes(id) ? save.hide.filter(h => h !== id) : [...save.hide, id]; else if (save.credits >= q.cost) { save.credits -= q.cost; save.own.push(id); snd.chime(); } keep(); furnish(); api.write(); page.querySelector(`[data-good=${id}]`)?.focus(); return; }
     if (b.dataset.help) { home(null); callHelp(b.dataset.help); return; }
-    if (b.dataset.loft === 'stop') { mode === 'shift' ? endShift('You call it a day') : stop(); home(null); } else home(b.dataset.loft);
+    if (b.dataset.loft === 'stop') { api.quit(); home(null); } else home(b.dataset.loft);
   });
   return api;
 }

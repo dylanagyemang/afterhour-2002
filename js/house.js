@@ -54,7 +54,7 @@ export function createHouse(room, pl, store, { hint, snd, xeno, ready, keys, fam
     const o = now, gang = o.gang, more = MORE[wins < 1 ? 0 : wins < 3 ? 1 : 2]; ask(false); ready(); o.stage = 'fight'; o.t = 0; o.gang = null; for (const a of gang) a.show = null; snd.cheer?.(.8); const door = room.door.clone().setY(ring.y); door.z = room.z - 10.2;
     xeno.launch('house', 2, { mute: true, at: ring.clone(), start: gang, door, cast: [...more, 'boss'].map(k => goon(k, serial++, tough())), waves: [{}, { man: more.length }, { man: 1 }], wages: WAGES, reach: 18, warn: 2, leash: 10, lead: .7, rest: 2.4, ...place(), env: room.env, cheer: n => snd.cheer?.(Math.min(1, n * .3)), label: () => xeno.wave > 1 ? 'The Collector' : 'The house', stay: 'Out of the door, and you have lost.', left: '\u201cThat way, yes. And keep walking.\u201d',
       begin(n) { o.cheer = 3; if (!n) return; hint(n === 1 ? 'The crowd opens at the door. More of them.' : 'It goes quiet at the door. The Collector has heard the noise.', 3.5); snd.warn?.(); if (n > 1) snd.boom?.(.8); },
-      hatched(a) { if (!a.man) return; a.name = a.who.name; a.env = room.env; if (a.who.big) a.bar.visible = true; }, fell() { o.cheer = 2.2; snd.cheer?.(.35); } });
+      hatched(a) { if (!a.man) return; a.name = a.who.name; a.env = room.env; if (a.who.big) a.bar.visible = true; }, fell() { store.set('goonDefeats', store.get('goonDefeats', 0) + 1); o.cheer = 2.2; snd.cheer?.(.35); } });
     hint('The crowd closes round you. Put them down.', 3.5);
   }
   // From the fight: how it went.

@@ -65,6 +65,7 @@ import { createBets } from './bets.js';
 import { createRivals } from './rivals.js';
 import { createGlitch } from './glitch.js';
 import { createHouse } from './house.js';
+import { rankBoard, standings } from './goonz.js';
 import { createGoons } from './goons.js';
 import { markLoaded } from './goonmark.js';
 import { planCash } from './cash.js';
@@ -299,7 +300,7 @@ for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () =>
 const mouseCode = b => mode === 'play' ? mouseFor(b, place()) : '';
 canvas.addEventListener('contextmenu', e => { if (mouseCode(2)) e.preventDefault(); });
 addEventListener('mousedown', e => { const c = e.target === canvas && !openSheet() && mouseCode(e.button); if (!c) return; if (e.button) e.preventDefault(); const src = 'Mouse' + e.button; if (focus.prompt && focus.key(mouseFor(e.button, 'fight'))) return; if (!battle.active && !heat?.deal) pressed(c, { repeat: false, target: canvas, preventDefault() { } }, src); });
-addEventListener('mouseup', e => { if (e.button > 2 && held.has('Mouse' + e.button)) e.preventDefault(); letGo('Mouse' + e.button); }); // or the browser would go back a page
+addEventListener('mouseup', e => { if (e.button > 2 && held.has('Mouse' + e.button)) e.preventDefault(); releaseRunKey('Mouse' + e.button); }); // or the browser would go back a page
 const grounded = () => bounty?.jam > 0 && !xeno?.active && !swimming && (hint(`Your float pack is knocked out for ${Math.ceil(bounty.jam)} s.`, 1.2), true); // see js/bounty.js
 const act = { KeyB: () => timeLapse(), modes: () => { modeHold.t = 0; }, KeyK: () => toggleConga(), KeyU: startChannel, KeyJ: toggleRace, Enter: () => club && !ride ? toggleBattle() : sheet('loftS'), KeyY: () => toggleTag(), Space() { if (bounty?.stun > 0) return; if (mach?.run) return mach.leap(); if (sitting) return stand(); if (pl.fly || (ride && !pl.ground)) return; if (race.waiting || moves.jump()) { if (!race.waiting && pl.v.y > 6) sprung(); pl.jumpT = t; return; } if (pl.ground) { sprung(); pl.v.y = 6.4; pl.ground = false; pl.jumpT = t; } else if (!roofs.active && !(xeno?.active && xeno.later(() => setFly(true))) && !grounded()) setFly(true); }, KeyF() { if (mach?.run) return mach.leap(true); if (roofs.active) { race.stop(); hint('You leave the run. Your float pack is back.', 2.5); } ride ? getOff() : !pl.fly && grounded() || setFly(!pl.fly); }, KeyV() { mode === 'drift' ? nextDrift() : setFirstPerson(!first); }, KeyZ() { sitting ? stand() : quickTurn() || sit(); }, spin() { quickTurn(true); }, KeyX() { if (useFocus() || heat.active) return; if (!race.active) setTiming((sitting ? { slow: 'normal', normal: 'fast', fast: 'slow' } : { normal: 'slow', slow: 'fast', fast: 'normal' })[timing]); }, KeyE() { if (!bounty?.look()) use(); }, KeyR() { tune(1); }, KeyQ() { quickTurn() || tune(-1); }, BracketLeft() { skip(-1); }, BracketRight() { skip(1); }, KeyO() { setDisplay(!display); }, KeyL() { setEndless(!endless); }, KeyM() { sheet('mapS'); }, KeyH() { sheet('menuS'); }, KeyT() { skyHeld(); }, KeyG() { nextPic(); }, KeyN() { snd.mute(!snd.muted); hint(snd.muted ? 'Sound off' : 'Sound on', 1.6); }, KeyI() { setMode(mode === 'wheel' ? 'play' : 'wheel'); }, KeyP() { mode === 'drift' ? setMode('play') : startDrift(); } };
 // Every key and mouse button first becomes the code the game knows it by, see binds.js. held remembers which one it became.
@@ -348,7 +349,7 @@ const GAMES = {
     ['Go to the loft', 'Your place up on the roof, and what you brought home', null, () => lootHome('go'), () => heat.busy() || Math.hypot(pl.p.x - LOFT.x, pl.p.z - LOFT.z) < 16 && pl.p.y > LOFT.y - 2]
   ],
   'Fights': [
-    ['The Goons', 'They hold the Warren. Pay the toll or fight them', [-1, 0, 1], () => toggleGoons()],
+    ['The Goons', () => standings(store).open ? 'Call the Goons in the Warren' : 'Reach the Pit top 3 to challenge the Goons', [-1, 0, 1], () => toggleGoons(), () => !standings(store).open],
     ['The house fight', 'The Goons in their own club, CA$H ONLY. From 150 credits', [-1, 0, 1], () => toggleHouse()],
     ['Invasion', 'Defend the city from what comes through', [-1, 0], () => toggleRaid(), () => below || club || inMall(pl.p) || inWarren(pl.p)],
     ['Possessed club', 'Get out, then knock it out of them', [0, 1], () => togglePossession()],
@@ -416,7 +417,6 @@ function pressed(c, e, src) {
   if (gang?.film) { if (once && ['Space', 'Enter', 'Escape', 'KeyE', 'KeyF'].includes(c)) gang.skip(); if (/^(Space|Arrow|Enter)/.test(src)) e.preventDefault(); hold1(src, c); return; }
   if (poss?.film) { if (once && ['Space', 'Enter', 'Escape', 'KeyE'].includes(c)) poss.skip(); e.preventDefault(); hold1(src, c); return; }
   if (xeno?.film || xeno?.scene) { if (once && ['Space', 'Enter', 'Escape'].includes(src)) xeno.skip(); if (/^(Space|Arrow|Enter)/.test(src)) e.preventDefault(); hold1(src, c); return; }
-  if (once && c === 'ShiftLeft') machTap();
   if (battle.active) { // the arrows are your moves now
     const lane = /^Arrow/.test(src) ? LANES[src] : LANES[c];
     if (lane !== undefined) { e.preventDefault(); if (once) battle.step(lane); }
@@ -436,6 +436,10 @@ function pressed(c, e, src) {
   if (mode === 'play' && quest()?.armed && !xeno.active) { const o = quest(), f = codeFor(src, 'fight'); if (f === 'KeyB') { o.blast(); return; } if (f === 'KeyT' && o.hunting) { if (once) o.second(); return; } if (f === 'KeyR' && o.next) { if (once) o.next(); return; } } // the same keys as in a fight
   if (xeno?.beckon > 0 && codeFor(src, 'fight') === 'KeyU') { if (once) callOut(); return; }
   const dose = SUPPLIES.find(s => s.id === c); if (dose) { if (once && mode === 'play') shop.take(dose.id); return; }
+  if (once && c === 'ShiftLeft' && mode === 'play' && !keys[c]) {
+    runPressed = performance.now();
+    if (!xeno.active) machTap();
+  }
   if (xeno?.active) { // your hands are busy
     const move = FIGHT[c]; if (/^(Space|Arrow|Enter|Numpad)/.test(src)) e.preventDefault();
     if (c === 'KeyX') { if (once) useFocus(); return; }
@@ -450,7 +454,7 @@ function pressed(c, e, src) {
   if (e.target.tagName === 'BUTTON' && (src === 'Space' || src === 'Enter')) return; if (/^(Space|Arrow|Enter|NumpadEnter)/.test(src)) e.preventDefault();
   if (once) act[c]?.(); hold1(src, c);
 }
-addEventListener('keyup', e => letGo(e.code)); addEventListener('blur', () => { skyHold.t = modeHold.t = -1; skyHold.on = sinkHold.ok = false; for (const k in keys) keys[k] = false; xeno?.press(false); for (const k of ['blast', 'tower']) xeno?.hold(k, false); });
+addEventListener('keyup', e => releaseRunKey(e.code)); addEventListener('blur', () => { runPressed = -Infinity; streetDash.left = 0; held.clear(); skyHold.t = modeHold.t = -1; skyHold.on = sinkHold.ok = false; for (const k in keys) keys[k] = false; xeno?.press(false); for (const k of ['blast', 'tower']) xeno?.hold(k, false); });
 /* Sitting down. While seated, time can run slow, normal or fast. Moving, jumping, dancing or travelling stands you up. */
 /* On your feet the same three speeds are bullet time and sloth time: only the city changes, you move and fly as always. */
 const PACE = { slow: .2, normal: 1, fast: 9 }, TIMING = { slow: 'Slow time', normal: 'Normal time', fast: 'Fast time' }, ROAMING = { slow: 'Bullet time. The city all but stops around you.', normal: 'Normal time', fast: 'Sloth time. The city races past you.' };
@@ -853,7 +857,7 @@ function use() {
   if (below) { resting ? sit(resting) : danceOn = !danceOn; return; }
   const c = CLUBS.find(c => c.lift); for (const i of [0, 1]) if (pl.p.distanceTo(c.lift[i]) < 3.2) { const to = c.lift[1 - i]; flash(() => { pl.p.copy(to); if (i) pl.p.z += 2.5; else pl.p.z -= 6; pl.v.set(0, 0, 0); pl.fly = false; pl.yaw = i ? Math.PI : 0; snapCam(); }); return; } if (resting) return sit(resting); danceOn = !danceOn; }
 let fadeT = 1, fadeFn = null; const flash = f => { fadeT = 0; fadeFn = f; };
-function go(p, yaw, name, down=false) { race.stop(); closeSheets(); flash(() => { changeLevel(down); $('t-fly').classList.remove('on'); pl.p.set(...p); pl.v.set(0, 0, 0); pl.fly = false; danceOn = false; pl.yaw = yaw; pl.pitch = -.02; pl.face = yaw + Math.PI; snapCam(); }); }
+function go(p, yaw, name, down=false, arrived) { race.stop(); closeSheets(); flash(() => { changeLevel(down); $('t-fly').classList.remove('on'); pl.p.set(...p); pl.v.set(0, 0, 0); pl.fly = false; danceOn = false; pl.yaw = yaw; pl.pitch = -.02; pl.face = yaw + Math.PI; snapCam(); arrived?.(); }); }
 const snapCam = () => { trail.cut(); wake.cut(); camP.copy(pl.p); camSnap = true; }; let camSnap = true;
 
 /* ---------- interface ---------- */
@@ -906,10 +910,21 @@ const crystal = { get fill() { return clamp(+store.get('crystal', 0) || 0, 0, 1)
   // open: nothing else is going on out here. He needs some room in front of you.
   tick(dt, open, era) { const s = gear.crystal ? this.full ? 'Ready. He comes to wherever you stand' : `Your crystal is ${this.percent}% full. Drain somebody to fill it` : ''; if (s !== this.shown) { this.shown = s; $('glitchStart').hidden = !s; $('glitchStart').querySelector('small').textContent = s; } if (this.asked <= 0) return; if (open && glitch.come(undefined, undefined, W)) { this.asked = 0; store.set('crystal', 0); return; } if ((this.asked -= dt) <= 0) hint(open ? 'There is no room for him here. Try a wider street. The crystal stays full.' : 'Stand on the ground out in the open, with nothing else going on. The crystal stays full.', 4); } };
 let xeno = null, touchAim = false; const eraNow = () => eras.on ? null : eras.to, FIGHT = { KeyE: 'punch', KeyQ: 'dash', KeyR: 'shock', KeyT: 'rubble', KeyG: 'kick', KeyB: 'blast', KeyY: 'tower', KeyZ: 'style', KeyU: 'taunt', nova: 'nova', target: 'target', crew: 'crew', Leave: 'leave', Escape: 'leave' };
+function helpMonsters() {
+  closeSheets();
+  if (!room?.watch.nearby()) return hint('Move closer to a friend fighting monsters.', 3);
+  if (mode !== 'play' || race.active || fadeFn || ride || eras.on || tied() || quest().now || swimming || club) return hint(BUSY, 3);
+  ready4it();
+  xeno.launch('assist', 2, { waves: [{}], wages: [0], start: [], empty: 0, mute: true,
+    world: W, scene: below ? basement.scene : scene, reach: 135, label: () => 'Helping a friend' });
+  room.watch.syncTargets();
+}
+$('joinMonsters').onclick = helpMonsters;
 function toggleFight() {
   closeSheets(); if (xeno.active) return xeno.stop(xeno.kind === 'swat' ? 'You break away. The rest are still after you.' : 'You leave them to it.');
   if (mode !== 'play' || fadeFn || race.active || tied()) return;
   if (eras.on) return hint('The years are still going by.', 2);
+  if (room?.watch.nearby()) return helpMonsters();
   if (eras.to !== 1) { timeLapse(1); if (eras.on) hint('When you get to 2602, look for the scavengers in the Warren or down in the tunnels.', 7); return; }
   startMission();
 }
@@ -956,9 +971,12 @@ function togglePossession() {
 // The club you are in, also when it has long been shut.
 // Where the Goons walk about: the alleys of the Warren, the streets below it and the tunnels, but not in a club or the Pit. In every year.
 const onFoot = () => { const p = pl.p; return mode === 'play' && !fadeFn && !race.active && !eras.on && !ride && !club && !swimming && !loot.active && !xeno.active && !loot.inside(p) && (below ? !basement.pit.inside(p) && !basement.inside(p) && !(channel?.active) : eraNow() !== null); }, onTurf = () => { const p = pl.p; return onFoot() && (below ? Math.max(Math.abs(p.x), Math.abs(p.z)) > 44 : inWarren(p, -2) && p.y < 9); };
-function toggleGoons() { // from the menu: down to the door of their club, or right here if you are among them already
-  closeSheets(); if (goons.fight) return xeno.stop('You back off.'); if (tied() || hunted() || xeno.active || quest().now) return hint(BUSY, 3); const call = () => { if (!goons.call(W)) hint('Nobody comes. Try it where there is more room.', 3); };
-  if (onTurf()) return call(); if (race.active) race.stop(); stand(); danceOn = false; go([cash.spawn.x, cash.spawn.y, cash.spawn.z], Math.PI / 2, null, true); setTimeout(() => { if (below && mode === 'play') call(); }, 1200);
+let drawRanks;
+function toggleGoons(ranked = false) { // from the menu: down to the door of their club, or right here if you are among them already
+  closeSheets(); if (goons.fight) return xeno.stop('You back off.');
+  if (!standings(store).open) return hint('Reach the Pit top 3 to challenge the Goons.', 3);
+  if (tied() || hunted() || xeno.active || quest().now) return hint(BUSY, 3); const call = () => { if (race.active || mode !== 'play' || loot.active || heat.active) return; if (!(ranked ? goons.ranked(W) : goons.call(W))) hint('Nobody comes. Try it where there is more room.', 3); };
+  if (race.active) return hint(BUSY, 3); if (onTurf()) return call(); stand(); danceOn = false; go([cash.spawn.x, cash.spawn.y, cash.spawn.z], Math.PI / 2, null, true, call);
 }
 function toggleHouse() { // from the menu: into CA$H ONLY, and the crew steps forward
   closeSheets(); if (xeno.active) return toggleFight(); if (mode !== 'play' || fadeFn || house.now) return; if (race.active || battle.active || bets.on || tied() || hunted() || quest().now || poss.now || glitch.job) return hint(BUSY, 3); if (eras.on) return hint('The years are still going by.', 2); if (sunk) return hint('Come out of the water first.', 2); if (!goons.on) return hint('The Goons are switched off in the menu.', 3);
@@ -1202,10 +1220,30 @@ function startAlleys(hunting, foot, card) { // card: a game with friends
     race.stop(); stand(); endConga(); flyer.gone(); setTiming('normal', true); danceOn = false; const here = !below && !club && !swimming && alleys.inside(pl.p); changeLevel(false); alleys.ready(W); const net = foot ? alleys.foot : alleys, P = net.points;
     if (card) pl.p.set(...card.at[card.me]); else if (!here || foot || P[net.find(pl.p)].distanceTo(pl.p) > 6) pl.p.copy(entry(net, hunting, foot, here));
     pl.v.set(0, 0, 0); if (foot) { pl.fly = false; pl.ground = true; $('t-fly').classList.remove('on'); } else { if (!hunting && !card && pl.p.y < 3) pl.p.y += 1.5; if (!hunting || pl.fly) setFly(true); } newSong(); club = null; snapCam();
-    if (!hunting) { tag.launch(W, null, { pay: n => loot.pay(n), foot }, card); hint(foot ? 'Tag on foot! ' + say3('Hold Boost to run. Jump, and run at a wall to climb it.', `Hold ${key('run')} to run. ${key('up')} jumps, and running at a wall climbs it.`, `Hold ${btn('run')} to run. ${btn('up')} jumps, and running at a wall climbs it.`) : 'Tag inside the Warren. Whoever is it must touch someone. Nobody can leave.', 6); }
+    if (!hunting) { tag.launch(W, null, { pay: n => loot.pay(n), foot }, card); hint(foot ? 'Tag on foot! ' + say3('Hold Boost to run. Jump, and run at a wall to climb it.', `Hold ${key('run')} to run. ${key('up')} jumps, and running at a wall climbs it.`, `Hold ${btn('run')} to run. ${btn('up')} jumps, and running at a wall climbs it.`) : 'Tag inside the Warren. Whoever is it must touch someone. Quit from the menu.', 6); }
     else { hunt.launch(W, undefined, foot, card); hint(card ? say3('Hide! Camouflage hides you while you stand still, Fast motion helps you get away. Free whoever is caught: stand beside them.', `Hide! ${key('focus')} camouflages you while you stand still, or makes you fast when they are close. Free whoever is caught: stand beside them.`, `Hide! ${btn('focus')} camouflages you while you stand still, or makes you fast when they are close. Free whoever is caught: stand beside them.`) : say3('Hide! Tap Camouflage to vanish while you stand still, and Fast motion when they are close.', `Hide! ${key('focus')} camouflages you while you stand still, or makes you fast when they are close. ${key('view')} shows them through walls.`, `Hide! ${btn('focus')} camouflages you while you stand still, or makes you fast when they are close. First person shows them through walls.`), 8); }
   });
 }
+const canQuit = () => race.active || loot?.active || quest()?.now || rifts?.now || siege?.now ||
+  glitch?.job || goons?.now || poss?.now || bets?.on || raids?.active || trouble?.now || gang?.on || mode === 'channel';
+function quitGame() {
+  closeSheets();
+  if (mode === 'channel') return setMode('play');
+  if (battle.active) return toggleBattle();
+  if (rifts?.now) return rifts.quit();
+  if (glitch?.job) return glitch.drop('You left the job.');
+  if (xeno.active) return toggleFight();
+  if (quest()?.now) return quest().give();
+  if (siege?.now) return siege.ended('fled');
+  if (loot.active) return loot.quit();
+  if (bets?.on) bets.leave();
+  if (gang?.on) gang.stop();
+  if (trouble?.now) trouble.gone();
+  if (goons?.now) goons.gone();
+  if (poss?.now) poss.quit();
+  race.stop(); snapCam(); hint('Activity ended.', 2);
+}
+$('quitGame').onclick = quitGame;
 function toggleTag() { if (tag.active || hunt.active) { closeSheets(); race.stop(); return hint('Game over', 2); } startTag(); }
 // Someone who comes over when you hang in the air for a while.
 const flyer = createFlyer(scene, CLUBS, { hint, race: startRun, tag: startTag, dance: (q, id) => { dancePose(q, false, id); return 0; } });
@@ -1380,7 +1418,11 @@ function selectSky(i, announce=true) { skyI=i; store.set('mergedSky', i); docume
 const skies = () => { for (const b of document.querySelectorAll('.when [data-sky-choice]')) b.textContent = skyName(+b.dataset.skyChoice); }; // they have other names in other years and in Night City
 function nextSky() { skyBefore = null; selectSky((skyI+1)%4); }
 document.querySelectorAll('[data-sky-choice]').forEach(b=>b.onclick=()=>{selectSky(+b.dataset.skyChoice); if(mode==='play' && !openSheet()) canvas.focus();}); selectSky(skyI,false); function nextPic() { pic = (pic + 1) % PICS.length; scale = 1; frames = slow = fast = 0; store.set('quality', pic); size(); hint('Picture: ' + PICS[pic].name, 2); }
-const saves = createSaves(), menu = createMenu(); function sheet(id) { closeSheets(); saves.quiet(); document.exitPointerLock?.(); $(id).hidden = false; $(id).querySelector('[data-close]').focus(); if (id === 'mapS') { skies(); listMates(); drawMap(); } if (id === 'menuS') room?.write(); if (id === 'loftS') loot.write(); if (id === 'shopS') { shop.write(); shop.focus(); } if (id === 'lookS') myLook.write(); if (id === 'rankS') pit.write(); if (id === 'betS') bets.write(); if (id === 'modesS') games.show(); if (id === 'fightS') { pit.brief(); $('siegeStart').querySelector('b').textContent = siege.on ? 'Leave the siege' : 'Siege of the Warren'; $('riftStart').querySelector('b').textContent = rifts.now ? 'Leave the rift siege' : 'Rift siege'; } } function closeSheets() { controls.close(); document.querySelectorAll('.sheet').forEach(s => s.hidden = true); canvas.focus(); }
+const saves = createSaves(), menu = createMenu(); function sheet(id) { closeSheets(); saves.quiet(); document.exitPointerLock?.(); $(id).hidden = false; $(id).querySelector('[data-close]').focus(); if (id === 'mapS') { skies(); listMates(); drawMap(); } if (id === 'menuS') { room?.write(); $('quitGame').hidden = !canQuit(); } if (id === 'loftS') loot.write(); if (id === 'shopS') { shop.write(); shop.focus(); } if (id === 'lookS') myLook.write(); if (id === 'rankS') pit.write(); if (id === 'betS') bets.write(); if (id === 'modesS') games.show(); if (id === 'fightS') { $('joinMonsters').hidden = !room?.on || race.active; drawRanks?.();
+    const locked = !standings(store).open && !goons.fight;
+    $('goonStart').disabled = locked;
+    $('goonStart').querySelector('small').textContent = locked ? 'Reach the top 3 in Pit combat' : 'Meet the Goons in the Warren';
+    pit.brief(); $('siegeStart').querySelector('b').textContent = siege.on ? 'Leave the siege' : 'Siege of the Warren'; $('riftStart').querySelector('b').textContent = rifts.now ? 'Leave the rift siege' : 'Rift siege'; } } function closeSheets() { controls.close(); document.querySelectorAll('.sheet').forEach(s => s.hidden = true); canvas.focus(); }
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheets); document.querySelectorAll('.sheet').forEach(s => s.addEventListener('pointerdown', e => e.target === s && closeSheets()));
 $('b-map').onclick = $('mini').onclick = () => sheet('mapS'); $('keysStart').onclick = () => sheet('keysS'); $('b-menu').onclick = () => sheet('menuS'); $('b-equip').onclick = () => sheet('shopS'); $('b-quests').onclick = questMenu; $('b-pic').onclick = nextPic; $('prev').onclick = () => skip(-1); $('next').onclick = () => skip(1); $('b-wheel').onclick = () => { closeSheets(); setMode('wheel'); }; $('b-drift').onclick = () => { closeSheets(); startDrift(); };
 $('vol').value = store.get('vol', 80); snd.vol = $('vol').value / 100; $('vol').oninput = e => { snd.setVol(e.target.value / 100); store.set('vol', +e.target.value); }; $('sens').value = sens * 100; $('sens').oninput = e => { sens = e.target.value / 100; store.set('sens', sens); }; $('inv').checked = inv; $('inv').onchange = e => { inv = e.target.checked; store.set('inv', inv); }; $('calm').checked = calm; $('calm').onchange = e => { calm = e.target.checked; store.set('calm', calm); };
@@ -1687,6 +1729,29 @@ const phase = { top: 0, on: false, k: 0, in: null, step(dt) {
   const hs = Math.hypot(pl.v.x, pl.v.z); this.on = dashing > 0 && !pl.fly && !race.waiting && this.top >= 29 && hs > this.top * .88; W.ghost = this.on; const c = this.on ? W.through(pl.p) : null;
   if (c && c !== this.in) { snd.whoosh?.(false); tip('phase', 'At full sprint you vibrate straight through cars, lamp posts and other small things. Walls and people still stop you.', 6); } this.in = c; this.k += ((c ? 1 : this.on ? .22 : 0) - this.k) * Math.min(1, dt * (c ? 40 : 9)); if (this.k < .01) this.k = 0;
 } };
+const RUN_HOLD_MS = 180;
+let runPressed = -Infinity;
+const streetDash = { left: 0, ready: 0, dir: v3() };
+function releaseRunKey(src) {
+  const runKey = held.get(src) === 'ShiftLeft' && keys.ShiftLeft;
+  letGo(src);
+  if (!runKey || keys.ShiftLeft) return;
+  const now = performance.now(), tap = now - runPressed < RUN_HOLD_MS;
+  runPressed = -Infinity;
+  if (!tap || mode !== 'play' || openSheet() || fadeFn || mach.on || battle.active || heat.frozen ||
+      bets?.on || gang?.film || glitch?.film || runs.film || poss?.film || quest()?.scene ||
+      bounty?.stun > 0 || xeno.film || xeno.scene) return;
+  if (xeno.active) return xeno.dash();
+  if (now < streetDash.ready || sitting || swimming || race.waiting || (pl.fly && (loot.relic || bounty?.jam > 0))) return;
+  const side = +(!!(keys.KeyD || keys.ArrowRight)) - +(!!(keys.KeyA || keys.ArrowLeft));
+  const forward = +(!!(keys.KeyW || keys.ArrowUp)) - +(!!(keys.KeyS || keys.ArrowDown)) || (side ? 0 : 1);
+  const s = Math.sin(pl.yaw), c = Math.cos(pl.yaw);
+  streetDash.dir.set(c * side - s * forward, 0, -s * side - c * forward).normalize();
+  streetDash.left = .16;
+  streetDash.ready = now + 650;
+  danceOn = false;
+  snd.whoosh?.(true);
+}
 function pacing(dt, run, moving) {
   const base = 11 * gear.foot, fair = race.active && !xeno.active; if (!gear.sprint || fair || !run || !moving || club || ride || swimming || moves.state === 'slide') { dashing = 0; return 0; }
   const top = Math.max(base, Math.min(loot.limit(true, dt), xeno.limit(true), heat.limit(true, dt), quest().limit(), tight(pl.p) ? 23 : below ? 30 : footTop())), hs = Math.hypot(pl.v.x, pl.v.z); phase.top = top;
@@ -1718,11 +1783,20 @@ function sidestep(q, w, hs, f, x) {
 function move(dt) {
   const dazed = bets?.on || gang?.film || glitch?.film || runs.film || bounty?.stun > 0 || quest()?.scene, open = dazed || battle.active || heat.frozen || !!document.querySelector('.sheet:not([hidden])'), g = open || !pad.connected ? null : { x: pad.x, y: pad.y, up: padHeld('up'), dn: padHeld('down') || !xeno.active && !padFor(4, 'city') && pad.down(4), run: padHeld('run') }, K = c => !open && keys[c];
   if (g && !(xeno.active && xeno.aim.flick(pad.lookX, dt))) turn(pad.lookX * 1020 * dt, pad.lookY * 780 * dt);
-  let ix = (K('KeyD') || K('ArrowRight') ? 1 : 0) - (K('KeyA') || K('ArrowLeft') ? 1 : 0) + (dazed ? 0 : stick.x) + (g?.x || 0), iz = (K('KeyS') || K('ArrowDown') ? 1 : 0) - (K('KeyW') || K('ArrowUp') ? 1 : 0) + (dazed ? 0 : stick.y) + (g?.y || 0); const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; } const run = !(pl.fly && loot.relic) && (K('ShiftLeft') || K('ShiftRight') || g?.run), moving = l > .1; if (moving && !pl.fly && !conga.active) danceOn = false; if (conga.active && !danceOn && !sitting) danceOn = true; if (sitting && (moving || K('Space') || K('KeyC') || g?.up || g?.dn)) stand();
+  let ix = (K('KeyD') || K('ArrowRight') ? 1 : 0) - (K('KeyA') || K('ArrowLeft') ? 1 : 0) + (dazed ? 0 : stick.x) + (g?.x || 0), iz = (K('KeyS') || K('ArrowDown') ? 1 : 0) - (K('KeyW') || K('ArrowUp') ? 1 : 0) + (dazed ? 0 : stick.y) + (g?.y || 0); const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; } const run = !(pl.fly && loot.relic) && ((K('ShiftLeft') && (mach.on || performance.now() - runPressed >= RUN_HOLD_MS)) || K('ShiftRight') || g?.run), moving = l > .1; if (moving && !pl.fly && !conga.active) danceOn = false; if (conga.active && !danceOn && !sitting) danceOn = true; if (sitting && (moving || K('Space') || K('KeyC') || g?.up || g?.dn)) stand();
   const sy = Math.sin(pl.yaw), cy = Math.cos(pl.yaw); rgt.set(cy, 0, -sy); const p = pl.p, v = pl.v, jumpHeld = !dazed && !!(K('Space') || g?.up), rush = runs.drive(dt) || poss.drive(dt) || mach.step(dt, !!run, ix, jumpHeld);
   if (pl.fly && !rush) { const cp = Math.cos(pl.pitch); fwd.set(-sy * cp, Math.sin(pl.pitch), -cy * cp); const s = Math.min(loot.limit(run && moving, dt), xeno.limit(run && moving), heat.limit(run && moving, dt), quest().limit(), runs.active ? runs.speed(run) : tag.active ? tag.speed(run && moving, dt, tag.maze || tight(p)) : hunt.active ? hunt.speed(run && moving, dt) : tight(p) ? (run ? 23 : 10) : swimming ? (run ? 30 : 11) : run ? race.active ? 62 : gear.top : club ? 7 : 21); want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s * .7); if (K('Space') || g?.up) want.y += s * .55; if (K('KeyC') || K('ControlLeft') || g?.dn) want.y -= s * .55; v.lerp(want, 1 - Math.exp(-dt * (moving ? runs.active ? runs.grip(true) : race.active && !xeno.active ? 2.3 : gear.turn : runs.active ? runs.grip(false) : race.active && !xeno.active ? 1.5 : gear.turn * .65))); }
   phase.step(dt); const fall = !pl.fly && !pl.ground && v.y <= 0 ? Math.min(1, pace) : 1; // bullet time slows a fall too, but not the jump before it
   if (!pl.fly) { fwd.set(-sy, 0, -cy); const s = pacing(dt, run, moving) || (run ? 11 : 4.6) * (race.active && !xeno.active ? hunt.foot ? hunt.speed(run, dt) / 11 : 1 : run ? gear.foot : 1 + (gear.foot - 1) * .5) * (run && moving && legs() ? free.pace(steady(), afoot()) : 1) * (heat ? heat.slow : 1) * (loot ? loot.slow : 1), vy = v.y; want.set(0, 0, 0).addScaledVector(fwd, -iz * s).addScaledVector(rgt, ix * s); v.lerp(want, 1 - Math.exp(-dt * (pl.ground ? 12 : 3))); v.y = vy; }
+  if (streetDash.left > 0) {
+    if (rush || open || xeno.active || sitting || swimming || race.waiting || (pl.fly && loot.relic)) streetDash.left = 0;
+    else {
+      const speed = pl.fly ? 34 : 25 * loot.slow * heat.slow;
+      v.x = streetDash.dir.x * speed;
+      v.z = streetDash.dir.z * speed;
+      streetDash.left -= dt;
+    }
+  }
   if (!rush) focus.drive(dt, v);
   if (xeno.active && !rush) xeno.drive(dt, v, tmp.copy(fwd).multiplyScalar(-iz).addScaledVector(rgt, ix));
   const push = Math.min(1, l), doing = moves.step(dt, W, tmp.copy(fwd).multiplyScalar(-iz).addScaledVector(rgt, ix).setY(0).normalize(), push, run, K('KeyC') || K('ControlLeft') || g?.dn, !rush && !pl.fly && !ride && !club && !swimming && !sitting && !perch && !battle.active, roofs.active, fwd), held = doing === 'hold';
@@ -2163,11 +2237,11 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
     for (const s of OLD_STOPS) if (!s.under && !s.py) { for (const e of [-14, -7, 0, 7, 14]) open.push(Math.abs(s.z) > 299 ? [s.x + e, 8, s.z, 7] : [s.x, 8, s.z + e, 7]); open.push([s.px, 2, s.pz, 6]); }
     open.push(...roofPoints(), ...lootPoints(), ...nestPoints()); for (const [x, z] of shafts) open.push([x, 2, z, 4]); for (const p of PLACES) if (!p.down) open.push([p.p[0], p.p[1] + 2, p.p[2], 4]);
     noFall = open; dressing = furnishCity(scene, city, { open, home: [LOFT.x, LOFT.z] }); eras = createEras(scene, city, { clear: open, sinks: [float], prepare(root) { const at = rd.getRenderTarget(); rd.setRenderTarget(rt); const p = rd.compileAsync(root, cam, scene); rd.setRenderTarget(at); return p; } }); markEra(); }
-  loot = createLoot(scene, city.world, pl, hero, store, { hint, snd, eras, open: () => sheet('loftS'), home: lootHome, near3: say3, focus, police: () => heat, crew: { fame: () => trouble?.fame ?? 0, on: () => !!goons?.on, done: (n, runs) => { goons.worked(n); return runs ? trouble.famed(runs) : ''; }, lost: () => { goons.owed(); return ` The Goons will want a word.${trouble.famed(-2)}`; } } });
+  loot = createLoot(scene, city.world, pl, hero, store, { hint, snd, eras, open: () => sheet('loftS'), home: lootHome, near3: say3, focus, police: () => heat, crew: { fame: () => trouble?.fame ?? 0, on: () => !!goons?.on || standings(store).open, done: (n, runs) => { goons.worked(n); return runs ? trouble.famed(runs) : ''; }, lost: () => { goons.owed(); return ` The Goons will want a word.${trouble.famed(-2)}`; } } });
   heat = createHeat(scene, pl, store, { halt() { mach.cancel(); moves.stop(); leap.long = 0; }, hint, snd, purse: () => loot.save.credits, pay: n => loot.pay(n), seize: (all, look) => shop.seize(all, look), near3: say3, focus, heist: loot.heist, special: sendSwat, puff: (p, r) => mach.puff(p, r), fair: () => trouble ? trouble.fair() : 1, go: s => { const h = PLACES[1]; go(h.p, h.y, h.n); hint(s, 7); } });
   $('police').checked = heat.on; $('police').onchange = e => { heat.on = e.target.checked; };
   mach = createMach(scene, city.world, pl, { hint, snd, soft: () => calm, xeno: () => xeno, wreck: () => wreck, near3: say3, era: eraNow, broke: () => { if (xeno.active) broken('front'); }, done: machDone, gear, fly: afloat, place: () => W, deep: () => below, off: () => setFly(true), cars: () => city.cars }); mach.films = $('films').checked;
-  xeno = createXeno(scene, city.world, pl, { drained: n => crystal.drank(n), body: () => ({ pose, hero, mesh: heroMesh, first }), moved: from => slide.add(from.sub(pl.p)).clampLength(0, 9), lockShown: () => { $('lockOn').checked = xeno.aim.follow; }, era: () => eras.to, mach: () => mach.charge, rally: () => crowd.call(), crowdOf: () => crowd?.show ? crowd.power : null, hint, snd, pay: n => loot.pay(n), soft: () => calm, changed: fightLabels, near3: say3, focus, store, tower: { grab: (p, f) => !below && eraNow() !== null && wreck.grab(p, f, eraNow()), carry: (p, f, dt) => wreck.carry(p, f, dt * Math.max(0, 1 - ruin())), hurl: to => { broken('tower'); return wreck.hurl(to); }, get grip() { return wreck.grip; }, get aloft() { return wreck.aloft; } }, films: () => $('films').checked, power: { real: () => tick, warp: (l, c) => warpView(l, c), running: () => !!mach.on, halt: () => mach.cancel(), cars: () => city.cars, open: () => !below && !ride && eraNow() !== null, fill: n => { mach.charge = Math.min(1, mach.charge + n); }, shoot: (...q) => mach.shoot(...q), burst: (...q) => mach.burst(...q), pierce: (p, n) => wreck.pierce(p, n, 3.2, eraNow()), fell: (p, v) => { if (!wreck.fell(p, v, eraNow())) return false; broken('tower'); return true; }, puff: p => wreck.smoke(p, 2, 6, 5, 2.2) }, over: (how, kind) => kind === 'spar' ? 0 : squad.holds(kind) ? squad.ended(how) : kind === 'glitch' ? (glitch.ended(how), eraNow() === 1 && how === 'down' && wastes.ended(how, kind)) : kind === 'pit' ? pit.ended(how) : kind === 'aid' || kind === 'catch' ? (trouble.ended(how, kind), eraNow() === 1 && how === 'down' && wastes.ended(how, kind)) : kind === 'call' && eraNow() !== 1 ? how === 'down' && hint('It loses interest once you stop moving.', 4) : kind === 'raid' ? raids.ended(how) : kind === 'horde' ? (poss.ended(how), eraNow() === 1 && how === 'down' && wastes.ended(how, kind)) : kind === 'cores' ? cores.ended(how) : kind === 'goons' ? goons.ended(how) : kind === 'house' ? house.ended(how) : kind === 'siege' ? (siege.ended(how), eraNow() === 1 && wastes.ended(how, kind)) : kind === 'rift' || kind === 'maw' ? (rifts.ended(how, kind), eraNow() === 1 && how === 'down' && wastes.ended(how, kind)) : kind === 'swat' ? heat.swatOver(how) : wastes.ended(how, kind), bang: (p, n, R = 1.3) => { broken('front', R < 2); if (!below) wreck.blast(p, n, R, eraNow() ?? 0) || wreck.smash(p, n, 0, 0); }, dent: (p, r) => { if (!below) wreck.crater(p, r, eraNow() ?? 0); } });
+  xeno = createXeno(scene, city.world, pl, { drained: n => crystal.drank(n), body: () => ({ pose, hero, mesh: heroMesh, first }), moved: from => slide.add(from.sub(pl.p)).clampLength(0, 9), lockShown: () => { $('lockOn').checked = xeno.aim.follow; }, era: () => eras.to, mach: () => mach.charge, rally: () => crowd.call(), crowdOf: () => crowd?.show ? crowd.power : null, hint, snd, pay: n => loot.pay(n), soft: () => calm, changed: fightLabels, near3: say3, focus, store, tower: { grab: (p, f) => !below && eraNow() !== null && wreck.grab(p, f, eraNow()), carry: (p, f, dt) => wreck.carry(p, f, dt * Math.max(0, 1 - ruin())), hurl: to => { broken('tower'); return wreck.hurl(to); }, get grip() { return wreck.grip; }, get aloft() { return wreck.aloft; } }, films: () => $('films').checked, power: { real: () => tick, warp: (l, c) => warpView(l, c), running: () => !!mach.on, halt: () => mach.cancel(), cars: () => city.cars, open: () => !below && !ride && eraNow() !== null, fill: n => { mach.charge = Math.min(1, mach.charge + n); }, shoot: (...q) => mach.shoot(...q), burst: (...q) => mach.burst(...q), pierce: (p, n) => wreck.pierce(p, n, 3.2, eraNow()), fell: (p, v) => { if (!wreck.fell(p, v, eraNow())) return false; broken('tower'); return true; }, puff: p => wreck.smoke(p, 2, 6, 5, 2.2) }, over: (how, kind) => kind === 'spar' || kind === 'assist' ? 0 : squad.holds(kind) ? squad.ended(how) : kind === 'glitch' ? (glitch.ended(how), eraNow() === 1 && how === 'down' && wastes.ended(how, kind)) : kind === 'pit' ? pit.ended(how) : kind === 'aid' || kind === 'catch' ? (trouble.ended(how, kind), eraNow() === 1 && how === 'down' && wastes.ended(how, kind)) : kind === 'call' && eraNow() !== 1 ? how === 'down' && hint('It loses interest once you stop moving.', 4) : kind === 'raid' ? raids.ended(how) : kind === 'horde' ? (poss.ended(how), eraNow() === 1 && how === 'down' && wastes.ended(how, kind)) : kind === 'cores' ? cores.ended(how) : kind === 'goons' ? goons.ended(how) : kind === 'house' ? house.ended(how) : kind === 'siege' ? (siege.ended(how), eraNow() === 1 && wastes.ended(how, kind)) : kind === 'rift' || kind === 'maw' ? (rifts.ended(how, kind), eraNow() === 1 && how === 'down' && wastes.ended(how, kind)) : kind === 'swat' ? heat.swatOver(how) : wastes.ended(how, kind), bang: (p, n, R = 1.3) => { broken('front', R < 2); if (!below) wreck.blast(p, n, R, eraNow() ?? 0) || wreck.smash(p, n, 0, 0); }, dent: (p, r) => { if (!below) wreck.crater(p, r, eraNow() ?? 0); } });
   poss = createPossession(scene, city.world, pl, store, { clubs: CLUBS, hint, snd, xeno, ready: ready4it, soft: () => calm, fame: n => trouble.famed(n), snap: snapCam }); $('possessed').checked = poss.on; $('possessed').onchange = e => { poss.on = e.target.checked; };
   wastes = createWastes(scene, city.world, pl, store, { hint, snd, xeno, pay: n => loot.pay(n), purse: () => loot.save.credits, near3: say3, ready: ready4it, collapse: s => { const h = PLACES.find(p => p.n === 'The Warren'); go(h.p, h.y, h.n); hint(s, 7); } }); $('fightLevel').value = xeno.level; $('fightLevel').onchange = e => { xeno.level = +e.target.value; }; $('hazards').checked = wastes.on; $('hazards').onchange = e => { wastes.on = e.target.checked; };
   raids = createInvasion(scene, city.world, pl, store, { hint, snd, xeno, focus, heat: () => heat, wreck: () => wreck, pay: n => loot.pay(n), near3: say3, ready: ready4it, soft: () => calm }); $('raids').checked = raids.on; $('raids').onchange = e => { raids.on = e.target.checked; };
@@ -2177,6 +2251,7 @@ function loop(now) { requestAnimationFrame(loop); if (stop || document.hidden) {
   rivals = createRivals(pl, store, { hint, snd, xeno, pit, dance: (rival, floor) => { if (club === floor && !battle.active) toggleBattle(false, rival); }, ready: ready4it, keys: answers, famed: n => trouble.famed(n) }); $('rivals').checked = rivals.on; $('rivals').onchange = e => { rivals.on = e.target.checked; };
   glitch = createGlitch(scene, pl, store, { hint, snd, xeno, ready: ready4it, pay: n => loot.pay(n), keys: answers, soft: () => calm, eyes: ownEyes, travel: way => { timeLapse(way); return eras.to === way; } }); $('visits').checked = glitch.on; $('visits').onchange = e => { glitch.on = e.target.checked; };
   house = createHouse(cash, pl, store, { hint, snd, xeno, ready: ready4it, keys: answers, famed: n => trouble.famed(n), place: () => ({ world: basement.world, scene: basement.scene, inside: true }), on: () => goons.on });
+  drawRanks = rankBoard(store, loot, () => toggleGoons(true), hint);
   goons = createGoons(pl, store, { hint, snd, xeno, ready: ready4it, keys: answers, famed: n => trouble.famed(n), pay: n => loot.pay(n), purse: () => loot.save.credits, fame: () => trouble?.fame ?? 0, ring: { ok: () => pit.rank.fight <= 10 && !pit.deal, worth: () => Math.round(pit.calls(Math.max(1, pit.rank.fight - 1)) * 1.2), take: n => pit.deal = n, cut: () => { const n = Math.max(20, Math.round(bets.hot / 2)); bets.hot = 0; return n; } }, hire: { ok: () => !below && !loot.active && !heat.active, take: () => lootHome('shift') }, below: () => below ? { world: basement.world, scene: basement.scene, env: null, inside: true } : null }); $('goons').checked = goons.on; $('goons').onchange = e => { goons.on = e.target.checked; };
   ideas = createIdeas({ snd, near3: say3, keys: answers, hint, eyes: () => first, look: () => { setFirstPerson(true); canvas.focus(); }, view: () => say3('', key('view'), btn('view')), far: p => p.distanceTo(pl.p), list: () => {
     const gateIn = v3(-320, 1, 131), at = (x, y, z) => v3(x, y, z), close2 = (p, r, h = 9) => Math.hypot(p.x - pl.p.x, p.z - pl.p.z) < r && Math.abs(p.y - pl.p.y) < h, nearest = (l, f = q => q) => l.map(f).sort((a, b) => a.distanceToSquared(pl.p) - b.distanceToSquared(pl.p))[0];

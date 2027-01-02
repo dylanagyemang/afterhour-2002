@@ -7,7 +7,7 @@ const HATS = { cap: 'Cap', back: 'Cap, backwards', bucket: 'Bucket hat', beanie:
 const STYLES = { bald: 'Bald', crop: 'Short', bob: 'Bob', long: 'Long', pony: 'Ponytail', buns: 'Buns', locs: 'Locs', afro: 'Afro', spikes: 'Spikes', blaze: 'Swept up', swept: 'Feathered, one side', shag: 'Choppy layers', mane: 'Long and wild', twins: 'Curled twin tails', buzz: 'Buzz cut', parted: 'Side parting', loose: 'Loose, shoulder length', knots: 'Two rolled buns', mohawk: 'Mohawk', puffs: 'Two puffs', braids: 'Two braids' }, HEADS = { vale: 'Vale', orin: 'Orin', cass: 'Cass', wren: 'Wren', juno: 'Juno', sol: 'Sol', moss: 'Moss' };
 const TOPS = { suit: 'Float jacket', tee: 'T-shirt', hoodie: 'Hoodie', puffer: 'Puffer', crop: 'Crop top', track: 'Track top', open: 'Open shirt', coat: 'Long coat', harness: 'Harness', gi: 'Gi', plate: 'Armour', guard: 'Cropped jacket', wrap: 'Split tunic' };
 const BOTS = { tech: 'Knee pads', baggy: 'Jeans', cargo: 'Cargo', track: 'Track bottoms', skirt: 'Skirt', shorts: 'Shorts', fluffy: 'Shorts and fluffies', gi: 'Gi trousers', boot: 'Slim, knee boots' };
-const EXTRAS = { phones: 'Headphones', shades: 'Shades', chain: 'Chain', beads: 'Beads', bangles: 'Bangles', band: 'Headband', beard: 'Beard', mask: 'Mask', apron: 'Apron', guard: 'Shoulder guard', cape: 'Waist cape', rig: 'Pouch and straps', glasses: 'Glasses', scarf: 'Scarf', hoops: 'Hoop earrings', watch: 'Watch', pouch: 'Belt bag', tie: 'Tie', lanyard: 'Pass on a cord', camera: 'Camera' };
+const EXTRAS = { marks1: 'GOONZ red mask', skull: 'Bone half mask', piping: 'Jersey piping', gas: 'Gas mask and helmet', vest: 'Collector vest', marks2: 'GOONZ cross mask', marks3: 'GOONZ skull mask', colours: 'GOONZ colours', phones: 'Headphones', shades: 'Shades', chain: 'Chain', beads: 'Beads', bangles: 'Bangles', band: 'Headband', beard: 'Beard', mask: 'Mask', apron: 'Apron', guard: 'Shoulder guard', cape: 'Waist cape', rig: 'Pouch and straps', glasses: 'Glasses', scarf: 'Scarf', hoops: 'Hoop earrings', watch: 'Watch', pouch: 'Belt bag', tie: 'Tie', lanyard: 'Pass on a cord', camera: 'Camera' };
 const SKINS = ['#3a2318', '#4c2f20', '#6b432c', '#8a5a3c', '#a9714b', '#c58f6b', '#d9a581', '#e6b795', '#f2cdb0', '#7f8fa8'];
 export const DYES = { Black: '#15171a', Charcoal: '#3a4046', Silver: '#b9c3c9', White: '#f4f7f8', Cream: '#fff0d2', Sand: '#a8936b', Brown: '#5a3a24', Red: '#d8231c', Orange: '#ff6410', Gold: '#ffc21a', Lime: '#c0ea2a', Green: '#1f8a4c', Teal: '#1fae9e', Cyan: '#22c8ff', Blue: '#0b63c8', Navy: '#1b2f52', Violet: '#6845ff', Pink: '#ff4fb0' };
 const HAIRS = { Black: '#15110f', 'Dark brown': '#3a2416', Brown: '#6b4a2c', Copper: '#a8481e', Blonde: '#c9a463', Platinum: '#f0e6cc', Silver: '#d4dae2', Grey: '#8a8f94', Rose: '#e59ab0', Pink: '#ff4fa0', Blue: '#2f9fff', Green: '#8dff2a', Violet: '#7a4dff', Red: '#e0261c' };
@@ -48,12 +48,18 @@ export function createLook(store, { owned, outfit, changed, paint, snap, soft, c
   const slider = (data, name, min, max, v, less, more) => `<label class="slide"><b>${name}</b><small>${less}</small><input type="range" ${data} min="${min}" max="${max}" value="${v}"><small>${more}</small></label>`, tunes = set => Object.entries(set).map(([k, [name, less, more]]) => slider(`data-tune="${k}"`, name, -10, 10, Math.round(you.form[k] * 10), less, more)).join('');
   const same = (set, a) => Object.keys(set).every((k, i) => Math.abs(you.form[k] - a[i]) < .01), starts = (data, all, set) => `<div class="chips">${Object.entries(all).map(([n, a]) => chip(`${data}="${n}"`, n, same(set, a))).join('')}</div>`;
   const chip = (data, name, on, off, note = '') => `<button ${data} aria-pressed="${on}" ${off ? 'disabled' : ''}>${name}${note ? `<small>${note}</small>` : ''}</button>`;
+  // Full mesh presets use the same fitted clothing, face and joint controls as custom builds.
+  const models = {
+    Male: [.18, .55, .72, -.28, .52, .22, -.14, .1, 0, -.12, .2],
+    Female: [-.44, -.12, -.52, .86, -.5, -.28, .48, -.15, .26, .25, -.25],
+    Androgynous: [-.22, .16, .04, .19, -.15, .12, .22, -.1, .1, .1, .05]
+  };
   function write() {
     const c = now(), ink = c.ink, skins = Object.fromEntries(SKINS.map((s, i) => [i === 9 ? 'Moon blue' : `Skin tone ${i + 1} of 9`, s])), skin = you.skin || ink.skin, hat = c.hat;
     const lock = (kind, id) => mine(kind, id) ? '' : kind === 'hat' && sold?.(id) || 'With ' + OUTFITS[FROM[kind][id][0]].name;
     body.innerHTML = `<h3>Outfit</h3><p>Start from one of yours, then change what you like.</p><div class="chips">${wardrobe().map(o => chip(`data-start="${o.id}"`, o.name, !mix && outfit() === o.id)).join('')}</div>` +
       `<h3>You</h3><h4>Skin</h4>${dots('data-skin', skins, skin)}<h4>Hair${hat && hat !== 'halo' ? ' <small>choosing one takes the hat off</small>' : ''}</h4><div class="chips cuts">${Object.entries(STYLES).map(([id, n]) => chip(`data-style="${id}"`, `<span>${n}</span>`, (you.style || c.style || 'crop') === id)).join('')}</div>${dots('data-hair', HAIRS, you.hair || ink.hair)}` +
-      `<h3>Body</h3>${starts('data-body', BODIES, BODY)}${slider('data-tall', 'Height', ...TALL.slice(0, 2), you.tall, '', you.tall + ' cm')}${tunes(BODY)}` +
+      `<h3>Character model</h3><div class="chips">${Object.entries(models).map(([id, values]) => chip(`data-model="${id}"`, id, TUNES.every((k,i) => you.form[k] === values[i]))).join('')}</div><h3>Body</h3>${starts('data-body', BODIES, BODY)}${slider('data-tall', 'Height', ...TALL.slice(0, 2), you.tall, '', you.tall + ' cm')}${tunes(BODY)}` +
       `<h3>Face</h3>${c.visor || LIDS.includes(hat) || c.extra.some(e => COVERS.includes(e)) ? '<p>Whatever covers your face comes off in the picture while you choose.</p>' : ''}<h4>Head</h4><div class="chips">${Object.entries(HEADS).map(([id, n]) => chip(`data-skull="${id}"`, n, you.head === id)).join('')}</div>${starts('data-face', FACES, FACE)}${tunes(FACE)}<h4>Eye colour</h4>${dots('data-eye', EYES, you.eye || EYES['Dark brown'])}` +
       `<h3>Clothes</h3><p>An outfit you buy brings its pieces along.</p>${PIECES.map(([kind, name, set]) => `<h4>${name}</h4><div class="chips">${kind === 'hat' ? chip('data-hat=""', 'None', !hat) : ''}${Object.entries(set).map(([id, n]) => chip(`data-${kind}="${id}"`, n, kind === 'extra' ? c.extra.includes(id) : c[kind] === id, !mine(kind, id), lock(kind, id))).join('')}${kind === 'extra' ? chip('data-visor', 'Visor', c.visor || LIDS.includes(hat), LIDS.includes(hat)) : ''}</div>`).join('')}` +
       `<h3>Colours</h3>${INKS.map(([k, n]) => `<h4>${n}</h4>${dots(`data-ink="${k}" data-c`, DYES, ink[k] || (k === 'glass' ? '#ff8a2a' : ''))}`).join('')}` +
@@ -67,6 +73,10 @@ export function createLook(store, { owned, outfit, changed, paint, snap, soft, c
     if (d.hair) { you.hair = d.hair; return done(`[data-hair="${d.hair}"]`); }
     if (d.eye) { you.eye = d.eye; return done(`[data-eye="${d.eye}"]`); }
     if (d.skull) { you.head = d.skull; return done(`[data-skull="${d.skull}"]`); }
+    if (d.model) {
+      TUNES.forEach((k,i) => { you.form[k] = models[d.model][i]; });
+      return done(`[data-model="${d.model}"]`);
+    }
     if (d.body) { Object.keys(BODY).forEach((k, i) => { you.form[k] = BODIES[d.body][i]; }); return done(`[data-body="${d.body}"]`); }
     if (d.face) { Object.keys(FACE).forEach((k, i) => { you.form[k] = FACES[d.face][i]; }); return done(`[data-face="${d.face}"]`); }
     if (d.style) { you.style = d.style; if (now().hat && now().hat !== 'halo') edit().hat = ''; return done(`[data-style="${d.style}"]`); }
@@ -83,6 +93,7 @@ export function createLook(store, { owned, outfit, changed, paint, snap, soft, c
   // Sliders: you change while they move, and it is kept when they are let go.
   body.addEventListener('input', e => {
     const d = e.target.dataset, x = +e.target.value; if (d.tall !== undefined) { you.tall = x; e.target.nextElementSibling.textContent = x + ' cm'; close = 0; } else if (d.tune) { you.form[d.tune] = x / 10; close = d.tune in FACE ? 1 : 0; comb = false; } else return; rest = 0; stir = 1;
+    for (const b of body.querySelectorAll('[data-model]')) b.setAttribute('aria-pressed', TUNES.every((k,i) => you.form[k] === models[b.dataset.model][i]));
     for (const b of body.querySelectorAll('[data-body],[data-face]')) b.setAttribute('aria-pressed', b.dataset.body ? same(BODY, BODIES[b.dataset.body]) : same(FACE, FACES[b.dataset.face]));
   });
   body.addEventListener('change', e => { if (e.target.dataset.tune || e.target.dataset.tall !== undefined) { stir = 0; keep(); changed(); } });

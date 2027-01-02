@@ -1,5 +1,5 @@
 // The fight of a friend, as you see it. Whoever fights alone sends where each of their enemies is, how it stands and how much health it has left, ten times a second.
-// The others make bodies of it that are only there to be looked at: you cannot hit them and they do not see you. Somebody who arrives in the middle of it sees them too.
+// Monster hits go to the owner. Independent Pit fights stay isolated. Somebody who arrives in the middle of it sees them too.
 import * as THREE from 'three';
 import { dismissed, isBeast, summon } from './beasts.js';
 import { JOINTS, clamp } from './core.js';
@@ -26,7 +26,7 @@ export function createWatch(g) {
     const l = mine(), out = []; seq = seq + 1 & 65535; for (let n = 0; n < l.length;) {
       let size = HEAD, end = n; for (; end < l.length; end++) { const s = ROW + (l[end].a.jet ? MAN : BEAST); if (size + s > PACK) break; size += s; } const b = new DataView(new ArrayBuffer(size)); b.setUint8(0, 4); b.setUint8(1, slot); b.setUint16(2, seq); b.setUint8(4, end - n); let o = HEAD;
       for (; n < end; n++) {
-        const { a, k, body, hp, h, mate } = l[n], p = body.position, r = body.rotation, v = a.v, s = body.scale; b.setUint16(o, idOf(a)); b.setUint8(o + 2, k); b.setUint8(o + 3, a.jet ? lookOf(a.jet) : NONE); b.setUint8(o + 4, (a.jet ? 1 : 0) | (mate ? 2 : 0) | (a.air ? 4 : 0) | (a.rip ? 8 : 0) | (a.big ? 16 : 0) | ({ wild: 1, xeno: 2 }[a.beast?.coat] || 0) << 5); b.setUint8(o + 5, clamp(Math.ceil(hp * 100), 0, 100));
+        const { a, k, body, hp, h, mate } = l[n], p = body.position, r = body.rotation, v = a.v, s = body.scale; b.setUint16(o, idOf(a)); b.setUint8(o + 2, k); b.setUint8(o + 3, a.jet ? lookOf(a.jet) : NONE); b.setUint8(o + 4, (a.jet ? 1 : 0) | (mate ? 2 : 0) | (a.air ? 4 : 0) | (a.rip ? 8 : 0) | (a.big ? 16 : 0) | (g.xeno().kind === 'pit' ? 128 : 0) | ({ wild: 1, xeno: 2 }[a.beast?.coat] || 0) << 5); b.setUint8(o + 5, clamp(Math.ceil(hp * 100), 0, 100));
         b.setFloat32(o + 6, p.x); b.setFloat32(o + 10, p.y - (a.jet ? .95 : 0)); b.setFloat32(o + 14, p.z); [r.x, r.y, r.z].forEach((w, i) => b.setInt16(o + 18 + i * 2, s16(turn(w), 10000))); [v.x, v.y, v.z].forEach((w, i) => b.setInt16(o + 24 + i * 2, s16(w, 100))); b.setInt16(o + 30, s16(s.x, 1000)); b.setInt16(o + 32, s16(s.y, 1000)); b.setInt16(o + 34, s16(h, 1000)); o += ROW;
         if (a.jet) { for (let i = 0; i < MAN; i++) b.setInt8(o + i, clamp(Math.round(a.jet.pose[i] * 36) || 0, -127, 127)); o += MAN; }
         else { const st = a.st === 'dead' && a.fall?.stand ? 'hurt' : a.st; b.setUint8(o, Math.max(1, ST.indexOf(st)) * (st === 'drop' ? 0 : 1)); b.setUint8(o + 1, Math.max(0, MOVES.indexOf(a.move))); b.setUint8(o + 2, clamp(Math.round(a.t * 50) || 0, 0, 255)); b.setUint8(o + 3, clamp(Math.round(a.stay * 50) || 0, 0, 255)); b.setUint8(o + 4, clamp(Math.round((a.sag || 0) * 100) || 0, 0, 255)); o += BEAST; }
@@ -44,7 +44,7 @@ export function createWatch(g) {
       if (o + ROW > b.byteLength) return; const id = b.getUint16(o), kind = kinds[b.getUint8(o + 2)], look = b.getUint8(o + 3), f = b.getUint8(o + 4), man = !!(f & 1), q0 = o; o += ROW + (man ? MAN : BEAST); if (o > b.byteLength || !kind || !man && !isBeast(kind) && !isRobot(kind)) return;
       const p = [6, 10, 14].map(k => b.getFloat32(q0 + k)); if (!p.every(v => Number.isFinite(v) && Math.abs(v) < 20000)) return; const key = slot * 65536 + id; let q = all.get(key); if (q && (q.kind !== kind || q.look !== look || q.man !== man)) { bare(q); all.delete(key); q = null; }
       if (!q) { if (all.size > 80) return; all.set(key, q = { slot, id, kind, look, man, to: new V(), v: new V(), rot: [0, 0, 0], seq: -1, shown: false, body: null, joints: new Float32Array(JOINTS), a: { kind, v: new V(), p: new V(), face: 0, st: 'chase', t: 0, stay: 1, move: '', pick: id % 60 / 10, from: 1, fired: 0, hp: 1, mark: null } }); } if (!newer(at, q.seq)) continue;
-      q.seq = at; q.at = g.now(); q.to.set(...p); q.rot = [18, 20, 22].map(k => b.getInt16(q0 + k) / 10000); q.v.set(b.getInt16(q0 + 24) / 100, b.getInt16(q0 + 26) / 100, b.getInt16(q0 + 28) / 100); q.sx = clamp(b.getInt16(q0 + 30) / 1000, .02, 6); q.sy = clamp(b.getInt16(q0 + 32) / 1000, .02, 6); q.h = clamp(b.getInt16(q0 + 34) / 1000, .2, 14); q.hp = b.getUint8(q0 + 5) / 100; q.mate = !!(f & 2); q.coat = ['law', 'wild', 'xeno'][f >> 5] || 'law';
+      q.seq = at; q.at = g.now(); q.to.set(...p); q.rot = [18, 20, 22].map(k => b.getInt16(q0 + k) / 10000); q.v.set(b.getInt16(q0 + 24) / 100, b.getInt16(q0 + 26) / 100, b.getInt16(q0 + 28) / 100); q.sx = clamp(b.getInt16(q0 + 30) / 1000, .02, 6); q.sy = clamp(b.getInt16(q0 + 32) / 1000, .02, 6); q.h = clamp(b.getInt16(q0 + 34) / 1000, .2, 14); q.hp = b.getUint8(q0 + 5) / 100; q.mate = !!(f & 2); q.pit = !!(f & 128); q.coat = ['law', 'wild', 'xeno'][f >> 5 & 3] || 'law';
       const d = q0 + ROW, a = q.a; if (man) for (let i = 0; i < MAN; i++) q.joints[i] = b.getInt8(d + i) / 36; else { a.st = ST[b.getUint8(d)] || 'chase'; a.move = MOVES[b.getUint8(d + 1)] || ''; a.t = b.getUint8(d + 2) / 50; a.stay = Math.max(.02, b.getUint8(d + 3) / 50); a.sag = b.getUint8(d + 4) / 100; a.air = !!(f & 4); a.rip = f & 8 ? {} : null; a.big = !!(f & 16); a.hp = q.hp; }
     }
   }
@@ -65,5 +65,40 @@ export function createWatch(g) {
       const far = cam.position.distanceTo(a.p); o.visible = far > .6; b.bar.visible = q.hp > 0 && !q.mate && far < 60; if (b.bar.visible) { if (b.bar.parent !== home) home.add(b.bar); b.bar.position.set(a.p.x, a.p.y + q.h + .5, a.p.z); b.bar.quaternion.copy(cam.quaternion); b.bar.scale.setScalar(.85); b.fill.scale.set(1.18 * q.hp, .07, 1); b.fill.position.x = -.59 * (1 - q.hp); }
     }
   }
-  return { pack, unpack, hear, draw, clear, greet() { told.clear(); }, get all() { return all; }, count: slot => { let n = 0; for (const q of all.values()) if (q.slot === slot && q.hp > 0 && !q.mate) n++; return n; } };
+  const targetable = q => q.shown && !q.pit && !q.mate && !q.man && q.hp > 0 &&
+    q.a.st !== 'dead' && q.a.st !== 'drop' && g.now() - q.at < STALE && g.pl.p.distanceTo(q.to) < 85;
+  const nearby = () => [...all.values()].some(targetable);
+  function receive(m) {
+    const X = g.xeno(), f = g.people.get(m.slot);
+    if (!f?.seen || X?.mode !== 'fight' || X.kind === 'pit' || !Number.isFinite(m.damage) || m.damage <= 0) return;
+    const a = X.foes.find(a => !a.far && !a.mate && !a.pal && a.beast && ids.get(a) === m.id);
+    if (!a || !X.live(a) || a.hp <= 0 || f.p.distanceTo(a.p) > 95) return;
+    const way = ['up', 'down', 'away'].includes(m.way) ? m.way : '';
+    X.taken(a, Math.min(m.damage, 600), f.p, way, 1);
+  }
+  function syncTargets() {
+    const X = g.xeno();
+    if (!X?.active) return;
+    const targets = [];
+    if (X.acceptsHelp) for (const q of all.values()) {
+      if (!targetable(q)) continue;
+      const d = X.kinds[q.kind];
+      if (!q.target) {
+        const assist = (a, damage, from, way, force, you) => {
+          if (!you || !targetable(q)) return false;
+          g.say({ t: 'assist', owner: q.slot, id: q.id, damage, way });
+          return true;
+        };
+        q.target = { kind: q.kind, d, r: d.r, far: true, assist, g: new THREE.Group(),
+          bar: new THREE.Group(), p: new V(), v: new V(), pop: 0, pick: 0, spin: 0, move: '' };
+      }
+      const a = q.target;
+      a.p.copy(q.a.p); a.v.copy(q.a.v);
+      a.hp = q.hp * d.hp; a.h = q.h; a.big = q.a.big; a.air = q.a.air;
+      a.face = q.a.face; a.t = q.a.t; a.st = 'chase'; a.gone = false;
+      targets.push(a);
+    }
+    X.syncHelp(targets);
+  }
+  return { pack, unpack, hear, draw, clear, receive, nearby, syncTargets, greet() { told.clear(); }, get all() { return all; }, count: slot => { let n = 0; for (const q of all.values()) if (q.slot === slot && q.hp > 0 && !q.mate) n++; return n; } };
 }

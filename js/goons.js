@@ -3,25 +3,26 @@
 // Bruisers hit hard, Bottlers throw from the back, Triggers draw a revolver, and the Boss comes himself every third time. The fight is in js/xeno.js.
 import * as THREE from 'three';
 import { clamp, lerp, rng } from './core.js';
+import { standings, ranks, uniforms, uniformInk } from './goonz.js';
 import { figure } from './people.js';
 
 const V = THREE.Vector3, C = 4, X0 = -364, Z0 = 140, REACH = 9, WIDE = REACH * 2 + 1, DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]], STAY = 22;
-const INK = { top: '#141416', bot: '#1c1d21', shoe: '#c08a4e', trim: '#c4180f' }, SKINS = ['#6b432c', '#8a5a3c', '#c58f6b', '#4c2f20', '#a9714b', '#3a2318'];
+const SKINS = ['#6b432c', '#8a5a3c', '#c58f6b', '#4c2f20', '#a9714b', '#3a2318'];
 // Hoodies, jerseys, puffers and baggy trousers in black, grey and red. Three sets for each kind.
 export const KINDS = {
   lookout: { name: 'Lookout', style: 'flurry', hp: 74, hit: .5, speed: 7.4, pace: 1.02, wait: 1, wind: .46, len: 3, guard: .08, size: .98,
-    wear: [{ head: 'hood', top: 'hoodie', bot: 'baggy', extra: ['marks2', 'colours'] }, { head: 'hood', top: 'hoodie', bot: 'baggy', extra: ['marks1', 'chain'], ink: { top: '#7f8286', bot: '#17181b', shoe: '#f0ede4' } }, { head: 'hood', top: 'track', bot: 'track', extra: ['marks3'], ink: { top: '#1a1a1d', bot: '#1a1a1d', trim: '#e9e5da', shoe: '#f0ede4' } }] },
+    wear: uniforms.lookout },
   bruiser: { name: 'Bruiser', style: 'street', hp: 128, hit: .72, speed: 5.9, pace: .95, wait: 1.1, wind: .5, len: 4, guard: .14, size: 1.06, form: { build: .5, muscle: .7, shoulders: .5 },
-    wear: [{ head: 'back', top: 'tee', bot: 'baggy', extra: ['skull', 'piping', 'chain', 'watch'] }, { head: 'braids', top: 'tee', bot: 'baggy', extra: ['skull', 'piping', 'colours'], ink: { top: '#7e130d', bot: '#17181b' } }, { head: 'bald', top: 'tee', bot: 'cargo', extra: ['marks1', 'piping', 'chain'], ink: { shoe: '#17181b' } }] },
+    wear: uniforms.bruiser },
   bottler: { name: 'Bottler', style: 'street', hp: 82, hit: .5, speed: 6.2, pace: .95, wait: 1.2, wind: .5, len: 3, guard: .06, size: 1, arms: 'bottle',
-    wear: [{ head: 'beanie', top: 'puffer', bot: 'baggy', extra: ['marks3'], ink: { top: '#8c140e', bot: '#1c1d21' } }, { head: 'bucket', top: 'puffer', bot: 'cargo', extra: ['skull', 'chain'], ink: { bot: '#5a5344' } }, { head: 'back', top: 'open', bot: 'baggy', extra: ['marks2', 'chain'], ink: { top: '#2a2b2f', bot: '#2c3f5a' } }] },
+    wear: uniforms.bottler },
   trigger: { name: 'Trigger', style: 'flurry', hp: 92, hit: .5, speed: 5.8, pace: .95, wait: 1.2, wind: .5, len: 3, guard: .1, size: 1.02, arms: 'gun',
-    wear: [{ head: 'hood', top: 'coat', bot: 'baggy', extra: ['marks1', 'colours'] }, { head: 'locs', top: 'coat', bot: 'baggy', extra: ['marks2'], ink: { top: '#2b2a2c' } }, { head: 'beanie', top: 'coat', bot: 'cargo', extra: ['skull', 'scarf'], ink: { top: '#3a1512' } }] },
+    wear: uniforms.trigger },
   boss: { name: 'The Collector', style: 'titan', hp: 400, hit: .95, speed: 4.6, pace: .88, wait: 1, wind: .6, len: 4, guard: .2, size: 1.22, big: true, hard: true, form: { build: .9, muscle: .9, shoulders: .8 },
-    wear: [{ head: 'bald', top: 'hoodie', bot: 'cargo', extra: ['gas', 'vest'], ink: { shoe: '#141416' } }] }
+    wear: uniforms.boss }
 };
 const looks = new Map();
-function body(kind, n, also = '') { const k = KINDS[kind], i = n % 6, key = kind + i + also; if (!looks.has(key)) { const w = k.wear[i % k.wear.length]; looks.set(key, figure({ head: w.head, top: w.top, bot: w.bot, extra: also ? [...w.extra, also] : w.extra, face: i % 2 ? 'orin' : 'vale', pack: false, form: k.form || null, tall: 1, ink: { ...INK, hair: '#15110f', skin: SKINS[(i * 5 + kind.length) % 6], ...w.ink } })); } return looks.get(key); }
+function body(kind, n, also = '') { const k = KINDS[kind], i = n % 6, key = kind + i + also; if (!looks.has(key)) { const w = k.wear[i % k.wear.length]; looks.set(key, figure({ head: w.head, top: w.top, bot: w.bot, extra: also ? [...w.extra, also] : w.extra, face: i % 2 ? 'orin' : 'vale', pack: false, form: k.form || null, tall: 1, ink: { ...uniformInk, hair: '#15110f', skin: SKINS[(i * 5 + kind.length) % 6], ...w.ink } })); } return looks.get(key); }
 // One of them, for js/xeno.js. tough: how much harder than the first time.
 export const goon = (kind, n = 0, tough = 1) => { const { wear, form, ...k } = KINDS[kind]; return { ...k, kind, hp: Math.round(k.hp * tough), hit: k.hit * (1 + (tough - 1) * .6), wait: k.wait / (1 + (tough - 1) * .7), dress: () => body(kind, n) }; };
 export const GOONS = Object.keys(KINDS);
@@ -56,7 +57,8 @@ export function createGoons(pl, store, { hint, snd, xeno, ready, keys, famed, pa
   function party() { const n = clamp(3 + (Math.random() * (1.5 + wins * .2 + clamp(fame() / 100, 0, 1)) | 0), 3, 5), l = ['bruiser', 'lookout']; while (l.length < n) l.push(some(['lookout', 'bruiser', 'bottler', 'bottler', 'trigger'])); return l; }
   const big = () => clamp(fame() / 100, 0, 1), tough = () => 1 + Math.min(.8, wins * .06) + big() * .2, toll = n => 8 + 4 * n + Math.min(20, wins * 2);
   function come(sneak = false, lo = 3, hi = 7, kind = 'toll') { // kind: toll, dare (they want to fight the famous one), work, fix (lose your next match), or what is due
-    const at = corner(lo, hi); if (!at) return false; const l = party(), gang = l.map((k, i) => { const a = xeno.actor('man', goon(k, serial++, tough())); a.p.copy(at).add(tmp.set((i % 2 - .5) * 1.3 * Math.min(1, i), 0, (i >> 1) * .9 - .6)); if (W.solid(a.p.x, a.p.y + .9, a.p.z)) a.p.copy(at); a.name = KINDS[k].name; a.face = Math.atan2(pl.p.x - at.x, pl.p.z - at.z); a.env = null; return a; });
+    const at = corner(lo, hi); if (!at) return false; const level = kind === 'ranked' ? standings(store).rank : 0;
+    const l = kind === 'ranked' ? ['bruiser', 'lookout', ...(level >= 1 ? ['trigger'] : []), ...(level >= 2 ? ['bottler'] : [])] : party(), gang = l.map((k, i) => { const a = xeno.actor('man', goon(k, serial++, tough() + level * .16)); a.p.copy(at).add(tmp.set((i % 2 - .5) * 1.3 * Math.min(1, i), 0, (i >> 1) * .9 - .6)); if (W.solid(a.p.x, a.p.y + .9, a.p.z)) a.p.copy(at); a.name = KINDS[k].name; a.face = Math.atan2(pl.p.x - at.x, pl.p.z - at.z); a.env = null; return a; });
     now = { gang, kind, st: 'come', t: 0, sneak, cost: kind === 'fix' ? ring.worth() : kind === 'cut' ? ring.cut() : toll(l.length) * (kind === 'owed' ? 2 : kind === 'crossed' ? 3 : 1), says: some({ dare: DARES, owed: OWED, work: WORK, fix: FIX, cut: CUT, crossed: CROSSED }[kind] || (wins > 2 && Math.random() < .5 ? AGAIN : SAYS)) }; return true;
   }
   // Who it is this time. The better the city knows you, the more often they want you and not your money, and the less often they ask.
@@ -80,14 +82,17 @@ export function createGoons(pl, store, { hint, snd, xeno, ready, keys, famed, pa
   /* ---- and the fight ---- */
   const tier = (n, boss) => 14 + n * 4 + (boss ? 34 : 0);
   function begin(sneak) {
-    const o = now; if (!o) return false; now = null; ask(false); ready(); const boss = wins % 3 === 2, more = boss ? ['boss', some(['lookout', 'bottler'])] : [some(['lookout', 'bruiser']), some(['trigger', 'bottler']), ...(wins > 3 ? ['lookout'] : [])], room = below(); for (const a of o.gang) { a.show = null; a.trek = true; } fight = { boss, dare: o.kind === 'dare', fix: o.kind === 'fix', t: 0, stuck: new Map() };
-    xeno.launch('goons', 2, { mute: true, at: pl.p.clone(), start: o.gang, cast: more.map(k => goon(k, serial++, tough())), waves: [{}, { man: more.length }], wages: [tier(o.gang.length), tier(more.length, boss)].map(n => Math.round(n * (o.kind === 'dare' ? 1.5 : 1))), gang: wins > 5 ? 1 : 0, reach: 54, lead: .7, trek, door: null, ...(room || {}), label: () => xeno.wave > 0 && boss ? 'The Collector' : 'The Goons', stay: 'A little further and they let you go.', left: 'You lose them in the alleys. They will know you next time.',
+    const o = now; if (!o) return false; now = null; ask(false); ready(); const ranked = o.kind === 'ranked', level = ranked ? standings(store).rank : 0;
+    const boss = ranked || wins % 3 === 2, more = ranked ? ['boss', 'bruiser', ...(level >= 3 ? ['trigger'] : [])] : boss ? ['boss', some(['lookout', 'bottler'])] : [some(['lookout', 'bruiser']), some(['trigger', 'bottler']), ...(wins > 3 ? ['lookout'] : [])], room = below(); for (const a of o.gang) { a.show = null; a.trek = true; } fight = { boss, ranked, dare: o.kind === 'dare', fix: o.kind === 'fix', t: 0, stuck: new Map() };
+    xeno.launch('goons', 2, { mute: true, at: pl.p.clone(), start: o.gang, cast: more.map(k => goon(k, serial++, tough() + level * .16)), waves: [{}, { man: more.length }], wages: [tier(o.gang.length), tier(more.length, boss)].map(n => Math.round(n * (o.kind === 'dare' ? 1.5 : 1))), gang: wins > 5 ? 1 : 0, reach: 54, lead: .7, trek, door: null, ...(room || {}), label: () => ranked ? 'GOONZ - ' + ranks[Math.min(level, ranks.length - 1)].name : xeno.wave > 0 && boss ? 'The Collector' : 'The Goons', stay: 'A little further and they let you go.', left: 'You lose them in the alleys. They will know you next time.',
       begin(n) { if (n !== 1) return; this.door = corner(3, 6) || pl.p.clone(); hint(boss ? 'The street shakes. The Collector has come for it himself.' : 'A whistle. More of them come round the corner.', 3.5); snd.warn?.(); if (boss) snd.boom?.(.8); },
+      fell(a) { if (KINDS[a.who?.kind]) store.set('goonDefeats', store.get('goonDefeats', 0) + 1); },
       hatched(a) { if (!a.man) return; a.trek = true; a.name = a.who.name; if (a.who.big) a.bar.visible = true; } });
     hint(sneak ? 'Goons! They are not asking this time.' : 'They spread out. Watch for the bottles and the red line.', 3.5); return true;
   }
   function ended(how) {
-    const { boss, dare, fix } = fight || {}; fight = null; wait = often(fame()) + Math.random() * 50; if (how === 'won') { wins++; store.set('goonWins', wins); snd.cheer?.(.6); snd.chime(); hint(`${boss ? 'The Collector goes down, and the alley is very quiet.' : 'They pick each other up and limp away.'} ${xeno.earned} credits.${famed((boss ? 10 : 5) + (dare ? 3 : 0))}`, 6); }
+    const { boss, dare, fix, ranked } = fight || {};
+    if (ranked && how === 'won') store.set('goonChallenges', store.get('goonChallenges', 0) + 1); fight = null; wait = often(fame()) + Math.random() * 50; if (how === 'won') { wins++; store.set('goonWins', wins); snd.cheer?.(.6); snd.chime(); hint(`${boss ? 'The Collector goes down, and the alley is very quiet.' : 'They pick each other up and limp away.'} ${xeno.earned} credits.${famed((boss ? 10 : 5) + (dare ? 3 : 0))}`, 6); }
     else if (how === 'down') { const got = Math.min(Math.floor(purse()), 15); if (got) pay(-got); hint(got ? `They go through your pockets: ${got} credits. Then they walk off laughing.${dare ? famed(-2) : ''}` : `They go through your pockets, find nothing, and walk off.${dare ? famed(-2) : ''}`, 5); if (fix) { ring.take(1); hint('\u201cThat was the friendly way of asking. You lose your next fight in the Pit.\u201d', 7); } }
   }
   // Nobody stays behind a wall: whoever cannot get to you comes round the nearest corner instead.
@@ -101,6 +106,11 @@ export function createGoons(pl, store, { hint, snd, xeno, ready, keys, famed, pa
     // How a job for them went. Good work buys you some peace, a lost package does not.
     worked(n) { due = ''; wait = Math.max(wait, 60 + Math.min(6, n) * 20); }, owed(why = 'owed') { due = why; wait = 15 + Math.random() * 20; },
     // From the menu, once you are somewhere they could be.
+    ranked(world) {
+      if (!standings(store).open || xeno.active) return false;
+      W = world; gone(); field.i = 1e9;
+      return (come(true, 2, 6, 'ranked') || come(true, 1, 8, 'ranked')) && begin(false);
+    },
     call(world) { W = world; gone(); field.i = 1e9; if (!come(false, 2, 6) && !come(false, 1, 8)) return false; return true; },
     // For one of their own, wherever you caught them. False if there is nowhere to come from.
     avenge(world, name) { if (!on || now || xeno.active) return false; W = world; field.i = 1e9; if (!come(true, 3, 7) && !come(true, 2, 8)) return false; now.loose = true; hint(`\u201cLet go of ${name}!\u201d The crew has come for them.`, 4); snd.warn?.(); return true; },
